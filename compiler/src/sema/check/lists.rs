@@ -5,7 +5,8 @@ use super::*;
 
 impl Checker<'_> {
     /// Whether values of `t` have a sort-key order: `int`, `float`, `str`,
-    /// `Date`, a newtype of `int`, `float` or `str`, and tuples of those.
+    /// `Date`, a record that wraps an `int`, `float` or `str`, and tuples of
+    /// those.
     pub(super) fn is_ord(&self, t: &Type) -> bool {
         match t {
             Type::Int | Type::Float | Type::Str | Type::Date | Type::Error => true,

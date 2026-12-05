@@ -2,7 +2,7 @@
 //! one subtyping relation.
 //!
 //! Reachable today: `int`, `float`, `bool`, `str`, `None`, `T | None`, and
-//! named types (records and newtypes). The other variants keep the shape
+//! named types (records and enums). The other variants keep the shape
 //! `architecture.md` describes so later stages don't need a new
 //! representation. Type aliases are expanded when annotations are lowered
 //! and never appear here.
@@ -24,7 +24,7 @@ pub fn set_qualified_names(names: HashMap<DefId, Arc<str>>) {
     QUALIFIED.with(|q| *q.borrow_mut() = names);
 }
 
-/// A type declaration (record, newtype, alias; later enum and contract):
+/// A type declaration (record, enum, alias, contract, ...):
 /// an index into the resolver's type table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DefId(pub u32);
@@ -49,10 +49,10 @@ pub enum Type {
     Optional(Box<Type>),
     List(Box<Type>),
     Tuple(Vec<Type>),
-    /// A record, enum or newtype, with its name for messages and its type
-    /// arguments (empty unless the declaration is generic). Two named types are
-    /// the same only if their [`DefId`]s are: records and newtypes are
-    /// nominal.
+    /// A record or enum, with its name for messages and its type arguments
+    /// (empty unless the declaration is generic). Two named types are the
+    /// same only if their [`DefId`]s are: records, including those that wrap
+    /// one value, are nominal.
     Named(DefId, Arc<str>, Vec<Type>),
     /// A generic parameter, with its name for messages.
     Param(TypeParamId, Arc<str>),
@@ -175,8 +175,9 @@ impl Type {
     }
 
     /// Whether `==` is defined (the type is `Eq`). `float` is not `Eq`.
-    /// `named` says whether a record or newtype is `Eq` (records opt in
-    /// with `implements Eq`; a newtype is `Eq` when its base is).
+    /// `named` says whether a named type is `Eq` (records opt in with
+    /// `implements Eq`; a record that wraps a value is `Eq` when its base
+    /// is).
     pub fn is_eq(
         &self,
         named: &dyn Fn(DefId) -> bool,

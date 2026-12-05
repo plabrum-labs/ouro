@@ -1,6 +1,5 @@
 /**
- * Tree-sitter grammar for Ouro (v0 surface, plus records, newtypes and type
- * aliases).
+ * Tree-sitter grammar for Ouro (v0 surface, plus records and type aliases).
  *
  * This grammar drives editor highlighting, indentation, and folding only.
  * The compiler's hand-written parser (`compiler/src/syntax/`) is the
@@ -8,10 +7,10 @@
  * every passing fixture parses here with no ERROR or MISSING nodes.
  *
  * Layout, so later forms slot in without a rewrite:
- * - `_declaration` lists the top-level forms: `def`, `record`, `newtype`,
- *   `type`; `enum`, `contract`, `module ... implements`, `posting`, and
+ * - `_declaration` lists the top-level forms: `def`, `record`, `type`;
+ *   `enum`, `contract`, `module ... implements`, `posting`, and
  *   imports are added as further choices.
- * - The head words other than `def` (`record`, `newtype`, `type`,
+ * - The head words other than `def` (`record`, `type`, `enum`,
  *   `property`, `implements`) are soft keywords in the compiler; here they
  *   are keywords only where a declaration can start.
  * - `_statement` splits into `_simple_statement` (one line, ends with
@@ -108,7 +107,6 @@ module.exports = grammar({
       $.function_definition,
       $.record_definition,
       $.enum_definition,
-      $.newtype_definition,
       $.type_alias,
       $.contract_definition,
       $.module_definition,
@@ -211,15 +209,30 @@ module.exports = grammar({
       optional(seq(':', field('type', $._type))),
     ),
 
-    /** `record Name:` / `record Name implements Eq:` + members. */
+    /**
+     * `record Name:` / `record Name implements Eq:` + members, or a record
+     * that wraps one value: `record Name(Base)`, optionally with a body of
+     * methods and properties.
+     */
     record_definition: $ => seq(
       optional('private'),
       'record',
       field('name', alias($.identifier, $.type_identifier)),
-      optional(field('type_parameters', $.type_parameters)),
-      optional(field('relation', $.implements_clause)),
-      ':',
-      field('body', $.record_body),
+      choice(
+        seq(
+          optional(field('type_parameters', $.type_parameters)),
+          optional(field('relation', $.implements_clause)),
+          ':',
+          field('body', $.record_body),
+        ),
+        seq(
+          '(',
+          field('value', $._type),
+          ')',
+          optional(field('relation', $.implements_clause)),
+          choice($._newline, seq(':', field('body', $.record_body))),
+        ),
+      ),
     ),
 
     /** `enum Name[T]:` / `enum Name implements Eq:` + cases. */
@@ -278,16 +291,6 @@ module.exports = grammar({
       field('return_type', $._type),
       ':',
       field('body', $.block),
-    ),
-
-    /** `newtype InvoiceId = str` */
-    newtype_definition: $ => seq(
-      optional('private'),
-      'newtype',
-      field('name', alias($.identifier, $.type_identifier)),
-      '=',
-      field('value', $._type),
-      $._newline,
     ),
 
     /** `type Cents = int` */

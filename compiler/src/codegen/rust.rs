@@ -23,8 +23,9 @@
 //! **Values** follow the table in `architecture.md`: `int` is `i64`, `str`
 //! is `::ouro_rt::Str` (`Rc<str>`), `None` is `()`, `T | None` is
 //! `Option<T>`, `list[T]` is `::ouro_rt::List<T>` (`Rc<[T]>`),
-//! `tuple[A, B]` is `(A, B)`, a record is `r_<Name>`, and a newtype is
-//! erased to its base. Every use of a local or a field clones it (an `Rc`
+//! `tuple[A, B]` is `(A, B)`, a record is `r_<Name>`, and a record that
+//! wraps a value (`record R(Base)`) is erased to `Base`; its methods and
+//! properties are associated functions of an empty struct `r_<Name>`. Every use of a local or a field clones it (an `Rc`
 //! increment at most).
 //!
 //! **Comprehensions** become one iterator chain: each `for` goes through
@@ -117,7 +118,8 @@ pub fn mangle(prefix: &str, name: &str) -> String {
     s
 }
 
-/// The Rust type for an Ouro type. Newtypes are erased to their base.
+/// The Rust type for an Ouro type. A record that wraps a value is erased
+/// to the value's type.
 pub fn rust_type(t: &Type, typed: &Typed) -> String {
     match t {
         Type::Int => "i64".into(),
@@ -132,7 +134,7 @@ pub fn rust_type(t: &Type, typed: &Typed) -> String {
             let ts: Vec<String> = ts.iter().map(|t| rust_type(t, typed)).collect();
             format!("({},)", ts.join(", "))
         }
-        Type::Named(id, name, args) => match typed.newtype_base(*id) {
+        Type::Named(id, name, args) => match typed.wrapped_base(*id) {
             Some(base) => rust_type(base, typed),
             None => {
                 let prefix = if typed.enum_info(*id).is_some() {
@@ -367,7 +369,7 @@ fn link_walk(
 ) -> String {
     match t {
         Type::Named(id, _, args) => {
-            if let Some(base) = typed.newtype_base(*id) {
+            if let Some(base) = typed.wrapped_base(*id) {
                 return link_walk(base, expr, own, group, depth, typed);
             }
             if group.contains(id) {
@@ -481,7 +483,7 @@ fn drop_walk(typed: &Typed, id: DefId) -> Option<String> {
 fn drop_group(typed: &Typed, id: DefId) -> Vec<DefId> {
     fn held(t: &Type, typed: &Typed, out: &mut Vec<DefId>) {
         match t {
-            Type::Named(id, _, _) => match typed.newtype_base(*id) {
+            Type::Named(id, _, _) => match typed.wrapped_base(*id) {
                 Some(base) => held(base, typed, out),
                 None => out.push(*id),
             },
@@ -757,7 +759,7 @@ impl Gen<'_> {
                         self.impl_decl(id);
                     }
                 }
-                DeclHead::Newtype | DeclHead::Type | DeclHead::Property => {}
+                DeclHead::Type | DeclHead::Property => {}
             }
         }
     }
@@ -899,7 +901,16 @@ impl Gen<'_> {
     fn record(&mut self, id: DefId) {
         let typed = self.typed;
         let name = &typed.types[id.0 as usize].name;
-        let info = typed.record(id).expect("a record");
+        let info = typed.any_record(id).expect("a record");
+        if info.base.is_some() {
+            // Erased: only its methods and properties need a home.
+            if !info.funcs.is_empty() {
+                let r = mangle("r", name);
+                self.line(&format!("pub(crate) struct {r};"));
+                self.methods(&r, &info.funcs);
+            }
+            return;
+        }
         let derive = if info.eq {
             "#[derive(Clone, PartialEq)]"
         } else {
@@ -927,12 +938,17 @@ impl Gen<'_> {
             self.line(&line);
         }
         self.line("}");
-        if info.funcs.is_empty() {
-            return;
+        if !info.funcs.is_empty() {
+            self.methods(&r, &info.funcs);
         }
+    }
+
+    /// A record's methods and properties: associated functions of `r`.
+    fn methods(&mut self, r: &str, funcs: &[(String, FuncId)]) {
+        let typed = self.typed;
         self.line(&format!("impl {r} {{"));
         self.indent += 1;
-        for (i, &(_, f)) in info.funcs.iter().enumerate() {
+        for (i, &(_, f)) in funcs.iter().enumerate() {
             if i > 0 {
                 self.line("");
             }
@@ -2303,7 +2319,7 @@ impl Gen<'_> {
         }
     }
 
-    /// Construction, newtype wrapping, method calls and `replace`.
+    /// Construction, wrapping a value, method calls and `replace`.
     fn special_call(&mut self, kind: CallKind, span: Span, func: &Expr, args: &[Arg]) -> String {
         match kind {
             CallKind::Wrap(_) => self.expr(&args[0].value),

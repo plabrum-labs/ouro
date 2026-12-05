@@ -132,7 +132,7 @@ impl Env<'_> {
                         .map(|i| Ctor::Variant(*id, i))
                         .collect(),
                 ),
-                TypeKind::Record(_) => Some(vec![Ctor::Record(*id)]),
+                TypeKind::Record(r) if r.base.is_none() => Some(vec![Ctor::Record(*id)]),
                 _ => None,
             },
             _ => None,

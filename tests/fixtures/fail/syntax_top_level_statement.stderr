@@ -1,4 +1,4 @@
-error: expected a declaration (`def`, `record`, `enum`, `newtype` or `type`) at the top level
+error: expected a declaration (`def`, `record`, `enum` or `type`) at the top level
   --> tests/fixtures/fail/syntax_top_level_statement.ouro:1:1
    |
  1 | print("hello")

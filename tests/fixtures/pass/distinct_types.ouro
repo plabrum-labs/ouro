@@ -1,0 +1,50 @@
+# Distinct types: records that wrap one value, with the representation of
+# their base. Construct with `InvoiceId("...")`, unwrap with `.value`.
+# Equality and ordering come from the base. A body holds methods and
+# properties, as in any record.
+
+
+record InvoiceId(str)
+record OrderId(str)
+record Cents(int)
+
+
+record Money(int) implements Eq:
+    def dollars(self) -> int:
+        return self.value // 100
+
+    def plus(self, other: Money) -> Money:
+        return Money(self.value + other.value)
+
+    property negative(self) -> bool:
+        return self.value < 0
+
+
+def label(id: InvoiceId) -> str:
+    return "invoice " + id.value
+
+
+def larger(a: Cents, b: Cents) -> Cents:
+    return a if a > b else b
+
+
+def add(a: Cents, b: Cents) -> Cents:
+    return Cents(a.value + b.value)
+
+
+def main() -> None:
+    inv = InvoiceId("inv-1")
+    order = OrderId("inv-1")
+    print(label(inv))
+    # Same base value, different types: each compares only with its own.
+    print(inv == InvoiceId("inv-1"), inv != InvoiceId("inv-2"))
+    print(order.value == inv.value)
+    print(larger(Cents(250), Cents(100)).value)
+    print(add(Cents(250), Cents(100)).value)
+    print(Cents(1) < Cents(2), InvoiceId("a") >= InvoiceId("b"))
+    maybe: InvoiceId | None = None
+    print(maybe is None)
+    m = Money(1250).plus(Money(value=-50))
+    print(m.dollars(), m.negative, Money(-1).negative, m == Money(1200))
+    print([Money(250), Money(100)].map(Money.dollars) == [2, 1])
+    print(len([Money(3), Money(1)].sorted(key=fn(x) => x)))

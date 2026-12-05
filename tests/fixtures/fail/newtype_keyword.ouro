@@ -1,0 +1,6 @@
+# `newtype` was the old spelling of a distinct type; it is a record now.
+newtype InvoiceId = str
+
+
+def main() -> None:
+    print("never")

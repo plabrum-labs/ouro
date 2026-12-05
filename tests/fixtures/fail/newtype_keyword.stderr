@@ -1,0 +1,8 @@
+error: `newtype` isn't a declaration in Ouro
+  --> tests/fixtures/fail/newtype_keyword.ouro:2:1
+   |
+ 2 | newtype InvoiceId = str
+   | ^^^^^^^
+   |
+   = note: a distinct type is a record that wraps one value: `record InvoiceId(str)`
+

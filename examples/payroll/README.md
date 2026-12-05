@@ -14,7 +14,7 @@ ouro run examples/payroll/main.ouro
 
 ## Files
 
-- `cents.ouro`: the `Cents` newtype, the rounding helper, money formatting.
+- `cents.ouro`: `record Cents(int)`, the rounding helper, money formatting.
 - `model.ouro`: `Period`, `Pay` (an enum), `Employee`, working days, gross pay.
 - `deductions.ouro`: the `DeductionRule` contract, the app-owned catalog, `deduct`.
 - `rules.ouro`: three `module ... implements DeductionRule` rules.
@@ -39,8 +39,8 @@ Everything is integer cents. **Every division rounds half up**
 
 ## What it uses
 
-- **A newtype that never mixes with `int`**: `Cents`. Adding a plain number
-  is a compile error:
+- **A distinct type that never mixes with `int`**: `record Cents(int)`.
+  Adding a plain number is a compile error:
 
   ```
   error: can't use `+` on `Cents` and `int`

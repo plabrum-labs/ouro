@@ -929,7 +929,7 @@ fn hover_at(c: &mut Client, uri: &str, text: &str, needle: &str, nth: usize) -> 
 
 /// Go-to-definition and hover on names imported from another module
 /// (`examples/orders`): function, type, record constructor, keyword
-/// argument (record field), enum variant and newtype.
+/// argument (record field), enum variant and a record that wraps a value.
 #[test]
 fn orders_definition_and_hover_across_modules() {
     let dir = copy_example("orders");
@@ -970,7 +970,7 @@ fn orders_definition_and_hover_across_modules() {
         hover_at(&mut c, &uri, &main, "lines=", 0),
         "```ouro\nlines: list[Line]\n```"
     );
-    // An enum variant and a newtype constructor.
+    // An enum variant and the constructor of a record that wraps a value.
     assert_eq!(
         def_at(&mut c, &uri, &main, "Draft", 0),
         ("model.ouro".into(), 15, 4, 9)
@@ -981,11 +981,11 @@ fn orders_definition_and_hover_across_modules() {
     );
     assert_eq!(
         def_at(&mut c, &uri, &main, "OrderId(", 0),
-        ("model.ouro".into(), 4, 8, 15)
+        ("model.ouro".into(), 4, 7, 14)
     );
     assert_eq!(
         hover_at(&mut c, &uri, &main, "OrderId(", 0),
-        "```ouro\nnewtype OrderId = int\n```"
+        "```ouro\nrecord OrderId(int)\n```"
     );
 }
 
@@ -1425,7 +1425,7 @@ fn parse_breaking_an_imported_module() {
     );
 }
 
-/// `examples/payroll`: an imported function, newtype, contract and module
+/// `examples/payroll`: an imported function, wrapping record, contract and module
 /// that implements it, the catalog builder, a field through an imported
 /// value, plus `d.weekday` and a built-in in the files that use them.
 #[test]
@@ -1452,14 +1452,14 @@ fn payroll_definition_and_hover_across_modules() {
     }
     let h = hover_at(&mut c, &uri, &main, "build_catalog(", 0);
     assert!(h.contains("def build_catalog("), "{h}");
-    // An imported function and the newtype `Cents`.
+    // An imported function and the record `Cents`, which wraps an `int`.
     let d = def_at(&mut c, &uri, &main, "dollars", 0);
     assert_def(d, "cents.ouro", &cents, "def dollars", 4);
     let d = def_at(&mut c, &uri, &main, "Cents,", 0);
-    assert_def(d, "cents.ouro", &cents, "newtype Cents", 8);
+    assert_def(d, "cents.ouro", &cents, "record Cents", 7);
     assert_eq!(
         hover_at(&mut c, &uri, &main, "Cents,", 0),
-        "```ouro\nnewtype Cents = int\n```"
+        "```ouro\nrecord Cents(int)\n```"
     );
     // An imported record and an imported module that implements the contract.
     let d = def_at(&mut c, &uri, &main, "DeductionCatalog,", 0);
@@ -1505,7 +1505,7 @@ fn payroll_definition_and_hover_across_modules() {
     let d = def_at(&mut c, &ruri, &rules, "round_div", 1);
     assert_def(d, "cents.ouro", &cents, "def round_div", 4);
     let d = def_at(&mut c, &ruri, &rules, "Cents:", 0);
-    assert_def(d, "cents.ouro", &cents, "newtype Cents", 8);
+    assert_def(d, "cents.ouro", &cents, "record Cents", 7);
     let h = hover_at(&mut c, &ruri, &rules, "min(", 0);
     assert!(h.contains("min(a: T, b: T) -> T"), "{h}");
     // Model: `d.weekday` on a `Date`.

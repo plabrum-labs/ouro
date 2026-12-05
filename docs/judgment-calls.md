@@ -146,8 +146,9 @@ Examples, all identical to Python:
   `None` itself. Python raises at runtime for `None` with a spec. Ouro
   rejects it at compile time: narrow first (`if x is None: …`), or format the
   text (`{str(x):>4}`, which pads `"None"` like any string).
-- **Newtypes take no spec**, consistent with "printing a newtype is an error
-  that suggests `.value`" (Decided overnight). Records, enums, lists, tuples
+- **Distinct types (`record InvoiceId(str)`, formerly "newtypes") take no
+  spec**, consistent with "printing a distinct type is an error that suggests
+  `.value`" (Decided overnight). Records, enums, lists, tuples
   and `Date` already aren't valid in a placeholder, or are shown only in their
   fixed form. A spec on any of them is the "no spec for this type" error.
 - An unformatted placeholder (`{x}`) is unchanged. It still accepts
@@ -179,7 +180,7 @@ style (lowercase, code in backticks, `= note:` lines for the fix):
   `format specs don't apply to `int | None``, with
   `= note: check for `None` first, or format the text: `{str(x):>4}``.
   For `bool` the note is `= note: use `str(b)` to format `True`/`False``,
-  and for a newtype it is `= note: format `.value` instead`.
+  and for a record that wraps a value it is `= note: format `.value` instead`.
 
 The current blanket error ("format specifications … aren't supported") is
 replaced by these.
@@ -1223,7 +1224,7 @@ request changes that reasoning. Build it.
   `bars = "#" * n` before the f-string, which avoids any question about
   quotes inside placeholders.
 - **Revisit trigger.** `list * int`, a separate `repeat` name, or `*` on
-  newtypes of `str` each need their own example. None are added.
+  records that wrap a `str` each need their own example. None are added.
 
 **Why.**
 

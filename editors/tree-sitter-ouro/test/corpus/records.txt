@@ -58,23 +58,42 @@ record Invoice implements Eq:
                   value: (identifier))))))))))
 
 ================================================================================
-Newtypes and type aliases
+Records that wrap a value, and type aliases
 ================================================================================
 
-newtype InvoiceId = str
+record InvoiceId(str)
 type MaybeName = str | None
+
+record Cents(int) implements Eq:
+    def dollars(self) -> int:
+        return 0
 
 --------------------------------------------------------------------------------
 
 (module
-  (newtype_definition
+  (record_definition
     name: (type_identifier)
     value: (type_identifier))
   (type_alias
     name: (type_identifier)
     value: (union_type
       (type_identifier)
-      (none))))
+      (none)))
+  (record_definition
+    name: (type_identifier)
+    value: (type_identifier)
+    relation: (implements_clause
+      target: (type_identifier))
+    body: (record_body
+      (function_definition
+        name: (identifier)
+        parameters: (parameters
+          (parameter
+            name: (identifier)))
+        return_type: (type_identifier)
+        body: (block
+          (return_statement
+            value: (integer)))))))
 
 ================================================================================
 Head words are names elsewhere

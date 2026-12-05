@@ -18,7 +18,7 @@
   function: (attribute
     attribute: (identifier) @function.method.call))
 
-; A call of a capitalized name constructs a record or wraps a newtype.
+; A call of a capitalized name constructs a record (or wraps a value in one).
 ((call
   function: (identifier) @constructor)
   (#lua-match? @constructor "^[A-Z]"))
@@ -63,7 +63,6 @@
 (type_identifier) @type
 
 (record_definition name: (type_identifier) @type.definition)
-(newtype_definition name: (type_identifier) @type.definition)
 (type_alias name: (type_identifier) @type.definition)
 
 ((type_identifier) @type.builtin
@@ -73,7 +72,7 @@
 (function_definition return_type: (none) @type.builtin)
 (function_signature return_type: (none) @type.builtin)
 (property_definition return_type: (none) @type.builtin)
-(newtype_definition value: (none) @type.builtin)
+(record_definition value: (none) @type.builtin)
 (type_alias value: (none) @type.builtin)
 (union_type (none) @type.builtin)
 (type_arguments (none) @type.builtin)
@@ -163,7 +162,7 @@
 "def" @keyword.function
 "fn" @keyword.function
 "property" @keyword.function
-["record" "newtype" "type" "enum" "contract" "module"] @keyword.type
+["record" "type" "enum" "contract" "module"] @keyword.type
 "posting" @keyword
 "private" @keyword.modifier
 ["import" "from"] @keyword.import

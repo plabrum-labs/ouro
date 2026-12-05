@@ -37,7 +37,7 @@ is committed the diff is empty.
 ## Language parts it uses
 
 Records and generic records, enums with data (`InvoiceState`, `Account`),
-newtypes, `Date` with comparison, `raises` with `try`/`except`, list patterns and
+a record that wraps a value (`record InvoiceId(str)`), `Date` with comparison, `raises` with `try`/`except`, list patterns and
 comprehensions, tail recursion, contracts, the `posting` form with its
 generated `descriptor`, multi-module imports, `replace`, and f-string format
 specs.

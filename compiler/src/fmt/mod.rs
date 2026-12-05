@@ -10,7 +10,7 @@
 //!   lines and breaks before binary operators. Outside brackets a
 //!   line can't break, so parentheses are never added or removed.
 //! - Exactly two blank lines between top-level declarations, except that
-//!   adjacent one-line declarations (`newtype`, `type`) keep zero, one or
+//!   adjacent one-line declarations (`type`, `record R(Base)`) keep zero, one or
 //!   two as written; inside a body (statements, or a record's members) at
 //!   most one blank line (kept where the source had one or more), and
 //!   always one around a record's methods and properties.
@@ -123,13 +123,14 @@ fn blank_lines(src: &str, from: usize, to: usize) -> usize {
 #[derive(Clone, Copy, PartialEq)]
 enum Top {
     Start,
-    /// A declaration; `true` for a one-line one (`newtype`, `type`).
+    /// A declaration; `true` for a one-line one (`type`, `record R(Base)`).
     Decl(bool),
     Comment,
 }
 
 fn one_line(d: &Decl) -> bool {
-    matches!(d.head, DeclHead::Newtype | DeclHead::Type | DeclHead::Value)
+    matches!(d.head, DeclHead::Type | DeclHead::Value)
+        || (d.head == DeclHead::Record && d.value.is_some() && d.members.is_empty())
 }
 
 /// A top-level item: imports and declarations interleave in source order.
@@ -411,7 +412,7 @@ impl<'a> Formatter<'a> {
     fn decl(&mut self, d: &Decl, limit: usize) -> Doc {
         let has_body = match d.head {
             DeclHead::Def | DeclHead::Property => true,
-            DeclHead::Newtype | DeclHead::Type => d.value.is_some(),
+            DeclHead::Type => d.value.is_some(),
             DeclHead::Value => d.init.is_some(),
             DeclHead::Record | DeclHead::Enum => true,
             DeclHead::Contract | DeclHead::Module => true,
@@ -436,7 +437,7 @@ impl<'a> Formatter<'a> {
                 return self.record(d, limit)
             }
             DeclHead::Enum => return self.enum_decl(d, limit),
-            DeclHead::Newtype | DeclHead::Type => {
+            DeclHead::Type => {
                 let value = d.value.as_ref().unwrap();
                 let mut out = vec![
                     text(d.head.as_str()),
@@ -517,6 +518,12 @@ impl<'a> Formatter<'a> {
         let mut out = vec![text(d.head.as_str()), text(" "), text(&d.name.name)];
         out.push(self.type_params(d));
         self.last_end = d.name.span.end;
+        if let (DeclHead::Record, Some(base)) = (d.head, &d.value) {
+            out.push(text("("));
+            out.push(self.type_expr(base));
+            out.push(text(")"));
+            self.last_end = base.span.end;
+        }
         if let Some(rel) = &d.relation {
             out.push(text(" implements "));
             out.push(self.type_expr(&rel.target));
@@ -528,6 +535,12 @@ impl<'a> Formatter<'a> {
             out.push(self.type_expr(source));
             out.push(text(")"));
             self.last_end = self.last_end.max(source.span.end);
+        }
+        // `record InvoiceId(str)`: no body.
+        if d.head == DeclHead::Record && d.members.is_empty() {
+            self.last_end = d.span.end;
+            self.stmt_eol(d.span.end, &mut out);
+            return Doc::Concat(out);
         }
         out.push(text(":"));
         let header_col = column(self.src, d.span.start);

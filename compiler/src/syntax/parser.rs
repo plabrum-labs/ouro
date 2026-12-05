@@ -213,9 +213,7 @@ enum HookCtx {
 
 /// Top-level head words other than `def`. They are not reserved: they start
 /// a declaration only at the start of a top-level line, followed by a name.
-const TYPE_HEADS: &[&str] = &[
-    "record", "newtype", "type", "enum", "contract", "module", "posting",
-];
+const TYPE_HEADS: &[&str] = &["record", "type", "enum", "contract", "module", "posting"];
 
 struct Parser<'a> {
     file: FileId,
@@ -551,11 +549,34 @@ impl<'a> Parser<'a> {
         false
     }
 
-    /// Whether the current token starts a `record`, `newtype` or `type`
-    /// declaration (its head word followed by a name).
+    /// Whether the current token starts a top-level type declaration
+    /// (`record`, `type`, ...: its head word followed by a name).
     fn at_type_head(&self) -> bool {
-        matches!(self.peek(), T::Name(w) if TYPE_HEADS.contains(&w.as_str()))
+        // `newtype` is no longer a head, but recovery stops there so that
+        // each use of it gets its own error.
+        matches!(self.peek(), T::Name(w) if TYPE_HEADS.contains(&w.as_str()) || w == "newtype")
             && matches!(self.peek_nth(1), T::Name(_))
+    }
+
+    /// `newtype Name = Base` from before distinct types were records:
+    /// report it with the record spelling and skip it.
+    fn old_newtype(&mut self) {
+        let span = self.span();
+        let name = match self.peek_nth(1) {
+            T::Name(n) => n.clone(),
+            _ => "Name".into(),
+        };
+        let base = match (self.peek_nth(2), self.peek_nth(3)) {
+            (T::Assign, T::Name(b)) => b.clone(),
+            _ => "Base".into(),
+        };
+        self.diags.push(
+            Diagnostic::error(span, "`newtype` isn't a declaration in Ouro").with_note(format!(
+                "a distinct type is a record that wraps one value: `record {name}({base})`"
+            )),
+        );
+        self.bump();
+        self.skip_to_top_level();
     }
 
     /// Skip to the next declaration at the start of a top-level line, or the
@@ -636,13 +657,13 @@ impl<'a> Parser<'a> {
                         decls.push(d);
                     }
                 }
-                T::Name(w)
-                    if (w == "newtype" || w == "type")
-                        && matches!(self.peek_nth(1), T::Name(_)) =>
-                {
+                T::Name(w) if w == "type" && matches!(self.peek_nth(1), T::Name(_)) => {
                     if let Some(d) = self.type_decl() {
                         decls.push(d);
                     }
+                }
+                T::Name(w) if w == "newtype" && matches!(self.peek_nth(1), T::Name(_)) => {
+                    self.old_newtype();
                 }
                 T::Name(w) if w == "property" && matches!(self.peek_nth(1), T::Name(_)) => {
                     let span = self.span();
@@ -676,7 +697,7 @@ impl<'a> Parser<'a> {
                     if !self.line_has_lexer_error() {
                         let span = self.span();
                         self.diags.push(
-                            Diagnostic::error(span, "expected a declaration (`def`, `record`, `enum`, `newtype` or `type`) at the top level")
+                            Diagnostic::error(span, "expected a declaration (`def`, `record`, `enum` or `type`) at the top level")
                                 .with_note("statements belong inside a function, such as `def main() -> None:`"),
                         );
                     }
@@ -696,10 +717,10 @@ impl<'a> Parser<'a> {
         match self.peek().clone() {
             T::Def => self.def(DeclHead::Def, false),
             T::Name(w) if w == "record" && matches!(self.peek_nth(1), T::Name(_)) => self.record(),
-            T::Name(w)
-                if (w == "newtype" || w == "type") && matches!(self.peek_nth(1), T::Name(_)) =>
-            {
-                self.type_decl()
+            T::Name(w) if w == "type" && matches!(self.peek_nth(1), T::Name(_)) => self.type_decl(),
+            T::Name(w) if w == "newtype" && matches!(self.peek_nth(1), T::Name(_)) => {
+                self.old_newtype();
+                None
             }
             T::Name(_) if matches!(self.peek_nth(1), T::Assign | T::Colon) => self.value_decl(),
             _ => {
@@ -1072,9 +1093,28 @@ impl<'a> Parser<'a> {
             self.type_params(decl)?;
         }
         if self.at(&T::LParen) {
-            return Err(
-                self.error_here("a record's fields go in its body, one per line, as in `id: str`")
-            );
+            if matches!(self.peek_nth(1), T::Name(_)) && self.peek_nth(2) == &T::Colon {
+                return Err(self.error_here(
+                    "a record's fields go in its body, one per line, as in `id: str`",
+                ));
+            }
+            if !decl.type_params.is_empty() {
+                return Err(self.error_here("a generic record can't wrap a value yet"));
+            }
+            let open = self.bump();
+            // Even when the type is broken, this is a record that wraps a
+            // value, not one with fields.
+            decl.value = Some(TypeExpr {
+                kind: TypeExprKind::Error,
+                span: open.span,
+            });
+            decl.value = Some(self.type_expr()?);
+            if self.at(&T::Comma) {
+                return Err(self.error_here(
+                    "a record wraps exactly one value, as in `record InvoiceId(str)`; declare fields in its body, one per line",
+                ));
+            }
+            self.expect(&T::RParen, "`)` after the wrapped type")?;
         }
         if matches!(self.peek(), T::Name(w) if w == "implements") {
             let word = self.bump();
@@ -1088,6 +1128,13 @@ impl<'a> Parser<'a> {
                 target,
             });
         }
+        // `record InvoiceId(str)`: no body.
+        if decl.value.is_some() && !self.at(&T::Colon) {
+            let body_next = self.at(&T::Newline) && self.peek_nth(1) == &T::Indent;
+            if !body_next {
+                return self.line_end();
+            }
+        }
         self.colon_or_missing("after the record header")?;
         if !self.at(&T::Newline) {
             return Err(self.error_here("the body of a record must start on a new, indented line"));
@@ -1098,10 +1145,12 @@ impl<'a> Parser<'a> {
                 T::Eof | T::Dedent => Span::point(self.file, self.prev_end),
                 _ => self.span(),
             };
-            self.error_at(
-                span,
-                "expected an indented record body with at least one field",
-            );
+            let message = if decl.value.is_some() {
+                "expected an indented record body of methods and properties (or no `:`)"
+            } else {
+                "expected an indented record body with at least one field"
+            };
+            self.error_at(span, message);
             // Nothing to skip: what follows is the next declaration.
             decl.header_error = true;
             return Ok(());
@@ -1114,6 +1163,21 @@ impl<'a> Parser<'a> {
         });
         if nested.is_err() {
             self.skip_rest_of_block();
+        }
+        if let Some(base) = &decl.value {
+            let base = &self.src[base.span.start..base.span.end];
+            for m in &members {
+                if let Member::Field(f) = m {
+                    self.diags.push(
+                        Diagnostic::error(
+                            f.span,
+                            format!("`{}` wraps one `{base}`, so it can't declare fields", decl.name.name),
+                        )
+                        .with_note("the wrapped value is `.value`; for more fields, declare a record with its fields in the body"),
+                    );
+                }
+            }
+            members.retain(|m| !matches!(m, Member::Field(_)));
         }
         decl.members = members;
         Ok(())
@@ -1356,6 +1420,21 @@ impl<'a> Parser<'a> {
         });
         if nested.is_err() {
             self.skip_rest_of_block();
+        }
+        if let Some(base) = &decl.value {
+            let base = &self.src[base.span.start..base.span.end];
+            for m in &members {
+                if let Member::Field(f) = m {
+                    self.diags.push(
+                        Diagnostic::error(
+                            f.span,
+                            format!("`{}` wraps one `{base}`, so it can't declare fields", decl.name.name),
+                        )
+                        .with_note("the wrapped value is `.value`; for more fields, declare a record with its fields in the body"),
+                    );
+                }
+            }
+            members.retain(|m| !matches!(m, Member::Field(_)));
         }
         decl.members = members;
         Ok(())
@@ -1612,24 +1691,18 @@ impl<'a> Parser<'a> {
         })
     }
 
-    /// `newtype Name = Type` or `type Name = Type`, through the end of the
-    /// line.
+    /// `type Name = Type`, through the end of the line.
     fn type_decl(&mut self) -> Option<Decl> {
         let head_tok = self.bump();
-        let (head, word) = if self.src[head_tok.span.start..head_tok.span.end] == *"newtype" {
-            (DeclHead::Newtype, "newtype")
-        } else {
-            (DeclHead::Type, "type")
-        };
-        let name = self.decl_name(&format!("a type name after `{word}`"))?;
-        let mut decl = Self::empty_decl(head, head_tok.span, name);
+        let name = self.decl_name("a type name after `type`")?;
+        let mut decl = Self::empty_decl(DeclHead::Type, head_tok.span, name);
         let parsed = (|| {
             if self.at(&T::LBracket) {
                 return Err(self.error_here("generic type declarations aren't supported yet"));
             }
             self.expect(
                 &T::Assign,
-                &format!("`=` after the type name, as in `{word} Name = str`"),
+                "`=` after the type name, as in `type Name = str`",
             )?;
             decl.value = Some(self.type_expr()?);
             self.line_end()
@@ -4221,17 +4294,51 @@ record Invoice implements Eq:
     }
 
     #[test]
-    fn newtypes_and_aliases() {
-        let m = parse_ok("newtype InvoiceId = str\ntype MaybeName = str | None\n");
+    fn wrapping_records_and_aliases() {
+        let m = parse_ok("record InvoiceId(str)\ntype MaybeName = str | None\n");
         assert_eq!(m.decls.len(), 2);
-        assert_eq!(m.decls[0].head, DeclHead::Newtype);
+        assert_eq!(m.decls[0].head, DeclHead::Record);
+        assert!(m.decls[0].value.is_some() && m.decls[0].members.is_empty());
         assert_eq!(m.decls[1].head, DeclHead::Type);
         assert!(matches!(
             m.decls[1].value.as_ref().unwrap().kind,
             TypeExprKind::Union(_)
         ));
-        // The head words are ordinary names elsewhere.
+        // The head words are ordinary names elsewhere, and so is `newtype`.
         parse_ok("def f(type: int) -> int:\n    record = type\n    return record\n");
+        parse_ok("def f(newtype: int) -> int:\n    return newtype\n");
+        // With a body of methods, properties and a relation.
+        let src = "\
+record Cents(int) implements Eq:
+    def dollars(self) -> int:
+        return self.value // 100
+
+    property even(self) -> bool:
+        return self.value % 2 == 0
+";
+        let m = parse_ok(src);
+        let d = &m.decls[0];
+        assert!(d.value.is_some() && d.relation.is_some());
+        assert_eq!(d.members.len(), 2);
+        assert_eq!(
+            messages("record A(int):\n    x: int\n    def f(self) -> int:\n        return 1\n"),
+            ["`A` wraps one `int`, so it can't declare fields"]
+        );
+        assert_eq!(
+            messages("record A(int, str)\n"),
+            ["a record wraps exactly one value, as in `record InvoiceId(str)`; declare fields in its body, one per line"]
+        );
+        assert_eq!(
+            messages("record A(id: str)\n"),
+            ["a record's fields go in its body, one per line, as in `id: str`"]
+        );
+        assert_eq!(
+            messages("newtype InvoiceId = str\nnewtype OrderId = int\n"),
+            [
+                "`newtype` isn't a declaration in Ouro",
+                "`newtype` isn't a declaration in Ouro"
+            ]
+        );
     }
 
     #[test]
@@ -4258,7 +4365,7 @@ record Good:
 property p(self) -> int:
     return 1
 
-newtype Bad str
+type Bad str
 ";
         let out = parse(FileId(0), src);
         let msgs: Vec<_> = out.diagnostics.iter().map(|d| d.message.as_str()).collect();
@@ -4270,7 +4377,7 @@ newtype Bad str
                 "expected a field (`name: type`), a method (`def`) or a `property` in the record body",
                 "this method needs a return type after its parameters, as in `-> None`",
                 "a `property` belongs inside a `record`",
-                "expected `=` after the type name, as in `newtype Name = str`, found `str`",
+                "expected `=` after the type name, as in `type Name = str`, found `str`",
             ]
         );
         let good = &out.module.decls[1];
@@ -4541,8 +4648,12 @@ def f(x: int) -> int:
             ["generic methods aren't supported yet"]
         );
         assert_eq!(
-            messages("newtype N[T] = int\n"),
+            messages("type N[T] = int\n"),
             ["generic type declarations aren't supported yet"]
+        );
+        assert_eq!(
+            messages("record N[T](int)\n"),
+            ["a generic record can't wrap a value yet"]
         );
     }
 

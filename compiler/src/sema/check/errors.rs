@@ -22,6 +22,8 @@ const MAX_ERROR_DEPTH: usize = 32;
 enum NotError {
     /// A type parameter that doesn't stand for an error type.
     Param,
+    /// A record that wraps one value (`record InvoiceId(str)`).
+    Wrapper,
     Other,
 }
 
@@ -63,7 +65,8 @@ impl Checker<'_> {
             }
             Type::Named(id, _, targs) => {
                 let info = &self.typed.types[id.0 as usize];
-                match info.kind {
+                match &info.kind {
+                    TypeKind::Record(r) if r.base.is_some() => Err(NotError::Wrapper),
                     TypeKind::Record(_) | TypeKind::Enum(_) => {
                         if targs.len() != info.params.len() {
                             Err(NotError::Other)
@@ -84,6 +87,9 @@ impl Checker<'_> {
             NotError::Param => d.with_primary_label(format!("this is `{t}`")).with_note(format!(
                 "a type parameter can be raised only when the signature lists it in `raises`, as in `def f[T](x: T) -> None raises {t}:`"
             )),
+            NotError::Wrapper => d
+                .with_primary_label(format!("this is `{t}`"))
+                .with_note("a record that wraps one value can't be an error; declare an error with fields, for example a `record ParseError` with a `message: str` field"),
             NotError::Other => d
                 .with_primary_label(format!("this is `{t}`"))
                 .with_note("an error is a value of a `record` or `enum` type you declare, for example a `record ParseError` with a `message: str` field"),

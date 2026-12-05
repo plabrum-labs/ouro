@@ -2,8 +2,8 @@
 # states. Nothing here knows about pricing.
 
 
-newtype OrderId = int
-newtype Sku = str
+record OrderId(int)
+record Sku(str)
 
 
 record Line:

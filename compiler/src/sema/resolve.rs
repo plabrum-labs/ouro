@@ -1,5 +1,5 @@
 //! Name resolution: every name use becomes a function, a type (record,
-//! newtype or alias), a parameter, a local, or a built-in.
+//! enum or alias), a parameter, a local, or a built-in.
 //!
 //! Also enforced here:
 //! - **no shadowing**: binding a name that is already visible (a local, a
@@ -194,7 +194,7 @@ pub enum Res {
     Func(FuncId),
     Local(LocalId),
     Builtin(Builtin),
-    /// A record, newtype or type alias.
+    /// A record, enum or type alias.
     Type(DefId),
     /// An immutable top-level value.
     Value(FuncId),
@@ -386,7 +386,7 @@ impl Resolution {
         }
     }
 
-    /// The declaration of a record, newtype or alias.
+    /// The declaration of a record, enum or alias.
     pub fn type_decl<'m>(&self, module: &'m Module, id: DefId) -> &'m Decl {
         &module.decls[self.type_decls[id.0 as usize]]
     }
@@ -527,7 +527,6 @@ impl<'a> Resolver<'a> {
                 }
             }
             DeclHead::Record
-            | DeclHead::Newtype
             | DeclHead::Type
             | DeclHead::Enum
             | DeclHead::Contract
@@ -1334,12 +1333,11 @@ impl<'a> Resolver<'a> {
     }
 }
 
-/// How a type declaration is described in messages: "record", "newtype",
+/// How a type declaration is described in messages: "record", "enum",
 /// "type alias".
 pub fn type_kind(head: DeclHead) -> &'static str {
     match head {
         DeclHead::Record => "record",
-        DeclHead::Newtype => "newtype",
         DeclHead::Enum => "enum",
         DeclHead::Contract => "contract",
         DeclHead::Module | DeclHead::Posting => "module",

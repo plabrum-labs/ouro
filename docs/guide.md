@@ -477,7 +477,7 @@ The rules, briefly:
   fixes the accumulator's type. To start from `None` or `[]`, state the
   result type: `best: int | None = xs.fold(None, fn(acc, x) => ...)`.
 - `key=` is keyword-only, and keys are `int`, `float`, `str`, `Date`, a
-  newtype of those, or tuples of them (compared item by item). The sort is
+  record that wraps one of those, or tuples of them (compared item by item). The sort is
   stable. There is no `reverse=`: negate a number, `key=fn(s) => -s.total`.
 - `Record.method` is a function that takes the record first, so
   `students.map(Student.average)` works. A top-level `def`, by name or as
@@ -895,36 +895,44 @@ one 1
 
 The compiler keeps distinct types distinct: `count([1, 2], "a")` is an error.
 
-### Type aliases and newtypes
+### Type aliases and distinct types
 
-`type X = ...` is a transparent alias. `newtype` makes a **different** type
-with the same representation, so an order id can never be passed where an
-invoice id is expected. You construct one with the type name and unwrap it with
-`.value`:
+`type X = ...` is a transparent alias. `record X(Base)` is a record that wraps
+exactly one value: a **different** type with the same representation as
+`Base`, so an order id can never be passed where an invoice id (or a plain
+`str`) is expected. You construct one with the type name and unwrap it with
+`.value`. It gets `==`, ordering and hashing from its base, with no
+`implements Eq` needed. It can't declare fields, but a body can hold methods
+and properties, as in any record:
 
 ```ouro
-type Cents = int
+type Count = int
 
-newtype InvoiceId = str
-newtype OrderId = str
+record InvoiceId(str)
+record OrderId(str)
 
-def describe(id: InvoiceId, total: Cents) -> str:
-    return f"invoice {id.value}: {total} cents"
+record Cents(int):
+    def dollars(self) -> int:
+        return self.value // 100
+
+def describe(id: InvoiceId, total: Cents, lines: Count) -> str:
+    return f"invoice {id.value}: {total.dollars()} dollars, {lines} lines"
 
 def main() -> None:
     inv = InvoiceId("inv-1")
     order = OrderId("ord-9")
-    print(describe(inv, 1250))
-    print(order.value)
+    print(describe(inv, Cents(1250), 3))
+    print(order.value, Cents(5) < Cents(7))
 ```
 
 ```output
-invoice inv-1: 1250 cents
-ord-9
+invoice inv-1: 12 dollars, 3 lines
+ord-9 True
 ```
 
-`describe(order, 1250)` is a compile error. A newtype can't be printed
-directly, because conversion is always explicit: print `id.value`.
+`describe(order, Cents(1250), 3)` is a compile error. A record that wraps a
+value can't be printed directly, because conversion is always explicit: print
+`id.value`.
 
 ### Modules, imports and `private`
 
@@ -1152,8 +1160,8 @@ Python.
 
 `print(x, ...) -> None`. Prints its arguments separated by one space, then a
 newline. Each argument is an `int`, `float`, `bool`, `str` or an optional of
-one of those (`None` prints as `None`). Lists, tuples, records, enums and
-newtypes aren't printable. A literal `None` isn't either. Takes no keyword
+one of those (`None` prints as `None`). Lists, tuples, records (including
+those that wrap one value) and enums aren't printable. A literal `None` isn't either. Takes no keyword
 arguments.
 
 ### `int`
@@ -1405,7 +1413,7 @@ compile error.
 | `int` | yes | yes | yes | no (`{float(n):.1f}`) |
 | `float` | yes | no | no | yes |
 | `str` | yes | no | no | no |
-| `bool`, optionals, newtypes, `Date`, records, lists | no spec | | | |
+| `bool`, optionals, `Date`, records (including `record X(Base)`), lists | no spec | | | |
 
 For a type that takes no spec, convert first: `{str(flag):>6}`.
 Not supported: `^` centring, fill characters, signs, `#`, `_`, `=`,

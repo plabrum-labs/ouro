@@ -2,7 +2,7 @@
 # a new value and leaves the list alone; they chain.
 
 
-newtype Rank = int
+record Rank(int)
 
 
 record Student:
@@ -50,7 +50,7 @@ def main() -> None:
     print(none.fold(7, fn(acc, x) => acc + x))
     print(len(none.sorted()))
 
-    # Strings, records, tuple keys, floats, dates and newtypes.
+    # Strings, records, tuple keys, floats, dates and records that wrap a value.
     print(join(["pear", "fig", "apple"].sorted(), " "))
     print(join(["pear", "fig", "apple"].sorted(key=fn(s) => len(s)), " "))
     students = [

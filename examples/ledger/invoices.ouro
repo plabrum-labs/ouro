@@ -4,7 +4,7 @@
 from ledger import posting, Entry, Account
 
 
-newtype InvoiceId = str
+record InvoiceId(str)
 
 
 record Line:

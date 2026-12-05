@@ -2442,10 +2442,6 @@
           "named": true
         },
         {
-          "type": "newtype_definition",
-          "named": true
-        },
-        {
           "type": "posting_definition",
           "named": true
         },
@@ -2513,52 +2509,6 @@
           "named": true
         }
       ]
-    }
-  },
-  {
-    "type": "newtype_definition",
-    "named": true,
-    "fields": {
-      "name": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "type_identifier",
-            "named": true
-          }
-        ]
-      },
-      "value": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "generic_type",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "type_identifier",
-            "named": true
-          },
-          {
-            "type": "union_type",
-            "named": true
-          }
-        ]
-      }
     }
   },
   {
@@ -3088,7 +3038,7 @@
     "fields": {
       "body": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "record_body",
@@ -3122,6 +3072,36 @@
         "types": [
           {
             "type": "type_parameters",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "function_type",
+            "named": true
+          },
+          {
+            "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "none",
+            "named": true
+          },
+          {
+            "type": "parenthesized_type",
+            "named": true
+          },
+          {
+            "type": "type_identifier",
+            "named": true
+          },
+          {
+            "type": "union_type",
             "named": true
           }
         ]
@@ -3763,10 +3743,6 @@
   },
   {
     "type": "module",
-    "named": false
-  },
-  {
-    "type": "newtype",
     "named": false
   },
   {

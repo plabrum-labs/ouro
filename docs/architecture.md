@@ -154,10 +154,11 @@ later depends on this:
 <head> Name[TypeParams](params) -> Type:      # def, property, posting, action
 <head> Name[TypeParams] <relation> Target:    # record ... implements Eq, module ... implements C
 <head> Name[TypeParams]:                      # record, enum, contract
+<head> Name(Type) <relation> Target:          # record that wraps a value, body optional
 ```
 
 In v0 and v1 the set of head words is fixed (`def`, `record`, `enum`,
-`contract`, `module`, `property`, `newtype`, `type`, `posting`). The AST
+`contract`, `module`, `property`, `type`, `posting`). The AST
 nevertheless represents a declaration as a generic `Decl { head, name,
 type_params, params, ret, relation, body }`, so that a later library-defined
 form needs no new parser rule.
@@ -222,7 +223,7 @@ enum Type {
     Optional(Box<Type>),                 // T | None; never nested (constructor flattens)
     List(Box<Type>),
     Tuple(Vec<Type>),
-    Named(DefId, Vec<Type>),             // record, enum, newtype, contract value
+    Named(DefId, Vec<Type>),             // record, enum, contract value
     Param(TypeParamId),                  // generic parameter inside a definition
 }
 ```
@@ -232,8 +233,9 @@ enum Type {
   therefore cannot exist.
 - Aliases (`type X = ...`) are expanded during resolution and never appear in
   `Type`.
-- A newtype is `Named(def)`, and its definition records its parent: either
-  another newtype or a base type.
+- A record that wraps a value (`record InvoiceId(str)`) is `Named(def)`, and
+  its definition records the wrapped base type (which may itself be such a
+  record).
 - **Flattening and generics.** When a generic `T` is instantiated with an
   optional type, `T | None` still flattens, so `first[int | None]` returns
   `int | None`. In the generated Rust, the same function produces
@@ -246,13 +248,14 @@ enum Type {
 The checker has exactly one subtyping relation, `S <: T`:
 - reflexivity;
 - `T <: T | None`;
-- a newtype is **never** a subtype of its base type: `InvoiceId` to `str`
-  requires an explicit `.value` (newtype hierarchies are deferred);
+- a record that wraps a value is **never** a subtype of its base type:
+  `InvoiceId` to `str` requires an explicit `.value` (hierarchies of distinct
+  types are deferred);
 - `list`, `Optional`, and `tuple` are covariant. This is safe because they are
   immutable.
 
 Every place where `S <: T` is used with `S ≠ T` becomes an explicit `Coerce`
-node in the IR. Because newtypes erase to their base type (see Lowering), most
+node in the IR. Because records that wrap a value erase to it (see Lowering), most
 coercions generate no code at all. The only coercion that generates code is
 wrapping a value into an `Option` (`Some(...)`). Explicit conversions such as
 `InvoiceId("inv-1")` and `id.value` also generate no code.
@@ -407,12 +410,12 @@ increment.
 | `tuple[A, B]` | `(A, B)` |
 | record `R` | `#[derive(Clone)] struct R(Rc<RData>)` |
 | enum `E` | `#[derive(Clone)] enum E { V { f: T }, ... }`, with recursive payloads in `Rc` |
-| newtype `N = Base` | erased to `Base` |
+| record `N(Base)` | erased to `Base`; its methods are associated functions of an empty `struct N` |
 
 - Every generated function takes its arguments by value and clones as needed.
   Clones are cheap: an `Rc` increment or a copy of a primitive.
-- **Newtypes are erased.** The distinction between types exists only in the
-  checker. As a result, upcasts and covariant list coercions cost nothing,
+- **Records that wrap a value are erased.** The distinction between types
+  exists only in the checker. As a result, upcasts and covariant list coercions cost nothing,
   with no list mapping and no unsafe code. The trade-off is that generated Rust
   cannot tell `InvoiceId` apart from `OrderId`, which is fine because Rust is
   never the user-facing checker.
@@ -468,7 +471,8 @@ increment.
 - Construction is only ever generated with named fields, because the checker
   has already matched keyword arguments to fields and filled in defaults.
 - Methods and properties become `impl R { fn m(self_: &R, ...) }`.
-  `inv.m()` and `Invoice.m(inv)` lower to the same call.
+  `inv.m()` and `Invoice.m(inv)` lower to the same call. For a record that
+  wraps a value, `R` is an empty struct and `self_` has the erased base type.
 - `replace(r, f=v)` becomes a struct literal that clones every field except
   the replaced ones.
 - `implements Eq` adds `#[derive(PartialEq)]` to `RData`, which gives value

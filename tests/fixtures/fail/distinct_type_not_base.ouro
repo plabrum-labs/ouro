@@ -1,4 +1,4 @@
-newtype InvoiceId = str
+record InvoiceId(str)
 
 
 def shout(s: str) -> str:

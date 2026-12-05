@@ -58,12 +58,12 @@ pub struct Import {
 pub enum DeclHead {
     /// `def f(params) -> T:` + block (a function, or a method in a record).
     Def,
-    /// `record R:` / `record R implements Eq:` + members.
+    /// `record R:` / `record R implements Eq:` + members, or a record
+    /// that wraps one value: `record R(Base)`, with an optional body of
+    /// methods and properties (the base is in `value`).
     Record,
     /// `property p(self) -> T:` + block, inside a record.
     Property,
-    /// `newtype N = T`
-    Newtype,
     /// `type A = T`
     Type,
     /// An immutable top-level binding `name = expr` / `name: T = expr`
@@ -87,7 +87,6 @@ impl DeclHead {
             DeclHead::Def => "def",
             DeclHead::Record => "record",
             DeclHead::Property => "property",
-            DeclHead::Newtype => "newtype",
             DeclHead::Type => "type",
             DeclHead::Value => "value",
             DeclHead::Enum => "enum",
@@ -104,7 +103,8 @@ impl DeclHead {
 /// <head> Name[TypeParams](params) -> Type:
 /// <head> Name[TypeParams] <relation> Target:
 /// <head> Name[TypeParams]:
-/// <head> Name = Type                            # newtype, type
+/// <head> Name(Type) <relation> Target:          # record wrapping a value
+/// <head> Name = Type                            # type
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decl {
@@ -120,7 +120,7 @@ pub struct Decl {
     pub raises: Option<Raises>,
     /// `implements Eq` on a record.
     pub relation: Option<Relation>,
-    /// The `Type` of `newtype N = Type` and `type A = Type`.
+    /// The `Type` of `record R(Type)` and `type A = Type`.
     pub value: Option<TypeExpr>,
     /// The initializer of a top-level value.
     pub init: Option<Expr>,
@@ -130,7 +130,7 @@ pub struct Decl {
     /// too broken to find the body (a syntax error has been reported; later
     /// stages should treat the declaration as existing with an unknown
     /// signature and report nothing more about it), and for heads without a
-    /// statement body (`record`, `newtype`, `type`).
+    /// statement body (`record`, `type`).
     pub body: Option<Block>,
     /// The fields, methods and properties of a `record`, in source order.
     pub members: Vec<Member>,

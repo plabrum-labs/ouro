@@ -258,7 +258,7 @@ impl Checker<'_> {
         let Some(Res::Type(id)) = self.typed.res.uses.get(&sb.span).copied() else {
             return None;
         };
-        self.typed.record(id)?;
+        self.typed.any_record(id)?;
         let f = self.typed.member_func(id, &name.name)?;
         let decl = self.typed.res.func_decl(self.module, f);
         if decl.head == DeclHead::Property {

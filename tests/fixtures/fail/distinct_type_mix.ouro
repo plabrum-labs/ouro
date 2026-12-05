@@ -1,5 +1,5 @@
-newtype InvoiceId = str
-newtype OrderId = str
+record InvoiceId(str)
+record OrderId(str)
 
 
 def find_invoice(id: InvoiceId) -> str:

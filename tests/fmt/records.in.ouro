@@ -1,10 +1,13 @@
-# Records, newtypes and aliases.
-newtype   InvoiceId=str
+# Records, records that wrap a value, and aliases.
+record   InvoiceId( str )
 type Cents =int
 type MaybeName = str|None
 
 
-newtype OrderId = str
+record OrderId(str)   # wraps a str
+record   Money ( int )  implements  Eq:
+    def dollars( self )->int:
+        return self.value//100
 record   Invoice   implements   Eq :   # end of header
     # leading comment for the first field
     id : InvoiceId

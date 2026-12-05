@@ -8,7 +8,7 @@
 //! (`accesses`, `calls`); the editor reads `member_refs` and `type_refs`.
 //!
 //! Before any body is checked, the type declarations are built into
-//! [`Typed::types`] (aliases expanded, newtype bases and record fields
+//! [`Typed::types`] (aliases expanded, wrapped types and record fields
 //! lowered, `implements Eq` and self-containment checked), then every
 //! signature.
 //!
@@ -89,7 +89,7 @@ pub struct TypeParamInfo {
     pub eq: bool,
 }
 
-/// A record, enum, newtype or type alias.
+/// A record, enum, type alias, contract or implementation.
 #[derive(Clone, Debug)]
 pub struct TypeInfo {
     pub name: String,
@@ -116,10 +116,6 @@ impl TypeInfo {
 pub enum TypeKind {
     Record(RecordInfo),
     Enum(EnumInfo),
-    /// `newtype N = base`
-    Newtype {
-        base: Type,
-    },
     /// `type A = target`, expanded wherever it is used.
     Alias {
         target: Type,
@@ -174,6 +170,10 @@ pub struct ImplInfo {
 #[derive(Clone, Debug, Default)]
 pub struct RecordInfo {
     pub fields: Vec<FieldInfo>,
+    /// The wrapped type of `record R(Base)`: a distinct type with no
+    /// fields, the same representation as `Base`, and its `Eq`, ordering
+    /// and hash. `None` for a record with fields.
+    pub base: Option<Type>,
     /// Declared `implements Eq`.
     pub eq: bool,
     /// Methods and properties, by name.
@@ -217,7 +217,7 @@ pub enum Access {
     Field(DefId, usize),
     /// A property: computed by calling it.
     Property(FuncId),
-    /// A newtype's `.value`.
+    /// The `.value` of a record that wraps a value.
     Value,
     /// A unit case of an enum, as in `Account.SUPPLIES_EXPENSE`.
     Variant(DefId, usize),
@@ -296,13 +296,14 @@ pub enum MemberRef {
 #[derive(Debug, Default)]
 pub struct Typed {
     pub res: Resolution,
-    /// Records, newtypes and aliases, indexed by [`DefId`].
+    /// Records, enums, aliases, contracts and implementations, indexed by
+    /// [`DefId`].
     pub types: Vec<TypeInfo>,
     /// Each type name in an annotation that names a declared type.
     pub type_refs: HashMap<Span, DefId>,
     /// Each field access (`ExprKind::Field`), keyed by its span.
     pub accesses: HashMap<Span, Access>,
-    /// Constructor, newtype, method and `replace` calls, keyed by the span
+    /// Constructor, wrapping, method and `replace` calls, keyed by the span
     /// of the call.
     pub calls: HashMap<Span, CallKind>,
     /// Member names in accesses, calls and keyword arguments, keyed by the
@@ -385,27 +386,33 @@ impl Typed {
         }
     }
 
+    /// A record with fields (not one that wraps a value).
     pub fn record(&self, id: DefId) -> Option<&RecordInfo> {
+        self.any_record(id).filter(|r| r.base.is_none())
+    }
+
+    /// A record with fields or one that wraps a value.
+    pub fn any_record(&self, id: DefId) -> Option<&RecordInfo> {
         match &self.types[id.0 as usize].kind {
             TypeKind::Record(r) => Some(r),
             _ => None,
         }
     }
 
-    pub fn newtype_base(&self, id: DefId) -> Option<&Type> {
-        match &self.types[id.0 as usize].kind {
-            TypeKind::Newtype { base } => Some(base),
-            _ => None,
-        }
+    /// The wrapped type of `record R(Base)`.
+    pub fn wrapped_base(&self, id: DefId) -> Option<&Type> {
+        self.any_record(id)?.base.as_ref()
     }
 
     /// Whether `==` works on `t`.
     pub fn is_eq(&self, t: &Type) -> bool {
         t.is_eq(
             &|id| match &self.types[id.0 as usize].kind {
-                TypeKind::Record(r) => r.eq,
+                TypeKind::Record(r) => match &r.base {
+                    Some(base) => self.is_eq(base),
+                    None => r.eq,
+                },
                 TypeKind::Enum(e) => e.eq,
-                TypeKind::Newtype { base } => self.is_eq(base),
                 TypeKind::Alias { .. } => true,
                 // Contract values are never `Eq`.
                 TypeKind::Contract(_) | TypeKind::Impl(_) => false,
@@ -414,11 +421,11 @@ impl Typed {
         )
     }
 
-    /// `t` with every newtype replaced by its base: the type values have at
-    /// run time.
+    /// `t` with every record that wraps a value replaced by its base: the
+    /// type values have at run time.
     pub fn erase(&self, t: &Type) -> Type {
         match t {
-            Type::Named(id, name, args) => match self.newtype_base(*id) {
+            Type::Named(id, name, args) => match self.wrapped_base(*id) {
                 Some(base) => self.erase(base),
                 None => Type::Named(
                     *id,
@@ -458,7 +465,7 @@ impl Typed {
 
     /// The method or property `name` of record `id`.
     pub fn member_func(&self, id: DefId, name: &str) -> Option<FuncId> {
-        self.record(id)?
+        self.any_record(id)?
             .funcs
             .iter()
             .find(|(n, _)| n == name)
@@ -832,7 +839,7 @@ impl<'e> Infer<'e> {
     }
 }
 
-/// A narrowable path: a local, or a chain of stored fields (or newtype
+/// A narrowable path: a local, or a chain of stored fields (or wrapped
 /// `.value`s) starting at one. Properties are never part of a path.
 #[derive(Clone, Debug, PartialEq)]
 struct Path {
@@ -1035,7 +1042,7 @@ impl Checker<'_> {
 
     // ----- type declarations ----------------------------------------------
 
-    /// Build [`Typed::types`]: expand aliases, lower newtype bases and record
+    /// Build [`Typed::types`]: expand aliases, lower wrapped types and record
     /// fields, then check `implements Eq` and self-containing records.
     fn types(&mut self) {
         let module = self.module;
@@ -1045,7 +1052,6 @@ impl Checker<'_> {
             let kind = match decl.head {
                 DeclHead::Record => TypeKind::Record(RecordInfo::default()),
                 DeclHead::Enum => TypeKind::Enum(EnumInfo::default()),
-                DeclHead::Newtype => TypeKind::Newtype { base: Type::Error },
                 DeclHead::Contract => TypeKind::Contract(ContractInfo::default()),
                 DeclHead::Module | DeclHead::Posting => TypeKind::Impl(ImplInfo::default()),
                 _ => TypeKind::Alias {
@@ -1069,31 +1075,34 @@ impl Checker<'_> {
         for i in 0..count {
             let id = DefId(i as u32);
             let decl = self.typed.res.type_decl(module, id);
-            if decl.head == DeclHead::Newtype {
-                let base = match &decl.value {
-                    Some(v) => self.lower(v, decl.header_error),
-                    None => Type::Error,
-                };
-                self.typed.types[i].kind = TypeKind::Newtype { base };
+            if let (DeclHead::Record, Some(v)) = (decl.head, &decl.value) {
+                let base = self.lower(v, decl.header_error);
+                self.typed.types[i].kind = TypeKind::Record(RecordInfo {
+                    base: Some(base),
+                    ..RecordInfo::default()
+                });
             }
         }
-        // A newtype erases to its base, so one defined in terms of itself
-        // would have no representation.
+        // A record that wraps a value erases to it, so one defined in terms
+        // of itself would have no representation.
         for i in 0..count {
             let id = DefId(i as u32);
-            let Some(base) = self.typed.newtype_base(id).cloned() else {
+            let Some(base) = self.typed.wrapped_base(id).cloned() else {
                 continue;
             };
-            if self.newtype_mentions(&base, id, &mut Vec::new()) {
+            if self.wraps(&base, id, &mut Vec::new()) {
                 let info = &self.typed.types[i];
                 self.err(
                     Diagnostic::error(
                         info.span,
-                        format!("the newtype `{}` is defined in terms of itself", info.name),
+                        format!("the record `{}` is defined in terms of itself", info.name),
                     )
-                    .with_note("a newtype has the same representation as its base type, so the base can't contain the newtype"),
+                    .with_note("a record that wraps a value has the same representation as that value, so the value's type can't contain the record"),
                 );
-                self.typed.types[i].kind = TypeKind::Newtype { base: Type::Error };
+                self.typed.types[i].kind = TypeKind::Record(RecordInfo {
+                    base: Some(Type::Error),
+                    ..RecordInfo::default()
+                });
             }
         }
         let mut members: HashMap<(usize, usize), FuncId> = HashMap::new();
@@ -1109,7 +1118,9 @@ impl Checker<'_> {
             let params = self.typed.types[i].params.clone();
             self.push_tparams(&params);
             if decl.head == DeclHead::Record {
-                let info = self.record_info(decl, self.typed.res.type_decls[i], &members);
+                let base = self.typed.wrapped_base(id).cloned();
+                let mut info = self.record_info(decl, self.typed.res.type_decls[i], &members);
+                info.base = base;
                 self.typed.types[i].kind = TypeKind::Record(info);
             } else if decl.head == DeclHead::Enum {
                 let info = self.enum_info(decl);
@@ -1276,23 +1287,24 @@ impl Checker<'_> {
         }
     }
 
-    /// Whether `t`, with newtypes looked through, contains newtype `target`.
-    fn newtype_mentions(&self, t: &Type, target: DefId, seen: &mut Vec<DefId>) -> bool {
+    /// Whether `t`, with wrapping records looked through, contains the
+    /// wrapping record `target`.
+    fn wraps(&self, t: &Type, target: DefId, seen: &mut Vec<DefId>) -> bool {
         match t {
             Type::Named(id, ..) => {
                 if *id == target {
                     return true;
                 }
-                match self.typed.newtype_base(*id) {
+                match self.typed.wrapped_base(*id) {
                     Some(base) if !seen.contains(id) => {
                         seen.push(*id);
-                        self.newtype_mentions(base, target, seen)
+                        self.wraps(base, target, seen)
                     }
                     _ => false,
                 }
             }
-            Type::Optional(inner) | Type::List(inner) => self.newtype_mentions(inner, target, seen),
-            Type::Tuple(ts) => ts.iter().any(|t| self.newtype_mentions(t, target, seen)),
+            Type::Optional(inner) | Type::List(inner) => self.wraps(inner, target, seen),
+            Type::Tuple(ts) => ts.iter().any(|t| self.wraps(t, target, seen)),
             _ => false,
         }
     }
@@ -1327,6 +1339,19 @@ impl Checker<'_> {
                 continue;
             }
             seen.insert(&name.name, name.span);
+            if decl.value.is_some() && name.name == "value" {
+                self.err(
+                    Diagnostic::error(
+                        name.span,
+                        format!(
+                            "`value` is the value `{}` wraps, so it can't be declared again",
+                            decl.name.name
+                        ),
+                    )
+                    .with_note("choose another name"),
+                );
+                continue;
+            }
             match member {
                 Member::Field(f) => {
                     let ty = self.lower(&f.ty, false);
@@ -1533,13 +1558,27 @@ impl Checker<'_> {
     /// `implements Eq` needs every field to be `Eq`.
     fn check_eq(&mut self, id: DefId, decl: &Decl) {
         let Some(rel) = &decl.relation else { return };
-        let Some(info) = self.typed.record(id) else {
+        let Some(info) = self.typed.any_record(id) else {
             return;
         };
         if !info.eq {
             return;
         }
         let name = &decl.name.name;
+        // A record that wraps a value is `Eq` when the value is.
+        if let Some(base) = &info.base {
+            if !self.typed.is_eq(base) {
+                let mut d = Diagnostic::error(
+                    rel.span,
+                    format!("`{name}` can't implement `Eq`, because `{base}` isn't `Eq`"),
+                );
+                if base.without_none() == &Type::Float {
+                    d = d.with_note("`float` isn't `Eq`, because `nan == nan` is false");
+                }
+                self.err(d);
+            }
+            return;
+        }
         let bad: Vec<FieldInfo> = info
             .fields
             .iter()
@@ -1575,11 +1614,11 @@ impl Checker<'_> {
     }
 
     /// The record a field of type `t` holds directly (not through an
-    /// optional or a list), looking through newtypes.
+    /// optional or a list), looking through records that wrap a value.
     fn direct_record(&self, t: &Type) -> Option<DefId> {
         match t {
             Type::Named(id, ..) if self.typed.record(*id).is_some() => Some(*id),
-            Type::Named(id, ..) => self.direct_record(self.typed.newtype_base(*id)?),
+            Type::Named(id, ..) => self.direct_record(self.typed.wrapped_base(*id)?),
             _ => None,
         }
     }
@@ -2802,14 +2841,14 @@ impl Checker<'_> {
         self.err(d);
     }
 
-    /// Why a record or newtype isn't accepted for another type, and how to
-    /// convert when there is a way.
+    /// Why a record isn't accepted for another type, and how to convert
+    /// when there is a way.
     fn nominal_note(&self, e: &Expr, found: &Type, expected: &Type) -> Option<String> {
         let expected = expected.without_none();
-        let newtype = |t: &Type| match t {
+        let wrapper = |t: &Type| match t {
             Type::Named(id, ..) => self
                 .typed
-                .newtype_base(*id)
+                .wrapped_base(*id)
                 .map(|b| (t.message_name().unwrap_or_default(), b)),
             _ => None,
         };
@@ -2823,7 +2862,7 @@ impl Checker<'_> {
                 "`{a}` and `{b}` are different records, even if their fields are the same"
             ));
         }
-        match (newtype(found), newtype(expected)) {
+        match (wrapper(found), wrapper(expected)) {
             (Some((a, base_a)), Some((b, base_b))) => {
                 Some(if base_a == base_b {
                     format!("`{a}` and `{b}` are distinct types, even though both are based on `{base_a}`")
@@ -3097,17 +3136,18 @@ impl Checker<'_> {
                         Diagnostic::error(span, format!("`{name}` is a contract, not a value"))
                             .with_note("a contract's hooks are called on an implementation (`module` or `posting`) or on a value of the contract's type")
                     }
-                    TypeKind::Record(_) => {
+                    TypeKind::Record(r) => {
+                        let how = if r.base.is_some() {
+                            format!("wrap a value with `{name}(...)`")
+                        } else {
+                            format!("construct a value with `{name}(field=...)`")
+                        };
                         Diagnostic::error(span, format!("`{name}` is a record type, not a value"))
-                            .with_note(format!("construct a value with `{name}(field=...)`"))
+                            .with_note(how)
                     }
                     TypeKind::Enum(_) => {
                         Diagnostic::error(span, format!("`{name}` is an enum, not a value"))
                             .with_note(format!("use one of its cases, as in `{name}.CaseName`"))
-                    }
-                    TypeKind::Newtype { .. } => {
-                        Diagnostic::error(span, format!("`{name}` is a type, not a value"))
-                            .with_note(format!("wrap a value with `{name}(...)`"))
                     }
                     TypeKind::Alias { .. } => {
                         Diagnostic::error(span, format!("`{name}` is a type alias, not a value"))
@@ -3433,7 +3473,7 @@ impl Checker<'_> {
             BinOp::Lt | BinOp::LtEq | BinOp::Gt | BinOp::GtEq => {
                 let lt = self.synth(lhs);
                 let rt = self.synth(rhs);
-                // A newtype over an unknown type is unknown too.
+                // A record wrapping an unknown type is unknown too.
                 if self.typed.erase(&lt).is_error() || self.typed.erase(&rt).is_error() {
                     return Type::Bool;
                 }
@@ -3448,7 +3488,7 @@ impl Checker<'_> {
                     | (Type::Float, Type::Float)
                     | (Type::Str, Type::Str)
                     | (Type::Date, Type::Date) => {}
-                    // A newtype orders like its base.
+                    // A record that wraps a value orders like the value.
                     (Type::Named(a, ..), Type::Named(b, ..))
                         if a == b
                             && matches!(
@@ -4363,11 +4403,11 @@ impl Checker<'_> {
         ok.then_some(args)
     }
 
-    /// Add "use `.value`" to a diagnostic about a newtype value used where
+    /// Add "use `.value`" to a diagnostic about a wrapping record used where
     /// only its base would do.
     fn with_value_note(&self, d: Diagnostic, e: &Expr, t: &Type) -> Diagnostic {
         match t.without_none() {
-            Type::Named(id, name, ..) => match self.typed.newtype_base(*id) {
+            Type::Named(id, name, ..) => match self.typed.wrapped_base(*id) {
                 Some(base) if !base.is_error() => d.with_note(format!(
                     "`{name}` is a distinct type; use its `{base}` with `{}.value`",
                     self.short(e, "...")
@@ -5039,6 +5079,16 @@ impl Checker<'_> {
                 ty: ty.clone(),
             };
         }
+        if self.typed.wrapped_base(id).is_some() {
+            self.err(
+                Diagnostic::error(
+                    p.span,
+                    format!("`{tname}` wraps one value, so it has no pattern"),
+                )
+                .with_note("match on its `.value` instead"),
+            );
+            return TPat::wild(ty.clone());
+        }
         self.err(
             Diagnostic::error(
                 p.span,
@@ -5190,9 +5240,9 @@ impl Checker<'_> {
             .collect()
     }
 
-    // ----- records and newtypes -------------------------------------------
+    // ----- records ---------------------------------------------------------
 
-    /// `base.name`: a field, a property, or a newtype's `.value`.
+    /// `base.name`: a field, a property, or a wrapped value's `.value`.
     fn field(&mut self, e: &Expr, base: &Expr, name: &Ident) -> Type {
         if let Some(id) = self.enum_type_name(base) {
             self.typed.expr_types.insert(base.span, Type::Error);
@@ -5219,7 +5269,12 @@ impl Checker<'_> {
             Type::Named(id, tname, targs) => {
                 let id = *id;
                 let map = self.typed.types[id.0 as usize].instance(targs);
-                if let Some(info) = self.typed.record(id) {
+                if let (Some(base), "value") = (self.typed.wrapped_base(id), n.as_str()) {
+                    let base = base.clone();
+                    self.typed.accesses.insert(e.span, Access::Value);
+                    return self.narrowed(e).unwrap_or(base);
+                }
+                if let Some(info) = self.typed.any_record(id) {
                     if let Some(i) = info.fields.iter().position(|f| f.name == *n) {
                         let ty = info.fields[i].ty.subst(&map);
                         if info.fields[i].private && !self.in_file_of(id, name.span) {
@@ -5261,18 +5316,6 @@ impl Checker<'_> {
                 }
                 if self.typed.contract(id).is_some() {
                     return self.contract_field(e, base, name, id, targs);
-                }
-                if self.typed.newtype_base(id).is_some() {
-                    if n == "value" {
-                        let base_ty = self.typed.newtype_base(id).cloned().unwrap();
-                        self.typed.accesses.insert(e.span, Access::Value);
-                        return self.narrowed(e).unwrap_or(base_ty);
-                    }
-                    self.err(
-                        Diagnostic::error(name.span, format!("`{tname}` has no field `{n}`"))
-                            .with_note("a newtype has one field, `.value`, which unwraps it"),
-                    );
-                    return Type::Error;
                 }
                 Type::Error
             }
@@ -5511,11 +5554,13 @@ impl Checker<'_> {
     /// declaration.
     fn no_member(&mut self, name: &Ident, id: DefId, what: &str) {
         let info = &self.typed.types[id.0 as usize];
-        let record = self.typed.record(id).expect("a record");
+        let record = self.typed.any_record(id).expect("a record");
+        let wrapped = record.base.as_ref().map(|_| "value");
         let candidates = record
             .fields
             .iter()
             .map(|f| f.name.as_str())
+            .chain(wrapped)
             .chain(record.funcs.iter().map(|(n, _)| n.as_str()));
         let mut d = Diagnostic::error(
             name.span,
@@ -5524,6 +5569,11 @@ impl Checker<'_> {
         .with_label(info.span, format!("`{}` is declared here", info.name));
         if let Some(s) = did_you_mean(&name.name, candidates) {
             d = d.with_note(format!("did you mean `{s}`?"));
+        } else if let Some(base) = &record.base {
+            d = d.with_note(format!(
+                "`{}` wraps one `{base}`; read it with `.value`",
+                info.name
+            ));
         }
         self.err(d);
     }
@@ -5614,7 +5664,7 @@ impl Checker<'_> {
                         let (id, targs) = (*id, targs.clone());
                         return self.hook_call(call, base, name, args, id, &targs);
                     }
-                    Type::Named(id, _, targs) if self.typed.record(*id).is_some() => {
+                    Type::Named(id, _, targs) if self.typed.any_record(*id).is_some() => {
                         inst = targs.clone();
                         (*id, true)
                     }
@@ -5649,14 +5699,23 @@ impl Checker<'_> {
             }
         };
         let tname = self.typed.types[id.0 as usize].name.clone();
-        let Some(record) = self.typed.record(id) else {
-            let kind = match self.typed.types[id.0 as usize].kind {
-                TypeKind::Alias { .. } => "type alias",
-                _ => "newtype",
+        if self.typed.wrapped_base(id).is_some() && n == "value" {
+            let b = if receiver {
+                self.short(base, "x")
+            } else {
+                "x".to_string()
             };
             self.err(Diagnostic::error(
+                call.span,
+                format!("`value` is the value `{tname}` wraps; read it without parentheses, as in `{b}.value`"),
+            ));
+            self.synth_args(args);
+            return Type::Error;
+        }
+        let Some(record) = self.typed.any_record(id) else {
+            self.err(Diagnostic::error(
                 name.span,
-                format!("the {kind} `{tname}` has no methods"),
+                format!("the type alias `{tname}` has no methods"),
             ));
             self.synth_args(args);
             return Type::Error;
@@ -5738,11 +5797,11 @@ impl Checker<'_> {
         sig.ret
     }
 
-    /// `Record(field=...)`, `Newtype(value)`, or a type alias (an error).
+    /// `Record(field=...)`, `Wrapper(value)`, or a type alias (an error).
     fn type_call(&mut self, call: &Expr, id: DefId, args: &[Arg], hint: Option<Type>) -> Type {
         let info = self.typed.types[id.0 as usize].clone();
         match &info.kind {
-            TypeKind::Record(record) => {
+            TypeKind::Record(record @ RecordInfo { base: None, .. }) => {
                 self.typed.calls.insert(call.span, CallKind::Construct(id));
                 if info.params.is_empty() {
                     self.record_args(call, id, &info.name, record, args, true, &mut None);
@@ -5787,11 +5846,15 @@ impl Checker<'_> {
                 );
                 Type::Error
             }
-            TypeKind::Newtype { base } if base.is_error() => {
+            TypeKind::Record(RecordInfo {
+                base: Some(base), ..
+            }) if base.is_error() => {
                 self.synth_args(args);
                 Type::Named(id, info.name.as_str().into(), Vec::new())
             }
-            TypeKind::Newtype { base } => {
+            TypeKind::Record(RecordInfo {
+                base: Some(base), ..
+            }) => {
                 self.typed.calls.insert(call.span, CallKind::Wrap(id));
                 let param = ParamSig {
                     name: "value".into(),
@@ -6897,8 +6960,8 @@ record Line implements Eq:
     def scaled(self, by: int) -> Line:
         return replace(self, qty=self.qty * by)
 
-newtype Id = str
-newtype Count = int
+record Id(str)
+record Count(int)
 type Cents = int
 
 ";
@@ -6999,7 +7062,7 @@ type Cents = int
             diags("record S:\n    a: int\n\nrecord R implements Eq:\n    s: S | None\n"),
             ["`R` can't implement `Eq`, because field `s` isn't `Eq`"]
         );
-        ok("record S implements Eq:\n    a: int\n\nrecord R implements Eq:\n    s: S | None\n    i: Id\n\nnewtype Id = str\n");
+        ok("record S implements Eq:\n    a: int\n\nrecord R implements Eq:\n    s: S | None\n    i: Id\n\nrecord Id(str)\n");
         assert_eq!(
             diags("record R implements Ord:\n    a: int\n"),
             ["a record can only implement `Eq` for now"]
@@ -7037,16 +7100,17 @@ type Cents = int
             diags("record A:\n    b: B\n\nrecord B:\n    a: A\n\nrecord C:\n    a: A\n"),
             ["the record `A` would be infinitely large"]
         );
-        // Through a newtype, too; through an optional it's fine.
+        // Through a record that wraps a value, too; through an optional
+        // it's fine.
         assert_eq!(
-            diags("newtype W = N\n\nrecord N:\n    w: W\n"),
+            diags("record W(N)\n\nrecord N:\n    w: W\n"),
             ["the record `N` would be infinitely large"]
         );
         ok("record N:\n    next: N | None\n");
     }
 
     #[test]
-    fn newtypes_check() {
+    fn wrapping_records_check() {
         ok(&format!("{REC}def f(i: Id, c: Count) -> bool:\n    j = Id(\"x\")\n    return i == j and c < Count(3) and i.value == \"x\" and Id(value=\"y\") != i\n"));
         assert_eq!(
             rec("    _ = Count(1) + c\n"),
@@ -7062,8 +7126,42 @@ type Cents = int
             ["can't compare `Id` with `Count` using `==`"]
         );
         assert_eq!(
-            diags("newtype A = B\nnewtype B = A | None\n"),
-            ["the newtype `A` is defined in terms of itself"]
+            diags("record A(B)\nrecord B(A | None)\n"),
+            ["the record `A` is defined in terms of itself"]
+        );
+        // Methods, properties and `implements Eq`, like any record.
+        ok("\
+record Cents(int) implements Eq:
+    def dollars(self) -> int:
+        return self.value // 100
+
+    property even(self) -> bool:
+        return self.value % 2 == 0
+
+def f(c: Cents) -> int:
+    g = Cents.dollars
+    return c.dollars() + g(c) if c.even and c == Cents(2) else 0
+");
+        assert_eq!(
+            diags("record F(float) implements Eq\n"),
+            ["`F` can't implement `Eq`, because `float` isn't `Eq`"]
+        );
+        assert_eq!(
+            diags("record V(int):\n    def value(self) -> int:\n        return 1\n"),
+            ["`value` is the value `V` wraps, so it can't be declared again"]
+        );
+        assert_eq!(
+            rec("    _ = i.value()\n"),
+            ["`value` is the value `Id` wraps; read it without parentheses, as in `i.value`"]
+        );
+        assert_eq!(rec("    _ = i.size()\n"), ["`Id` has no method `size`"]);
+        assert_eq!(
+            rec("    match i:\n        case Id(v):\n            pass\n"),
+            ["`Id` wraps one value, so it has no pattern"]
+        );
+        assert_eq!(
+            diags("record Id(str)\n\ndef g() -> None raises Id:\n    return None\n"),
+            ["`Id` can't be raised"]
         );
     }
 
@@ -7432,7 +7530,7 @@ def g(a: B) -> bool:
         );
         // Distinct types stay distinct.
         assert_eq!(
-            diags("newtype A = str\nnewtype B = str\n\ndef same[T](a: T, b: T) -> bool:\n    return True\n\ndef f() -> bool:\n    return same(A(\"x\"), B(\"y\"))\n"),
+            diags("record A(str)\nrecord B(str)\n\ndef same[T](a: T, b: T) -> bool:\n    return True\n\ndef f() -> bool:\n    return same(A(\"x\"), B(\"y\"))\n"),
             ["expected `A`, found `B`"]
         );
         // Widening to an optional is still inference by subtyping.
@@ -8111,7 +8209,7 @@ def multi(n: int) -> int raises Bad | Oops:
             ["`map` calls this function with a `int`, but it takes a `Student`"]
         );
         // Ordered key types.
-        fns_ok("newtype Rank = int\ndef f(xs: list[int]) -> None:\n    a = xs.sorted(key=fn(x) => (x, \"a\", 1.5, Rank(x)))\n    print(len(a))\n");
+        fns_ok("record Rank(int)\ndef f(xs: list[int]) -> None:\n    a = xs.sorted(key=fn(x) => (x, \"a\", 1.5, Rank(x)))\n    print(len(a))\n");
         assert_eq!(
             fns("def f(xs: list[int]) -> None:\n    a = xs.sorted(key=fn(x) => x > 1)\n    print(len(a))\n"),
             ["`sorted` can't order keys of type `bool`"]

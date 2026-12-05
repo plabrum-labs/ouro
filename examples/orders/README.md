@@ -24,8 +24,9 @@ ouro run examples/orders/main.ouro
 
 - **Enums with payloads**: `OrderState` (`Shipped(on: Date)`,
   `Cancelled(reason: str)`) and `TransitionError`; exhaustive `match`.
-- **Newtypes** `OrderId` and `Sku` that can't mix. Passing an `OrderId` where
-  a `Sku` is expected (`Line(sku=OrderId(7), ...)`) is a compile error:
+- **Distinct types** `record OrderId(int)` and `record Sku(str)` that can't
+  mix. Passing an `OrderId` where a `Sku` is expected
+  (`Line(sku=OrderId(7), ...)`) is a compile error:
 
   ```
   error: expected `Sku`, found `OrderId`

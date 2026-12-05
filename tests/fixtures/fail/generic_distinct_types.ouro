@@ -2,8 +2,8 @@
 # arguments to have one type `T`, and an `InvoiceId` is not an `OrderId`.
 
 
-newtype InvoiceId = str
-newtype OrderId = str
+record InvoiceId(str)
+record OrderId(str)
 
 
 def same[T](a: T, b: T) -> bool:

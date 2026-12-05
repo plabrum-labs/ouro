@@ -433,7 +433,7 @@ fn member(a: &Analysis, m: MemberRef, span: Span) -> Found {
 }
 
 /// A type's declaration header: `record Invoice implements Eq`,
-/// `newtype InvoiceId = str`, `type Cents = int`.
+/// `record InvoiceId(str)`, `type Cents = int`.
 fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
     let info = &a.typed.types[t.0 as usize];
     let decl = a.typed.res.type_decl(&a.module, t);
@@ -446,17 +446,21 @@ fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
     };
     let name = &format!("{name}{generics}");
     let hover = match &info.kind {
-        TypeKind::Record(_) => Some(match &decl.relation {
-            Some(rel) => format!("record {name} implements {}", type_text(&rel.target)),
-            None => format!("record {name}"),
-        }),
+        TypeKind::Record(r) => {
+            let base = match &r.base {
+                Some(base) => format!("({base})"),
+                None => String::new(),
+            };
+            let known = r.base.as_ref().is_none_or(|b| !b.is_error());
+            known.then(|| match &decl.relation {
+                Some(rel) => format!("record {name}{base} implements {}", type_text(&rel.target)),
+                None => format!("record {name}{base}"),
+            })
+        }
         TypeKind::Enum(_) => Some(match &decl.relation {
             Some(rel) => format!("enum {name} implements {}", type_text(&rel.target)),
             None => format!("enum {name}"),
         }),
-        TypeKind::Newtype { base } => {
-            (!base.is_error()).then(|| format!("newtype {name} = {base}"))
-        }
         TypeKind::Alias { target } => {
             (!target.is_error()).then(|| format!("type {name} = {target}"))
         }
@@ -987,7 +991,7 @@ def main() -> None:
     }
 
     const RECORDS: &str = "\
-newtype InvoiceId = str
+record InvoiceId(str)
 type Cents = int
 
 record Invoice implements Eq:
@@ -1033,7 +1037,7 @@ def main() -> None:
         assert_eq!(h("Invoice(id", 0, 0).as_deref(), header);
         assert_eq!(
             h("InvoiceId", 1, 0).as_deref(),
-            Some("newtype InvoiceId = str")
+            Some("record InvoiceId(str)")
         );
         assert_eq!(h("Cents", 1, 0).as_deref(), Some("type Cents = int"));
         assert_eq!(h("id.value", 0, 3).as_deref(), None);
@@ -1065,11 +1069,11 @@ def main() -> None:
         // Methods and properties -> their declaration.
         assert_eq!(field("inv.doubled", 0, 4), decl("doubled(self)"));
         assert_eq!(field("with_total(total=4", 0, 0), decl("with_total(self"));
-        // Type names -> the record, newtype or alias.
+        // Type names -> the record or alias.
         assert_eq!(field("Invoice(id", 0, 0), decl("Invoice implements"));
         assert_eq!(field("-> Invoice", 0, 3), decl("Invoice implements"));
-        assert_eq!(field("InvoiceId", 1, 0), decl("InvoiceId = str"));
-        assert_eq!(field("InvoiceId(", 0, 0), decl("InvoiceId = str"));
+        assert_eq!(field("InvoiceId", 1, 0), decl("InvoiceId(str)"));
+        assert_eq!(field("InvoiceId(", 0, 0), decl("InvoiceId(str)"));
         assert_eq!(field("Cents", 1, 0), decl("Cents = int"));
     }
 

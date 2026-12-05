@@ -184,20 +184,21 @@ open to revisiting later".
 - `type X = ...` is a transparent alias, following Python 3.12. For example,
   `type LookupKey = tuple[str, str]` is just a shorter name for the tuple
   type.
-- Distinct types have their own declaration (working name `newtype`). Different
-  kinds of ID are different types, and an `OrderId` is never accepted where an
-  `InvoiceId` is expected.
+- A distinct type is a record that wraps one value: `record InvoiceId(str)`
+  (decided 2026-12-05: "a newtype is just a record"; see
+  [Records](#records)). Different kinds of ID are different types, and an
+  `OrderId` is never accepted where an `InvoiceId` (or a `str`) is expected.
 - **Conversion is explicit.** An `InvoiceId` never silently becomes a `str`. You
   construct one explicitly, as in `InvoiceId("inv-1")`, and unwrap it
   explicitly at the boundary that needs a string.
 - Hierarchies of distinct types (for example, an `ObjectId` that both
   `InvoiceId` and `OrderId` belong to) are deferred.
 
-**Proposed**
+**Decided** (2026-12-05)
 
 - Unwrapping is spelled `id.value`.
 - A distinct type has the same runtime representation as its base type and
-  inherits its `Eq` and `Hash`.
+  inherits its `Eq`, ordering and `Hash`.
 
 ## Effects
 
@@ -219,7 +220,8 @@ open to revisiting later".
   crash.
 - Records and enums opt in: `record Invoice implements Eq:`. The compiler
   generates field-by-field equality and reports any field that is not `Eq` at
-  the declaration.
+  the declaration. A record that wraps one value (`record Cents(int)`) is
+  `Eq` exactly when its base is, with no `implements Eq` needed.
 - Equality is conditional for generics: `Page[T]` is `Eq` when `T` is.
 - Generic code states the requirement as a bound:
   `def contains[T: Eq](xs: list[T], x: T) -> bool`.
@@ -238,7 +240,9 @@ open to revisiting later".
 **Decided**
 
 - Function calls follow Python's rules: positional and keyword arguments.
-- Record constructors and record patterns require named fields (see Records).
+- Record constructors and record patterns require named fields (see Records),
+  except a record that wraps one value, which is built positionally:
+  `InvoiceId("inv-1")`.
 - Variant payloads follow Python's call rules, positional or named, in both
   construction and patterns: `Move(dx, dy)`, `Shape.Rect(width=2.0, height=3.0)`,
   `case Rect(w, h):`.
@@ -302,8 +306,8 @@ Examples kept needing this: sorting records by a field (`grades`, `report`,
     narrow, so `[x for x in xs if x is not None]` is still how to drop
     `None`s.
 - **Ordered types (`Ord`).** Sort keys (and `sorted()` elements) must be
-  ordered: `int`, `float`, `str`, `Date`, a newtype of `int`, `float` or
-  `str`, and tuples of ordered types (compared item by item). `bool`,
+  ordered: `int`, `float`, `str`, `Date`, a record that wraps an `int`,
+  `float` or `str`, and tuples of ordered types (compared item by item). `bool`,
   optionals, records, enums, lists, functions and type parameters are not.
   `float` keys sort by IEEE total order, so a sort never fails: `-0.0`
   before `0.0`, and `nan` after every number. There is no `T: Ord` bound
@@ -400,6 +404,21 @@ Examples kept needing this: sorting records by a field (`grades`, `report`,
   declaration or field outside its file. A private field cannot be named
   outside its file, so code there cannot construct the record, `replace` it,
   or match on that field.
+- **Records that wrap one value** (decided 2026-12-05, replacing the working
+  name `newtype` and the overnight spelling `newtype InvoiceId = str`; Phil:
+  "a newtype is just a record"). `record Name(Base)` declares a nominal record
+  wrapping exactly one value of `Base`. It is the language's distinct type:
+  - `record InvoiceId(str)` is the one-line form. With a body,
+    `record Cents(int):` holds methods, properties and `implements`, like any
+    record; `implements` goes after the parentheses:
+    `record X(str) implements Eq:`. It can't declare fields.
+  - Construction is positional, `InvoiceId("inv-1")` (`InvoiceId(value=...)`
+    also works); unwrap with `.value`.
+  - It has its base's representation, `Eq`, ordering and hash. Printing it is
+    an error that suggests `.value`, and it takes no format spec (JC-002).
+    It can't be an error type, and it has no pattern (match on `.value`).
+  - `newtype` is not a keyword. Writing `newtype X = Base` is an error that
+    suggests `record X(Base)`.
 
 ```python
 enum InvoiceState implements Eq:
@@ -492,7 +511,8 @@ rule: push the complexity into the compiler, not the user. `Result`, `Ok`,
 `Err` and `?` don't exist.
 
 - **Error types.** An error is a value of a user-declared `record` or `enum`.
-  Not `str`, `int`, an optional, a tuple, a list, a newtype or a contract. A
+  Not `str`, `int`, an optional, a tuple, a list, a record that wraps one
+  value (`record X(Base)`) or a contract. A
   type alias that names an allowed type is fine. Errors are otherwise
   ordinary data. (OURO-4) A generic `record` or `enum` is an error type:
   `Problem[int]` and `Problem[str]` are
@@ -736,10 +756,10 @@ simplest answer that fits the core thesis. Each is cheap to change.
 
 - **`check` doesn't require `main`.** Only `ouro run`/`ouro build` require
   `def main() -> None`, because v1 library modules have no entry point.
-- **Newtype spelling:** `newtype InvoiceId = str`, mirroring `type X = ...`.
-  Construct with `InvoiceId("inv-1")`, unwrap with `.value`.
-- **Printing a newtype** is an error that suggests `.value` (consistent with
-  "conversion is explicit"); records aren't printable.
+- **Printing a distinct type** (`record InvoiceId(str)`) is an error that
+  suggests `.value` (consistent with "conversion is explicit"); records
+  aren't printable. (Its spelling, decided here as `newtype InvoiceId = str`,
+  was replaced on 2026-12-05: see [Records](#records).)
 - **`Date` and `Ord` on scalars:** `Date` implements `Ord`; `< <= > >=` work
   on `int`, `float`, `str`, and `Date` (settled before the night began).
 - **Catalog build** raises `DuplicateRuleId` (`-> PostingCatalog[S] raises
