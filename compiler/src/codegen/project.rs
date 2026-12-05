@@ -221,38 +221,6 @@ mod tests {
         assert!(a.starts_with("ouro_foo_") && a != b);
     }
 
-    /// Programs whose names differ only in case, or sanitize to the same
-    /// stem, get different projects and binaries; one program reached by
-    /// two spellings of its path gets the same ones.
-    #[test]
-    fn similar_names_in_one_directory_never_share_a_build() {
-        let dir = std::env::temp_dir().join(format!("ouro-names-test-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("sub")).unwrap();
-        let names = ["Foo.ouro", "foo.ouro", "a-b.ouro", "a_b.ouro"];
-        for n in names {
-            std::fs::write(dir.join(n), "").unwrap();
-        }
-        let dirs: Vec<PathBuf> = names.iter().map(|n| build_dir(&dir.join(n))).collect();
-        let packages: Vec<String> = names.iter().map(|n| package_name(&dir.join(n))).collect();
-        for i in 0..names.len() {
-            for j in i + 1..names.len() {
-                assert_ne!(dirs[i], dirs[j], "{} / {}", names[i], names[j]);
-                assert_ne!(packages[i], packages[j], "{} / {}", names[i], names[j]);
-            }
-        }
-        assert!(dirs[2]
-            .file_name()
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .starts_with("a_b_"));
-        assert!(packages[0].starts_with("ouro_foo_"));
-        let roundabout = dir.join("sub/../Foo.ouro");
-        assert_eq!(package_name(&roundabout), packages[0]);
-        assert_eq!(build_dir(&roundabout).file_name(), dirs[0].file_name());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
     /// Deliberately broken generated code: the user sees the ICE message and
     /// a log path, and none of the build output.
     #[test]

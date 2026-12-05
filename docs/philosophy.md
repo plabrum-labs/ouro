@@ -126,8 +126,12 @@ then a simpler compiler.
 - **`==` on `float`, for now.** `NaN != NaN` breaks what `Eq` promises.
 - **`Result`, `Ok`, `Err`, `?`.** That's plumbing the user would write over and
   over. Typed `raise`/`except` gives the same guarantees.
-- **Unwinding, `finally`.** Errors return early, so there is nothing to clean
-  up.
+- **Unwinding, `finally`.** Errors return early, so nothing unwinds. A value
+  that needs closing is lent (`-> T lends`, then `yield`), and the cleanup sits
+  next to the setup.
+- **Generators that change as you read them.** A cursor you can read twice
+  gives a silently empty answer the second time. Lazy sequences, if they
+  come, will be values that run from the start every time.
 - **Truthiness.** `if xs:` hides whether you meant "not empty" or "not None".
 - **Negative indexing.** It turns off-by-one bugs into wrong answers.
 - **Mutable variables, `while`, `for`.** See principle 4.

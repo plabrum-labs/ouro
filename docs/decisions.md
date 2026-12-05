@@ -575,7 +575,8 @@ rule: push the complexity into the compiler, not the user. `Result`, `Ok`,
   call something that raises. Editors will highlight failing calls (OURO-3).
 - **`try`/`except`.** `try:` with one or more `except <pattern> [if guard]:`
   clauses; no `else` and no `finally` (errors return early instead of
-  unwinding, so there is nothing to clean up). Patterns are resolved against
+  unwinding; resources that need closing are lent, see
+  [Lending and cleanup](#lending-and-cleanup)). Patterns are resolved against
   the error types that can reach the `try`: `_` or a bare `except:`; a
   lowercase name when exactly one type is left; a type name (`except E:`, new
   for enums); a case of exactly one enum (`except NotFound(id=i):`); a record
@@ -611,6 +612,81 @@ rule: push the complexity into the compiler, not the user. `Result`, `Ok`,
   errors; fallible tail recursion elsewhere still runs in constant stack.
 - Outcomes you want to keep as data (rather than raise) go in your own enum or
   record.
+
+## Lending and cleanup
+
+**Decided** (2026-12-05; not built. Came from the `session` dependency in
+`serve.md`.)
+
+Some values need cleanup after use: a transaction commits or rolls back, a
+database disconnects. Errors return early instead of unwinding, so there is no
+`finally`. Instead, a function **lends** its value, and the cleanup is written
+right after the setup.
+
+```python
+def transaction(db: Database) -> Session lends:
+    session = db.begin()
+    outcome = yield session
+    match outcome:
+        case Outcome.Ok:
+            session.commit()
+        case Outcome.Failed:
+            session.rollback()
+
+with transaction(db) as session:
+    _ = session.add(User, handle="alice", name="Alice")
+```
+
+- **`lends` in the signature.** `def f(...) -> T lends:` says calling `f`
+  lends a `T` for a while instead of returning one. It comes after the result
+  type and before `raises`: `-> Ledger lends raises NotFound`. Function types
+  carry it too: `fn(Database) -> Session lends`.
+- **`yield` exactly once.** A lending function yields its value exactly once
+  on every path that doesn't raise. Not twice, not inside a lambda, and not in
+  a function without `lends`. The code before `yield` is setup, and the code
+  after it is cleanup. The cleanup sees the setup's bindings.
+- **`yield` gives back an `Outcome`.** `Outcome` is a built-in enum:
+  `Outcome.Ok` if the borrower finished normally, `Outcome.Failed` if it
+  raised. `yield value` without a binding ignores it. The borrower's error
+  isn't passed in: its type could be anything, and it carries on outward
+  after the cleanup.
+- **Cleanup can't raise.** Once the borrower is done there is nowhere for an
+  error to go. A failure inside the runtime during cleanup (a commit the
+  database refuses) is a runtime failure.
+- **If setup raises, nothing was lent,** so no cleanup runs and the error goes
+  to the caller.
+- **No `return`, except to pass a loan on.** `return g(...)` is allowed when
+  `g` lends the same type: the caller borrows from `g` directly. This is how a
+  `dependency` reuses `transaction` without copying it.
+- **Only two things can borrow.** A plain call to a lending function is an
+  error at the call: `transaction lends a Session; use
+  with transaction(db) as session:`. A borrower is either:
+  - `with f(...) as name:`, a statement. The block uses `name`, and the cleanup
+    runs when the block ends, whether that's by reaching the end, a `return`
+    (`Outcome.Ok`) or an error (`Outcome.Failed`, then the error goes on).
+    `name` can't be used after the block. One resource per `with`; nest them
+    for more.
+  - A library form that drives the loan itself, such as `dependency` in
+    `serve.md`.
+- **Lowering.** The compiler splits the body at the `yield` into setup and
+  cleanup, keeping the setup's bindings for the cleanup. `with` becomes setup,
+  block, cleanup, with the block's early returns and errors routed through
+  the cleanup.
+
+Not chosen:
+
+- **`yield` only inside `dependency`** (the first `serve.md`). A library form
+  can't give a keyword a meaning the language doesn't have, and scripts
+  couldn't reuse the cleanup.
+- **`-> Scoped[T]` as a type.** A loan would be a value that can be passed
+  around, but a mistake would show up where the value is used, not at the
+  call.
+- **A `yield` in the body and nothing in the signature.** The signature
+  would say a plain call returns a `T`, and it doesn't.
+- **Generators (`yield` many times, `Seq[T]`).** Discussed and set aside
+  until a real program needs lazy sequences. If they come, they'd be a
+  reusable recipe that runs from the start on every read, never a cursor that
+  changes as you read it.
 
 ## Contracts and implementations
 
