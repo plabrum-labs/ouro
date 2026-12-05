@@ -435,11 +435,17 @@ fn no_panic_on_any_prefix() {
     const SAMPLED_OFFSETS: usize = 20;
     let exhaustive = std::env::var_os("OURO_EXHAUSTIVE_PREFIX").is_some_and(|v| v == "1");
     let mut files = Vec::new();
-    for dir in ["tests/fixtures/pass", "tests/fixtures/fail"] {
-        for e in std::fs::read_dir(repo_root().join(dir)).unwrap() {
-            let path = e.unwrap().path();
-            if path.extension().is_some_and(|e| e == "ouro") {
-                files.push(path);
+    for construct in std::fs::read_dir(repo_root().join("tests/fixtures")).unwrap() {
+        for kind in ["pass", "fail"] {
+            let dir = construct.as_ref().unwrap().path().join(kind);
+            let Ok(entries) = std::fs::read_dir(dir) else {
+                continue;
+            };
+            for e in entries {
+                let path = e.unwrap().path();
+                if path.extension().is_some_and(|e| e == "ouro") {
+                    files.push(path);
+                }
             }
         }
     }
@@ -490,7 +496,7 @@ fn no_panic_on_any_prefix() {
     std::thread::scope(|scope| {
         for _ in 0..workers {
             scope.spawn(|| {
-                ouro::stack::with_large_stack(|| loop {
+                ouro::driver::stack::with_large_stack(|| loop {
                     let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let Some((i, cuts)) = items.get(n) else { break };
                     let (path, text) = (&files[*i], &texts[*i]);

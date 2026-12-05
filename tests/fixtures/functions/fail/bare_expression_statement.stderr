@@ -1,0 +1,8 @@
+error: only a call can be used as a statement
+  --> tests/fixtures/functions/fail/bare_expression_statement.ouro:6:5
+   |
+ 6 |     x + 1
+   |     ^^^^^ this value is never used
+   |
+   = note: to keep the value, bind it to a name: `name = ...`
+

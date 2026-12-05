@@ -1,0 +1,8 @@
+error: `Invoice` must be constructed with named fields
+  --> tests/fixtures/records/fail/record_positional_construction.ouro:7:19
+   |
+ 7 |     inv = Invoice("inv-1", 100)
+   |                   ^^^^^^^ this argument has no field name
+   |
+   = note: write `Invoice(id=..., total=...)`
+

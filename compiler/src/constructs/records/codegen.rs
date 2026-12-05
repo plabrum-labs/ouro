@@ -1,0 +1,68 @@
+use crate::pipeline::codegen::Gen;
+use crate::pipeline::codegen::{
+    drop_walk, generic_params, item_path, mangle, rc_field, rust_type, turbofish,
+};
+use crate::pipeline::sema::types::{DefId, Type};
+
+impl Gen<'_> {
+    /// A record's structs (with `PartialEq` when it implements `Eq`) and an
+    /// `impl` holding its methods and properties.
+    pub(crate) fn record(&mut self, id: DefId) {
+        let typed = self.typed;
+        let name = &typed.types[id.0 as usize].name;
+        let info = typed.any_record(id).expect("a record");
+        if info.base.is_some() {
+            // Erased: only its methods and properties need a home.
+            if !info.funcs.is_empty() {
+                let r = mangle("r", name);
+                self.line(&format!("pub(crate) struct {r};"));
+                self.methods(&r, &info.funcs);
+            }
+            return;
+        }
+        let derive = if info.eq {
+            "#[derive(Clone, PartialEq)]"
+        } else {
+            "#[derive(Clone)]"
+        };
+        let (r, d) = (mangle("r", name), mangle("d", name));
+        let params = &typed.types[id.0 as usize].params;
+        let gen = generic_params(params, false, typed);
+        self.line(derive);
+        let walk = drop_walk(typed, id);
+        let field = rc_field(walk.is_some(), &format!("{d}{gen}"));
+        self.line(&format!("pub(crate) struct {r}{gen}(pub(crate) {field});"));
+        self.line(&format!("impl{gen} ::ouro_rt::Nullable for {r}{gen} {{}}"));
+        if let Some(walk) = walk {
+            self.drop_impl(id, &r, &gen, &walk);
+        }
+        self.line(derive);
+        self.line(&format!("pub(crate) struct {d}{gen} {{"));
+        for f in &info.fields {
+            let line = format!(
+                "    pub(crate) {}: {},",
+                mangle("v", &f.name),
+                rust_type(&f.ty, typed)
+            );
+            self.line(&line);
+        }
+        self.line("}");
+        if !info.funcs.is_empty() {
+            self.methods(&r, &info.funcs);
+        }
+    }
+
+    /// `r_R(Rc::new(d_R { fields }))`.
+    pub(crate) fn build(&self, id: DefId, fields: &[String], targs: &[Type]) -> String {
+        let name = &self.typed.types[id.0 as usize].name;
+        let m = self.typed.res.type_module(id);
+        format!(
+            "{}({}({}{} {{ {} }}))",
+            item_path(self.typed, m, &mangle("r", name)),
+            self.rc_new(id),
+            item_path(self.typed, m, &mangle("d", name)),
+            turbofish(targs, self.typed),
+            fields.join(", ")
+        )
+    }
+}

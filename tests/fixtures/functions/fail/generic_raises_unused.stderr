@@ -1,0 +1,14 @@
+warning: function `f` is never called
+   --> tests/fixtures/functions/fail/generic_raises_unused.ouro:11:5
+    |
+ 11 | def f[S, E](r: Rule[S, E]) -> int raises E:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `f` declares `raises E`, but nothing in it raises `E`
+   --> tests/fixtures/functions/fail/generic_raises_unused.ouro:11:42
+    |
+ 11 | def f[S, E](r: Rule[S, E]) -> int raises E:
+    |                                          ^ remove it from `raises`
+

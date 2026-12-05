@@ -1,0 +1,8 @@
+error: `str` is already defined as a built-in type
+  --> tests/fixtures/functions/fail/shadowed_builtin.ouro:5:5
+   |
+ 5 |     str = "hello"
+   |     ^^^
+   |
+   = note: names can't be rebound or shadowed in Ouro; choose a new name
+

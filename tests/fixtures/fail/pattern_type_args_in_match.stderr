@@ -1,8 +1,0 @@
-error: type arguments are written only in an `except` pattern
-  --> tests/fixtures/fail/pattern_type_args_in_match.ouro:6:22
-   |
- 6 |         case Problem[int](value=v):
-   |                      ^^^
-   |
-   = note: in a `match`, the subject's type already fixes them
-

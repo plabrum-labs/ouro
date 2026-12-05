@@ -1,0 +1,229 @@
+use crate::pipeline::ast::Member;
+use crate::pipeline::codegen::*;
+use crate::pipeline::sema::types::{DefId, Type};
+
+impl Gen<'_> {
+    /// A contract: a struct of constants and function pointers, one per
+    /// hook, each taking the struct itself first. A default hook is a
+    /// generic function `k_C__hook` that implementations point at unless
+    /// they override it.
+    pub(crate) fn contract_decl(&mut self, id: DefId) {
+        let typed = self.typed;
+        let info = typed.contract(id).expect("a contract");
+        let name = &typed.types[id.0 as usize].name;
+        let params = &typed.types[id.0 as usize].params;
+        let gen = generic_params(params, false, typed);
+        let c = mangle("c", name);
+        self.line("#[derive(Clone)]");
+        self.line(&format!("pub(crate) struct {c}{gen} {{"));
+        for k in &info.consts {
+            let line = format!(
+                "    pub(crate) {}: {},",
+                mangle("v", &k.name),
+                rust_type(&k.ty, typed)
+            );
+            self.line(&line);
+        }
+        for h in &info.hooks {
+            let sig = typed.sigs[h.func.0 as usize]
+                .as_ref()
+                .expect("a checked hook has a signature");
+            let mut args = vec![format!("&{c}{gen}")];
+            args.extend(sig.params.iter().map(|p| rust_type(&p.ty, typed)));
+            let ret = rust_type(&sig.ret, typed);
+            let ret = if sig.raises.is_empty() {
+                ret
+            } else {
+                format!("::std::result::Result<{ret}, crate::__Raised>")
+            };
+            let line = format!(
+                "    pub(crate) {}: fn({}) -> {},",
+                mangle("w", &h.name),
+                args.join(", "),
+                ret
+            );
+            self.line(&line);
+        }
+        for k in phantom_params(id, typed) {
+            let t = mangle("t", &params[k].name);
+            self.line(&format!(
+                "    pub(crate) __ph{k}: ::std::marker::PhantomData<fn() -> {t}>,"
+            ));
+        }
+        self.line("}");
+        self.line(&format!("impl{gen} ::ouro_rt::Nullable for {c}{gen} {{}}"));
+        for h in &info.hooks {
+            if h.required {
+                continue;
+            }
+            self.line("");
+            self.func = h.func;
+            let decl = typed.res.func_decl(self.module, h.func);
+            let fname = mangle("k", &format!("{name}.{}", h.name));
+            self.decl_named(decl, fname, Some(format!("&{c}{gen}")));
+        }
+    }
+
+    /// An implementation: its hooks as functions taking the contract value
+    /// first, a function `i_X` that builds the contract value, and for a
+    /// `posting` the function `p_X` behind `X.descriptor`.
+    pub(crate) fn impl_decl(&mut self, id: DefId) {
+        let typed = self.typed;
+        let imp = typed.imp(id).expect("an implementation");
+        let cid = imp
+            .contract
+            .expect("a checked implementation has a contract");
+        let me = &typed.types[id.0 as usize].name;
+        let cname = &typed.types[cid.0 as usize].name;
+        let cm = typed.res.type_module(cid);
+        let cty = rust_type(
+            &Type::Named(cid, cname.as_str().into(), imp.args.clone()),
+            typed,
+        );
+        let cinfo = typed.contract(cid).expect("a contract");
+        for (hook, f) in &imp.funcs {
+            self.line("");
+            self.func = *f;
+            let decl = typed.res.func_decl(self.module, *f);
+            self.decl_named(
+                decl,
+                mangle("j", &format!("{me}.{hook}")),
+                Some(format!("&{cty}")),
+            );
+        }
+        self.line("");
+        self.line(&format!("pub(crate) fn {}() -> {cty} {{", mangle("i", me)));
+        self.indent += 1;
+        self.line(&format!("{} {{", item_path(typed, cm, &mangle("c", cname))));
+        let decl = typed.res.type_decl(self.module, id);
+        for k in &cinfo.consts {
+            let Some(&(_, m)) = imp.consts.iter().find(|(n, _)| *n == k.name) else {
+                continue;
+            };
+            let Member::Const(c) = &decl.members[m] else {
+                continue;
+            };
+            self.tail = false;
+            let v = self.expr(&c.value);
+            self.line(&format!("    {}: {v},", mangle("v", &k.name)));
+        }
+        for k in phantom_params(cid, typed) {
+            self.line(&format!("    __ph{k}: ::std::marker::PhantomData,"));
+        }
+        for h in &cinfo.hooks {
+            let target = if imp.funcs.iter().any(|(n, _)| *n == h.name) {
+                let j = mangle("j", &format!("{me}.{}", h.name));
+                let hsig = typed.sigs[h.func.0 as usize]
+                    .as_ref()
+                    .expect("a checked hook has a signature");
+                let map = typed.types[cid.0 as usize].instance(&imp.args);
+                // An infallible implementation of a fallible hook is
+                // adapted to return `Ok`.
+                let wrap_ok = !hsig.raises.is_empty()
+                    && typed.sigs
+                        [imp.funcs.iter().find(|(n, _)| *n == h.name).unwrap().1 .0 as usize]
+                        .as_ref()
+                        .is_some_and(|s| s.raises.is_empty());
+                let impl_fallible = !hsig.raises.is_empty() && !wrap_ok;
+                if hsig.params.iter().any(|p| needs_conv(&p.ty, &map))
+                    || needs_conv(&hsig.ret, &map)
+                    || wrap_ok
+                {
+                    // The contract's field holds the generic representation;
+                    // the implementation takes and returns flattened values.
+                    let params: Vec<String> = hsig
+                        .params
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| {
+                            format!("__a{i}: {}", rust_type(&generic_subst(&p.ty, &map), typed))
+                        })
+                        .collect();
+                    let args: Vec<String> = hsig
+                        .params
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| conv(format!("__a{i}"), &p.ty, &map, false, 0))
+                        .collect();
+                    let call = format!("{j}(__t, {})", args.join(", "));
+                    let ret = rust_type(&generic_subst(&hsig.ret, &map), typed);
+                    let ok = ::std::string::String::from("::std::result::Result::Ok");
+                    let (ret, body) = if wrap_ok {
+                        (
+                            format!("::std::result::Result<{ret}, crate::__Raised>"),
+                            format!("{ok}({})", conv(call, &hsig.ret, &map, true, 0)),
+                        )
+                    } else if impl_fallible {
+                        (
+                            format!("::std::result::Result<{ret}, crate::__Raised>"),
+                            format!(
+                                "match {call} {{ {ok}(__v) => {ok}({}), ::std::result::Result::Err(__e) => ::std::result::Result::Err(__e) }}",
+                                conv("__v".into(), &hsig.ret, &map, true, 0)
+                            ),
+                        )
+                    } else {
+                        (ret, conv(call, &hsig.ret, &map, true, 0))
+                    };
+                    format!("|__t: &{cty}, {}| -> {ret} {{ {body} }}", params.join(", "))
+                } else {
+                    j
+                }
+            } else {
+                format!(
+                    "{}{}",
+                    item_path(typed, cm, &mangle("k", &format!("{cname}.{}", h.name))),
+                    turbofish(&imp.args, typed)
+                )
+            };
+            self.line(&format!("    {}: {target},", mangle("w", &h.name)));
+        }
+        self.line("}");
+        self.indent -= 1;
+        self.line("}");
+        if imp.posting {
+            let (did, dty) = self.descriptor_of(id);
+            let i = mangle("i", me);
+            let fields = [
+                format!("{}: {i}().{}.clone()", mangle("v", "id"), mangle("v", "id")),
+                format!("{}: {i}()", mangle("v", "rule")),
+            ];
+            let built = self.build(did, &fields, &imp.args);
+            self.line("");
+            self.line(&format!(
+                "pub(crate) fn {}() -> {} {{",
+                mangle("p", me),
+                rust_type(&dty, typed)
+            ));
+            self.line(&format!("    {built}"));
+            self.line("}");
+        }
+    }
+
+    /// `X` (an implementation) or `Self` (in a default hook) used as a
+    /// value: the contract value.
+    pub(crate) fn contract_value(&self, id: DefId) -> String {
+        if self.typed.contract(id).is_some() {
+            return "this.clone()".into();
+        }
+        let name = &self.typed.types[id.0 as usize].name;
+        let m = self.typed.res.type_module(id);
+        format!("{}()", item_path(self.typed, m, &mangle("i", name)))
+    }
+
+    /// The `PostingDescriptor` record of a `posting` and its type.
+    pub(crate) fn descriptor_of(&self, imp: DefId) -> (DefId, Type) {
+        let typed = self.typed;
+        let info = typed.imp(imp).expect("an implementation");
+        let cm = typed.res.type_module(info.contract.expect("a contract"));
+        let Some(crate::pipeline::sema::resolve::Item::Type(did)) =
+            typed.res.scopes[cm].own.get("PostingDescriptor").copied()
+        else {
+            unreachable!("a checked posting has a descriptor record")
+        };
+        let name = &typed.types[did.0 as usize].name;
+        (
+            did,
+            Type::Named(did, name.as_str().into(), info.args.clone()),
+        )
+    }
+}

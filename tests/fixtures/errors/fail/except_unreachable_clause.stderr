@@ -1,0 +1,24 @@
+warning: function `multi` is never called
+   --> tests/fixtures/errors/fail/except_unreachable_clause.ouro:12:5
+    |
+ 12 | def multi(n: int) -> int raises Bad | Oops:
+    |     ^^^^^
+    |
+    = note: prefix it with `_` if this is intentional
+
+warning: function `f` is never called
+   --> tests/fixtures/errors/fail/except_unreachable_clause.ouro:17:5
+    |
+ 17 | def f() -> int:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: this `except` can never run
+   --> tests/fixtures/errors/fail/except_unreachable_clause.ouro:22:5
+    |
+ 22 |     except:
+    |     ^^^^^^ every error it would catch is handled by the clauses above
+    |
+    = note: remove it, or move it above the clause that handles those errors
+

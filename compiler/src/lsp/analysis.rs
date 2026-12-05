@@ -4,8 +4,8 @@
 
 use serde_json::{json, Value};
 
-use crate::diag::{Diagnostic, Severity};
-use crate::span::{SourceMap, Span};
+use crate::driver::diag::{Diagnostic, Severity};
+use crate::driver::span::{SourceMap, Span};
 
 /// Check `text` (the document at `uri`) and return its diagnostics as LSP
 /// `Diagnostic` objects. The messages are the ones `ouro check` prints.
@@ -101,7 +101,7 @@ pub fn definition(uri: &str, text: &str, position: &Value) -> Value {
 pub fn semantic_tokens(text: &str) -> Value {
     let mut map = SourceMap::new();
     let file = map.add("", text);
-    let spans = crate::stack::with_large_stack(|| {
+    let spans = crate::driver::stack::with_large_stack(|| {
         super::nav::raising_callees(&crate::analyze(&map, file), file)
     });
     encode_tokens(text, &spans)
@@ -136,8 +136,12 @@ pub fn encode_tokens(text: &str, spans: &[Span]) -> Value {
 
 /// Analyze `file` and find the name at `pos`. Both recurse over the tree,
 /// so both run on the compiler's large stack.
-fn find(map: &SourceMap, file: crate::span::FileId, pos: usize) -> Option<super::nav::Found> {
-    crate::stack::with_large_stack(|| super::nav::at(&crate::analyze(map, file), file, pos))
+fn find(
+    map: &SourceMap,
+    file: crate::driver::span::FileId,
+    pos: usize,
+) -> Option<super::nav::Found> {
+    crate::driver::stack::with_large_stack(|| super::nav::at(&crate::analyze(map, file), file, pos))
 }
 
 /// Format `text` and return the LSP `TextEdit[]`: one edit replacing the
@@ -221,76 +225,4 @@ impl<'a> LineIndex<'a> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::span::FileId;
-
-    #[test]
-    fn positions_count_utf16_units() {
-        // 'é' is 2 bytes / 1 unit; '😀' is 4 bytes / 2 units.
-        let text = "ab\né😀x\n";
-        let index = LineIndex::new(text);
-        assert_eq!(index.line_col(0), (0, 0));
-        assert_eq!(index.line_col(3), (1, 0));
-        assert_eq!(index.line_col(5), (1, 1));
-        assert_eq!(index.line_col(9), (1, 3));
-        // Inside a character: clamped back to its start.
-        assert_eq!(index.line_col(6), (1, 1));
-        // Past the end: clamped to the end.
-        assert_eq!(index.line_col(100), (2, 0));
-    }
-
-    #[test]
-    fn offsets_from_utf16_positions() {
-        let text = "ab\né😀x\n";
-        let index = LineIndex::new(text);
-        assert_eq!(index.offset(0, 0), Some(0));
-        assert_eq!(index.offset(1, 1), Some(5));
-        assert_eq!(index.offset(1, 3), Some(9));
-        // Past the end of a line: the line's end.
-        assert_eq!(index.offset(0, 99), Some(2));
-        assert_eq!(index.offset(1, 99), Some(10));
-        assert_eq!(index.offset(2, 0), Some(11));
-        assert_eq!(index.offset(3, 0), None);
-        for pos in [0, 1, 2, 3, 5, 9, 10, 11] {
-            let (l, c) = index.line_col(pos);
-            assert_eq!(index.offset(l, c), Some(pos));
-        }
-    }
-
-    #[test]
-    fn labels_and_notes_become_related_information() {
-        let text = "x = 1\ny = x\n";
-        let d = Diagnostic::error(Span::new(FileId(0), 6, 7), "bad")
-            .with_primary_label("here")
-            .with_label(Span::new(FileId(0), 0, 1), "defined here")
-            .with_note("a note");
-        let out = to_lsp_diagnostics("file:///a.ouro", text, &[d]);
-        assert_eq!(
-            out[0],
-            json!({
-                "range": { "start": { "line": 1, "character": 0 }, "end": { "line": 1, "character": 1 } },
-                "severity": 1,
-                "source": "ouro",
-                "message": "bad",
-                "relatedInformation": [
-                    { "location": { "uri": "file:///a.ouro", "range": { "start": { "line": 1, "character": 0 }, "end": { "line": 1, "character": 1 } } }, "message": "here" },
-                    { "location": { "uri": "file:///a.ouro", "range": { "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 1 } } }, "message": "defined here" },
-                    { "location": { "uri": "file:///a.ouro", "range": { "start": { "line": 1, "character": 0 }, "end": { "line": 1, "character": 1 } } }, "message": "note: a note" },
-                ],
-            })
-        );
-    }
-
-    #[test]
-    fn formatting_a_broken_file_gives_no_edits() {
-        assert_eq!(format("def f(:\n"), json!([]));
-        assert_eq!(format("def f() -> None:\n    pass\n"), json!([]));
-        let edits = format("def f()->None:\n    pass\n");
-        assert_eq!(edits[0]["newText"], "def f() -> None:\n    pass\n");
-        assert_eq!(
-            edits[0]["range"]["end"],
-            json!({ "line": 2, "character": 0 })
-        );
-    }
-}
+mod tests;

@@ -1,0 +1,8 @@
+error: `in` needs an `Eq` element type, but `list[float]` isn't `Eq`
+  --> tests/fixtures/lists/fail/in_non_eq_element.ouro:3:15
+   |
+ 3 |     print(1.5 in xs)
+   |               ^^
+   |
+   = note: `float` values can't be compared for equality, because `nan == nan` is false
+

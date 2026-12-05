@@ -1,0 +1,8 @@
+warning: `perimeter` is never used
+  --> tests/fixtures/functions/warn/unused_local.ouro:6:5
+   |
+ 6 |     perimeter = 2 * (width + height)
+   |     ^^^^^^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+

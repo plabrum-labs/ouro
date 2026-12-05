@@ -1,0 +1,31 @@
+error: `x` is already bound
+  --> tests/fixtures/lists/fail/comprehension_shadowing.ouro:7:17
+   |
+ 7 |     xs = [x for x in range(3)]
+   |                 ^ can't bind `x` again
+   |
+ 6 |     x = 10
+   |     - `x` was bound here
+   |
+   = note: names can't be rebound or shadowed in Ouro; choose a new name
+
+error: `a` is already bound
+  --> tests/fixtures/lists/fail/comprehension_shadowing.ouro:8:35
+   |
+ 8 |     ys = [a for a in range(2) for a in range(2)]
+   |                                   ^ can't bind `a` again
+   |                 - `a` was bound here
+   |
+   = note: names can't be rebound or shadowed in Ouro; choose a new name
+
+error: unknown name `n`
+   --> tests/fixtures/lists/fail/comprehension_shadowing.ouro:10:41
+    |
+ 10 |     print(x, len(xs), len(ys), len(zs), n)
+    |                                         ^
+    |
+  9 |     zs = [n for n in range(3)]
+    |                 - `n` is bound here, inside a comprehension
+    |
+    = note: a comprehension's `for` names are visible only inside its `[...]`
+

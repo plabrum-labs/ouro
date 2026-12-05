@@ -1,0 +1,9 @@
+error: this is nested too deeply
+    --> tests/fixtures/errors/fail/rt_004_long_chain_too_deep.ouro:205:11
+     |
+ 205 |         1 +
+     |           ^
+     |
+     = note: expressions and blocks can be nested at most 200 levels deep
+     = note: give part of it a name, or move part of it into a function
+

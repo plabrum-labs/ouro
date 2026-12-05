@@ -1,0 +1,12 @@
+error: `Account` can't be constructed here: it has private field `balance`
+  --> tests/fixtures/records/fail/private_field_construct/main.ouro:5:12
+   |
+ 5 |     acct = Account(balance=1, name="ada")
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  ::: tests/fixtures/records/fail/private_field_construct/accounts.ouro:1:8
+   |
+ 1 | record Account:
+   |        ------- `Account` is declared here
+   |
+   = note: a record with `private` fields can only be constructed in the file that declares it
+

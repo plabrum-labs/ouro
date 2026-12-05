@@ -1,9 +1,0 @@
-error: can't mix `int` and `float` in `*`
-  --> tests/fixtures/fail/float_times_int.ouro:5:15
-   |
- 5 |     print(x * n)
-   |               ^ this is `int`
-   |           - this is `float`
-   |
-   = note: Ouro doesn't convert between them automatically; write `float(n)`, or `int(x)` to truncate
-

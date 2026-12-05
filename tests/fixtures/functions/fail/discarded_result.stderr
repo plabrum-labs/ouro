@@ -1,0 +1,8 @@
+error: the result of this call is not used
+  --> tests/fixtures/functions/fail/discarded_result.ouro:9:5
+   |
+ 9 |     compute(4)
+   |     ^^^^^^^^^^ this is `int`
+   |
+   = note: write `_ = compute(4)` to discard it explicitly
+

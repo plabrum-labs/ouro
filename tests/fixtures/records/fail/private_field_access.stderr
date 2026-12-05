@@ -1,0 +1,12 @@
+error: `balance` is a private field of `Account`
+  --> tests/fixtures/records/fail/private_field_access/main.ouro:6:16
+   |
+ 6 |     print(acct.balance)
+   |                ^^^^^^^
+  ::: tests/fixtures/records/fail/private_field_access/accounts.ouro:1:8
+   |
+ 1 | record Account:
+   |        ------- `Account` is declared here
+   |
+   = note: a `private` member can only be used in the file that declares its record
+

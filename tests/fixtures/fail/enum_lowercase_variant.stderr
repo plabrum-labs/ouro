@@ -1,8 +1,0 @@
-error: the enum case `square` must start with a capital letter
-  --> tests/fixtures/fail/enum_lowercase_variant.ouro:3:5
-   |
- 3 |     square(side: int)
-   |     ^^^^^^
-   |
-   = note: in a pattern, a capitalized name is a case and a lowercase name binds a value, so `square` would be read as a binding; write `Square`
-

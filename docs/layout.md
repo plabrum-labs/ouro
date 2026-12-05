@@ -1,6 +1,6 @@
 # Compiler Layout
 
-Status: agreed 2026-12-05, not done yet. This is the target layout for the compiler, the runtime and the tests, and the order of the moves that get there.
+Status: agreed and done, 2026-12-05. This is the layout of the compiler, the runtime and the tests, and the order of the moves that get there.
 
 ## Why
 
@@ -169,3 +169,5 @@ Every step is a pure move or rename with no behaviour change, gets its own commi
 6. **Move fixtures into construct folders.**
 7. **Split the runtime.**
 8. **Write `CLAUDE.md`:** this layout, the construct files, the `just` recipes, the 1,000-line rule, and which docs to read for which kind of task. Update `architecture.md` to match.
+
+Where the result differs from the plan: `lsp/nav/` was split by role (`describe`, `hover`, `kwargs`) instead of definition, hover and references. `dates/` has only `mod.rs`, and `aliases/` and `imports/` have no codegen. Some `tests/fmt/` cases keep topic names (`comments`, `blank_lines`, `long_lines`, ...) that aren't constructs.

@@ -1,0 +1,8 @@
+error: format spec `,` needs an `int`, but this is `str`
+  --> tests/fixtures/strings/fail/fstring_spec_comma_on_str.ouro:4:16
+   |
+ 4 |     print(f"{s:,}")
+   |                ^
+   |
+   = note: thousands separators only work on an `int`
+

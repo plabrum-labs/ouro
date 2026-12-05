@@ -1,8 +1,0 @@
-error: `float` can't be used for `T`, which must be `Eq`
-   --> tests/fixtures/fail/generic_eq_bound.ouro:15:20
-    |
- 15 |     print(contains([1.5, 2.5], 2.5))
-    |                    ^^^^^^^^^^ `contains` needs `T: Eq`, but this is `float`
-    |
-    = note: `float` isn't `Eq`, because `nan == nan` is false
-

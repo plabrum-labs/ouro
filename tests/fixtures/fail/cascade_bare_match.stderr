@@ -1,6 +1,0 @@
-error: expected an expression after `match`
-  --> tests/fixtures/fail/cascade_bare_match.ouro:2:10
-   |
- 2 |     match
-   |          ^
-

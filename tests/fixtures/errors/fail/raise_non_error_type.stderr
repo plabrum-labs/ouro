@@ -1,0 +1,16 @@
+warning: function `f` is never called
+  --> tests/fixtures/errors/fail/raise_non_error_type.ouro:1:5
+   |
+ 1 | def f() -> None:
+   |     ^
+   |
+   = note: prefix it with `_` if this is intentional
+
+error: `str` can't be raised
+  --> tests/fixtures/errors/fail/raise_non_error_type.ouro:2:11
+   |
+ 2 |     raise "x"
+   |           ^^^ this is `str`
+   |
+   = note: an error is a value of a `record` or `enum` type you declare, for example a `record ParseError` with a `message: str` field
+

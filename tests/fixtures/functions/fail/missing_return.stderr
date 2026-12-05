@@ -1,0 +1,9 @@
+error: missing `return`: `sign` must return `int` on every path
+  --> tests/fixtures/functions/fail/missing_return.ouro:4:1
+   |
+ 4 | def sign(n: int) -> int:
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   |
+ 5 |     if n > 0:
+   |     --------- when no condition of this `if` is true, the function ends without a `return`
+

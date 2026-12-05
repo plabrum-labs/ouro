@@ -1,0 +1,8 @@
+error: `posting InvoiceRecognition` needs an explicit `id`
+  --> tests/fixtures/contracts/fail/posting_missing_id/main.ouro:5:9
+   |
+ 5 | posting InvoiceRecognition(Invoice):
+   |         ^^^^^^^^^^^^^^^^^^
+   |
+   = note: write `id = "..."` in the body; the rule's ledger identity stays the same if the name changes
+

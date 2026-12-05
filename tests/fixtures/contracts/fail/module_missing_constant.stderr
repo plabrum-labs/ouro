@@ -1,0 +1,8 @@
+error: `module Plain` doesn't define the constant `id`
+  --> tests/fixtures/contracts/fail/module_missing_constant.ouro:7:8
+   |
+ 7 | module Plain implements Greeter[int]:
+   |        ^^^^^
+   |
+   = note: `Greeter[int]` requires `id: str`; write `id = ...`
+

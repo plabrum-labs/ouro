@@ -1,6 +1,0 @@
-error: `(` was never closed
-   --> tests/fixtures/fail/cascade_case_nested_cut.ouro:10:17
-    |
- 10 |         case Add(Neg(inner), other
-    |                 ^
-

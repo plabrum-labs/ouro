@@ -1,6 +1,0 @@
-error: precision `.101f` is too large; the most Ouro allows is 100
-  --> tests/fixtures/fail/fstring_spec_precision_too_large.ouro:4:16
-   |
- 4 |     print(f"{x:.101f}")
-   |                ^^^^^
-

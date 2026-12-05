@@ -1,0 +1,11 @@
+error: `count_passing` can raise `OrderError`, which `g` doesn't declare
+   --> tests/fixtures/functions/fail/generic_call_undeclared.ouro:21:12
+    |
+ 21 |     return count_passing(Positive, xs)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ this call can raise `OrderError`
+    |
+ 20 | def g(xs: list[int]) -> int:
+    |     - `g` is declared here
+    |
+    = note: add `raises OrderError` to `g`, or handle it with `try`/`except`
+

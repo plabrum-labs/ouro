@@ -1,8 +1,0 @@
-error: format spec `,` needs an `int`, but this is `float`
-  --> tests/fixtures/fail/fstring_spec_comma_on_float.ouro:4:19
-   |
- 4 |     print(f"{x:>10,}")
-   |                   ^
-   |
-   = note: thousands separators only work on an `int`
-

@@ -1,8 +1,0 @@
-error: format specs don't apply to `bool`
-  --> tests/fixtures/fail/fstring_spec_bool.ouro:4:20
-   |
- 4 |     print(f"[{done:>6}]")
-   |                    ^^
-   |
-   = note: use `str(done)` to format `True`/`False`
-

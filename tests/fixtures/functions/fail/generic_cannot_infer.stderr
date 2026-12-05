@@ -1,0 +1,8 @@
+error: can't tell what type `T` is in this use of `Maybe.Nothing`
+   --> tests/fixtures/functions/fail/generic_cannot_infer.ouro:10:9
+    |
+ 10 |     _ = Maybe.Nothing
+    |         ^^^^^^^^^^^^^ nothing here determines `T`
+    |
+    = note: add a type annotation to the name, or return it from a function that declares its type
+

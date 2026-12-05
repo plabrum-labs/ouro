@@ -1,0 +1,165 @@
+use crate::driver::span::Span;
+use crate::pipeline::ast::*;
+use crate::pipeline::codegen::*;
+use crate::pipeline::sema::typed::*;
+use crate::pipeline::sema::types::*;
+
+impl Gen<'_> {
+    /// `[elem for x in xs if p for y in ys]` as one iterator chain (see the
+    /// module docs).
+    pub(crate) fn comprehension(
+        &mut self,
+        e: &Expr,
+        elem: &Expr,
+        clauses: &[CompClause],
+    ) -> String {
+        let Type::List(t) = self.ty(e).clone() else {
+            unreachable!("a comprehension's type is a list")
+        };
+        // Each `for` with the `if`s that follow it.
+        let mut groups: Vec<CompGroup> = Vec::new();
+        for c in clauses {
+            match c {
+                CompClause::For { target, iter, .. } => groups.push(CompGroup {
+                    target,
+                    iter,
+                    filters: Vec::new(),
+                }),
+                CompClause::If { cond, .. } => groups
+                    .last_mut()
+                    .expect("a comprehension starts with `for`")
+                    .filters
+                    .push(cond),
+            }
+        }
+        if expr_raises(e, self.typed) {
+            return self.comp_loops(&groups, elem, &t);
+        }
+        // The chain wraps user expressions in closures, which a failing call
+        // can't leave (`return`/`break` don't cross a closure): none of them
+        // contain one, or this comprehension would be lowered as loops.
+        let chain = self.comp_chain(&groups, 0, elem);
+        format!(
+            "::std::iter::Iterator::collect::<::ouro_rt::List<{}>>({chain})",
+            rust_type(&t, self.typed)
+        )
+    }
+
+    /// A comprehension with a failing call inside: nested `for` loops that
+    /// push into a vector, so errors leave through `return`/`break`.
+    pub(crate) fn comp_loops(&mut self, groups: &[CompGroup], elem: &Expr, t: &Type) -> String {
+        let mut code = String::new();
+        for g in groups {
+            let var = match g.target {
+                CompTarget::Name(n) => mangle("v", &n.name),
+                CompTarget::Discard(_) => "_".into(),
+            };
+            let iter = self.expr(g.iter);
+            code.push_str(&format!(
+                "for {var} in ::std::iter::IntoIterator::into_iter({iter}) {{ "
+            ));
+            for f in &g.filters {
+                let c = self.expr(f);
+                code.push_str(&format!("if !({c}) {{ continue; }} "));
+            }
+        }
+        let e = self.expr(elem);
+        code.push_str(&format!("__out.push({e}); "));
+        for _ in groups {
+            code.push_str("} ");
+        }
+        format!(
+            "{{ let mut __out: ::std::vec::Vec<{}> = ::std::vec::Vec::new(); {code}::ouro_rt::List::from_vec(__out) }}",
+            rust_type(t, self.typed)
+        )
+    }
+
+    /// The iterator for `groups[j..]`, then the element.
+    pub(crate) fn comp_chain(&mut self, groups: &[CompGroup], j: usize, elem: &Expr) -> String {
+        let g = &groups[j];
+        let var = match g.target {
+            CompTarget::Name(n) => mangle("v", &n.name),
+            CompTarget::Discard(_) => "_".into(),
+        };
+        // Names bound by this `for` and later ones aren't captured.
+        let later: Vec<Span> = groups[j..]
+            .iter()
+            .filter_map(|g| match g.target {
+                CompTarget::Name(n) => Some(n.span),
+                CompTarget::Discard(_) => None,
+            })
+            .collect();
+        let iter = self.expr(g.iter);
+        let mut chain = format!("::std::iter::IntoIterator::into_iter({iter})");
+        for f in &g.filters {
+            let captures = self.captures(&[f], &later);
+            let body = self.expr(f);
+            chain = format!(
+                "::std::iter::Iterator::filter({chain}, {{ {captures}move |{var}: &_| {body} }})"
+            );
+        }
+        let (method, body_exprs, body) = if j + 1 == groups.len() {
+            ("map", vec![elem], self.expr(elem))
+        } else {
+            let mut exprs: Vec<&Expr> = Vec::new();
+            for g in &groups[j + 1..] {
+                exprs.push(g.iter);
+                exprs.extend(g.filters.iter().copied());
+            }
+            exprs.push(elem);
+            ("flat_map", exprs, self.comp_chain(groups, j + 1, elem))
+        };
+        let captures = self.captures(&body_exprs, &later);
+        format!("::std::iter::Iterator::{method}({chain}, {{ {captures}move |{var}| {body} }})")
+    }
+
+    /// `xs.map(f)` and the other list methods.
+    pub(crate) fn list_method(
+        &mut self,
+        m: ListMethod,
+        span: Span,
+        func: &Expr,
+        args: &[Arg],
+    ) -> String {
+        let ExprKind::Field { base, .. } = &func.kind else {
+            unreachable!("a list method call's callee is a field access")
+        };
+        let recv = self.expr(base);
+        let elem = match self.ty(base) {
+            Type::List(t) => (**t).clone(),
+            _ => unreachable!("a list method on a non-list"),
+        };
+        let name = match m {
+            ListMethod::Sorted => {
+                return format!("::ouro_rt::list_sorted(&{recv})");
+            }
+            ListMethod::Map => "map",
+            ListMethod::Filter => "filter",
+            ListMethod::Fold => "fold",
+            ListMethod::SortedBy => "sorted_by",
+            ListMethod::Any => "any",
+            ListMethod::All => "all",
+            ListMethod::Find => "find",
+        };
+        if m == ListMethod::Fold {
+            let init = self.expr(&args[0].value);
+            let f = self.expr(&args[1].value);
+            return self.failing(
+                span,
+                format!("::ouro_rt::list_fold(&{recv}, {init}, &*({f}).0)"),
+            );
+        }
+        let f = self.expr(&args[0].value);
+        let call = self.failing(span, format!("::ouro_rt::list_{name}(&{recv}, &*({f}).0)"));
+        if m != ListMethod::Find {
+            return call;
+        }
+        // `(T | None) | None` is `T | None`.
+        match elem {
+            Type::Param(..) => format!("::ouro_rt::Nullable::canon({call})"),
+            Type::Optional(_) => format!("({call}).flatten()"),
+            Type::None => format!("{{ let _ = {call}; }}"),
+            _ => call,
+        }
+    }
+}

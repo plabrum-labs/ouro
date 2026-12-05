@@ -1,0 +1,6 @@
+error: unexpected indentation
+  --> tests/fixtures/control/fail/syntax_bad_indent.ouro:3:7
+   |
+ 3 |       y = 2
+   |       ^
+

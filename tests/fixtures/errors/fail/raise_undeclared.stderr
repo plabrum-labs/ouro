@@ -1,0 +1,32 @@
+warning: function `boom` is never called
+  --> tests/fixtures/errors/fail/raise_undeclared.ouro:9:5
+   |
+ 9 | def boom(n: int) -> int raises Oops:
+   |     ^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+
+warning: function `multi` is never called
+   --> tests/fixtures/errors/fail/raise_undeclared.ouro:12:5
+    |
+ 12 | def multi(n: int) -> int raises Bad | Oops:
+    |     ^^^^^
+    |
+    = note: prefix it with `_` if this is intentional
+
+warning: function `f` is never called
+   --> tests/fixtures/errors/fail/raise_undeclared.ouro:17:5
+    |
+ 17 | def f() -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `f` doesn't declare `raises Oops`
+   --> tests/fixtures/errors/fail/raise_undeclared.ouro:18:5
+    |
+ 18 |     raise Oops(message="x")
+    |     ^^^^^^^^^^^^^^^^^^^^^^^ this raises `Oops`
+    |
+    = note: add `raises Oops` to `f`, or handle it with `try`/`except`
+

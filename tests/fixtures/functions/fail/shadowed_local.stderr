@@ -1,0 +1,11 @@
+error: `result` is already bound
+  --> tests/fixtures/functions/fail/shadowed_local.ouro:6:5
+   |
+ 6 |     result = result + 1
+   |     ^^^^^^ can't bind `result` again
+   |
+ 5 |     result = width * height
+   |     ------ `result` was bound here
+   |
+   = note: names can't be rebound or shadowed in Ouro; choose a new name
+

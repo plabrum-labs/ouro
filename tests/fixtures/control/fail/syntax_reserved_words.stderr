@@ -1,0 +1,12 @@
+error: `class` doesn't exist in Ouro; data types are declared with `record` and `enum`
+  --> tests/fixtures/control/fail/syntax_reserved_words.ouro:1:1
+   |
+ 1 | class Point:
+   | ^^^^^
+
+error: `lambda` doesn't exist in Ouro; write `fn(x) => x * 2`
+  --> tests/fixtures/control/fail/syntax_reserved_words.ouro:6:14
+   |
+ 6 |     double = lambda x: x * 2
+   |              ^^^^^^
+

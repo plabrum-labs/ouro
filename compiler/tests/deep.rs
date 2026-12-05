@@ -1,9 +1,9 @@
 //! The deepest programs the parser accepts go through every library entry
 //! point (including the editor features) on an ordinary (small) test thread without overflowing the stack:
-//! each entry point provides its own large stack (`ouro::stack`).
+//! each entry point provides its own large stack (`ouro::driver::stack`).
 
-use ouro::span::{FileId, SourceMap};
-use ouro::syntax::parser::{self, MAX_NESTING};
+use ouro::driver::span::{FileId, SourceMap};
+use ouro::pipeline::parser::{self, MAX_NESTING};
 use ouro::{check_file, compile_file, format_source};
 
 /// Programs nested as deeply as the parser allows, in several shapes.
@@ -74,7 +74,7 @@ fn deepest_programs_pass_every_entry_point_on_a_small_stack() {
 #[test]
 fn compiler_panic_prints_only_the_ouro_message() {
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_ouro"))
-        .args(["check", "tests/fixtures/pass"])
+        .args(["check", "tests/fixtures/functions/pass"])
         .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/.."))
         .env("OURO_TEST_INTERNAL_PANIC", "1")
         .env_remove("OURO_ICE_DETAILS")

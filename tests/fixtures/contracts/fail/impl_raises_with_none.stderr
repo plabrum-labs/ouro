@@ -1,0 +1,12 @@
+error: `X.check` can raise `OrderError`, which `Rule.check` doesn't declare
+   --> tests/fixtures/contracts/fail/impl_raises_with_none.ouro:14:43
+    |
+ 14 |     def check(source: int) -> bool raises OrderError:
+    |                                           ^^^^^^^^^^
+    |
+  9 |     def check(source: S) -> bool raises E
+    |         ----- `Rule.check` is declared here
+    |
+    = note: an implementation can raise only what its contract's hook declares
+    = note: `Rule.check` raises `E`, and `X` implements `Rule[int, None]`, so it can raise nothing
+

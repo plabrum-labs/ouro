@@ -1,0 +1,24 @@
+error: `len` is a built-in function, which can't be used as a value
+  --> tests/fixtures/functions/fail/py_builtin_value.ouro:2:9
+   |
+ 2 |     f = len
+   |         ^^^
+   |
+   = note: wrap it in a lambda: `fn(x) => len(x)`
+
+error: `max(...)` doesn't take keyword arguments
+  --> tests/fixtures/functions/fail/py_builtin_value.ouro:4:22
+   |
+ 4 |     print(max(["a"], key=len))
+   |                      ^^^
+   |
+   = note: to pick by a field, sort by it with `xs.sorted(key=fn(p) => p.age)`, or compute the field in a comprehension, e.g. `max([p.age for p in people])`
+
+error: `len` is a built-in function, which can't be used as a value
+  --> tests/fixtures/functions/fail/py_builtin_value.ouro:4:26
+   |
+ 4 |     print(max(["a"], key=len))
+   |                          ^^^
+   |
+   = note: wrap it in a lambda: `fn(x) => len(x)`
+

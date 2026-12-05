@@ -1,6 +1,0 @@
-error: this line's indentation doesn't match any enclosing block
-  --> tests/fixtures/fail/syntax_bad_dedent.ouro:4:1
-   |
- 4 |       print(x)
-   | ^^^^^^
-

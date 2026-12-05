@@ -1,0 +1,8 @@
+error: this format spec width is too large for a 64-bit `int`
+  --> tests/fixtures/strings/fail/fstring_spec_width_too_large.ouro:4:16
+   |
+ 4 |     print(f"{n:>99999999999999999999}")
+   |                ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: the largest `int` is 9223372036854775807
+

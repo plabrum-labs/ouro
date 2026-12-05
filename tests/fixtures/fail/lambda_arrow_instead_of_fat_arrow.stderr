@@ -1,8 +1,0 @@
-error: a lambda's body comes after `=>`, not `->`
-  --> tests/fixtures/fail/lambda_arrow_instead_of_fat_arrow.ouro:8:26
-   |
- 8 |     names = xs.map(fn(s) -> s.total)
-   |                          ^^ write `=>` here
-   |
-   = note: `->` comes before a return type, as in `fn(x: int) -> int => x + 1`
-

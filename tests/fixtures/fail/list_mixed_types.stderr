@@ -1,9 +1,0 @@
-error: a list's elements must have one type, but this list mixes `int` and `str`
-  --> tests/fixtures/fail/list_mixed_types.ouro:5:15
-   |
- 5 |     row = [1, "two", 3]
-   |               ^^^^^ this is `str`
-   |            - this is `int`
-   |
-   = note: to group values of different types, use a tuple, as in `(1, "a")`
-

@@ -1,6 +1,0 @@
-error: a string inside an f-string `{}` can't use the same quote as the f-string; use `'a'`
-  --> tests/fixtures/fail/fstring_nested_same_quote.ouro:6:12
-   |
- 6 |     x = f"{"a"}"
-   |            ^
-

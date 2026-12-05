@@ -1,0 +1,8 @@
+error: format spec `0` needs an `int`, but this is `float`
+  --> tests/fixtures/strings/fail/fstring_spec_zero_on_float.ouro:4:16
+   |
+ 4 |     print(f"{x:06}")
+   |                ^
+   |
+   = note: zero-padding only works on an `int`; to pad other values, use a width like `{x:>8}`
+

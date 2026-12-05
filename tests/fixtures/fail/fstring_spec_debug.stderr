@@ -1,8 +1,0 @@
-error: `=` after a name (Python's debug form) isn't supported in f-strings
-  --> tests/fixtures/fail/fstring_spec_debug.ouro:4:19
-   |
- 4 |     print(f"{total=}")
-   |                   ^
-   |
-   = note: write `total={total}` instead
-

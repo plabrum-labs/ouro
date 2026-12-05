@@ -1,0 +1,6 @@
+error: expected `:` after the `if` condition
+  --> tests/fixtures/control/fail/cascade_half_typed_name.ouro:2:16
+   |
+ 2 |     if year > l
+   |                ^
+

@@ -1,0 +1,6 @@
+error: a lambda's `raises` is inferred from its body
+  --> tests/fixtures/lambdas/fail/lambda_raises_clause.ouro:6:27
+   |
+ 6 |     f = fn(x: int) -> int raises E1 => x
+   |                           ^^^^^^^^^ remove this
+

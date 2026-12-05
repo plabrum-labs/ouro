@@ -1,6 +1,0 @@
-error: `(` was never closed
-  --> tests/fixtures/fail/cascade_unclosed_match_subject.ouro:2:16
-   |
- 2 |     match split(
-   |                ^
-

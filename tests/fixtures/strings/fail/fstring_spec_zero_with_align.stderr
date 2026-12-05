@@ -1,0 +1,6 @@
+error: `0` (zero-padding) needs a width and can't be combined with `<`, `>` or `,`
+  --> tests/fixtures/strings/fail/fstring_spec_zero_with_align.ouro:4:16
+   |
+ 4 |     print(f"{n:>04}")
+   |                ^^^
+

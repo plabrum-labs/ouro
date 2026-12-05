@@ -1,0 +1,23 @@
+error: expected `int`, found `str`
+  --> tests/fixtures/strings/fail/long_source_lines.ouro:6:17
+   |
+ 6 |     late: int = "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit ...
+   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is `str`
+   |           --- expected because of this annotation
+
+error: can't use `+` on `str` and `int`
+  --> tests/fixtures/strings/fail/long_source_lines.ouro:8:178
+   |
+ 8 | ...or sit amet lorem ipsum dolor sit amet" + 1 + "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor s...
+   |                                            ^
+   |    --------------------------------------- this is `str`
+   |                                              - this is `int`
+   |
+   = note: convert with `str(1)`, or use an f-string
+
+error: unknown name `undefined_name`
+   --> tests/fixtures/strings/fail/long_source_lines.ouro:10:13
+    |
+ 10 |     early = undefined_name + "lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ipsum dolor sit amet lorem ips...
+    |             ^^^^^^^^^^^^^^
+

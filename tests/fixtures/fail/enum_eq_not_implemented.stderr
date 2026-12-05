@@ -1,8 +1,0 @@
-error: `==` doesn't work on `Light`
-  --> tests/fixtures/fail/enum_eq_not_implemented.ouro:8:13
-   |
- 8 |     print(a == Light.Green)
-   |             ^^
-   |
-   = note: `Light` doesn't implement `Eq`; declare it as `enum Light implements Eq:` to compare its values, or use `match` to inspect one
-

@@ -1,9 +1,0 @@
-error: can't mix `int` and `float` in `*`
-  --> tests/fixtures/fail/int_float_mix.ouro:5:12
-   |
- 5 |     return count * factor
-   |            ^^^^^ this is `int`
-   |                    ------ this is `float`
-   |
-   = note: Ouro doesn't convert between them automatically; write `float(count)`, or `int(factor)` to truncate
-

@@ -1,0 +1,156 @@
+use super::*;
+
+const LIB: &str = "\
+record Item:
+    name: str
+    private secret: int
+
+def make(n: str) -> Item:
+    return Item(name=n, secret=1)
+
+def size(i: Item) -> int:
+    return i.secret
+";
+const MAIN: &str = "\
+from lib import Item, size
+import lib
+
+def main() -> None:
+    a = lib.make(\"x\")
+    print(size(a))
+    b: Item = a
+    print(b.name)
+";
+
+fn project(tag: &str, main: &str, lib: &str) -> (PathBuf, HashMap<String, String>) {
+    let dir = std::env::temp_dir().join(format!("ouro-lsp-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("main.ouro"), "").unwrap();
+    std::fs::write(dir.join("lib.ouro"), "").unwrap();
+    let mut docs = HashMap::new();
+    docs.insert(path_to_uri(&dir.join("main.ouro")), main.to_string());
+    docs.insert(path_to_uri(&dir.join("lib.ouro")), lib.to_string());
+    (dir, docs)
+}
+
+fn pos(text: &str, needle: &str, n: usize) -> Value {
+    let at = text.match_indices(needle).nth(n).unwrap().0;
+    LineIndex::new(text).position(at)
+}
+
+#[test]
+fn unsaved_buffers_are_checked_as_a_project() {
+    let (dir, docs) = project("diag", MAIN, LIB);
+    let main_uri = path_to_uri(&dir.join("main.ouro"));
+    let lib_uri = path_to_uri(&dir.join("lib.ouro"));
+    let c = check(&docs, &main_uri).unwrap();
+    let d = c.diagnostics();
+    assert_eq!(d[&main_uri], Vec::<Value>::new(), "{:?}", d[&main_uri]);
+    assert_eq!(d[&lib_uri], Vec::<Value>::new());
+
+    // An edit to lib.ouro that removes `size` breaks main.ouro only.
+    let mut docs = docs;
+    docs.insert(lib_uri.clone(), LIB.replace("def size", "def sizes"));
+    let d = check(&docs, &main_uri).unwrap().diagnostics();
+    assert_eq!(d[&main_uri].len(), 1, "{:?}", d[&main_uri]);
+    assert!(d[&main_uri][0]["message"]
+        .as_str()
+        .unwrap()
+        .contains("size"));
+    assert_eq!(d[&lib_uri], Vec::<Value>::new());
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn definitions_and_hover_cross_files() {
+    let (dir, docs) = project("nav", MAIN, LIB);
+    let main_uri = path_to_uri(&dir.join("main.ouro"));
+    let lib_uri = path_to_uri(&dir.join("lib.ouro"));
+    let c = check(&docs, &main_uri).unwrap();
+    let lib_line = |needle: &str| pos(LIB, needle, 0)["line"].clone();
+    let def = |needle: &str, n: usize| c.definition(&main_uri, &pos(MAIN, needle, n));
+    // A call of an imported function, a type annotation, `m.f`.
+    for (needle, n, decl) in [
+        ("size(a)", 0, "def size"),
+        ("Item = a", 0, "record Item"),
+        ("make", 0, "def make"),
+    ] {
+        let d = def(needle, n);
+        assert_eq!(d["uri"], json!(lib_uri), "{needle}: {d}");
+        assert_eq!(d["range"]["start"]["line"], lib_line(decl), "{needle}: {d}");
+    }
+    // The names on the import line itself, and the module path.
+    for (needle, decl) in [("size", "def size"), ("Item", "record Item")] {
+        let d = def(needle, 0);
+        assert_eq!(d["uri"], json!(lib_uri), "import {needle}: {d}");
+        assert_eq!(
+            d["range"]["start"]["line"],
+            lib_line(decl),
+            "import {needle}: {d}"
+        );
+    }
+    let d = def("lib", 0);
+    assert_eq!(d["uri"], json!(lib_uri), "{d}");
+    let h = c.hover(&main_uri, &pos(MAIN, "lib", 0));
+    assert!(
+        h["contents"]["value"]
+            .as_str()
+            .unwrap()
+            .contains("module lib"),
+        "{h}"
+    );
+    let h = c.hover(&main_uri, &pos(MAIN, "size(a)", 0));
+    assert!(
+        h["contents"]["value"]
+            .as_str()
+            .unwrap()
+            .contains("def size(i: Item) -> int"),
+        "{h}"
+    );
+    let h = c.hover(&main_uri, &pos(MAIN, "make", 0));
+    assert!(
+        h["contents"]["value"]
+            .as_str()
+            .unwrap()
+            .contains("def make"),
+        "{h}"
+    );
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn ledger_example_has_no_diagnostics_and_navigates_across_files() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/ledger");
+    let root = root.canonicalize().unwrap();
+    let main = root.join("main.ouro");
+    let main_uri = path_to_uri(&main);
+    let c = check(&HashMap::new(), &main_uri).unwrap();
+    let d = c.diagnostics();
+    assert!(d.values().all(Vec::is_empty), "{d:?}");
+    let text = std::fs::read_to_string(&main).unwrap();
+    // `InvoiceRecognition.descriptor` is the posting declared in invoices.ouro.
+    let def = c.definition(&main_uri, &pos(&text, "descriptor", 0));
+    assert!(
+        def["uri"].as_str().unwrap().ends_with("invoices.ouro"),
+        "{def}"
+    );
+    // A hook's name in the posting jumps to the contract in ledger.ouro.
+    let inv = root.join("invoices.ouro");
+    let inv_uri = path_to_uri(&inv);
+    let itext = std::fs::read_to_string(&inv).unwrap();
+    let first_hook = itext[itext.find("posting InvoiceRecognition").unwrap()..]
+        .find("def ")
+        .map(|i| i + itext.find("posting InvoiceRecognition").unwrap() + 4)
+        .unwrap();
+    let p = LineIndex::new(&itext).position(first_hook);
+    let def = c.definition(&inv_uri, &p);
+    assert!(
+        def["uri"].as_str().unwrap().ends_with("ledger.ouro"),
+        "{def}"
+    );
+}
+
+#[test]
+fn a_file_outside_any_project_is_not_a_project() {
+    assert!(check(&HashMap::new(), "untitled:Untitled-1").is_none());
+}

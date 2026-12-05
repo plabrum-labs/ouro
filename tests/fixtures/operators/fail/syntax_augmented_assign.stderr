@@ -1,0 +1,6 @@
+error: bindings are immutable; write a new name instead of `total += 5`
+  --> tests/fixtures/operators/fail/syntax_augmented_assign.ouro:3:11
+   |
+ 3 |     total += 5
+   |           ^^
+

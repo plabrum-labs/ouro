@@ -47,7 +47,9 @@ fn parity_files() -> Vec<String> {
     }
     let root = repo_root();
     let mut files = Vec::new();
-    walk(&root, &root.join("tests/fixtures/pass"), &mut files);
+    for construct in std::fs::read_dir(root.join("tests/fixtures")).unwrap() {
+        walk(&root, &construct.unwrap().path().join("pass"), &mut files);
+    }
     walk(&root, &root.join("examples"), &mut files);
     files.sort();
     files
@@ -75,7 +77,8 @@ fn parity_check_reports_a_broken_file() {
         return;
     }
     let original =
-        std::fs::read_to_string(repo_root().join("tests/fixtures/pass/control_flow.ouro")).unwrap();
+        std::fs::read_to_string(repo_root().join("tests/fixtures/control/pass/control_flow.ouro"))
+            .unwrap();
     // Drop the `:` from the first function header.
     let broken = original.replacen(
         "def classify(n: int) -> str:",

@@ -1,8 +1,0 @@
-error: this integer literal is too large for a 64-bit `int`
-  --> tests/fixtures/fail/syntax_int_too_large.ouro:2:11
-   |
- 2 |     big = 99999999999999999999
-   |           ^^^^^^^^^^^^^^^^^^^^
-   |
-   = note: the largest `int` is 9223372036854775807
-

@@ -1,0 +1,8 @@
+error: `except` needs a call that can raise or a `T | None`, but this is `int`
+  --> tests/fixtures/errors/fail/except_not_fallible.ouro:6:9
+   |
+ 6 |     x = n + 1 except:
+   |         ^^^^^ this is `int`, which can't fail
+   |
+   = note: `except` handles the errors of a call that can raise, or the `None` of a `T | None`
+

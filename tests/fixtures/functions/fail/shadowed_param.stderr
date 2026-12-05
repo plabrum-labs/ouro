@@ -1,0 +1,11 @@
+error: `value` is already bound
+  --> tests/fixtures/functions/fail/shadowed_param.ouro:6:9
+   |
+ 6 |         value = low
+   |         ^^^^^ can't bind `value` again
+   |
+ 4 | def clamp(value: int, low: int) -> int:
+   |           ----- `value` is a parameter here
+   |
+   = note: names can't be rebound or shadowed in Ouro; choose a new name
+

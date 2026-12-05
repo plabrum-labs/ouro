@@ -1,0 +1,19 @@
+error: can't compare `geometry.Point` with `shapes.Point` using `==`
+   --> tests/fixtures/imports/fail/same_name_types/main.ouro:13:13
+    |
+ 13 |     print(a == b)
+    |             ^^
+    |           - this is `geometry.Point`
+    |                - this is `shapes.Point`
+
+error: expected `shapes.Point`, found `geometry.Point`
+   --> tests/fixtures/imports/fail/same_name_types/main.ouro:14:16
+    |
+ 14 |     print(norm(a))
+    |                ^ argument `p` of `norm` must be `shapes.Point`
+    |
+  6 | def norm(p: Point) -> int:
+    |          - parameter declared here
+    |
+    = note: `geometry.Point` and `shapes.Point` are different records, even if their fields are the same
+

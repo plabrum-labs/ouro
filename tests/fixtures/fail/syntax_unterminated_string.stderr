@@ -1,8 +1,0 @@
-error: this string is missing its closing `"`
-  --> tests/fixtures/fail/syntax_unterminated_string.ouro:2:16
-   |
- 2 |     greeting = "hello
-   |                ^^^^^^
-   |
-   = note: strings must end on the line they start
-

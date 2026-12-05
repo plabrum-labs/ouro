@@ -1,4 +1,0 @@
-error: no `main` function: add `def main() -> None:`
- --> tests/fixtures/fail/run_no_main.ouro
-  |
-  = note: a program starts by running its `main` function

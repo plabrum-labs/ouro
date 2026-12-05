@@ -1,8 +1,0 @@
-error: unknown name `exp`
-  --> tests/fixtures/fail/math_missing_import.ouro:2:11
-   |
- 2 |     print(exp(1.0))
-   |           ^^^
-   |
-   = note: `exp` is in the `math` module; add `from math import exp` at the top
-

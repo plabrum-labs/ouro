@@ -1,8 +1,0 @@
-error: format spec `.1f` needs a `float`, but this is `int`
-  --> tests/fixtures/fail/fstring_spec_precision_on_int.ouro:4:16
-   |
- 4 |     print(f"{n:.1f}")
-   |                ^^^
-   |
-   = note: convert first, as in `{float(n):.1f}`
-

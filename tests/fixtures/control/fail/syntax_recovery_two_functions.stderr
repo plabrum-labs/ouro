@@ -1,0 +1,12 @@
+error: expected an expression, found the end of the line
+  --> tests/fixtures/control/fail/syntax_recovery_two_functions.ouro:4:15
+   |
+ 4 |     return a +
+   |               ^
+
+error: expected `:` after the `if` condition
+  --> tests/fixtures/control/fail/syntax_recovery_two_functions.ouro:8:13
+   |
+ 8 |     if b > 0
+   |             ^
+

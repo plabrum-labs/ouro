@@ -1,0 +1,24 @@
+warning: function `boom` is never called
+  --> tests/fixtures/errors/fail/main_raise.ouro:9:5
+   |
+ 9 | def boom(n: int) -> int raises Oops:
+   |     ^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+
+warning: function `multi` is never called
+   --> tests/fixtures/errors/fail/main_raise.ouro:12:5
+    |
+ 12 | def multi(n: int) -> int raises Bad | Oops:
+    |     ^^^^^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `main` can't raise
+   --> tests/fixtures/errors/fail/main_raise.ouro:18:5
+    |
+ 18 |     raise Oops(message="x")
+    |     ^^^^^^^^^^^^^^^^^^^^^^^ this raises `Oops`
+    |
+    = note: handle the problem here instead, for example print it and `return`
+

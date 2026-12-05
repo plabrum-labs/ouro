@@ -1,0 +1,8 @@
+error: comparisons can't be chained
+  --> tests/fixtures/operators/fail/syntax_chained_comparison.ouro:2:19
+   |
+ 2 |     return lo < x < hi
+   |                   ^
+   |
+   = note: write `lo < x and x < hi`
+

@@ -1,0 +1,6 @@
+error: `finally` doesn't exist in Ouro; errors return early instead of unwinding, so there is nothing to clean up on the way out
+   --> tests/fixtures/errors/fail/finally_not_supported.ouro:13:5
+    |
+ 13 |     finally:
+    |     ^^^^^^^
+

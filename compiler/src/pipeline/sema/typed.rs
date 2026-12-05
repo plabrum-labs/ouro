@@ -1,0 +1,273 @@
+//! The side tables the checker produces, keyed by AST spans, that codegen and
+//! the editor read.
+
+use std::collections::{HashMap, HashSet};
+
+use crate::driver::span::Span;
+use crate::pipeline::sema::exhaust::TPat;
+use crate::pipeline::sema::info::*;
+use crate::pipeline::sema::resolve::{FuncId, Resolution};
+use crate::pipeline::sema::types::{optional, DefId, Type, TypeParamId};
+
+/// What a field access `base.name` reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access {
+    /// A stored field: the record and the field's index.
+    Field(DefId, usize),
+    /// A property: computed by calling it.
+    Property(FuncId),
+    /// The `.value` of a record that wraps a value.
+    Value,
+    /// A unit case of an enum, as in `Account.SUPPLIES_EXPENSE`.
+    Variant(DefId, usize),
+    /// `.year`, `.month` or `.day` of a `Date`.
+    Date(DatePart),
+    /// A constant of a contract (`rule.id`, `X.id`, `Self.id`): the
+    /// contract and the constant's index.
+    ContractConst(DefId, usize),
+    /// `X.descriptor` of a `posting X`.
+    Descriptor(DefId),
+    /// `Record.method` used as a function value: the method.
+    Method(FuncId),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DatePart {
+    Year,
+    Month,
+    Day,
+    Weekday,
+}
+
+/// What a call does, when it isn't a plain function or built-in call.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CallKind {
+    /// `Invoice(id=..., ...)`
+    Construct(DefId),
+    /// `InvoiceId("inv-1")`
+    Wrap(DefId),
+    /// `inv.m(x)` (`receiver`) or `Invoice.m(inv, x)`.
+    Method { func: FuncId, receiver: bool },
+    /// `replace(inv, f=v)` on a record.
+    Replace(DefId),
+    /// `Date.of(y, m, d)`
+    DateOf,
+    /// `Shape.Circle(radius=2.0)`: case `.1` of enum `.0` with a payload.
+    Variant(DefId, usize),
+    /// `X.hook(args)` where module `X` defines `hook` itself: a direct call.
+    ImplHook(FuncId),
+    /// `rule.hook(args)`, `X.hook(args)` (a default `X` doesn't override)
+    /// or `Self.hook(args)`: the call goes through the contract value.
+    Hook,
+    /// `f(x)` where `f` is a function value (a local, a field, a call
+    /// result).
+    FnValue,
+    /// `xs.map(f)` and the other list methods.
+    ListMethod(ListMethod),
+}
+
+/// The methods of `list[T]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ListMethod {
+    Map,
+    Filter,
+    Fold,
+    /// `xs.sorted()`
+    Sorted,
+    /// `xs.sorted(key=f)`
+    SortedBy,
+    Any,
+    All,
+    Find,
+}
+
+/// What a member name refers to: a field name in an access, a constructor
+/// keyword or a `replace` keyword; a method or property name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemberRef {
+    Field(DefId, usize),
+    Func(FuncId),
+    /// A case of an enum, in a construction or a pattern.
+    Variant(DefId, usize),
+}
+
+/// The checker's output for one module.
+#[derive(Debug, Default)]
+pub struct Typed {
+    pub res: Resolution,
+    /// Records, enums, aliases, contracts and implementations, indexed by
+    /// [`DefId`].
+    pub types: Vec<TypeInfo>,
+    /// Each type name in an annotation that names a declared type.
+    pub type_refs: HashMap<Span, DefId>,
+    /// Each field access (`ExprKind::Field`), keyed by its span.
+    pub accesses: HashMap<Span, Access>,
+    /// Constructor, wrapping, method and `replace` calls, keyed by the span
+    /// of the call.
+    pub calls: HashMap<Span, CallKind>,
+    /// Member names in accesses, calls and keyword arguments, keyed by the
+    /// name's span.
+    pub member_refs: HashMap<Span, MemberRef>,
+    /// Indexed by [`FuncId`]. `None` when the header had a syntax error: the
+    /// function exists, but calls to it are not checked.
+    pub sigs: Vec<Option<FuncSig>>,
+    /// Declared or inferred type of each local, indexed by [`LocalId`].
+    pub local_types: Vec<Type>,
+    /// The type of every checked expression, keyed by its span. For a
+    /// narrowed name use this is the narrowed type.
+    pub expr_types: HashMap<Span, Type>,
+    /// Coercion points: the expression with this span has the type in
+    /// `expr_types` and is used at the (wider) type stored here. In v0 every
+    /// coercion wraps a value into `T | None`.
+    pub coercions: HashMap<Span, Type>,
+    /// Name uses and field accesses whose value is declared `T | None` but
+    /// has been narrowed to `T` here; the checker has proved the value is
+    /// not `None`.
+    pub unwraps: HashSet<Span>,
+    /// The checked pattern of each `case` arm, keyed by the arm's span.
+    pub arms: HashMap<Span, TPat>,
+    /// Generic parameters declared `T: Eq`.
+    pub param_eq: HashSet<TypeParamId>,
+    /// The type arguments each generic call or construction was
+    /// instantiated with, keyed by the call's span.
+    pub instances: HashMap<Span, Vec<Type>>,
+    /// The bindings of the `except` clauses: the type of the success value.
+    pub excepts: HashMap<Span, ExceptKind>,
+    /// Every error type used in a `raises` clause or a `raise`, sorted.
+    pub error_types: Vec<Type>,
+    /// Calls that can raise: the call's span to the callee's error types.
+    pub raising_calls: HashMap<Span, Vec<Type>>,
+    /// The same calls keyed by the span of the callee's name (`f` in
+    /// `f(x)`, `m` in `x.m(y)`), for the editor.
+    pub raising_callees: HashMap<Span, Vec<Type>>,
+    /// Calls whose callee can fail in general but whose error set is empty
+    /// here (an error type argument is `None`): they can't raise.
+    pub silent_calls: HashSet<Span>,
+    /// Type parameters that stand for an error type: members of a `raises`
+    /// clause, or at an error position of a type used in a signature.
+    pub error_params: HashSet<TypeParamId>,
+    /// Per generic function, the error types that mention its type
+    /// parameters (`RuleFailed[E]`): the Rust item must require `__Error`
+    /// of each.
+    pub error_bounds: HashMap<FuncId, Vec<Type>>,
+    /// Each `raise value` statement's span to the error type.
+    pub raises_at: HashMap<Span, Type>,
+    /// Each `try` statement, keyed by the statement's span.
+    pub tries: HashMap<Span, TryInfo>,
+}
+
+/// What the checker worked out about a `try` statement.
+#[derive(Clone, Debug, Default)]
+pub struct TryInfo {
+    /// The error types that can reach the `except` clauses.
+    pub types: Vec<Type>,
+    /// Per arm: the (type, pattern) alternatives it can still catch.
+    pub arms: Vec<Vec<(Type, TPat)>>,
+    /// Types the clauses handle completely (nothing passes up).
+    pub covered: Vec<Type>,
+}
+
+/// What an `except` clause unwraps.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExceptKind {
+    /// `T | None`
+    Optional,
+    /// A call that can raise: the block handles every error of the whole
+    /// right-hand side.
+    Raised { types: Vec<Type> },
+}
+
+impl Typed {
+    pub fn enum_info(&self, id: DefId) -> Option<&EnumInfo> {
+        match &self.types[id.0 as usize].kind {
+            TypeKind::Enum(e) => Some(e),
+            _ => None,
+        }
+    }
+
+    /// A record with fields (not one that wraps a value).
+    pub fn record(&self, id: DefId) -> Option<&RecordInfo> {
+        self.any_record(id).filter(|r| r.base.is_none())
+    }
+
+    /// A record with fields or one that wraps a value.
+    pub fn any_record(&self, id: DefId) -> Option<&RecordInfo> {
+        match &self.types[id.0 as usize].kind {
+            TypeKind::Record(r) => Some(r),
+            _ => None,
+        }
+    }
+
+    /// The wrapped type of `record R(Base)`.
+    pub fn wrapped_base(&self, id: DefId) -> Option<&Type> {
+        self.any_record(id)?.base.as_ref()
+    }
+
+    /// Whether `==` works on `t`.
+    pub fn is_eq(&self, t: &Type) -> bool {
+        t.is_eq(
+            &|id| match &self.types[id.0 as usize].kind {
+                TypeKind::Record(r) => match &r.base {
+                    Some(base) => self.is_eq(base),
+                    None => r.eq,
+                },
+                TypeKind::Enum(e) => e.eq,
+                TypeKind::Alias { .. } => true,
+                // Contract values are never `Eq`.
+                TypeKind::Contract(_) | TypeKind::Impl(_) => false,
+            },
+            &|p| self.param_eq.contains(&p),
+        )
+    }
+
+    /// `t` with every record that wraps a value replaced by its base: the
+    /// type values have at run time.
+    pub fn erase(&self, t: &Type) -> Type {
+        match t {
+            Type::Named(id, name, args) => match self.wrapped_base(*id) {
+                Some(base) => self.erase(base),
+                None => Type::Named(
+                    *id,
+                    name.clone(),
+                    args.iter().map(|a| self.erase(a)).collect(),
+                ),
+            },
+            Type::Optional(inner) => optional(self.erase(inner)),
+            Type::List(inner) => Type::List(Box::new(self.erase(inner))),
+            Type::Tuple(ts) => Type::Tuple(ts.iter().map(|t| self.erase(t)).collect()),
+            Type::Fn {
+                params,
+                ret,
+                raises,
+            } => Type::Fn {
+                params: params.iter().map(|t| self.erase(t)).collect(),
+                ret: Box::new(self.erase(ret)),
+                raises: raises.clone(),
+            },
+            _ => t.clone(),
+        }
+    }
+
+    pub fn contract(&self, id: DefId) -> Option<&ContractInfo> {
+        match &self.types[id.0 as usize].kind {
+            TypeKind::Contract(c) => Some(c),
+            _ => None,
+        }
+    }
+
+    pub fn imp(&self, id: DefId) -> Option<&ImplInfo> {
+        match &self.types[id.0 as usize].kind {
+            TypeKind::Impl(i) => Some(i),
+            _ => None,
+        }
+    }
+
+    /// The method or property `name` of record `id`.
+    pub fn member_func(&self, id: DefId, name: &str) -> Option<FuncId> {
+        self.any_record(id)?
+            .funcs
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|&(_, f)| f)
+    }
+}

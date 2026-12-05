@@ -1,0 +1,8 @@
+error: expected `float`, found `int`
+  --> tests/fixtures/imports/fail/math_exp_int.ouro:4:15
+   |
+ 4 |     print(exp(1))
+   |               ^ argument `x` of `exp` must be `float`
+   |
+   = note: Ouro doesn't convert between `int` and `float` automatically; write `float(1)`
+

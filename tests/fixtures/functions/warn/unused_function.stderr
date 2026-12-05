@@ -1,0 +1,16 @@
+warning: function `helper` is never called
+  --> tests/fixtures/functions/warn/unused_function.ouro:5:5
+   |
+ 5 | def helper(n: int) -> int:
+   |     ^^^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+
+warning: function `countdown` is never called
+  --> tests/fixtures/functions/warn/unused_function.ouro:9:5
+   |
+ 9 | def countdown(n: int) -> None:
+   |     ^^^^^^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+

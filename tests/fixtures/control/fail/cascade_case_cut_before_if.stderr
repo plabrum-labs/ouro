@@ -1,0 +1,6 @@
+error: `(` was never closed
+  --> tests/fixtures/control/fail/cascade_case_cut_before_if.ouro:9:20
+   |
+ 9 |         case Symbol(text
+   |                    ^
+

@@ -1,9 +1,0 @@
-error: `except` can only follow a binding: `x = expr except: ...`
-  --> tests/fixtures/fail/except_after_expression.ouro:2:18
-   |
- 2 |     return xs[i] except: 0
-   |                  ^^^^^^
-   |
-   = note: bind the value first (`x = expr except: ...`), then use `x` where you need it
-   = note: or put the code that can fail in a `try:` block
-

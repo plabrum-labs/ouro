@@ -1,9 +1,0 @@
-error: `parse` can raise `BadNumber`, which `fn(str) -> int` doesn't allow
-   --> tests/fixtures/fail/lambda_raises_not_allowed.ouro:16:26
-    |
- 16 |     print(twice(fn(s) => parse(s), "4"))
-    |                          ^^^^^^^^ this call can raise `BadNumber`
-    |                 -- in this lambda
-    |
-    = note: handle it inside a `def` with `try`/`except` and pass that function instead, or allow it in the function type: `... raises BadNumber`
-

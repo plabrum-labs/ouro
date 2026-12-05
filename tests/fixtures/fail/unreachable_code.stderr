@@ -1,9 +1,0 @@
-error: unreachable code
-  --> tests/fixtures/fail/unreachable_code.ouro:6:5
-   |
- 6 |     print("never printed")
-   |     ^^^^^^^^^^^^^^^^^^^^^^ this code never runs
-   |
- 5 |     return 42
-   |     --------- this `return` always leaves the function
-

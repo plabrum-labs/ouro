@@ -1,0 +1,8 @@
+error: the `except` block must leave the function
+   --> tests/fixtures/errors/fail/except_block_falls_through.ouro:12:21
+    |
+ 12 |     name = find(id) except:
+    |                     ^^^^^^^ this block can reach its end
+    |
+    = note: end it with a `return` or a `raise`; after an `except`, the name holds the success value, so the failure case must not continue
+

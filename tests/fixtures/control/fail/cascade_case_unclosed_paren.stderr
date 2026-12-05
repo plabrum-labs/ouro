@@ -1,0 +1,6 @@
+error: `(` was never closed
+   --> tests/fixtures/control/fail/cascade_case_unclosed_paren.ouro:12:17
+    |
+ 12 |         case Bin(op, left, right
+    |                 ^
+

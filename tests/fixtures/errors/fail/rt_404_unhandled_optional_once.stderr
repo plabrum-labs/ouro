@@ -1,0 +1,40 @@
+error: expected `int`, found `int | None`
+   --> tests/fixtures/errors/fail/rt_404_unhandled_optional_once.ouro:14:16
+    |
+ 14 |     print(take(x))
+    |                ^ argument `k` of `take` must be `int`
+    |
+  8 | def take(k: int) -> int:
+    |          - parameter declared here
+    |
+ 13 |     x = f(1)
+    |     - `x` is `int | None` because of this binding
+    |
+    = note: handle `None` with `except:` or an `is None` check
+
+warning: `bad` is never used
+   --> tests/fixtures/errors/fail/rt_404_unhandled_optional_once.ouro:16:5
+    |
+ 16 |     bad: str = 3
+    |     ^^^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: expected `str`, found `int`
+   --> tests/fixtures/errors/fail/rt_404_unhandled_optional_once.ouro:16:16
+    |
+ 16 |     bad: str = 3
+    |                ^ this is `int`
+    |          --- expected because of this annotation
+
+error: `x` might be `None`
+   --> tests/fixtures/errors/fail/rt_404_unhandled_optional_once.ouro:22:12
+    |
+ 22 |     return x + 1
+    |            ^ this is `int | None`
+    |
+ 21 |     x = f(2)
+    |     - `x` is `int | None` because of this binding
+    |
+    = note: handle `None` with `except:` or an `is None` check
+

@@ -1,0 +1,8 @@
+error: `Problem[T]` can't be used as an error type here
+   --> tests/fixtures/errors/fail/error_type_open_in_record.ouro:16:25
+    |
+ 16 |     rules: list[Rule[T, Problem[T]]]
+    |                         ^^^^^^^^^^
+    |
+    = note: an error type with type parameters can be named only in the signature or body of a function
+

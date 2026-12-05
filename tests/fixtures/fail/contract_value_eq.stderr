@@ -1,8 +1,0 @@
-error: `==` doesn't work on `Greeter[int]`
-   --> tests/fixtures/fail/contract_value_eq.ouro:22:17
-    |
- 22 |     print(Plain == Fancy)
-    |                 ^^
-    |
-    = note: contract values are never `Eq`; compare their `id`s instead
-

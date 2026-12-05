@@ -1,8 +1,0 @@
-error: `raise ... from` isn't supported
-  --> tests/fixtures/fail/raise_from.ouro:5:35
-   |
- 5 |     raise Oops(message="wrapped") from cause
-   |                                   ^^^^
-   |
-   = note: put the cause in a field of the error
-

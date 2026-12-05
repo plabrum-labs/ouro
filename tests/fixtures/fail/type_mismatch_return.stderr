@@ -1,9 +1,0 @@
-error: expected `int`, found `str`
-  --> tests/fixtures/fail/type_mismatch_return.ouro:5:12
-   |
- 5 |     return f"item {n}"
-   |            ^^^^^^^^^^^ `label` returns `int`
-   |
- 4 | def label(n: int) -> int:
-   |                      --- return type declared here
-

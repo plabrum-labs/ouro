@@ -1,0 +1,1 @@
+runtime error: division by zero at tests/fixtures/errors/trap/div_by_zero.ouro:2:14

@@ -47,11 +47,15 @@ fn help_after_any_command_prints_the_usage() {
 fn unknown_options_are_usage_errors_not_files() {
     for args in [
         &["fmt", "--x"][..],
-        &["fmt", "--x", "tests/fixtures/pass"],
-        &["check", "--x", "tests/fixtures/pass"],
-        &["check", "tests/fixtures/pass", "--x"],
+        &["fmt", "--x", "tests/fixtures/strings/pass"],
+        &["check", "--x", "tests/fixtures/strings/pass"],
+        &["check", "tests/fixtures/strings/pass", "--x"],
         &["run", "--x"],
-        &["build", "--check", "tests/fixtures/pass/str_len.ouro"],
+        &[
+            "build",
+            "--check",
+            "tests/fixtures/strings/pass/str_len.ouro",
+        ],
         &["emit", "-x"],
         &["lsp", "--x"],
     ] {
@@ -69,7 +73,7 @@ fn unknown_options_are_usage_errors_not_files() {
 
 #[test]
 fn known_options_still_work() {
-    let out = ouro(&["fmt", "--check", "tests/fixtures/pass"]);
+    let out = ouro(&["fmt", "--check", "tests/fixtures/strings/pass"]);
     assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
     // `-o`'s value is a path even if it starts with `-`; here the build
     // fails on the missing source instead.
@@ -84,7 +88,7 @@ fn known_options_still_work() {
 #[test]
 fn list_rest_pattern_is_linear() {
     let start = std::time::Instant::now();
-    let out = ouro(&["run", "tests/fixtures/pass/list_rest_linear.ouro"]);
+    let out = ouro(&["run", "tests/fixtures/lists/pass/list_rest_linear.ouro"]);
     assert!(out.status.success(), "{}", text(&out.stderr));
     assert_eq!(text(&out.stdout), "1000000.0\n");
     assert!(

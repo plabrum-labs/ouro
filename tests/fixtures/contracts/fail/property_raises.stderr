@@ -1,0 +1,8 @@
+error: a property can't raise
+  --> tests/fixtures/contracts/fail/property_raises.ouro:7:34
+   |
+ 7 |     property double(self) -> int raises Oops:
+   |                                  ^^^^^^^^^^^
+   |
+   = note: make it a method: `def name(self) -> T raises E:`
+

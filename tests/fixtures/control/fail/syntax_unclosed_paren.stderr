@@ -1,0 +1,6 @@
+error: `(` was never closed
+  --> tests/fixtures/control/fail/syntax_unclosed_paren.ouro:6:14
+   |
+ 6 |     x = total(1, 2
+   |              ^
+

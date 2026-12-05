@@ -1,0 +1,8 @@
+error: a `list[int]` has no method `append`
+  --> tests/fixtures/lists/fail/py_method_list.ouro:3:13
+   |
+ 3 |     ys = xs.append(3)
+   |             ^^^^^^
+   |
+   = note: lists are immutable; build a new list with `xs + [x]`
+

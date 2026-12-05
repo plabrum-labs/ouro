@@ -1,0 +1,8 @@
+error: `main` must be declared as `def main() -> None`
+  --> tests/fixtures/functions/fail/bad_main_signature.ouro:4:1
+   |
+ 4 | def main(args: str) -> int:
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ this `main` takes parameters and returns `int`
+   |
+   = note: `main` is where the program starts; it takes no arguments and returns nothing
+

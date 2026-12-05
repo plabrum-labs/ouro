@@ -5,41 +5,37 @@
 //! program for it. [`analyze_project`] does the same for a project of
 //! several files that import one another.
 
-pub mod codegen;
-pub mod diag;
-pub mod fmt;
+pub mod constructs;
+pub mod driver;
 pub mod lsp;
-pub mod sema;
-pub mod span;
-pub mod stack;
-pub mod syntax;
+pub mod pipeline;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use diag::Diagnostic;
-pub use fmt::format_source;
-use span::{FileId, SourceMap};
-use syntax::ast::ImportKind;
+use driver::diag::Diagnostic;
+use driver::span::{FileId, SourceMap};
+use pipeline::ast::ImportKind;
+pub use pipeline::fmt::format_source;
 
 /// Run every implemented stage on one file and return its diagnostics,
 /// sorted by position.
 pub fn check_file(map: &SourceMap, file: FileId) -> Vec<Diagnostic> {
-    stack::with_large_stack(|| analyze_file(map, file).2)
+    driver::stack::with_large_stack(|| analyze_file(map, file).2)
 }
 
 /// Everything the front end knows about one file: its syntax tree (as far
 /// as it parsed), the checker's tables, and its diagnostics.
 pub struct Analysis {
-    pub module: syntax::ast::Module,
-    pub typed: sema::Typed,
+    pub module: pipeline::ast::Module,
+    pub typed: pipeline::sema::Typed,
     pub diagnostics: Vec<Diagnostic>,
 }
 
 /// Run every implemented stage on one file and keep the results, for the
 /// editor features (hover, go-to-definition).
 pub fn analyze(map: &SourceMap, file: FileId) -> Analysis {
-    stack::with_large_stack(|| {
+    driver::stack::with_large_stack(|| {
         let (_, typed, diagnostics, module) = analyze_file(map, file);
         Analysis {
             module,
@@ -55,17 +51,17 @@ fn analyze_file(
     map: &SourceMap,
     file: FileId,
 ) -> (
-    syntax::ast::Module,
-    sema::Typed,
+    pipeline::ast::Module,
+    pipeline::sema::Typed,
     Vec<Diagnostic>,
-    syntax::ast::Module,
+    pipeline::ast::Module,
 ) {
     let src = map.text(file);
-    let parsed = syntax::parser::parse(file, src);
+    let parsed = pipeline::parser::parse(file, src);
     let mut diagnostics = parsed.diagnostics;
     let syntax_errors: Vec<_> = diagnostics.iter().map(|d| d.span).collect();
-    let program = sema::modules::Program::single(file, "main", parsed.module.clone());
-    let (typed, sema) = sema::analyze_program(&program, &|_| src, &syntax_errors);
+    let program = driver::source::Program::single(file, "main", parsed.module.clone());
+    let (typed, sema) = pipeline::sema::analyze_program(&program, &|_| src, &syntax_errors);
     diagnostics.extend(sema);
     diagnostics.sort_by_key(|d| (d.span.file, d.span.start));
     (parsed.module, typed, diagnostics, program.module)
@@ -84,7 +80,7 @@ impl CompileError {
     /// The text `ouro run` and `ouro build` print for this error.
     pub fn render(&self, map: &SourceMap) -> String {
         match self {
-            CompileError::Diagnostics(d) => diag::render_all(d, map),
+            CompileError::Diagnostics(d) => driver::diag::render_all(d, map),
             CompileError::NoMain { path } => format!(
                 "error: no `main` function: add `def main() -> None:`\n --> {path}\n  |\n  = note: a program starts by running its `main` function\n"
             ),
@@ -101,7 +97,7 @@ pub struct Compiled {
 /// Check one file and, if it has no errors and has a `main`, generate the
 /// Rust program for it.
 pub fn compile_file(map: &SourceMap, file: FileId) -> Result<Compiled, CompileError> {
-    stack::with_large_stack(|| compile_file_here(map, file))
+    driver::stack::with_large_stack(|| compile_file_here(map, file))
 }
 
 fn compile_file_here(map: &SourceMap, file: FileId) -> Result<Compiled, CompileError> {
@@ -109,12 +105,12 @@ fn compile_file_here(map: &SourceMap, file: FileId) -> Result<Compiled, CompileE
     if diags.iter().any(Diagnostic::is_error) {
         return Err(CompileError::Diagnostics(diags));
     }
-    if !codegen::rust::has_main(&typed) {
+    if !pipeline::codegen::has_main(&typed) {
         return Err(CompileError::NoMain {
             path: map.file(file).path.clone(),
         });
     }
-    let rust = codegen::rust::generate(&module, &typed, map);
+    let rust = pipeline::codegen::generate(&module, &typed, map);
     Ok(Compiled {
         rust,
         warnings: diags,
@@ -179,8 +175,8 @@ impl ProjectSpec {
 
 /// Everything the front end knows about a project.
 pub struct ProjectAnalysis {
-    pub program: sema::modules::Program,
-    pub typed: sema::Typed,
+    pub program: driver::source::Program,
+    pub typed: pipeline::sema::Typed,
     /// Syntax, import and type errors and warnings of every file.
     pub diagnostics: Vec<Diagnostic>,
     /// Each parsed file's comments are not kept; the paths of the files
@@ -198,9 +194,9 @@ pub fn analyze_project(
 ) -> ProjectAnalysis {
     let mut diagnostics: Vec<Diagnostic> = Vec::new();
     let mut unreadable = Vec::new();
-    let mut parsed: Vec<sema::modules::ParsedFile> = Vec::new();
+    let mut parsed: Vec<driver::source::ParsedFile> = Vec::new();
     let mut by_path: HashMap<PathBuf, FileId> = HashMap::new();
-    let mut syntax_errors: Vec<span::Span> = Vec::new();
+    let mut syntax_errors: Vec<driver::span::Span> = Vec::new();
     let mut queue: std::collections::VecDeque<PathBuf> = spec.files.iter().cloned().collect();
     while let Some(path) = queue.pop_front() {
         if by_path.contains_key(&path) {
@@ -215,7 +211,7 @@ pub fn analyze_project(
         };
         let id = map.add(path.display().to_string(), text);
         by_path.insert(path.clone(), id);
-        let out = syntax::parser::parse(id, map.text(id));
+        let out = pipeline::parser::parse(id, map.text(id));
         syntax_errors.extend(out.diagnostics.iter().map(|d| d.span));
         diagnostics.extend(out.diagnostics);
         for imp in &out.module.imports {
@@ -225,20 +221,21 @@ pub fn analyze_project(
                 queue.push_back(file);
             }
         }
-        parsed.push(sema::modules::ParsedFile {
+        parsed.push(driver::source::ParsedFile {
             file: id,
             name: spec.module_name(&path),
             ast: out.module,
         });
     }
     let entry = spec.entry.as_ref().and_then(|e| by_path.get(e)).copied();
-    let (program, link_diags) = sema::modules::link(parsed, entry);
+    let (program, link_diags) = driver::source::link(parsed, entry);
     diagnostics.extend(link_diags);
     let (typed, sema_diags) = {
         let map: &SourceMap = map;
         let text = |f: FileId| map.text(f);
-        let (t, d) =
-            stack::with_large_stack(|| sema::analyze_program(&program, &text, &syntax_errors));
+        let (t, d) = driver::stack::with_large_stack(|| {
+            pipeline::sema::analyze_program(&program, &text, &syntax_errors)
+        });
         (t, d)
     };
     diagnostics.extend(sema_diags);
@@ -282,7 +279,7 @@ pub fn compile_project(
     if a.diagnostics.iter().any(Diagnostic::is_error) {
         return Err(CompileError::Diagnostics(a.diagnostics));
     }
-    if !codegen::rust::has_main(&a.typed) {
+    if !pipeline::codegen::has_main(&a.typed) {
         let path = spec
             .entry
             .clone()
@@ -291,8 +288,9 @@ pub fn compile_project(
             path: path.display().to_string(),
         });
     }
-    let rust =
-        stack::with_large_stack(|| codegen::rust::generate(&a.program.module, &a.typed, map));
+    let rust = driver::stack::with_large_stack(|| {
+        pipeline::codegen::generate(&a.program.module, &a.typed, map)
+    });
     Ok(Compiled {
         rust,
         warnings: a.diagnostics,

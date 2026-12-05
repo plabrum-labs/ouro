@@ -1,0 +1,31 @@
+//! One folder per language construct: its syntax, rules, code generation,
+//! formatting and tests, kept together (see `docs/layout.md`).
+
+/// Type aliases (`type X = ...`).
+pub mod aliases;
+/// Contracts, `module ... implements`, hooks and catalogs.
+pub mod contracts;
+/// Control flow: `if`/`elif`/`else`, `return` and bindings.
+pub mod control;
+/// Dates: the built-in `Date` type, `Date.of` and date parts.
+pub mod dates;
+/// Enums: declarations with payload cases, and constructing a case.
+pub mod enums;
+/// Errors: `raises`, `raise`, `try`/`except` and one-line `except`.
+pub mod errors;
+/// Functions: `def`, parameters, generics, calls and function values.
+pub mod functions;
+/// Imports: `import` and `from ... import` statements.
+pub mod imports;
+/// Lambdas and closures (`fn(x) => ...`).
+pub mod lambdas;
+/// Lists, tuples, comprehensions and list methods.
+pub mod lists;
+/// `match` statements and patterns.
+pub mod matching;
+/// Operators: arithmetic, comparison, `and`/`or`/`not` and `None` tests.
+pub mod operators;
+/// Records and single-value records (`record X(base)`).
+pub mod records;
+/// Strings: `str`, literals and quoting, f-strings and format specs.
+pub mod strings;

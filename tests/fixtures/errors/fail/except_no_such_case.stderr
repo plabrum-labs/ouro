@@ -1,0 +1,24 @@
+warning: function `boom` is never called
+  --> tests/fixtures/errors/fail/except_no_such_case.ouro:9:5
+   |
+ 9 | def boom(n: int) -> int raises Oops:
+   |     ^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+
+warning: function `f` is never called
+   --> tests/fixtures/errors/fail/except_no_such_case.ouro:17:5
+    |
+ 17 | def f() -> int:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: no error raised in this `try` has a case `Missing`
+   --> tests/fixtures/errors/fail/except_no_such_case.ouro:20:12
+    |
+ 20 |     except Missing:
+    |            ^^^^^^^
+    |
+    = note: this `try` can raise `Bad` and `Oops`
+

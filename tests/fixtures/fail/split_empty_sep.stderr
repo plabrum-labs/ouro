@@ -1,8 +1,0 @@
-error: `split` needs a non-empty separator
-  --> tests/fixtures/fail/split_empty_sep.ouro:2:26
-   |
- 2 |     parts = split("abc", "")
-   |                          ^^ this is the empty string
-   |
-   = note: to get one string per character, use `chars(s)`
-

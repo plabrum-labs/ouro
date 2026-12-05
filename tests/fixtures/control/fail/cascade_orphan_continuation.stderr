@@ -1,0 +1,6 @@
+error: unexpected indentation
+  --> tests/fixtures/control/fail/cascade_orphan_continuation.ouro:3:9
+   |
+ 3 |         1,
+   |         ^
+

@@ -1,8 +1,0 @@
-error: `==` doesn't work on `Point`
-  --> tests/fixtures/fail/record_eq_not_implemented.ouro:9:13
-   |
- 9 |     print(a == b)
-   |             ^^
-   |
-   = note: `Point` doesn't implement `Eq`; declare it as `record Point implements Eq:` to compare its values field by field
-

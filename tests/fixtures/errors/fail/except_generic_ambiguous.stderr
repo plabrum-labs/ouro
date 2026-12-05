@@ -1,0 +1,16 @@
+error: `Problem` is raised here as `Problem[int]` and `Problem[str]`
+   --> tests/fixtures/errors/fail/except_generic_ambiguous.ouro:12:12
+    |
+ 12 |     except Problem as p:
+    |            ^^^^^^^
+    |
+    = note: say which one: `except Problem[int] as p:`
+
+warning: `p` is never used
+   --> tests/fixtures/errors/fail/except_generic_ambiguous.ouro:12:23
+    |
+ 12 |     except Problem as p:
+    |                       ^
+    |
+    = note: prefix it with `_` if this is intentional
+

@@ -1,0 +1,16 @@
+warning: function `f` is never called
+  --> tests/fixtures/errors/fail/raises_builtin_type.ouro:1:5
+   |
+ 1 | def f() -> int raises int:
+   |     ^
+   |
+   = note: prefix it with `_` if this is intentional
+
+error: `int` can't be raised
+  --> tests/fixtures/errors/fail/raises_builtin_type.ouro:1:23
+   |
+ 1 | def f() -> int raises int:
+   |                       ^^^ this is `int`
+   |
+   = note: an error is a value of a `record` or `enum` type you declare, for example a `record ParseError` with a `message: str` field
+

@@ -1,0 +1,220 @@
+use crate::pipeline::ast::*;
+use crate::pipeline::codegen::*;
+use crate::pipeline::codegen::{arg_order, block_has_tail_call, fn_dyn, TMap};
+use crate::pipeline::sema::resolve::{FuncId, Res};
+use crate::pipeline::sema::types::{Type, TypeParamId};
+use std::fmt::Write as _;
+
+impl Gen<'_> {
+    pub(crate) fn decl(&mut self, decl: &Decl) {
+        self.decl_named(decl, mangle("f", &decl.name.name), None);
+    }
+
+    /// A function named `name`. `this`: the type of the hook's first
+    /// parameter, the contract value itself (see `contract_decl`).
+    pub(crate) fn decl_named(&mut self, decl: &Decl, name: String, this: Option<String>) {
+        let sig = self.typed.sigs[self.func.0 as usize]
+            .clone()
+            .expect("a checked function has a signature");
+        let body = decl.body.as_ref().expect("a checked function has a body");
+        self.tail = block_has_tail_call(body, self.func, self.typed);
+        let mutable = if self.tail { "mut " } else { "" };
+        let params: Vec<String> = this
+            .iter()
+            .map(|t| format!("this: {t}"))
+            .chain(sig.params.iter().map(|p| {
+                let t = rust_type(&p.ty, self.typed);
+                format!("{mutable}{}: {t}", mangle("v", &p.name))
+            }))
+            .collect();
+        let fallible = !sig.raises.is_empty();
+        let ret = rust_type(&sig.ret, self.typed);
+        let ret = if fallible {
+            format!("::std::result::Result<{ret}, crate::__Raised>")
+        } else {
+            ret
+        };
+        let gen = generic_params(&sig.tparams, true, self.typed);
+        // An error type with type parameters (`RuleFailed[E]`) is raised and
+        // caught through the `__Error` trait, which the item must require.
+        let wh = match self.typed.error_bounds.get(&self.func) {
+            Some(ts) => {
+                let mut ts: Vec<String> = ts
+                    .iter()
+                    .map(|t| format!("{}: crate::__Error", rust_type(t, self.typed)))
+                    .collect();
+                ts.sort();
+                format!(" where {}", ts.join(", "))
+            }
+            None => String::new(),
+        };
+        self.targets.clear();
+        self.caught.clear();
+        self.line(&format!(
+            "pub(crate) fn {name}{gen}({}) -> {ret}{wh} {{",
+            params.join(", ")
+        ));
+        self.indent += 1;
+        if self.tail {
+            self.line("'__tail: loop {");
+            self.indent += 1;
+            self.block_stmts(body);
+            if sig.ret == Type::None {
+                self.line(if fallible {
+                    "return ::std::result::Result::Ok(());"
+                } else {
+                    "return;"
+                });
+            }
+            self.indent -= 1;
+            self.line("}");
+        } else {
+            self.block_stmts(body);
+            if fallible && sig.ret == Type::None {
+                self.line("::std::result::Result::Ok(())");
+            }
+        }
+        self.indent -= 1;
+        self.line("}");
+    }
+
+    /// Evaluate every argument into a temporary (in source order), assign
+    /// them to the parameters, and start the loop again.
+    pub(crate) fn tail_call(&mut self, args: &[Arg]) {
+        let sig = self.typed.sigs[self.func.0 as usize].clone().unwrap();
+        let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
+        let order = arg_order(&names, args);
+        self.line("{");
+        self.indent += 1;
+        let mut temps = Vec::new();
+        for a in args {
+            let t = self.fresh();
+            let v = self.expr(&a.value);
+            self.line(&format!("let {t} = {v};"));
+            temps.push(t);
+        }
+        for (param, &arg) in names.iter().zip(&order) {
+            let p = mangle("v", param);
+            self.line(&format!("{p} = {};", temps[arg]));
+        }
+        self.line("continue '__tail;");
+        self.indent -= 1;
+        self.line("}");
+    }
+
+    /// A function value for `def` or method `f`, whose Rust function is at
+    /// `path`: a closure that calls it.
+    pub(crate) fn func_value(&mut self, f: FuncId, path: String) -> String {
+        let sig = self.typed.sigs[f.0 as usize].clone().expect("a signature");
+        let params: Vec<Type> = sig.params.iter().map(|p| p.ty.clone()).collect();
+        let names: Vec<String> = (0..params.len()).map(|i| format!("__a{i}")).collect();
+        let typed_names: Vec<String> = names
+            .iter()
+            .zip(&params)
+            .map(|(n, t)| format!("{n}: {}", rust_type(t, self.typed)))
+            .collect();
+        let call = format!("{path}({})", names.join(", "));
+        let body = if sig.raises.is_empty() {
+            format!("::std::result::Result::Ok({call})")
+        } else {
+            call
+        };
+        let dyn_ty = fn_dyn(&params, &sig.ret, self.typed);
+        format!(
+            "::ouro_rt::Func::<{dyn_ty}>(::std::rc::Rc::new(|{}| {body}))",
+            typed_names.join(", ")
+        )
+    }
+
+    /// The Rust path of top-level function `f`.
+    pub(crate) fn func_path(&self, f: FuncId) -> String {
+        let name = &self.typed.res.func_decl(self.module, f).name.name;
+        item_path(
+            self.typed,
+            self.typed.res.func_module(f),
+            &mangle("f", name),
+        )
+    }
+
+    pub(crate) fn call(&mut self, call: &Expr, func: &Expr, args: &[Arg]) -> String {
+        if let Some(&kind) = self.typed.calls.get(&call.span) {
+            return self.special_call(kind, call.span, func, args);
+        }
+        let res = self.typed.res.uses.get(&func.span).copied();
+        match res {
+            Some(Res::Func(id)) => {
+                let sig = self.typed.sigs[id.0 as usize].clone().unwrap();
+                let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
+                let name = format!(
+                    "{}{}",
+                    self.func_path(id),
+                    turbofish(&self.instance(call.span), self.typed)
+                );
+                let map: Vec<(TypeParamId, Type)> = sig
+                    .tparams
+                    .iter()
+                    .zip(self.instance(call.span))
+                    .map(|(p, t)| (p.id, t))
+                    .collect();
+                let decl: Vec<Type> = sig.params.iter().map(|p| p.ty.clone()).collect();
+                let v = self.ordered_call(&name, None, &names, args, Some((&decl, &map)));
+                let v = self.failing(call.span, v);
+                conv(v, &sig.ret, &map, false, 0)
+            }
+            Some(Res::Builtin(b)) => self.builtin(call, b, args),
+            _ => unreachable!("call of a non-function reached codegen"),
+        }
+    }
+
+    /// `callee(receiver, args...)` with the arguments in parameter order.
+    /// Keyword arguments out of order are evaluated into temporaries first,
+    /// so evaluation stays in source order (receiver first), as in Python.
+    ///
+    /// `generic`: the declared parameter types and the instance, when the
+    /// callee is generic: arguments are converted to its representation.
+    pub(crate) fn ordered_call(
+        &mut self,
+        callee: &str,
+        receiver: Option<String>,
+        params: &[&str],
+        args: &[Arg],
+        generic: Option<(&[Type], &TMap)>,
+    ) -> String {
+        let order = arg_order(params, args);
+        let in_order = order.iter().enumerate().all(|(i, &a)| i == a);
+        let arg_value = |this: &mut Self, ai: usize| {
+            let v = this.expr(&args[ai].value);
+            match (generic, order.iter().position(|&x| x == ai)) {
+                (Some((decl, map)), Some(pi)) => conv(v, &decl[pi], map, true, 0),
+                _ => v,
+            }
+        };
+        if in_order {
+            let mut vals: Vec<String> = receiver.into_iter().collect();
+            for ai in 0..args.len() {
+                vals.push(arg_value(self, ai));
+            }
+            return format!("{callee}({})", vals.join(", "));
+        }
+        let mut s = String::from("{ ");
+        let mut temps = Vec::new();
+        let recv = receiver.map(|r| {
+            let t = self.fresh();
+            let _ = write!(s, "let {t} = {r}; ");
+            t
+        });
+        for ai in 0..args.len() {
+            let t = self.fresh();
+            let v = arg_value(self, ai);
+            let _ = write!(s, "let {t} = {v}; ");
+            temps.push(t);
+        }
+        let vals: Vec<&str> = recv
+            .iter()
+            .map(String::as_str)
+            .chain(order.iter().map(|&i| temps[i].as_str()))
+            .collect();
+        let _ = write!(s, "{callee}({}) }}", vals.join(", "));
+        s
+    }
+}

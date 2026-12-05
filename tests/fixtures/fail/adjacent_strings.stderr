@@ -1,8 +1,0 @@
-error: expected `,` or `)` in the argument list, found a string
-  --> tests/fixtures/fail/adjacent_strings.ouro:2:15
-   |
- 2 |     print("a" "b")
-   |               ^^^
-   |
-   = note: Ouro doesn't join adjacent strings; use `+` to concatenate them
-

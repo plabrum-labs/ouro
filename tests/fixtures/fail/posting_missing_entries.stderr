@@ -1,8 +1,0 @@
-error: `posting InvoiceRecognition` is missing the hook `entries`
-  --> tests/fixtures/fail/posting_missing_entries/main.ouro:5:9
-   |
- 5 | posting InvoiceRecognition(Invoice):
-   |         ^^^^^^^^^^^^^^^^^^
-   |
-   = note: `PostingRule[Invoice]` requires `def entries(source: Invoice) -> list[Entry]`
-

@@ -1,0 +1,9 @@
+error: expected `int`, found `str`
+  --> tests/fixtures/records/fail/record_wrong_field_type.ouro:7:37
+   |
+ 7 |     inv = Invoice(id="inv-1", total="100")
+   |                                     ^^^^^ field `total` of `Invoice` is `int`
+   |
+ 3 |     total: int
+   |     ----- field declared here
+

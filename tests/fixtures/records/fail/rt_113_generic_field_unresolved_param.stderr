@@ -1,0 +1,16 @@
+warning: `w` is never used
+  --> tests/fixtures/records/fail/rt_113_generic_field_unresolved_param.ouro:9:5
+   |
+ 9 |     w = W(c=Outcome.Good(1))
+   |     ^
+   |
+   = note: prefix it with `_` if this is intentional
+
+error: can't tell what type `U` is in this use of `Outcome.Good`
+  --> tests/fixtures/records/fail/rt_113_generic_field_unresolved_param.ouro:9:13
+   |
+ 9 |     w = W(c=Outcome.Good(1))
+   |             ^^^^^^^^^^^^^^^ nothing here determines `U`
+   |
+   = note: add a type annotation to the name, or return it from a function that declares its type
+

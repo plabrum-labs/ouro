@@ -1,1 +1,0 @@
-runtime error: negative exponent in `**` on `int` at tests/fixtures/trap/pow_negative.ouro:2:14

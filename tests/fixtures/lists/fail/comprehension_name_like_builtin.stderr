@@ -1,0 +1,11 @@
+error: unknown name `all`
+  --> tests/fixtures/lists/fail/comprehension_name_like_builtin.ouro:4:11
+   |
+ 4 |     print(all)
+   |           ^^^
+   |
+ 3 |     ys = [all for all in flags]
+   |                   --- `all` is bound here, inside a comprehension
+   |
+   = note: a comprehension's `for` names are visible only inside its `[...]`
+

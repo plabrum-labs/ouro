@@ -1,0 +1,6 @@
+error: `(` was never closed
+  --> tests/fixtures/control/fail/cascade_unclosed_paren_in_def.ouro:1:15
+   |
+ 1 | def steps_from(
+   |               ^
+

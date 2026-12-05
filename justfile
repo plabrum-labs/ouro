@@ -14,9 +14,52 @@ check file:
 build:
     cargo build
 
-# Run unit tests and every fixture
+# Everything: unit tests, fixtures, fmt, LSP, editors, examples (what CI runs)
 test:
-    cargo test
+    cargo test --workspace
+
+# One construct: its unit tests, tests/fixtures/<name>/ and tests/fmt/<name>.*
+test-construct name:
+    cargo test -p ouro --lib {{name}}
+    OURO_FIXTURES={{name}} cargo test -p ouro --test fixtures
+    OURO_FIXTURES={{name}} cargo test -p ouro --test fmt
+
+# Unit tests only, optionally filtered
+test-unit filter="":
+    cargo test -p ouro --lib {{filter}}
+
+# Fixture tests, optionally one construct's folder
+fixtures construct="":
+    OURO_FIXTURES={{construct}} cargo test -p ouro --test fixtures
+
+# Formatter fixtures
+test-fmt:
+    cargo test -p ouro --test fmt
+
+# LSP tests
+test-lsp:
+    cargo test -p ouro --test lsp
+
+# tree-sitter and Neovim tests
+test-editors:
+    cargo test -p ouro --test editors
+
+# Examples against their expected.stdout
+test-examples:
+    cargo test -p ouro --test examples
+
+# Check formatting, then clippy with warnings as errors
+lint:
+    cargo fmt --all --check
+    cargo clippy --workspace --all-targets -- -D warnings
+
+# Format the code, then apply clippy fixes
+fix:
+    cargo fmt --all
+    cargo clippy --fix --allow-dirty --workspace --all-targets
+
+# Lint then test: run before calling any change done
+ci: lint test
 
 # Rewrite fixture snapshots (review the diff afterwards)
 snapshots:

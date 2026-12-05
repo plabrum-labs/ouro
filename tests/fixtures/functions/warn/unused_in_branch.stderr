@@ -1,0 +1,8 @@
+warning: `label` is never used
+  --> tests/fixtures/functions/warn/unused_in_branch.ouro:6:9
+   |
+ 6 |         label = "positive"
+   |         ^^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+

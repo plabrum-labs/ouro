@@ -1,0 +1,16 @@
+error: `==` doesn't work on `fn(int) -> int`
+   --> tests/fixtures/functions/fail/fn_value_eq.ouro:12:10
+    |
+ 12 |     if f == g:
+    |          ^^
+    |
+    = note: functions can't be compared: there is no way to tell whether two functions do the same thing; compare the results of calling them instead
+
+error: `in` needs an `Eq` element type, but `list[fn(int) -> int]` isn't `Eq`
+   --> tests/fixtures/functions/fail/fn_value_eq.ouro:14:13
+    |
+ 14 |     print(f in [f, g])
+    |             ^^
+    |
+    = note: functions can't be compared: there is no way to tell whether two functions do the same thing; compare the results of calling them instead
+

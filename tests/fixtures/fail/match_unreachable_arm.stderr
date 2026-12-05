@@ -1,8 +1,0 @@
-error: this case can never match
-   --> tests/fixtures/fail/match_unreachable_arm.ouro:12:9
-    |
- 12 |         case Green:
-    |         ^^^^^^^^^^ every value it would match is handled by the cases above
-    |
-    = note: remove it, or move it above the case that handles those values
-

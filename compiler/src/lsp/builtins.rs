@@ -1,7 +1,7 @@
 //! Hover text for built-ins and the fields of `Date`. Keep the one-liners
 //! consistent with the built-in reference in `docs/guide.md` (§4).
 
-use crate::sema::resolve::Builtin;
+use crate::pipeline::sema::resolve::Builtin;
 
 /// Signature lines (Ouro code) and a one-line description for a built-in.
 pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
@@ -140,18 +140,4 @@ pub fn markdown(h: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_builtin_has_hover_text() {
-        for b in Builtin::ALL.into_iter().chain(Builtin::MATH) {
-            let (sigs, doc) = builtin(b);
-            assert!(!sigs.is_empty() && !doc.is_empty(), "{}", b.name());
-            assert!(builtin_hover(b).contains(b.name()), "{}", b.name());
-        }
-        for f in ["year", "month", "day", "weekday"] {
-            assert!(date_field_hover(f).is_some());
-        }
-    }
-}
+mod tests;

@@ -1,0 +1,11 @@
+error: missing field `email` in `Contact(...)`
+   --> tests/fixtures/records/fail/record_optional_field_omitted.ouro:10:9
+    |
+ 10 |     c = Contact(name="Ada")
+    |         ^^^^^^^^^^^^^^^^^^^
+    |
+  6 |     email: str | None
+    |     ----- `email` has no default
+    |
+    = note: a field of type `str | None` still needs a value unless it declares a default; pass `email=None`, or declare `email: str | None = None`
+

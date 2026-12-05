@@ -1,0 +1,24 @@
+warning: function `multi` is never called
+   --> tests/fixtures/errors/fail/except_bad_pattern.ouro:12:5
+    |
+ 12 | def multi(n: int) -> int raises Bad | Oops:
+    |     ^^^^^
+    |
+    = note: prefix it with `_` if this is intentional
+
+warning: function `f` is never called
+   --> tests/fixtures/errors/fail/except_bad_pattern.ouro:17:5
+    |
+ 17 | def f() -> int:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: an `except` pattern must match an error: a type, one of its cases, or `_`
+   --> tests/fixtures/errors/fail/except_bad_pattern.ouro:20:12
+    |
+ 20 |     except (Oops, Bad):
+    |            ^^^^^^^^^^^
+    |
+    = note: to catch several types, write `except A | B:`
+

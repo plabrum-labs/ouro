@@ -1,8 +1,0 @@
-error: this `match` doesn't handle every case
-  --> tests/fixtures/fail/match_missing_case.ouro:8:5
-   |
- 8 |     match s:
-   |     ^^^^^^^ `Rect(_, _)` isn't handled
-   |
-   = note: add a `case Rect(_, _):`, or a `case _:` to handle everything else
-

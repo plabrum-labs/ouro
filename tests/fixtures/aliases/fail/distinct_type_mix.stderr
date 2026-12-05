@@ -1,0 +1,11 @@
+error: expected `InvoiceId`, found `OrderId`
+   --> tests/fixtures/aliases/fail/distinct_type_mix.ouro:11:24
+    |
+ 11 |     print(find_invoice(order))
+    |                        ^^^^^ argument `id` of `find_invoice` must be `InvoiceId`
+    |
+  5 | def find_invoice(id: InvoiceId) -> str:
+    |                  -- parameter declared here
+    |
+    = note: `OrderId` and `InvoiceId` are distinct types, even though both are based on `str`
+

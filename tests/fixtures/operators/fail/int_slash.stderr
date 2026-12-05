@@ -1,0 +1,8 @@
+error: `/` is float division and doesn't work on `int`
+  --> tests/fixtures/operators/fail/int_slash.ouro:5:18
+   |
+ 5 |     return total / count
+   |                  ^
+   |
+   = note: use `//` for integer (floor) division, or convert both sides with `float(...)` first
+

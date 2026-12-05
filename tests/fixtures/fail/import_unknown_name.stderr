@@ -1,6 +1,0 @@
-error: module `helpers` has no name `missing`
-  --> tests/fixtures/fail/import_unknown_name/main.ouro:1:21
-   |
- 1 | from helpers import missing, helper
-   |                     ^^^^^^^
-

@@ -1,8 +1,0 @@
-error: unknown name `Circle`
-  --> tests/fixtures/fail/enum_unqualified_constructor.ouro:7:10
-   |
- 7 |     _s = Circle(radius=2)
-   |          ^^^^^^
-   |
-   = note: `Circle` is a case of the enum `Shape`; write `Shape.Circle`
-

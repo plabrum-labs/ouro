@@ -1,0 +1,6 @@
+error: `for` loops don't exist in Ouro; use recursion (a self call in `return` position compiles to a loop), or a list comprehension `[f(x) for x in xs]` to build a list
+  --> tests/fixtures/lists/fail/py_for_loop.ouro:2:5
+   |
+ 2 |     for x in [1, 2]:
+   |     ^^^
+

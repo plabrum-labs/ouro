@@ -1,0 +1,9 @@
+error: a comprehension's `for` binds one name
+  --> tests/fixtures/lists/fail/comprehension_tuple_target.ouro:3:22
+   |
+ 3 |     print([a * b for (a, b) in pairs])
+   |                      ^
+   |
+   = note: to take a tuple apart, write a helper that does `match t:` with `case (a, b):`
+   = note: then call it from the comprehension: `[area(t) for t in pairs]`
+

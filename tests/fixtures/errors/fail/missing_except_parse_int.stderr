@@ -1,0 +1,11 @@
+error: `score` might be `None`
+   --> tests/fixtures/errors/fail/missing_except_parse_int.ouro:10:8
+    |
+ 10 |     if score < 0 or score > 100:
+    |        ^^^^^ this is `int | None`
+    |
+  9 |     score = parse_int(strip(text))
+    |     ----- `score` is `int | None` because of this binding
+    |
+    = note: handle `None` with `except:` or an `is None` check
+

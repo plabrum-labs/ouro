@@ -1,0 +1,8 @@
+error: format specs don't apply to `int | None`
+  --> tests/fixtures/strings/fail/fstring_spec_optional.ouro:8:21
+   |
+ 8 |     print(f"[{count:>4}]")
+   |                     ^^
+   |
+   = note: check for `None` first, or format the text: `{str(count):>4}`
+

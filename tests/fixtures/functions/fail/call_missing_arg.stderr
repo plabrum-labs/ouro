@@ -1,0 +1,11 @@
+error: missing argument `greeting` in call to `greet`
+  --> tests/fixtures/functions/fail/call_missing_arg.ouro:9:11
+   |
+ 9 |     print(greet("Ada"))
+   |           ^^^^^^^^^^^^
+   |
+ 4 | def greet(name: str, greeting: str) -> str:
+   |     ----- `greet` is defined here
+   |
+   = note: `greet` takes `(name: str, greeting: str)`
+

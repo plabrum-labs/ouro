@@ -1,0 +1,24 @@
+warning: function `multi` is never called
+   --> tests/fixtures/errors/fail/except_block_falls.ouro:12:5
+    |
+ 12 | def multi(n: int) -> int raises Bad | Oops:
+    |     ^^^^^
+    |
+    = note: prefix it with `_` if this is intentional
+
+warning: function `f` is never called
+   --> tests/fixtures/errors/fail/except_block_falls.ouro:17:5
+    |
+ 17 | def f() -> int:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: the `except` block must leave the function
+   --> tests/fixtures/errors/fail/except_block_falls.ouro:18:17
+    |
+ 18 |     n = boom(1) except:
+    |                 ^^^^^^^ this block can reach its end
+    |
+    = note: end it with a `return` or a `raise`; after an `except`, the name holds the success value, so the failure case must not continue
+

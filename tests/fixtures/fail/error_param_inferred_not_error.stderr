@@ -1,8 +1,0 @@
-error: `int` can't be raised
-  --> tests/fixtures/fail/error_param_inferred_not_error.ouro:5:10
-   |
- 5 |     fail(1)
-   |          ^ `E` is `int` here
-   |
-   = note: `fail` raises its type parameter `E`, so `E` must be a `record` or `enum` you declare, or `None` to raise nothing
-

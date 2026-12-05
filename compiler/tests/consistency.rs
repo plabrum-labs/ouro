@@ -70,6 +70,19 @@ fn files_in(dir: &str) -> Vec<PathBuf> {
     v
 }
 
+/// The `.ouro` files directly inside every `tests/fixtures/<construct>/<kind>/`.
+fn kind_files(kind: &str) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = Vec::new();
+    for c in std::fs::read_dir(repo_root().join("tests/fixtures")).unwrap() {
+        let dir = c.unwrap().path().join(kind);
+        if dir.is_dir() {
+            v.extend(files_in(&rel(&dir)));
+        }
+    }
+    v.sort();
+    v
+}
+
 fn rel(p: &Path) -> String {
     p.strip_prefix(repo_root())
         .unwrap()
@@ -103,7 +116,7 @@ fn guide_blocks_format_stably_and_still_run() {
     let dir = scratch("consistency_fmt");
     let mut problems = Vec::new();
     for (line, code, output) in guide_blocks() {
-        let once = match ouro::fmt::format_source(&code) {
+        let once = match ouro::pipeline::fmt::format_source(&code) {
             Ok(s) => s,
             Err(d) => {
                 problems.push(format!(
@@ -112,7 +125,7 @@ fn guide_blocks_format_stably_and_still_run() {
                 continue;
             }
         };
-        match ouro::fmt::format_source(&once) {
+        match ouro::pipeline::fmt::format_source(&once) {
             Ok(twice) if twice == once => {}
             _ => problems.push(format!("docs/guide.md:{line}: fmt is not idempotent")),
         }
@@ -137,9 +150,9 @@ fn warn_trap_and_guide_blocks_parse_with_tree_sitter() {
         return;
     }
     let dir = scratch("consistency_ts");
-    let mut files: Vec<String> = ["tests/fixtures/warn", "tests/fixtures/trap"]
+    let mut files: Vec<String> = ["warn", "trap"]
         .iter()
-        .flat_map(|d| files_in(d))
+        .flat_map(|k| kind_files(k))
         .map(|p| rel(&p))
         .collect();
     for (line, code, _) in guide_blocks() {
@@ -203,10 +216,10 @@ fn syntax_error_fixtures_have_tree_sitter_errors() {
     }
     let mut clean = Vec::new();
     let mut syntax = 0;
-    for path in files_in("tests/fixtures/fail") {
+    for path in kind_files("fail") {
         let src = std::fs::read_to_string(&path).unwrap();
         // The parser rejects the file: a syntax error (`ouro fmt` refuses it too).
-        if ouro::fmt::format_source(&src).is_ok() {
+        if ouro::pipeline::fmt::format_source(&src).is_ok() {
             continue;
         }
         syntax += 1;

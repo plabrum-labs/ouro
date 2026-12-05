@@ -1,0 +1,6 @@
+error: expected `:` after the function header
+  --> tests/fixtures/control/fail/syntax_missing_colon.ouro:3:31
+   |
+ 3 | def add(a: int, b: int) -> int
+   |                               ^
+

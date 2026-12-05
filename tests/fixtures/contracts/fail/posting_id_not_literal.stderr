@@ -1,0 +1,8 @@
+error: the `id` of a `posting` must be a string literal
+  --> tests/fixtures/contracts/fail/posting_id_not_literal/main.ouro:6:10
+   |
+ 6 |     id = "invoice" + "_recognition"
+   |          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: a literal keeps the rule's identity stable and searchable
+

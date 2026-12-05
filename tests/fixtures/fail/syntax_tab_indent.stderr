@@ -1,8 +1,0 @@
-error: tabs can't be used for indentation; indent with spaces
-  --> tests/fixtures/fail/syntax_tab_indent.ouro:2:1
-   |
- 2 |     x = 1
-   | ^^^^
-   |
-   = note: 1 more line in this file is indented with tabs
-

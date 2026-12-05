@@ -1,8 +1,0 @@
-error: `T` can't be raised
-  --> tests/fixtures/fail/error_arg_plain_type_param.ouro:5:10
-   |
- 5 |     fail(x)
-   |          ^ this is `T`
-   |
-   = note: a type parameter can be raised only when the signature lists it in `raises`, as in `def f[T](x: T) -> None raises T:`
-

@@ -1,8 +1,0 @@
-error: expected `Invoice` here, found `Order`
-  --> tests/fixtures/fail/posting_wrong_source_type/main.ouro:8:29
-   |
- 8 |     def lookup_key(invoice: Order):
-   |                             ^^^^^ `PostingRule[Invoice]` needs `Invoice`
-   |
-   = note: the contract declares `def lookup_key(source: Invoice) -> str`
-

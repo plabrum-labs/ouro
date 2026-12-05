@@ -1,6 +1,0 @@
-error: empty format spec; remove the `:`
-  --> tests/fixtures/fail/fstring_spec_empty.ouro:4:15
-   |
- 4 |     print(f"{n:}")
-   |               ^
-

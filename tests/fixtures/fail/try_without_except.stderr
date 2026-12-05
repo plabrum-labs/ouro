@@ -1,6 +1,0 @@
-error: `try` needs at least one `except` clause
-  --> tests/fixtures/fail/try_without_except.ouro:8:5
-   |
- 8 |     try:
-   |     ^^^
-

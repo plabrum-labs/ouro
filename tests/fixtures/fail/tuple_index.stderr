@@ -1,8 +1,0 @@
-error: a tuple's elements can't be read by index
-  --> tests/fixtures/fail/tuple_index.ouro:6:11
-   |
- 6 |     print(pair[0])
-   |           ^^^^^^^ this is `tuple[str, int]`
-   |
-   = note: take the tuple apart with `match`: `match pair:` then `case (x0, x1):`
-

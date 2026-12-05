@@ -1,8 +1,0 @@
-error: `n` is `int`, so it can never be None
-  --> tests/fixtures/fail/is_none_on_non_optional.ouro:5:8
-   |
- 5 |     if n is None:
-   |        ^
-   |
-   = note: only a value of type `T | None` can be `None`
-

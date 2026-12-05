@@ -1,0 +1,8 @@
+error: can't tell the type of the lambda parameter `x`
+  --> tests/fixtures/lambdas/fail/lambda_param_not_inferred.ouro:2:12
+   |
+ 2 |     f = fn(x) => x + 1
+   |            ^ nothing here says what `x` is
+   |
+   = note: write its type, as in `fn(x: int) => ...`, or pass the lambda where a function type is expected, such as to `map`
+

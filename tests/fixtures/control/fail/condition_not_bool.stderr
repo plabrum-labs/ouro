@@ -1,0 +1,8 @@
+error: a condition must be `bool`, found `int`
+  --> tests/fixtures/control/fail/condition_not_bool.ouro:5:8
+   |
+ 5 |     if count:
+   |        ^^^^^
+   |
+   = note: Ouro has no truthiness: conditions and `and`/`or`/`not` operands must be `bool`; compare explicitly, as in `count != 0`
+

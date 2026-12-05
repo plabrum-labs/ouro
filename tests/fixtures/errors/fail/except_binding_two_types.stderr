@@ -1,0 +1,32 @@
+warning: function `boom` is never called
+  --> tests/fixtures/errors/fail/except_binding_two_types.ouro:9:5
+   |
+ 9 | def boom(n: int) -> int raises Oops:
+   |     ^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+
+warning: function `f` is never called
+   --> tests/fixtures/errors/fail/except_binding_two_types.ouro:17:5
+    |
+ 17 | def f() -> int:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+warning: `e` is never used
+   --> tests/fixtures/errors/fail/except_binding_two_types.ouro:20:12
+    |
+ 20 |     except e:
+    |            ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `e` would be `Bad` or `Oops`; a name can hold only one type
+   --> tests/fixtures/errors/fail/except_binding_two_types.ouro:20:12
+    |
+ 20 |     except e:
+    |            ^
+    |
+    = note: write one clause per type: `except Bad as e:`
+

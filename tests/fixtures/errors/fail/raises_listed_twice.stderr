@@ -1,0 +1,22 @@
+warning: function `multi` is never called
+   --> tests/fixtures/errors/fail/raises_listed_twice.ouro:12:5
+    |
+ 12 | def multi(n: int) -> int raises Bad | Oops:
+    |     ^^^^^
+    |
+    = note: prefix it with `_` if this is intentional
+
+warning: function `f` is never called
+   --> tests/fixtures/errors/fail/raises_listed_twice.ouro:17:5
+    |
+ 17 | def f() -> int raises Oops | Oops:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `Oops` is listed twice in `raises`
+   --> tests/fixtures/errors/fail/raises_listed_twice.ouro:17:30
+    |
+ 17 | def f() -> int raises Oops | Oops:
+    |                              ^^^^
+

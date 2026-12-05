@@ -1,0 +1,16 @@
+error: `==` doesn't work on `Box[float]`
+   --> tests/fixtures/contracts/fail/rt_105_generic_eq_note.ouro:14:13
+    |
+ 14 |     print(a == b)
+    |             ^^
+    |
+    = note: `Box` is `Eq` only when its type arguments are, and one of the arguments of `Box[float]` isn't
+
+error: `Box[float]` can't be used for `T`, which must be `Eq`
+   --> tests/fixtures/contracts/fail/rt_105_generic_eq_note.ouro:15:16
+    |
+ 15 |     print(same(a, b))
+    |                ^ `same` needs `T: Eq`, but this is `Box[float]`
+    |
+    = note: `Box` is `Eq` only when its type arguments are, and one of the arguments of `Box[float]` isn't
+

@@ -11,11 +11,11 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use ouro::driver::span::FileId;
 use ouro::format_source;
-use ouro::span::FileId;
-use ouro::syntax::ast::*;
-use ouro::syntax::lexer::{self, TokenKind};
-use ouro::syntax::parser;
+use ouro::pipeline::ast::*;
+use ouro::pipeline::lexer::{self, TokenKind};
+use ouro::pipeline::parser;
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -216,7 +216,22 @@ fn formatter_cases() {
     let mut inputs = Vec::new();
     collect(&dir, &mut inputs);
     inputs.retain(|p| p.to_string_lossy().ends_with(".in.ouro"));
-    assert!(!inputs.is_empty(), "no tests/fmt/*.in.ouro cases");
+    // OURO_FIXTURES=<construct> keeps only `tests/fmt/<construct>.*` files.
+    if let Some(c) = std::env::var("OURO_FIXTURES")
+        .ok()
+        .filter(|c| !c.is_empty())
+    {
+        let prefix = format!("{c}.");
+        inputs.retain(|p| {
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with(&prefix))
+        });
+    }
+    let filtered = std::env::var("OURO_FIXTURES").is_ok_and(|c| !c.is_empty());
+    assert!(
+        filtered || !inputs.is_empty(),
+        "no tests/fmt/*.in.ouro cases"
+    );
     let mut failures = Vec::new();
     for input in inputs {
         let out_path = PathBuf::from(input.to_string_lossy().replace(".in.ouro", ".out.ouro"));
@@ -259,14 +274,29 @@ fn ouro(args: &[&str]) -> std::process::Output {
 
 #[test]
 fn pass_fixtures_are_formatted() {
-    let out = ouro(&["fmt", "--check", "tests/fixtures/pass"]);
-    assert!(
-        out.status.success() && out.stdout.is_empty() && out.stderr.is_empty(),
-        "`ouro fmt --check tests/fixtures/pass` failed ({}):\n{}{}",
-        out.status,
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
+    let root = repo_root().join("tests/fixtures");
+    let mut dirs: Vec<String> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|c| c.unwrap().path().join("pass"))
+        .filter(|d| d.is_dir())
+        .map(|d| {
+            format!(
+                "tests/fixtures/{}/pass",
+                d.parent().unwrap().file_name().unwrap().to_string_lossy()
+            )
+        })
+        .collect();
+    dirs.sort();
+    for d in &dirs {
+        let out = ouro(&["fmt", "--check", d]);
+        assert!(
+            out.status.success() && out.stdout.is_empty() && out.stderr.is_empty(),
+            "`ouro fmt --check {d}` failed ({}):\n{}{}",
+            out.status,
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
 }
 
 /// A scratch directory under the build's target directory.

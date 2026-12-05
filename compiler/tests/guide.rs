@@ -13,7 +13,7 @@
 mod common;
 
 use common::{repo_root, text};
-use ouro::sema::resolve::Builtin;
+use ouro::pipeline::sema::resolve::Builtin;
 use std::path::PathBuf;
 use std::process::Command;
 

@@ -1,0 +1,8 @@
+error: unknown name `subtotl`
+  --> tests/fixtures/functions/fail/unknown_name.ouro:6:12
+   |
+ 6 |     return subtotl + 5
+   |            ^^^^^^^
+   |
+   = note: did you mean `subtotal`?
+

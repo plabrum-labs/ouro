@@ -1,0 +1,31 @@
+error: `count` is used in its own definition
+  --> tests/fixtures/functions/fail/toplevel_self_reference.ouro:1:9
+   |
+ 1 | count = count + 1
+   |         ^^^^^
+   | ----- `count` is defined here
+   |
+   = note: a top-level value can't refer to itself; it is computed once, from other things
+
+error: `a` is defined in terms of itself
+  --> tests/fixtures/functions/fail/toplevel_self_reference.ouro:3:5
+   |
+ 3 | b = a + 1
+   |     ^
+   |
+ 2 | a = b + 1
+   | - `a` is defined here
+   |
+   = note: the cycle is a -> b -> a
+
+error: `c` is defined in terms of itself
+  --> tests/fixtures/functions/fail/toplevel_self_reference.ouro:8:12
+   |
+ 8 |     return c
+   |            ^
+   |
+ 4 | c = helper()
+   | - `c` is defined here
+   |
+   = note: the cycle is c -> helper -> c
+

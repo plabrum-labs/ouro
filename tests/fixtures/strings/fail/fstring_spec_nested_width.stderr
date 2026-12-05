@@ -1,0 +1,9 @@
+error: unsupported format spec `>{w}`
+  --> tests/fixtures/strings/fail/fstring_spec_nested_width.ouro:5:16
+   |
+ 5 |     print(f"{n:>{w}}")
+   |                ^^^^
+   |
+   = note: Ouro supports `<` or `>`, a width, `0` for zero-padding, `,` for thousands, and `.Nf` for floats (e.g. `{x:>8.2f}`)
+   = note: the width must be a number written in the spec
+

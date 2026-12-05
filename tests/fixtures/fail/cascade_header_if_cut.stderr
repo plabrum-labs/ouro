@@ -1,6 +1,0 @@
-error: `(` was never closed
-  --> tests/fixtures/fail/cascade_header_if_cut.ouro:7:12
-   |
- 7 |     if half(n
-   |            ^
-

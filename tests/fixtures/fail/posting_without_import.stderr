@@ -1,8 +1,0 @@
-error: `posting` isn't available in this file
-  --> tests/fixtures/fail/posting_without_import/main.ouro:5:1
-   |
- 5 | posting InvoiceRecognition(Invoice):
-   | ^^^^^^^
-   |
-   = note: import it first: `from ledger import posting`
-

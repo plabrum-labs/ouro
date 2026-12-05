@@ -1,0 +1,18 @@
+error: `/` is float division and doesn't work on `int`
+  --> tests/fixtures/functions/fail/two_unrelated_errors.ouro:5:14
+   |
+ 5 |     return n / 2
+   |              ^
+   |
+   = note: use `//` for integer (floor) division, or convert both sides with `float(...)` first
+
+error: can't use `+` on `str` and `int`
+  --> tests/fixtures/functions/fail/two_unrelated_errors.ouro:9:17
+   |
+ 9 |     return text + 1
+   |                 ^
+   |            ---- this is `str`
+   |                   - this is `int`
+   |
+   = note: convert with `str(1)`, or use an f-string
+

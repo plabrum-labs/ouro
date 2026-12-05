@@ -1,0 +1,8 @@
+error: `int` can't be raised
+   --> tests/fixtures/errors/fail/error_param_not_error_type.ouro:11:31
+    |
+ 11 | module X implements Rule[int, int]:
+    |                               ^^^ `E` is `int` here
+    |
+    = note: `Rule` raises its type parameter `E`, so `E` must be a `record` or `enum` you declare, or `None` to raise nothing
+

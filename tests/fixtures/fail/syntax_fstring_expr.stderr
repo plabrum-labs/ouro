@@ -1,6 +1,0 @@
-error: expected an expression, found `}`
-  --> tests/fixtures/fail/syntax_fstring_expr.ouro:3:22
-   |
- 3 |     print(f"n is {n +} today")
-   |                      ^
-

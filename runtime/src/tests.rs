@@ -1,0 +1,267 @@
+#[test]
+fn float_keys_put_every_nan_last() {
+    let neg_nan = -f64::NAN;
+    assert!(neg_nan.is_nan() && neg_nan.is_sign_negative());
+    let mut xs = [1.0, neg_nan, f64::NEG_INFINITY, f64::NAN, -0.0, 0.0];
+    xs.sort_by(super::Key::key_cmp);
+    assert_eq!(xs[..4], [f64::NEG_INFINITY, -0.0, 0.0, 1.0]);
+    assert!(xs[0].is_sign_negative() && xs[1].is_sign_negative());
+    assert!(xs[4].is_nan() && xs[5].is_nan());
+}
+
+#[test]
+fn list_methods() {
+    let xs = List::from_vec(vec![3i64, 1, 2]);
+    let ok = |f: fn(i64) -> bool| move |x: i64| -> Result<bool, &'static str> { Ok(f(x)) };
+    let doubled = list_map(&xs, &|x| Ok::<_, ()>(x * 2)).unwrap();
+    assert_eq!(doubled.as_slice(), &[6, 2, 4]);
+    let all_kept = list_filter(&xs, &ok(|_| true)).unwrap();
+    assert_eq!(all_kept.as_slice(), &[3, 1, 2]);
+    let big = list_filter(&xs, &ok(|x| x > 1)).unwrap();
+    assert_eq!(big.as_slice(), &[3, 2]);
+    let folded = list_fold(&xs, String::new(), &|acc, x| {
+        Ok::<_, ()>(format!("{acc}{x}"))
+    })
+    .unwrap();
+    assert_eq!(folded, "312");
+    assert_eq!(list_find(&xs, &ok(|x| x < 3)), Ok(Some(1)));
+    assert_eq!(list_find(&xs, &ok(|x| x > 9)), Ok(None));
+    let empty: List<i64> = List::from_vec(vec![]);
+    assert_eq!(list_any(&empty, &ok(|_| true)), Ok(false));
+    assert_eq!(list_all(&empty, &ok(|_| false)), Ok(true));
+    assert_eq!(list_sorted(&xs).as_slice(), &[1, 2, 3]);
+}
+
+#[test]
+fn list_methods_stop_at_the_first_error_or_answer() {
+    let xs = List::from_vec(vec![1i64, 2, 3, 4]);
+    let seen = std::cell::RefCell::new(Vec::new());
+    let r = list_any(&xs, &|x| {
+        seen.borrow_mut().push(x);
+        if x == 3 {
+            Err("boom")
+        } else {
+            Ok(x == 2)
+        }
+    });
+    assert_eq!(r, Ok(true));
+    assert_eq!(*seen.borrow(), vec![1, 2]);
+    seen.borrow_mut().clear();
+    let r = list_find(&xs, &|x| {
+        seen.borrow_mut().push(x);
+        if x == 2 {
+            Err("boom")
+        } else {
+            Ok(false)
+        }
+    });
+    assert_eq!(r, Err("boom"));
+    assert_eq!(*seen.borrow(), vec![1, 2]);
+    let r = list_map(&xs, &|x| if x == 3 { Err(x) } else { Ok(x) });
+    assert_eq!(r.err(), Some(3));
+}
+
+#[test]
+fn sorting_is_stable_and_total() {
+    let words = List::from_vec(
+        vec!["bb", "a", "cc", "d"]
+            .into_iter()
+            .map(Str::from)
+            .collect(),
+    );
+    let by_len = list_sorted_by(&words, &|w: Str| Ok::<_, ()>(w.len() as i64)).unwrap();
+    let got: Vec<&str> = by_len.as_slice().iter().map(|s| &**s).collect();
+    assert_eq!(got, vec!["a", "d", "bb", "cc"]);
+    // Tuple keys compare item by item.
+    let ns = List::from_vec(vec![(2i64, 1i64), (1, 5), (2, 0), (1, 2)]);
+    let sorted = list_sorted_by(&ns, &|p: (i64, i64)| Ok::<_, ()>((p.0, -p.1))).unwrap();
+    assert_eq!(sorted.as_slice(), &[(1, 5), (1, 2), (2, 1), (2, 0)]);
+    // `-0.0` sorts before `0.0`, and `nan` after every number.
+    let fs = List::from_vec(vec![f64::NAN, 1.0, 0.0, -0.0, f64::NEG_INFINITY]);
+    let sorted = list_sorted(&fs);
+    let s = sorted.as_slice();
+    assert_eq!(s[0], f64::NEG_INFINITY);
+    assert!(s[1] == 0.0 && s[1].is_sign_negative());
+    assert!(s[2] == 0.0 && s[2].is_sign_positive());
+    assert_eq!(s[3], 1.0);
+    assert!(s[4].is_nan());
+    // `key` runs once per element, in order, before sorting.
+    let calls = std::cell::RefCell::new(Vec::new());
+    let ns = List::from_vec(vec![3i64, 1, 2]);
+    let _ = list_sorted_by(&ns, &|x| {
+        calls.borrow_mut().push(x);
+        Ok::<_, ()>(x)
+    });
+    assert_eq!(*calls.borrow(), vec![3, 1, 2]);
+}
+use super::*;
+
+fn f(x: f64) -> String {
+    let mut s = String::new();
+    format_float(x, &mut s);
+    s
+}
+
+#[test]
+fn floats_like_python_repr() {
+    assert_eq!(f(1.0), "1.0");
+    assert_eq!(f(0.1), "0.1");
+    assert_eq!(f(-2.5), "-2.5");
+    assert_eq!(f(0.0), "0.0");
+    assert_eq!(f(-0.0), "-0.0");
+    assert_eq!(f(1e16), "1e+16");
+    assert_eq!(f(1e15), "1000000000000000.0");
+    assert_eq!(f(123456789.125), "123456789.125");
+    assert_eq!(f(1.5e16), "1.5e+16");
+    assert_eq!(f(0.0001), "0.0001");
+    assert_eq!(f(0.00001), "1e-05");
+    assert_eq!(f(1.5e-7), "1.5e-07");
+    assert_eq!(f(1e100), "1e+100");
+    assert_eq!(f(0.1 + 0.2), "0.30000000000000004");
+    assert_eq!(f(9.223372036854776e18), "9.223372036854776e+18");
+    assert_eq!(f(f64::INFINITY), "inf");
+    assert_eq!(f(f64::NEG_INFINITY), "-inf");
+    assert_eq!(f(f64::NAN), "nan");
+    assert_eq!(f(5e-324), "5e-324");
+    assert_eq!(f(1.7976931348623157e308), "1.7976931348623157e+308");
+}
+
+#[test]
+fn floor_semantics() {
+    assert_eq!(floor_div(7, 2), Some(3));
+    assert_eq!(floor_div(-7, 2), Some(-4));
+    assert_eq!(floor_div(7, -2), Some(-4));
+    assert_eq!(floor_div(-7, -2), Some(3));
+    assert_eq!(floor_div(-6, 2), Some(-3));
+    assert_eq!(floor_div(1, 0), None);
+    assert_eq!(floor_div(i64::MIN, -1), None);
+    let loc = Loc {
+        file: "t.ouro",
+        line: 1,
+        col: 1,
+    };
+    assert_eq!(modulo(7, 3, &loc), 1);
+    assert_eq!(modulo(-7, 3, &loc), 2);
+    assert_eq!(modulo(7, -3, &loc), -2);
+    assert_eq!(modulo(-7, -3, &loc), -1);
+    assert_eq!(modulo(i64::MIN, -1, &loc), 0);
+    assert_eq!(pow(2, 10, &loc), 1024);
+    assert_eq!(pow(-1, 1 << 40, &loc), 1);
+    assert_eq!(pow(0, 0, &loc), 1);
+    assert_eq!(pow(-2, 63, &loc), i64::MIN);
+}
+
+#[test]
+fn show() {
+    assert_eq!(&*to_str(&true), "True");
+    assert_eq!(&*to_str(&Some(3i64)), "3");
+    assert_eq!(&*to_str(&None::<i64>), "None");
+    assert_eq!(&*to_str(&()), "None");
+}
+
+enum V {
+    I(i64),
+    F(f64),
+    S(&'static str),
+}
+
+#[test]
+fn dates() {
+    let d = Date::of(2026, 2, 14).unwrap();
+    assert_eq!((d.year(), d.month(), d.day()), (2026, 2, 14));
+    assert!(Date::of(2026, 2, 29).is_none());
+    assert!(Date::of(2024, 2, 29).is_some());
+    assert!(Date::of(1900, 2, 29).is_none());
+    assert!(Date::of(2000, 2, 29).is_some());
+    assert!(Date::of(2026, 13, 1).is_none());
+    assert!(Date::of(2026, 4, 31).is_none());
+    assert!(Date::of(0, 1, 1).is_none());
+    assert!(d < Date::of(2026, 3, 1).unwrap());
+    assert!(d < Date::of(2027, 1, 1).unwrap());
+    let mut out = String::new();
+    Date::of(5, 1, 2).unwrap().show(&mut out);
+    assert_eq!(out, "0005-01-02");
+}
+
+#[test]
+fn show_spec_matches_python() {
+    let cases: &[(V, bool, bool, u64, bool, &str)] = &include!("show_spec_cases.in");
+    for (v, left, zero, width, grouping, want) in cases {
+        let spec = Spec {
+            left: *left,
+            zero: *zero,
+            width: *width,
+            grouping: *grouping,
+            precision: 0,
+        };
+        let mut got = String::new();
+        match v {
+            V::I(n) => show_spec(n, &spec, &mut got),
+            V::F(x) => show_spec(x, &spec, &mut got),
+            V::S(s) => show_spec(&Str::from(*s), &spec, &mut got),
+        }
+        assert_eq!(
+            &got, want,
+            "left={left} zero={zero} width={width} grouping={grouping}"
+        );
+    }
+}
+
+#[test]
+fn lists() {
+    let xs: List<i64> = List::from_vec(vec![3, 1, 4]);
+    assert_eq!(xs.len(), 3);
+    assert_eq!(xs.get(0), Some(3));
+    assert_eq!(xs.get(2), Some(4));
+    assert_eq!(xs.get(3), None);
+    assert_eq!(xs.get(-1), None);
+    assert_eq!(xs.get(i64::MIN), None);
+    let ys = List::concat(&xs, &List::from_vec(vec![1, 5]));
+    assert_eq!(ys.as_slice(), &[3, 1, 4, 1, 5]);
+    assert_eq!(
+        ys.clone().into_iter().collect::<Vec<_>>(),
+        vec![3, 1, 4, 1, 5]
+    );
+    assert_eq!(xs.map(Some).as_slice(), &[Some(3), Some(1), Some(4)]);
+    assert!(xs == List::from_vec(vec![3, 1, 4]) && xs != ys);
+    assert_eq!(max(&ys), Some(5));
+    assert_eq!(min(&ys), Some(1));
+    assert_eq!(max(&List::<i64>::from_vec(vec![])), None);
+    let words: List<Str> = ["b", "a", "c"].iter().map(|s| Str::from(*s)).collect();
+    assert_eq!(max(&words).as_deref(), Some("c"));
+    assert_eq!(min(&words).as_deref(), Some("a"));
+    assert_eq!(range(0, 4).as_slice(), &[0, 1, 2, 3]);
+    assert_eq!(range(2, 2).len(), 0);
+    assert_eq!(range(5, 2).len(), 0);
+    assert_eq!(range(i64::MAX - 1, i64::MAX).as_slice(), &[i64::MAX - 1]);
+    let loc = Loc {
+        file: "t.ouro",
+        line: 1,
+        col: 1,
+    };
+    assert_eq!(sum_int(&ys, &loc), 14);
+    assert_eq!(sum_int(&List::from_vec(vec![]), &loc), 0);
+}
+
+#[test]
+fn float_sum_and_extremes_match_python() {
+    let l = |v: &[f64]| List::from_vec(v.to_vec());
+    assert_eq!(sum_float(&l(&[])), 0.0);
+    assert_eq!(sum_float(&l(&[0.1; 10])), 1.0);
+    assert_eq!(sum_float(&l(&[0.1, 0.2])), 0.30000000000000004);
+    assert_eq!(sum_float(&l(&[1e100, 1.0, -1e100])), 1.0);
+    assert_eq!(sum_float(&l(&[f64::INFINITY, 1.0])), f64::INFINITY);
+    assert!(sum_float(&l(&[f64::INFINITY, f64::NEG_INFINITY])).is_nan());
+    // Python: max([1.0, nan]) is 1.0, max([nan, 1.0]) is nan.
+    assert_eq!(max(&l(&[1.0, f64::NAN])), Some(1.0));
+    assert!(max(&l(&[f64::NAN, 1.0])).unwrap().is_nan());
+}
+
+#[test]
+fn str_len_counts_code_points() {
+    assert_eq!(str_len(&Str::from("")), 0);
+    assert_eq!(str_len(&Str::from("abc")), 3);
+    assert_eq!(str_len(&Str::from("héllo")), 5);
+    assert_eq!(str_len(&Str::from("日本")), 2);
+    assert_eq!(str_len(&Str::from("👍🏽")), 2);
+}

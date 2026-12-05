@@ -1,0 +1,6 @@
+error: expected `->` and a result type after `fn(...)`, as in `fn(int) -> int`, found `,`
+  --> tests/fixtures/functions/fail/fn_type_syntax.ouro:1:21
+   |
+ 1 | def apply(f: fn(int), x: int) -> int:
+   |                     ^
+

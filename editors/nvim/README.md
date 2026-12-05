@@ -70,7 +70,7 @@ The steps assume the checkout is at `~/repos/ouro`. Use your own path.
    ```
 
 4. **Check it.** Open any fixture, for example
-   `nvim ~/repos/ouro/tests/fixtures/pass/control_flow.ouro`, then:
+   `nvim ~/repos/ouro/tests/fixtures/control/pass/control_flow.ouro`, then:
 
    - `:Inspect` on `def` should show `@keyword.function`;
    - `o` after a line ending in `:` should indent one level;

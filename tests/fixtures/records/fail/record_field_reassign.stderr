@@ -1,0 +1,8 @@
+error: records are immutable, so a field can't be reassigned
+  --> tests/fixtures/records/fail/record_field_reassign.ouro:8:5
+   |
+ 8 |     inv.total = 120
+   |     ^^^^^^^^^
+   |
+   = note: make an updated copy with `replace(inv, total=120)`
+

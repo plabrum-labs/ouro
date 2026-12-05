@@ -1,6 +1,0 @@
-error: `(` was never closed
-  --> tests/fixtures/fail/cascade_enum_payload_unclosed.ouro:2:6
-   |
- 2 |     A(n
-   |      ^
-

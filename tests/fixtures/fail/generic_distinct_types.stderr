@@ -1,9 +1,0 @@
-error: expected `InvoiceId`, found `OrderId`
-   --> tests/fixtures/fail/generic_distinct_types.ouro:14:36
-    |
- 14 |     print(same(InvoiceId("inv-1"), OrderId("ord-1")))
-    |                                    ^^^^^^^^^^^^^^^^ this is `OrderId`, but `T` is already `InvoiceId`
-    |                ------------------ `T` is `InvoiceId` because of this argument
-    |
-    = note: `InvoiceId` and `OrderId` are different types, and `T` must be one type for every argument that uses it
-

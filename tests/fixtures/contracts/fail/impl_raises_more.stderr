@@ -1,0 +1,11 @@
+error: `Raiser.read` can raise `Oops`, which `Source.read` doesn't declare
+  --> tests/fixtures/contracts/fail/impl_raises_more/main.ouro:8:36
+   |
+ 8 |     def read(n: int) -> int raises Oops:
+   |                                    ^^^^
+   |
+ 5 |     def read(n: int) -> int
+   |         ---- `Source.read` is declared here
+   |
+   = note: an implementation can raise only what its contract's hook declares
+

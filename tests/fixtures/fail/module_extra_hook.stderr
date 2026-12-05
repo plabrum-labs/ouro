@@ -1,8 +1,0 @@
-error: `Greeter[int]` has no hook `shout`
-   --> tests/fixtures/fail/module_extra_hook.ouro:13:9
-    |
- 13 |     def shout(subject: int) -> str:
-    |         ^^^^^
-    |
-    = note: an implementation can only define the hooks its contract declares
-

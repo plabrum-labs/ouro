@@ -1,0 +1,11 @@
+error: `Invoice` has no field named `totl`
+  --> tests/fixtures/records/fail/replace_unknown_field.ouro:8:30
+   |
+ 8 |     corrected = replace(inv, totl=120)
+   |                              ^^^^
+   |
+ 1 | record Invoice:
+   |        ------- `Invoice` is declared here
+   |
+   = note: did you mean `total`?
+

@@ -1,0 +1,497 @@
+use crate::driver::diag::Diagnostic;
+use crate::driver::span::Span;
+use crate::pipeline::ast::*;
+use crate::pipeline::sema::checker::*;
+use crate::pipeline::sema::types::*;
+
+impl Checker<'_> {
+    /// The facts that hold when `cond` is true, and when it is false.
+    pub(crate) fn facts(&self, cond: &Expr) -> (Facts, Facts) {
+        match &cond.kind {
+            ExprKind::Paren(inner) => self.facts(inner),
+            ExprKind::Unary {
+                op: UnaryOp::Not,
+                operand,
+                ..
+            } => {
+                let (t, f) = self.facts(operand);
+                (f, t)
+            }
+            ExprKind::Binary { op, lhs, rhs, .. } => match op {
+                BinOp::And => {
+                    let (mut t, _) = self.facts(lhs);
+                    t.extend(self.facts(rhs).0);
+                    (t, Vec::new())
+                }
+                BinOp::Or => {
+                    let (_, mut f) = self.facts(lhs);
+                    f.extend(self.facts(rhs).1);
+                    (Vec::new(), f)
+                }
+                BinOp::Is | BinOp::IsNot => {
+                    let Some(fact) = self.none_test(lhs, rhs) else {
+                        return (Vec::new(), Vec::new());
+                    };
+                    if *op == BinOp::IsNot {
+                        (vec![fact], Vec::new())
+                    } else {
+                        (Vec::new(), vec![fact])
+                    }
+                }
+                _ => (Vec::new(), Vec::new()),
+            },
+            _ => (Vec::new(), Vec::new()),
+        }
+    }
+
+    /// For `x is None` where `x` is a path (a local, or stored fields from
+    /// one) of type `T | None` here: `(x, T)`.
+    ///
+    /// A right side of unknown type (`x is Noen`) counts as `None`, so the
+    /// mistake doesn't also cost the narrowing.
+    pub(crate) fn none_test(&self, lhs: &Expr, rhs: &Expr) -> Option<(Path, Type)> {
+        if !self.is_none_literal(rhs) {
+            return None;
+        }
+        let lhs = strip_parens(lhs);
+        let path = self.path_of(lhs)?;
+        match self.typed.expr_types.get(&lhs.span)? {
+            Type::Optional(t) => Some((path, (**t).clone())),
+            _ => None,
+        }
+    }
+
+    /// The narrowed type of the path `e` reads, recording the unwrap.
+    pub(crate) fn narrowed(&mut self, e: &Expr) -> Option<Type> {
+        let path = self.path_of(e)?;
+        let t = self
+            .narrow
+            .iter()
+            .rev()
+            .find(|(p, _)| *p == path)
+            .map(|(_, t)| t.clone())?;
+        self.typed.unwraps.insert(e.span);
+        Some(t)
+    }
+
+    pub(crate) fn unary(&mut self, op: UnaryOp, op_span: Span, operand: &Expr) -> Type {
+        let t = self.synth(operand);
+        match (op, &t) {
+            (_, Type::Error) => Type::Error,
+            (UnaryOp::Neg, Type::Int | Type::Float) => t,
+            (UnaryOp::Not, Type::Bool) => Type::Bool,
+            (UnaryOp::Neg, Type::Optional(_)) => {
+                self.might_be_none(operand, &t);
+                Type::Error
+            }
+            (UnaryOp::Neg, _) => {
+                self.err(
+                    Diagnostic::error(op_span, format!("can't negate {}", article(&t)))
+                        .with_label(operand.span, format!("this is `{t}`")),
+                );
+                Type::Error
+            }
+            (UnaryOp::Not, _) => {
+                self.err(
+                    Diagnostic::error(operand.span, format!("`not` needs a `bool`, found `{t}`"))
+                        .with_note(NO_TRUTHINESS),
+                );
+                Type::Bool
+            }
+        }
+    }
+
+    pub(crate) fn binary(&mut self, op: BinOp, op_span: Span, lhs: &Expr, rhs: &Expr) -> Type {
+        match op {
+            BinOp::And | BinOp::Or => {
+                self.bool_operand(op, lhs);
+                let (t, f) = self.facts(lhs);
+                let mark = self.narrow.len();
+                // `x is not None and x > 3`: the right side sees the left's facts.
+                self.narrow.extend(if op == BinOp::And { t } else { f });
+                self.bool_operand(op, rhs);
+                self.narrow.truncate(mark);
+                Type::Bool
+            }
+            BinOp::Is | BinOp::IsNot => {
+                let lt = self.synth(lhs);
+                let rt = self.synth(rhs);
+                if !self.is_none_literal(rhs) {
+                    self.err(
+                        Diagnostic::error(
+                            op_span,
+                            format!("`{}` can only test for `None`", op.as_str()),
+                        )
+                        .with_note(format!(
+                            "write `{} None`, or compare values with `{}`",
+                            op.as_str(),
+                            if op == BinOp::Is { "==" } else { "!=" }
+                        )),
+                    );
+                    return Type::Bool;
+                }
+                if !lt.is_error() && !rt.is_error() && !lt.is_optional() {
+                    let what = self.describe(lhs);
+                    let msg = if lt == Type::None {
+                        format!("{what} is always `None`")
+                    } else {
+                        format!("{what} is `{lt}`, so it can never be None")
+                    };
+                    let mut d = Diagnostic::error(lhs.span, msg);
+                    let narrowed = self.typed.unwraps.contains(&strip_parens(lhs).span);
+                    if narrowed {
+                        d = d.with_note(format!(
+                            "{what} is declared as `{}`, but an earlier check means it can't be `None` here",
+                            optional(lt.clone())
+                        ));
+                    } else {
+                        d = d.with_note("only a value of type `T | None` can be `None`");
+                    }
+                    self.err(d);
+                }
+                Type::Bool
+            }
+            BinOp::In | BinOp::NotIn => {
+                let lt = self.synth(lhs);
+                let rt = self.synth(rhs);
+                let elem = match &rt {
+                    Type::Error => return Type::Bool,
+                    Type::List(elem) => (**elem).clone(),
+                    Type::Optional(inner) if matches!(**inner, Type::List(_)) => {
+                        self.might_be_none(rhs, &rt);
+                        return Type::Bool;
+                    }
+                    _ => {
+                        let mut d = Diagnostic::error(
+                            rhs.span,
+                            format!("`{}` needs a list on the right, found `{rt}`", op.as_str()),
+                        )
+                        .with_primary_label(format!("this is `{rt}`"));
+                        if rt == Type::Str {
+                            d = d.with_note("substring tests aren't supported");
+                        }
+                        self.err(d);
+                        return Type::Bool;
+                    }
+                };
+                if lt.is_error() || elem.is_error() {
+                    return Type::Bool;
+                }
+                if join(&lt, &elem).as_ref() != Some(&elem) {
+                    self.err(
+                        Diagnostic::error(
+                            op_span,
+                            format!("can't test `{lt}` against `{rt}` using `{}`", op.as_str()),
+                        )
+                        .with_label(lhs.span, format!("this is `{lt}`"))
+                        .with_label(rhs.span, format!("this is `{rt}`"))
+                        .with_note(format!("the list holds `{elem}` values")),
+                    );
+                    return Type::Bool;
+                }
+                if elem.without_none() == &Type::Float || !self.typed.is_eq(&elem) {
+                    let mut d = Diagnostic::error(
+                        op_span,
+                        format!(
+                            "`{}` needs an `Eq` element type, but `{rt}` isn't `Eq`",
+                            op.as_str()
+                        ),
+                    );
+                    if elem.without_none() == &Type::Float {
+                        d = d.with_note("`float` values can't be compared for equality, because `nan == nan` is false");
+                    } else if contains_float(&elem) {
+                        d = d.with_note("`float` values can't be compared for equality, because `nan == nan` is false, so lists and tuples holding them can't be either");
+                    } else if contains_fn(&elem) {
+                        d = d.with_note(FN_EQ_NOTE);
+                    } else if matches!(elem.without_none(), Type::Named(id, ..) if self.typed.contract(*id).is_some())
+                    {
+                        d = d.with_note(
+                            "contract values are never `Eq`; compare their `id`s instead",
+                        );
+                    } else if elem.has_params() {
+                        d = d.with_note("a generic type can only be compared when it is declared `Eq`; write the bound on the parameter, as in `def f[T: Eq](...)`");
+                    } else if let Type::Named(id, name, ..) = elem.without_none() {
+                        if self.typed.record(*id).is_some() {
+                            d = d.with_note(format!(
+                                "`{name}` doesn't implement `Eq`; declare it as `record {name} implements Eq:` to compare its values field by field"
+                            ));
+                        } else if self.typed.enum_info(*id).is_some() {
+                            d = d.with_note(format!(
+                                "`{name}` doesn't implement `Eq`; declare it as `enum {name} implements Eq:` to compare its values, or use `match` to inspect one"
+                            ));
+                        }
+                    }
+                    self.err(d);
+                    return Type::Bool;
+                }
+                if lt != elem {
+                    self.typed.coercions.insert(lhs.span, elem);
+                }
+                Type::Bool
+            }
+            BinOp::Eq | BinOp::NotEq => {
+                let (lt, rt) = self.synth_pair(lhs, rhs);
+                let Some(j) = join(&lt, &rt) else {
+                    self.err(
+                        Diagnostic::error(
+                            op_span,
+                            format!("can't compare `{lt}` with `{rt}` using `{}`", op.as_str()),
+                        )
+                        .with_label(lhs.span, format!("this is `{lt}`"))
+                        .with_label(rhs.span, format!("this is `{rt}`")),
+                    );
+                    return Type::Bool;
+                };
+                if j.without_none() == &Type::Float {
+                    self.err(
+                        Diagnostic::error(op_span, format!("`{}` doesn't work on `float`", op.as_str()))
+                            .with_note("`float` values can't be compared for equality, because `nan == nan` is false")
+                            .with_note("compare with `<` or `>`, or check that the difference is within a tolerance, as in `a - b < 0.001 and b - a < 0.001`"),
+                    );
+                    return Type::Bool;
+                }
+                if !self.typed.is_eq(&j) {
+                    let mut d = Diagnostic::error(
+                        op_span,
+                        format!("`{}` doesn't work on `{j}`", op.as_str()),
+                    );
+                    if contains_float(&j) {
+                        d = d.with_note("`float` values can't be compared for equality, because `nan == nan` is false, so lists and tuples holding them can't be either");
+                    } else if contains_fn(&j) {
+                        d = d.with_note(FN_EQ_NOTE);
+                    } else if matches!(j.without_none(), Type::Named(id, ..) if self.typed.contract(*id).is_some())
+                    {
+                        d = d.with_note(
+                            "contract values are never `Eq`; compare their `id`s instead",
+                        );
+                    } else if j.has_params() {
+                        d = d.with_note("a generic type can only be compared when it is declared `Eq`; write the bound on the parameter, as in `def f[T: Eq](...)`");
+                    } else if let Type::Named(id, name, ..) = j.without_none() {
+                        if self.declared_eq(*id) {
+                            d = d.with_note(format!(
+                                "`{name}` is `Eq` only when its type arguments are, and one of the arguments of `{j}` isn't"
+                            ));
+                        } else if self.typed.record(*id).is_some() {
+                            d = d.with_note(format!(
+                                "`{name}` doesn't implement `Eq`; declare it as `record {name} implements Eq:` to compare its values field by field"
+                            ));
+                        } else if self.typed.enum_info(*id).is_some() {
+                            d = d.with_note(format!(
+                                "`{name}` doesn't implement `Eq`; declare it as `enum {name} implements Eq:` to compare its values, or use `match` to inspect one"
+                            ));
+                        }
+                    }
+                    self.err(d);
+                    return Type::Bool;
+                }
+                for (side, t) in [(lhs, &lt), (rhs, &rt)] {
+                    if *t != j && !j.is_error() {
+                        self.typed.coercions.insert(side.span, j.clone());
+                    }
+                }
+                Type::Bool
+            }
+            BinOp::Lt | BinOp::LtEq | BinOp::Gt | BinOp::GtEq => {
+                let lt = self.synth(lhs);
+                let rt = self.synth(rhs);
+                // A record wrapping an unknown type is unknown too.
+                if self.typed.erase(&lt).is_error() || self.typed.erase(&rt).is_error() {
+                    return Type::Bool;
+                }
+                for (side, t) in [(lhs, &lt), (rhs, &rt)] {
+                    if t.is_optional() {
+                        self.might_be_none(side, t);
+                        return Type::Bool;
+                    }
+                }
+                match (&lt, &rt) {
+                    (Type::Int, Type::Int)
+                    | (Type::Float, Type::Float)
+                    | (Type::Str, Type::Str)
+                    | (Type::Date, Type::Date) => {}
+                    // A record that wraps a value orders like the value.
+                    (Type::Named(a, ..), Type::Named(b, ..))
+                        if a == b
+                            && matches!(
+                                self.typed.erase(&lt),
+                                Type::Int | Type::Float | Type::Str
+                            ) => {}
+                    (Type::Int, Type::Float) | (Type::Float, Type::Int) => {
+                        self.mixed(op, lhs, &lt, rhs);
+                    }
+                    _ if lt == rt => self.err(Diagnostic::error(
+                        op_span,
+                        format!("`{}` doesn't work on `{lt}`", op.as_str()),
+                    )),
+                    _ => self.err(
+                        Diagnostic::error(
+                            op_span,
+                            format!("can't compare `{lt}` with `{rt}` using `{}`", op.as_str()),
+                        )
+                        .with_label(lhs.span, format!("this is `{lt}`"))
+                        .with_label(rhs.span, format!("this is `{rt}`")),
+                    ),
+                }
+                Type::Bool
+            }
+            _ => self.arith(op, op_span, lhs, rhs),
+        }
+    }
+
+    /// `None`, or an expression of unknown type (already reported) standing
+    /// where `None` probably was. Call after `rhs` has been synthesized.
+    pub(crate) fn is_none_literal(&self, rhs: &Expr) -> bool {
+        let r = strip_parens(rhs);
+        matches!(r.kind, ExprKind::None)
+            || self
+                .typed
+                .expr_types
+                .get(&rhs.span)
+                .is_some_and(Type::is_error)
+    }
+
+    pub(crate) fn bool_operand(&mut self, op: BinOp, e: &Expr) {
+        let t = self.synth(e);
+        if !t.is_error() && t != Type::Bool {
+            self.err(
+                Diagnostic::error(
+                    e.span,
+                    format!("`{}` needs `bool` operands, found `{t}`", op.as_str()),
+                )
+                .with_note(NO_TRUTHINESS),
+            );
+        }
+    }
+
+    /// "can't mix `int` and `float`", pointing at the `int` side.
+    pub(crate) fn mixed(&mut self, op: BinOp, lhs: &Expr, lt: &Type, rhs: &Expr) {
+        let (int_side, float_side) = if *lt == Type::Int {
+            (lhs, rhs)
+        } else {
+            (rhs, lhs)
+        };
+        let i = self.short(int_side, "...");
+        let f = self.short(float_side, "...");
+        self.err(
+            Diagnostic::error(int_side.span, format!("can't mix `int` and `float` in `{}`", op.as_str()))
+                .with_primary_label("this is `int`")
+                .with_label(float_side.span, "this is `float`")
+                .with_note(format!(
+                    "Ouro doesn't convert between them automatically; write `float({i})`, or `int({f})` to truncate"
+                )),
+        );
+    }
+
+    pub(crate) fn arith(&mut self, op: BinOp, op_span: Span, lhs: &Expr, rhs: &Expr) -> Type {
+        let (lt, rt) = if op == BinOp::Add {
+            self.synth_pair(lhs, rhs)
+        } else {
+            (self.synth(lhs), self.synth(rhs))
+        };
+        if lt.is_error() || rt.is_error() {
+            return Type::Error;
+        }
+        for (side, t) in [(lhs, &lt), (rhs, &rt)] {
+            if t.is_optional() {
+                self.might_be_none(side, t);
+                return Type::Error;
+            }
+        }
+        let sym = op.as_str();
+        match (&lt, &rt) {
+            (Type::Int, Type::Int) => {
+                if op == BinOp::Div {
+                    self.err(
+                        Diagnostic::error(op_span, "`/` is float division and doesn't work on `int`")
+                            .with_note("use `//` for integer (floor) division, or convert both sides with `float(...)` first"),
+                    );
+                    return Type::Error;
+                }
+                Type::Int
+            }
+            (Type::Float, Type::Float) => match op {
+                BinOp::FloorDiv => {
+                    self.err(
+                        Diagnostic::error(
+                            op_span,
+                            "`//` is integer division and doesn't work on `float`",
+                        )
+                        .with_note("use `/` for float division"),
+                    );
+                    Type::Error
+                }
+                BinOp::Mod => {
+                    self.err(Diagnostic::error(
+                        op_span,
+                        "`%` works only on `int`, not `float`",
+                    ));
+                    Type::Error
+                }
+                _ => Type::Float,
+            },
+            (Type::Str, Type::Str) if op == BinOp::Add => Type::Str,
+            // JC-018: repetition.
+            (Type::Str, Type::Int) | (Type::Int, Type::Str) if op == BinOp::Mul => Type::Str,
+            (Type::List(_), Type::List(_)) if op == BinOp::Add => match join(&lt, &rt) {
+                Some(j) => {
+                    for (side, t) in [(lhs, &lt), (rhs, &rt)] {
+                        if *t != j {
+                            self.typed.coercions.insert(side.span, j.clone());
+                        }
+                    }
+                    j
+                }
+                None => {
+                    self.err(
+                        Diagnostic::error(op_span, format!("can't use `+` on `{lt}` and `{rt}`"))
+                            .with_label(lhs.span, format!("this is `{lt}`"))
+                            .with_label(rhs.span, format!("this is `{rt}`"))
+                            .with_note("`+` joins two lists whose elements have the same type"),
+                    );
+                    Type::Error
+                }
+            },
+            (Type::Int, Type::Float) | (Type::Float, Type::Int) => {
+                self.mixed(op, lhs, &lt, rhs);
+                Type::Error
+            }
+            (Type::Str, Type::Int | Type::Float | Type::Bool)
+            | (Type::Int | Type::Float | Type::Bool, Type::Str)
+                if op == BinOp::Add =>
+            {
+                let other = if lt == Type::Str { rhs } else { lhs };
+                let o = self.short(other, "...");
+                self.err(
+                    Diagnostic::error(op_span, format!("can't use `+` on `{lt}` and `{rt}`"))
+                        .with_label(lhs.span, format!("this is `{lt}`"))
+                        .with_label(rhs.span, format!("this is `{rt}`"))
+                        .with_note(format!("convert with `str({o})`, or use an f-string")),
+                );
+                Type::Error
+            }
+            _ if lt == rt && !(op == BinOp::Mul && lt == Type::Str) => {
+                self.err(Diagnostic::error(
+                    op_span,
+                    format!("`{sym}` doesn't work on `{lt}`"),
+                ));
+                Type::Error
+            }
+            _ => {
+                let mut d =
+                    Diagnostic::error(op_span, format!("can't use `{sym}` on `{lt}` and `{rt}`"))
+                        .with_label(lhs.span, format!("this is `{lt}`"))
+                        .with_label(rhs.span, format!("this is `{rt}`"));
+                if op == BinOp::Mul
+                    && matches!(
+                        (&lt, &rt),
+                        (Type::Str, Type::Float | Type::Str) | (Type::Float, Type::Str)
+                    )
+                {
+                    d = d.with_note(REPEAT_NOTE);
+                }
+                self.err(d);
+                Type::Error
+            }
+        }
+    }
+}

@@ -1,0 +1,100 @@
+use crate::pipeline::ast::*;
+use crate::pipeline::fmt::doc::{text, Doc};
+use crate::pipeline::fmt::Formatter;
+use crate::pipeline::fmt::{blank_lines, column};
+
+impl Formatter<'_> {
+    /// `record Name implements Eq:` and its members, one per line.
+    pub(crate) fn record(&mut self, d: &Decl, limit: usize) -> Doc {
+        let mut out = vec![text(d.head.as_str()), text(" "), text(&d.name.name)];
+        out.push(self.type_params(d));
+        self.last_end = d.name.span.end;
+        if let (DeclHead::Record, Some(base)) = (d.head, &d.value) {
+            out.push(text("("));
+            out.push(self.type_expr(base));
+            out.push(text(")"));
+            self.last_end = base.span.end;
+        }
+        if let Some(rel) = &d.relation {
+            out.push(text(" implements "));
+            out.push(self.type_expr(&rel.target));
+            self.last_end = rel.span.end;
+        }
+        if d.head == DeclHead::Posting {
+            let source = d.value.as_ref().unwrap();
+            out.push(text("("));
+            out.push(self.type_expr(source));
+            out.push(text(")"));
+            self.last_end = self.last_end.max(source.span.end);
+        }
+        // `record InvoiceId(str)`: no body.
+        if d.head == DeclHead::Record && d.members.is_empty() {
+            self.last_end = d.span.end;
+            self.stmt_eol(d.span.end, &mut out);
+            return Doc::Concat(out);
+        }
+        out.push(text(":"));
+        let header_col = column(self.src, d.span.start);
+        if let Some(first) = d.members.first() {
+            self.eol_before(first.span().start, &mut out);
+        }
+        let mut items = Vec::new();
+        let mut first = true;
+        for (i, m) in d.members.iter().enumerate() {
+            let start = m.span().start;
+            // Methods and properties are set off by one blank line, as in
+            // Black; between fields, blank lines are kept as written.
+            let is_decl = |m: &Member| matches!(m, Member::Decl(_));
+            let set_off = i > 0 && (is_decl(m) || is_decl(&d.members[i - 1]));
+            let comment_first = self.peek().is_some_and(|c| c.start < start);
+            if set_off && comment_first {
+                let c = self.peek().unwrap().start;
+                if blank_lines(self.src, self.last_end, c) == 0 {
+                    items.push(Doc::HardLine);
+                }
+            }
+            self.leading(start, &mut items, &mut first);
+            let source_blank = blank_lines(self.src, self.last_end, start) > 0;
+            if !first && (source_blank || (set_off && !comment_first)) {
+                items.push(Doc::HardLine);
+            }
+            first = false;
+            items.push(Doc::HardLine);
+            let next = d.members.get(i + 1).map_or(limit, |n| n.span().start);
+            items.push(match m {
+                Member::Field(f) => self.field(f),
+                Member::Decl(md) => self.decl(md, next),
+                Member::Const(c) => self.constant(c),
+            });
+        }
+        // Own-line comments after the last member, indented deeper than
+        // the header, stay at the end of the record.
+        while let Some(c) = self.peek() {
+            if !c.own_line || c.start >= limit || c.col <= header_col {
+                break;
+            }
+            if blank_lines(self.src, self.last_end, c.start) > 0 {
+                items.push(Doc::HardLine);
+            }
+            items.push(Doc::HardLine);
+            let t = self.take();
+            items.push(text(t));
+        }
+        out.push(Doc::Indent(items));
+        Doc::Concat(out)
+    }
+
+    /// `name: Type` or `name: Type = default`.
+    pub(crate) fn field(&mut self, f: &Field) -> Doc {
+        let end = f.span.end;
+        let mut out = vec![text(if f.private.is_some() { "private " } else { "" })];
+        out.extend([text(&f.name.name), text(": "), self.type_expr(&f.ty)]);
+        if let Some(default) = &f.default {
+            out.push(text(" = "));
+            out.push(self.expr(default, end));
+        }
+        self.last_end = end;
+        self.stmt_eol(end, &mut out);
+        Doc::Concat(out)
+    }
+}

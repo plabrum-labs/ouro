@@ -1,6 +1,0 @@
-error: format spec `.1f` needs a `float`, but this is `str`
-  --> tests/fixtures/fail/fstring_spec_precision_on_str.ouro:4:16
-   |
- 4 |     print(f"{s:.1f}")
-   |                ^^^
-

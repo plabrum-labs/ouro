@@ -1,0 +1,316 @@
+use crate::driver::span::FileId;
+use crate::pipeline::ast::*;
+use crate::pipeline::fmt::tests::fmt;
+use crate::pipeline::parser::parse;
+use crate::pipeline::parser::tests::{expr_of, messages, parse_ok};
+use crate::pipeline::sema::checker::tests::{diags, fns, fns_ok, ok};
+
+#[test]
+fn function_types() {
+    let ret = |src: &str| {
+        let m = parse_ok(src);
+        m.decls[0].ret.clone().unwrap()
+    };
+    // The result is a full type: `| None` belongs to it.
+    let t = ret("def f() -> fn(int) -> int | None:\n    pass\n");
+    let TypeExprKind::Fn {
+        params,
+        ret: result,
+        raises,
+    } = &t.kind
+    else {
+        panic!("{t:?}")
+    };
+    assert_eq!(params.len(), 1);
+    assert!(matches!(result.kind, TypeExprKind::Union(_)));
+    assert!(raises.is_none());
+    // `raises` belongs to the nearest `fn`.
+    let m = parse_ok("def f() -> fn() -> int raises E:\n    pass\n");
+    let d = &m.decls[0];
+    assert!(d.raises.is_none());
+    assert!(matches!(
+        &d.ret.as_ref().unwrap().kind,
+        TypeExprKind::Fn {
+            raises: Some(_),
+            ..
+        }
+    ));
+    // Parentheses make it the def's own.
+    let m = parse_ok("def f() -> (fn() -> int) raises E:\n    pass\n");
+    let d = &m.decls[0];
+    assert!(d.raises.is_some());
+    assert!(matches!(
+        &d.ret.as_ref().unwrap().kind,
+        TypeExprKind::Paren(_)
+    ));
+    // An optional function.
+    let t = ret("def f() -> (fn(int) -> int) | None:\n    pass\n");
+    let TypeExprKind::Union(parts) = &t.kind else {
+        panic!("{t:?}")
+    };
+    assert!(matches!(parts[0].kind, TypeExprKind::Paren(_)));
+    assert!(messages("def f(g: fn(int)) -> None:\n    pass\n")[0]
+        .starts_with("expected `->` and a result type after `fn(...)`"));
+}
+
+#[test]
+fn postfix_and_calls() {
+    assert_eq!(
+        expr_of("f(1, x=2)(3).g[0]"),
+        "([] (. (call (call f 1 x=2) 3) g) 0)"
+    );
+    assert_eq!(expr_of("f(\n        1,\n        2,\n    )"), "(call f 1 2)");
+    assert_eq!(expr_of("-x.y"), "(- (. x y))");
+}
+
+#[test]
+fn decl_shape() {
+    let m = parse_ok(
+        "def add(a: int, b: int | None) -> int:\n    return a\n\ndef main() -> None:\n    pass\n",
+    );
+    assert_eq!(m.decls.len(), 2);
+    let d = &m.decls[0];
+    assert_eq!(d.head, DeclHead::Def);
+    assert_eq!(d.name.name, "add");
+    let params = d.params.as_ref().unwrap();
+    assert_eq!(params.len(), 2);
+    assert!(
+        matches!(&params[1].ty.as_ref().unwrap().kind, TypeExprKind::Union(parts) if parts.len() == 2)
+    );
+    assert!(
+        matches!(&d.ret.as_ref().unwrap().kind, TypeExprKind::Name { name, .. } if name.name == "int")
+    );
+    assert!(d.type_params.is_empty() && d.relation.is_none() && !d.header_error);
+    assert!(matches!(
+        m.decls[1].ret.as_ref().unwrap().kind,
+        TypeExprKind::None
+    ));
+}
+
+#[test]
+fn recovery_two_functions() {
+    let src = "def f() -> int:\n    return 1 +\n\ndef g(a int) -> int:\n    return a\n\ndef h() -> None:\n    pass\n";
+    let out = parse(FileId(0), src);
+    assert_eq!(out.diagnostics.len(), 2, "{:#?}", out.diagnostics);
+    let names: Vec<_> = out
+        .module
+        .decls
+        .iter()
+        .map(|d| d.name.name.as_str())
+        .collect();
+    assert_eq!(names, vec!["f", "g", "h"]);
+    assert!(out.module.decls[1].header_error);
+    assert!(out.module.decls[2].body.is_some());
+}
+
+#[test]
+fn self_needs_a_type_outside_records() {
+    assert_eq!(
+        messages("def f(self) -> int:\n    return 1\n"),
+        ["parameter `self` needs a type annotation, as in `self: int`"]
+    );
+}
+
+#[test]
+fn calls() {
+    let src = "def g(a: int, b: str) -> None:\n    pass\n\ndef f() -> None:\n";
+    let call = |c: &str| diags(&format!("{src}    {c}\n"));
+    assert!(call("g(1, \"x\")").is_empty());
+    assert!(call("g(b=\"x\", a=1)").is_empty());
+    assert!(call("g(1, b=\"x\")").is_empty());
+    assert_eq!(call("g(1)"), ["missing argument `b` in call to `g`"]);
+    assert_eq!(
+        call("g()"),
+        ["missing arguments `a` and `b` in call to `g`"]
+    );
+    assert_eq!(
+        call("g(1, \"x\", 3)"),
+        ["`g` takes 2 arguments, but 3 were given"]
+    );
+    assert_eq!(call("g(1, a=2, b=\"x\")"), ["argument `a` is given twice"]);
+    assert_eq!(call("g(1, c=\"x\")"), ["`g` has no parameter named `c`"]);
+    assert_eq!(
+        call("g(\"x\", 1)"),
+        ["expected `int`, found `str`", "expected `str`, found `int`"]
+    );
+    assert_eq!(
+        call("g(1, b=\"x\", 2)"),
+        ["positional arguments must come before keyword arguments"]
+    );
+    assert_eq!(
+        call("print(1, 2.0, True, \"s\", None)"),
+        ["a `None` value can't be printed"]
+    );
+    assert_eq!(
+        call("_ = checked_add(1, 2.0)"),
+        ["expected `int`, found `float`"]
+    );
+}
+
+#[test]
+fn main_signature() {
+    ok("def main() -> None:\n    pass\n");
+    ok("def helper() -> int:\n    return 1\n");
+    assert_eq!(
+        diags("def main() -> int:\n    return 0\n"),
+        ["`main` must be declared as `def main() -> None`"]
+    );
+    assert_eq!(
+        diags("def main(n: int) -> None:\n    pass\n"),
+        ["`main` must be declared as `def main() -> None`"]
+    );
+}
+
+#[test]
+fn generic_functions() {
+    ok("def id[T](x: T) -> T:\n    return x\n\ndef f() -> int:\n    return id(1)\n");
+    ok("def id[T](x: T) -> T:\n    return x\n\ndef f() -> str:\n    return id(\"a\")\n");
+    ok("def first[T](xs: list[T], d: T) -> T:\n    return d\n\ndef f() -> int:\n    return first([], 3)\n");
+    // The result has the instantiated type.
+    assert_eq!(
+        diags("def id[T](x: T) -> T:\n    return x\n\ndef f() -> str:\n    return id(1)\n"),
+        ["expected `str`, found `int`"]
+    );
+    // Distinct types stay distinct.
+    assert_eq!(
+            diags("record A(str)\nrecord B(str)\n\ndef same[T](a: T, b: T) -> bool:\n    return True\n\ndef f() -> bool:\n    return same(A(\"x\"), B(\"y\"))\n"),
+            ["expected `A`, found `B`"]
+        );
+    // Widening to an optional is still inference by subtyping.
+    ok("def same[T](a: T, b: T) -> T:\n    return a\n\ndef f(x: int | None) -> int | None:\n    return same(x, 1)\n");
+    assert_eq!(
+            diags("def same[T](a: T, b: T) -> T:\n    return a\n\ndef f() -> int:\n    return same(1, \"a\")\n"),
+            ["expected `int`, found `str`"]
+        );
+    assert_eq!(
+        diags("def dup[T, T](a: T) -> T:\n    return a\n"),
+        ["the type parameter `T` is declared twice"]
+    );
+}
+
+#[test]
+fn generic_bounds() {
+    ok("def eq[T: Eq](a: T, b: T) -> bool:\n    return a == b\n\ndef f() -> bool:\n    return eq(1, 2)\n");
+    assert_eq!(
+        diags("def eq[T](a: T, b: T) -> bool:\n    return a == b\n"),
+        ["`==` doesn't work on `T`"]
+    );
+    assert_eq!(
+            diags("def eq[T: Eq](a: T, b: T) -> bool:\n    return a == b\n\ndef f() -> bool:\n    return eq(1.5, 2.5)\n"),
+            ["`float` can't be used for `T`, which must be `Eq`"]
+        );
+    assert_eq!(
+        diags("def eq[T: Ord](a: T) -> T:\n    return a\n"),
+        ["the only bound that exists is `Eq`"]
+    );
+    // A record that isn't `Eq` doesn't satisfy `Eq`, an `Eq` one does.
+    let decls = "record A:\n    n: int\n\nrecord B implements Eq:\n    n: int\n\ndef eq[T: Eq](a: T, b: T) -> bool:\n    return a == b\n\n";
+    assert_eq!(
+        diags(&format!(
+            "{decls}def f() -> bool:\n    return eq(A(n=1), A(n=2))\n"
+        )),
+        ["`A` can't be used for `T`, which must be `Eq`"]
+    );
+    ok(&format!(
+        "{decls}def f() -> bool:\n    return eq(B(n=1), B(n=2))\n"
+    ));
+}
+
+#[test]
+fn functions_and_methods_are_values() {
+    fns_ok("def f(xs: list[Student]) -> list[float]:\n    return xs.map(Student.average)\n");
+    fns_ok("def f() -> list[int]:\n    return [1].map(inc)\n");
+    fns_ok("def f() -> fn(int) -> int:\n    return inc\n");
+    assert_eq!(
+        fns("def f() -> None:\n    g = first\n"),
+        ["`first` is generic, so it can't be used as a value yet"]
+    );
+    assert_eq!(
+        fns("def f() -> None:\n    g = len\n"),
+        ["`len` is a built-in function, which can't be used as a value"]
+    );
+    let d = fns("def f(s: Student) -> None:\n    g = s.average\n");
+    assert_eq!(d, ["`average` is a method; call it with `s.average(...)`"]);
+}
+
+#[test]
+fn function_values_are_called_by_position() {
+    fns_ok("def f(g: fn(int) -> int) -> int:\n    return g(1)\n");
+    fns_ok("def adder(n: int) -> fn(int) -> int:\n    return fn(x) => x + n\ndef f() -> int:\n    return adder(1)(2)\n");
+    fns_ok("record R:\n    check: fn(int) -> bool\ndef f(r: R) -> bool:\n    return r.check(1)\n");
+    fns_ok("def f(g: (fn(int) -> int) | None) -> int:\n    if g is not None:\n        return g(1)\n    return 0\n");
+    assert_eq!(
+        fns("def f(g: fn(int) -> int) -> int:\n    return g(1, 2)\n"),
+        ["`g` takes 1 argument, but 2 were given"]
+    );
+    assert_eq!(
+        fns("def f(g: fn(int) -> int) -> int:\n    return g(x=1)\n"),
+        ["a function value takes its arguments by position"]
+    );
+    assert_eq!(
+        fns("def f(g: fn(int) -> int) -> int:\n    return g(\"a\")\n"),
+        ["expected `int`, found `str`"]
+    );
+    assert_eq!(
+        fns("def f(g: (fn(int) -> int) | None) -> int:\n    return g(1)\n"),
+        ["`g` might be `None`"]
+    );
+    assert_eq!(
+        fns("def f(n: int) -> int:\n    return n(1)\n"),
+        ["`n` is `int`, not a function"]
+    );
+}
+
+#[test]
+fn function_values_are_not_eq() {
+    assert_eq!(
+        fns("def f() -> bool:\n    return inc == inc\n"),
+        ["`==` doesn't work on `fn(int) -> int`"]
+    );
+    assert_eq!(
+        fns("def f() -> bool:\n    return inc in [inc]\n"),
+        ["`in` needs an `Eq` element type, but `list[fn(int) -> int]` isn't `Eq`"]
+    );
+    assert_eq!(
+        fns("def f() -> None:\n    print(inc)\n"),
+        ["a `fn(int) -> int` value can't be printed"]
+    );
+}
+
+#[test]
+fn generic_functions_take_function_arguments() {
+    let g = "def apply_all[T, U](xs: list[T], g: fn(T) -> U) -> list[U]:\n    return xs.map(g)\ndef try_all[E](xs: list[int], g: fn(int) -> int raises E) -> list[int] raises E:\n    return xs.map(g)\n";
+    // The lambda's parameter type comes from the other argument.
+    fns_ok(&format!(
+        "{g}def f() -> list[str]:\n    return apply_all([1, 2], fn(x) => str(x))\n"
+    ));
+    // `E` is `None` for a callback that raises nothing, so no `raises`.
+    fns_ok(&format!(
+        "{g}def f() -> list[int]:\n    return try_all([1], fn(x) => x + 1)\n"
+    ));
+    fns_ok(&format!(
+        "{g}def f() -> list[int] raises Oops:\n    return try_all([1], boom)\n"
+    ));
+    assert_eq!(
+        fns(&format!(
+            "{g}def f() -> list[int]:\n    return try_all([1], boom)\n"
+        )),
+        ["`try_all` can raise `Oops`, which `f` doesn't declare"]
+    );
+    // Nothing determines `T`.
+    assert_eq!(
+        fns(&format!(
+            "{g}def f() -> None:\n    a = apply_all([], fn(x) => 1)\n    print(len(a))\n"
+        )),
+        ["can't tell the type of the lambda parameter `x`"]
+    );
+}
+
+#[test]
+fn simple_function() {
+    let src = "def  f( a:int,b : str )->int :\n  x=a+1\n  return x\n";
+    assert_eq!(
+        fmt(src),
+        "def f(a: int, b: str) -> int:\n    x = a + 1\n    return x\n"
+    );
+}

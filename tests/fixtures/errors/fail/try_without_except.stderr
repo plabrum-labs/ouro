@@ -1,0 +1,6 @@
+error: `try` needs at least one `except` clause
+  --> tests/fixtures/errors/fail/try_without_except.ouro:8:5
+   |
+ 8 |     try:
+   |     ^^^
+

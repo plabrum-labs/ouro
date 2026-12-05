@@ -1,6 +1,0 @@
-error: expected `:` after the `case` pattern
-  --> tests/fixtures/fail/cascade_half_typed_binding.ouro:5:15
-   |
- 5 |         case r
-   |               ^
-

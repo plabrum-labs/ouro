@@ -1,0 +1,6 @@
+error: `g` declares `raises Problem[T]`, but nothing in it raises `Problem[T]`
+   --> tests/fixtures/errors/fail/error_type_polymorphic_recursion.ouro:15:38
+    |
+ 15 | def g[T](x: T, n: int) -> int raises Problem[T]:
+    |                                      ^^^^^^^^^^ remove it from `raises`
+

@@ -119,7 +119,7 @@ local function expect_like_check(buf, lines, n, what)
 end
 
 -- 1. Open a valid fixture: the client attaches and publishes no diagnostics.
-local fixture = 'tests/fixtures/pass/control_flow.ouro'
+local fixture = 'tests/fixtures/control/pass/control_flow.ouro'
 vim.cmd('silent edit ' .. vim.fn.fnameescape(fixture))
 local buf = vim.api.nvim_get_current_buf()
 check(vim.bo[buf].filetype == 'ouro', 'filetype: want ouro, got ' .. vim.bo[buf].filetype)

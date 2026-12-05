@@ -38,21 +38,69 @@ fn updating() -> bool {
     std::env::var_os("UPDATE_SNAPSHOTS").is_some_and(|v| v != "0" && !v.is_empty())
 }
 
-/// Fixture paths (relative to the repo root) in `dir`: each `NAME.ouro`, and
-/// each directory `NAME` holding a `main.ouro` (a multi-file program).
-fn fixtures(dir: &str) -> Vec<String> {
-    let root = repo_root();
-    let mut out: Vec<String> = std::fs::read_dir(root.join(dir))
-        .unwrap_or_else(|e| panic!("can't read {dir}: {e}"))
-        .map(|e| e.unwrap())
-        .filter(|e| {
-            let n = e.file_name().into_string().unwrap();
-            !n.starts_with('.') && (n.ends_with(".ouro") || e.path().join("main.ouro").is_file())
-        })
-        .map(|e| format!("{dir}/{}", e.file_name().into_string().unwrap()))
-        .collect();
+/// The folder under `tests/fixtures/` to run from: `OURO_FIXTURES=<construct>`
+/// (empty or unset means all of it).
+fn fixtures_base() -> String {
+    match std::env::var("OURO_FIXTURES") {
+        Ok(c) if !c.is_empty() => format!("tests/fixtures/{c}"),
+        _ => "tests/fixtures".to_string(),
+    }
+}
+
+/// True when `OURO_FIXTURES` narrows the run (a construct may have no fixtures
+/// of some kinds).
+fn filtered() -> bool {
+    std::env::var("OURO_FIXTURES").is_ok_and(|c| !c.is_empty())
+}
+
+/// Fixture paths (relative to the repo root) of one `kind` (`pass`, `fail`,
+/// `trap` or `warn`): every fixture in a directory named `kind` anywhere
+/// under `tests/fixtures/` (or under `OURO_FIXTURES`). Works for the flat
+/// `fixtures/<kind>/` layout and for `fixtures/<construct>/<kind>/`. Each is
+/// a `NAME.ouro`, or a directory `NAME` holding a `main.ouro` (a multi-file
+/// program).
+fn fixtures(kind: &str) -> Vec<String> {
+    let base = fixtures_base();
+    let mut out = Vec::new();
+    if base.rsplit('/').next() == Some(kind) {
+        // The filter names a kind folder itself (flat layout: `pass`).
+        collect_dir(&base, &mut out);
+    } else {
+        collect_kind(&base, kind, &mut out);
+    }
     out.sort();
     out
+}
+
+/// Add the fixtures directly inside `dir` to `out`.
+fn collect_dir(dir: &str, out: &mut Vec<String>) {
+    let inner = std::fs::read_dir(repo_root().join(dir)).unwrap();
+    for f in inner.map(|f| f.unwrap()) {
+        let fname = f.file_name().into_string().unwrap();
+        if !fname.starts_with('.')
+            && (fname.ends_with(".ouro") || f.path().join("main.ouro").is_file())
+        {
+            out.push(format!("{dir}/{fname}"));
+        }
+    }
+}
+
+fn collect_kind(dir: &str, kind: &str, out: &mut Vec<String>) {
+    let root = repo_root();
+    let entries =
+        std::fs::read_dir(root.join(dir)).unwrap_or_else(|e| panic!("can't read {dir}: {e}"));
+    for e in entries.map(|e| e.unwrap()) {
+        let n = e.file_name().into_string().unwrap();
+        if n.starts_with('.') || !e.path().is_dir() {
+            continue;
+        }
+        let sub = format!("{dir}/{n}");
+        if n == kind {
+            collect_dir(&sub, out);
+        } else {
+            collect_kind(&sub, kind, out);
+        }
+    }
 }
 
 fn ouro(args: &[&str]) -> Output {
@@ -232,8 +280,8 @@ fn each(all: &[String], f: fn(&str, &mut Vec<String>)) -> Vec<String> {
 #[test]
 fn fixtures_pass() {
     let mut failures = Vec::new();
-    let all = fixtures("tests/fixtures/pass");
-    assert!(!all.is_empty());
+    let all = fixtures("pass");
+    assert!(!all.is_empty() || filtered());
     for f in &all {
         check_pass(f, &mut failures);
     }
@@ -243,24 +291,24 @@ fn fixtures_pass() {
 
 #[test]
 fn fixtures_trap() {
-    let all = fixtures("tests/fixtures/trap");
-    assert!(!all.is_empty());
+    let all = fixtures("trap");
+    assert!(!all.is_empty() || filtered());
     let failures = each(&all, run_trap);
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
 
 #[test]
 fn fixtures_fail() {
-    let all = fixtures("tests/fixtures/fail");
-    assert!(!all.is_empty());
+    let all = fixtures("fail");
+    assert!(!all.is_empty() || filtered());
     let failures = each(&all, check_fail);
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
 
 #[test]
 fn fixtures_warn() {
-    let all = fixtures("tests/fixtures/warn");
-    assert!(!all.is_empty());
+    let all = fixtures("warn");
+    assert!(!all.is_empty() || filtered());
     let failures = each(&all, check_warn);
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
@@ -269,7 +317,7 @@ fn fixtures_warn() {
 /// still builds and runs the program.
 #[test]
 fn run_prints_warnings_then_runs() {
-    let fixture = "tests/fixtures/warn/unused_local.ouro";
+    let fixture = "tests/fixtures/functions/warn/unused_local.ouro";
     let out = ouro(&["run", fixture]);
     assert!(out.status.success(), "{}", text(&out.stderr));
     assert_eq!(text(&out.stdout), "12\n");
@@ -295,8 +343,8 @@ fn check_directory_of_passing_files_is_silent() {
     let dir = scratch_project(
         "check-pass",
         &[
-            ("tests/fixtures/pass/str_len.ouro", "a.ouro"),
-            ("tests/fixtures/pass/recursion_fib.ouro", "b.ouro"),
+            ("tests/fixtures/strings/pass/str_len.ouro", "a.ouro"),
+            ("tests/fixtures/functions/pass/recursion_fib.ouro", "b.ouro"),
         ],
     );
     let out = ouro(&["check", dir.to_str().unwrap()]);
@@ -313,16 +361,15 @@ fn check_directory_of_passing_files_is_silent() {
 /// come out file by file, in path order.
 #[test]
 fn check_directory_reports_every_file_in_order() {
-    let names = ["unknown_name", "int_float_mix", "float_eq"];
+    let names = [
+        "functions/fail/unknown_name",
+        "operators/fail/int_float_mix",
+        "operators/fail/float_eq",
+    ];
     let files: Vec<(String, String)> = names
         .iter()
         .enumerate()
-        .map(|(i, n)| {
-            (
-                format!("tests/fixtures/fail/{n}.ouro"),
-                format!("f{i}.ouro"),
-            )
-        })
+        .map(|(i, n)| (format!("tests/fixtures/{n}.ouro"), format!("f{i}.ouro")))
         .collect();
     let refs: Vec<(&str, &str)> = files
         .iter()
@@ -345,15 +392,26 @@ fn check_directory_reports_every_file_in_order() {
 
 #[test]
 fn lsp_with_arguments_is_a_usage_error() {
-    let out = ouro(&["lsp", "tests/fixtures/pass"]);
+    let out = ouro(&["lsp", "tests/fixtures/strings/pass"]);
     assert_eq!(out.status.code(), Some(2));
     assert!(text(&out.stderr).contains("takes no arguments"));
 }
 
 #[test]
 fn run_prints_only_program_output() {
-    let out = ouro(&["run", "tests/fixtures/pass/recursion_fib.ouro"]);
-    assert!(out.status.success());
+    // Run a private copy: the pass-fixture runner builds the original
+    // concurrently, and both would share its `.ouro` build directory.
+    let dir = std::env::temp_dir().join(format!("ouro-run-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join("recursion_fib.ouro");
+    std::fs::copy(
+        repo_root().join("tests/fixtures/functions/pass/recursion_fib.ouro"),
+        &src,
+    )
+    .unwrap();
+    let out = ouro(&["run", src.to_str().unwrap()]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(out.status.success(), "{}", text(&out.stderr));
     assert_eq!(text(&out.stdout), "0 1 1 55 75025\n100000\n");
     assert!(out.stderr.is_empty(), "{}", text(&out.stderr));
 }
@@ -365,7 +423,7 @@ fn build_writes_a_binary() {
     let exe = dir.join("fib");
     let out = ouro(&[
         "build",
-        "tests/fixtures/pass/recursion_fib.ouro",
+        "tests/fixtures/functions/pass/recursion_fib.ouro",
         "-o",
         exe.to_str().unwrap(),
     ]);
@@ -378,10 +436,11 @@ fn build_writes_a_binary() {
 
 #[test]
 fn compile_errors_stop_before_codegen() {
-    let out = ouro(&["run", "tests/fixtures/fail/unknown_name.ouro"]);
+    let out = ouro(&["run", "tests/fixtures/functions/fail/unknown_name.ouro"]);
     assert_eq!(out.status.code(), Some(1));
-    let expected =
-        std::fs::read_to_string(repo_root().join("tests/fixtures/fail/unknown_name.stderr"))
-            .unwrap();
+    let expected = std::fs::read_to_string(
+        repo_root().join("tests/fixtures/functions/fail/unknown_name.stderr"),
+    )
+    .unwrap();
     assert_eq!(text(&out.stderr), expected);
 }

@@ -1,8 +1,0 @@
-error: expected a declaration (`def`, `record`, `enum` or `type`) at the top level
-  --> tests/fixtures/fail/syntax_top_level_statement.ouro:1:1
-   |
- 1 | print("hello")
-   | ^^^^^
-   |
-   = note: statements belong inside a function, such as `def main() -> None:`
-

@@ -1,0 +1,8 @@
+error: unsupported format spec `^20`
+  --> tests/fixtures/strings/fail/fstring_spec_center.ouro:4:20
+   |
+ 4 |     print(f"{title:^20}")
+   |                    ^^^
+   |
+   = note: Ouro supports `<` or `>`, a width, `0` for zero-padding, `,` for thousands, and `.Nf` for floats (e.g. `{x:>8.2f}`)
+

@@ -1,8 +1,0 @@
-error: unsupported format spec `#x`
-  --> tests/fixtures/fail/fstring_spec_alternate.ouro:4:16
-   |
- 4 |     print(f"{n:#x}")
-   |                ^^
-   |
-   = note: Ouro supports `<` or `>`, a width, `0` for zero-padding, `,` for thousands, and `.Nf` for floats (e.g. `{x:>8.2f}`)
-

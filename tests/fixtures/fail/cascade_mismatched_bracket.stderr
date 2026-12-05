@@ -1,6 +1,0 @@
-error: `(` was never closed
-   --> tests/fixtures/fail/cascade_mismatched_bracket.ouro:10:15
-    |
- 10 |         [1 if (r *
-    |               ^
-

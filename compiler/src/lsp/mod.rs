@@ -41,7 +41,7 @@ use rpc::Message;
 ///
 /// The compiler entry points the server calls (`check_file`,
 /// `format_source`) run on a large stack themselves (see
-/// [`crate::stack`]), so the server needs no stack handling of its own.
+/// [`crate::driver::stack`]), so the server needs no stack handling of its own.
 pub fn run_stdio() -> i32 {
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
@@ -202,9 +202,11 @@ impl Server {
                 };
                 let result = guarded("semantic tokens", || {
                     let checked =
-                        crate::stack::with_large_stack(|| project::check(&self.docs, uri));
+                        crate::driver::stack::with_large_stack(|| project::check(&self.docs, uri));
                     match checked {
-                        Some(c) => crate::stack::with_large_stack(|| c.semantic_tokens(uri)),
+                        Some(c) => {
+                            crate::driver::stack::with_large_stack(|| c.semantic_tokens(uri))
+                        }
                         None => semantic_tokens(text),
                     }
                 });
@@ -229,9 +231,9 @@ impl Server {
                     // A file in a project is analysed with the rest of it, so
                     // imported names resolve; anything else on its own.
                     let checked =
-                        crate::stack::with_large_stack(|| project::check(&self.docs, uri));
+                        crate::driver::stack::with_large_stack(|| project::check(&self.docs, uri));
                     match checked {
-                        Some(c) => crate::stack::with_large_stack(|| {
+                        Some(c) => crate::driver::stack::with_large_stack(|| {
                             if is_hover {
                                 c.hover(uri, position)
                             } else {
@@ -295,7 +297,7 @@ impl Server {
     /// before.
     fn publish(&mut self, uri: &str) -> Vec<Value> {
         let checked = guarded("checking", || {
-            crate::stack::with_large_stack(|| project::check(&self.docs, uri))
+            crate::driver::stack::with_large_stack(|| project::check(&self.docs, uri))
         });
         let by_uri = match checked {
             Some(Some(c)) => guarded("diagnostics", || c.diagnostics()).unwrap_or_default(),

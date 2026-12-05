@@ -1,6 +1,0 @@
-error: module `math` has no name `sqrt`
-  --> tests/fixtures/fail/math_unknown_name.ouro:1:18
-   |
- 1 | from math import sqrt, exp
-   |                  ^^^^
-

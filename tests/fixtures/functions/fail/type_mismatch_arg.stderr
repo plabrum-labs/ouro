@@ -1,0 +1,9 @@
+error: expected `int`, found `str`
+  --> tests/fixtures/functions/fail/type_mismatch_arg.ouro:9:18
+   |
+ 9 |     print(double("four"))
+   |                  ^^^^^^ argument `n` of `double` must be `int`
+   |
+ 4 | def double(n: int) -> int:
+   |            - parameter declared here
+

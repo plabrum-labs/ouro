@@ -1,6 +1,0 @@
-error: unexpected indentation
-  --> tests/fixtures/fail/cascade_cut_return.ouro:3:9
-   |
- 3 |         [x for x in xs
-   |         ^
-

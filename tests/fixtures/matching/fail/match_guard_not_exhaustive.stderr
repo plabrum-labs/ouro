@@ -1,0 +1,9 @@
+error: this `match` doesn't handle every case
+  --> tests/fixtures/matching/fail/match_guard_not_exhaustive.ouro:2:5
+   |
+ 2 |     match n:
+   |     ^^^^^^^ `1` isn't handled
+   |
+   = note: add a `case 1:`, or a `case _:` to handle everything else
+   = note: a `case` with an `if` guard might not match, so it doesn't count as handling its pattern
+

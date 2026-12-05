@@ -1,0 +1,16 @@
+warning: function `multi` is never called
+   --> tests/fixtures/errors/fail/toplevel_value_calls_raising.ouro:12:5
+    |
+ 12 | def multi(n: int) -> int raises Bad | Oops:
+    |     ^^^^^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: a top-level value can't call `boom`, which can raise `Oops`
+   --> tests/fixtures/errors/fail/toplevel_value_calls_raising.ouro:17:9
+    |
+ 17 | LIMIT = boom(1)
+    |         ^^^^^^^
+    |
+    = note: compute it in a function that declares `raises Oops`, or handle the error there
+

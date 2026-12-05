@@ -1,0 +1,8 @@
+error: can't compare `Date` with `int` using `==`
+  --> tests/fixtures/dates/fail/date_eq_wrong_type.ouro:2:14
+   |
+ 2 |     return d == 5
+   |              ^^
+   |            - this is `Date`
+   |                 - this is `int`
+

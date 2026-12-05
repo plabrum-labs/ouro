@@ -1,8 +1,0 @@
-error: this empty list needs a type
-  --> tests/fixtures/fail/fold_empty_init_generic.ouro:7:25
-   |
- 7 |     print(count(xs.fold([], fn(acc, x) => acc + [x])))
-   |                         ^^
-   |
-   = note: an empty list's element type must come from where it is used; add an annotation, as in `xs: list[int] = []`
-

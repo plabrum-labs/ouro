@@ -1,0 +1,48 @@
+error: `first` is generic, so it can't be used as a value yet
+   --> tests/fixtures/functions/fail/fn_value_not_supported.ouro:28:10
+    |
+ 28 |     _f = first
+    |          ^^^^^
+    |
+    = note: wrap it in a lambda, which fixes its types: `fn(x) => first(x)`
+
+error: `len` is a built-in function, which can't be used as a value
+   --> tests/fixtures/functions/fail/fn_value_not_supported.ouro:29:10
+    |
+ 29 |     _g = len
+    |          ^^^
+    |
+    = note: wrap it in a lambda: `fn(x) => len(x)`
+
+error: `average` is a method; call it with `s.average(...)`
+   --> tests/fixtures/functions/fail/fn_value_not_supported.ouro:30:12
+    |
+ 30 |     _h = s.average
+    |            ^^^^^^^
+    |
+    = note: to pass it as a function, write `Student.average`, which takes the `Student` first
+
+error: `average` is a method; call it with `s.average(...)`
+   --> tests/fixtures/functions/fail/fn_value_not_supported.ouro:31:13
+    |
+ 31 |     print(s.average)
+    |             ^^^^^^^
+    |
+    = note: to pass it as a function, write `Student.average`, which takes the `Student` first
+
+error: `check` is a hook; call it with `rule.check(...)`
+   --> tests/fixtures/functions/fail/fn_value_not_supported.ouro:33:15
+    |
+ 33 |     _k = rule.check
+    |               ^^^^^
+    |
+    = note: hooks can't be used as values yet
+
+error: `check` is a hook; call it with `Even.check(...)`
+   --> tests/fixtures/functions/fail/fn_value_not_supported.ouro:34:15
+    |
+ 34 |     _m = Even.check
+    |               ^^^^^
+    |
+    = note: hooks can't be used as values yet
+

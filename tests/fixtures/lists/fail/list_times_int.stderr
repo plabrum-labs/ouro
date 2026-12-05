@@ -1,0 +1,8 @@
+error: can't use `*` on `list[int]` and `int`
+  --> tests/fixtures/lists/fail/list_times_int.ouro:4:18
+   |
+ 4 |     print([1, 2] * n)
+   |                  ^
+   |           ------ this is `list[int]`
+   |                    - this is `int`
+

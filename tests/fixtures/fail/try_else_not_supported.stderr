@@ -1,8 +1,0 @@
-error: `try` has no `else` in Ouro
-   --> tests/fixtures/fail/try_else_not_supported.ouro:12:5
-    |
- 12 |     else:
-    |     ^^^^
-    |
-    = note: put that code at the end of the `try` block
-

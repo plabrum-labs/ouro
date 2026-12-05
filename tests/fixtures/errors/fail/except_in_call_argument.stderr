@@ -1,0 +1,9 @@
+error: `except` can only follow a binding: `x = expr except: ...`
+  --> tests/fixtures/errors/fail/except_in_call_argument.ouro:5:16
+   |
+ 5 |     print(f(1) except: 0)
+   |                ^^^^^^
+   |
+   = note: bind the value first (`x = expr except: ...`), then use `x` where you need it
+   = note: or put the code that can fail in a `try:` block
+

@@ -1,0 +1,27 @@
+error: `join` is already defined as a built-in function
+  --> tests/fixtures/strings/fail/join_shadowed.ouro:1:5
+   |
+ 1 | def join(a: str, b: str) -> str:
+   |     ^^^^
+   |
+   = note: names can't be rebound or shadowed in Ouro; choose a new name
+
+warning: function `join` is never called
+  --> tests/fixtures/strings/fail/join_shadowed.ouro:1:5
+   |
+ 1 | def join(a: str, b: str) -> str:
+   |     ^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+
+error: `join` is already defined as a function
+  --> tests/fixtures/strings/fail/join_shadowed.ouro:6:5
+   |
+ 6 |     join = 3
+   |     ^^^^
+   |
+ 1 | def join(a: str, b: str) -> str:
+   |     ---- `join` is defined here
+   |
+   = note: names can't be rebound or shadowed in Ouro; choose a new name
+

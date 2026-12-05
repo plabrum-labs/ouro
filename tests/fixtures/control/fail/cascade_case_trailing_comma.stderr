@@ -1,0 +1,6 @@
+error: `(` was never closed
+   --> tests/fixtures/control/fail/cascade_case_trailing_comma.ouro:12:17
+    |
+ 12 |         case Bin(op, left,
+    |                 ^
+

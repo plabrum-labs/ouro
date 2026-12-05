@@ -1,6 +1,0 @@
-error: `while` loops don't exist in Ouro; use recursion (a self call in `return` position compiles to a loop)
-  --> tests/fixtures/fail/syntax_while.ouro:2:5
-   |
- 2 |     while n > 0:
-   |     ^^^^^
-

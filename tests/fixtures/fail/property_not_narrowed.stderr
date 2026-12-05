@@ -1,8 +1,0 @@
-error: `inv.due_day` might be `None`
-   --> tests/fixtures/fail/property_not_narrowed.ouro:17:16
-    |
- 17 |         return inv.due_day + 30
-    |                ^^^^^^^^^^^ this is `int | None`
-    |
-    = note: `due_day` is a property, so it is computed again on every access and checking it doesn't narrow it; bind it to a name first, as in `due_day = inv.due_day`, and check that
-

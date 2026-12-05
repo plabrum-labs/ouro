@@ -1,0 +1,10 @@
+error: can't use `*` on `str` and `str`
+  --> tests/fixtures/strings/fail/str_times_str.ouro:4:13
+   |
+ 4 |     print(s * s)
+   |             ^
+   |           - this is `str`
+   |               - this is `str`
+   |
+   = note: `*` repeats a `str` by an `int`: `"-" * 20`
+

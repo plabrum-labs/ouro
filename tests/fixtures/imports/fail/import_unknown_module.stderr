@@ -1,0 +1,8 @@
+error: no module named `nothing`
+  --> tests/fixtures/imports/fail/import_unknown_module/main.ouro:1:6
+   |
+ 1 | from nothing import helper
+   |      ^^^^^^^
+   |
+   = note: a module is a `.ouro` file in the project; `nothing` would be `nothing.ouro`
+

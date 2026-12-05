@@ -1,0 +1,6 @@
+error: `(` was never closed
+   --> tests/fixtures/control/fail/cascade_case_missing_payload_name.ouro:12:17
+    |
+ 12 |         case Bin(
+    |                 ^
+

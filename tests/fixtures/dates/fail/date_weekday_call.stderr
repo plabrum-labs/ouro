@@ -1,0 +1,16 @@
+error: a `Date` has no method `weekday`
+  --> tests/fixtures/dates/fail/date_weekday_call.ouro:5:13
+   |
+ 5 |     print(d.weekday())
+   |             ^^^^^^^
+   |
+   = note: `weekday` is a field, like `year`: write `d.weekday`
+
+error: `Date` has no field `weekdays`
+  --> tests/fixtures/dates/fail/date_weekday_call.ouro:6:13
+   |
+ 6 |     print(d.weekdays)
+   |             ^^^^^^^^
+   |
+   = note: a `Date` has `.year`, `.month`, `.day` and `.weekday`
+

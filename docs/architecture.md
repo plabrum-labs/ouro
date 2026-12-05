@@ -44,38 +44,55 @@ demand it.
 Cargo.toml                 # workspace
 compiler/                  # crate `ouro` (binary + lib)
   src/
-    main.rs                # CLI: check | fmt | lsp | run | build | emit
+    main.rs                # CLI entry only: check | fmt | lsp | run | build | emit
     lib.rs                 # compile(project) -> Result<RustProject, Diagnostics>
-    span.rs                # FileId, Span, SourceMap
-    diag.rs                # Diagnostic, rendering
-    syntax/
-      lexer.rs             # tokens with INDENT/DEDENT
-      ast.rs               # untyped syntax tree, every node has a Span
-      parser.rs            # resilient recursive descent + precedence climbing
-    sema/
-      modules.rs           # file -> module graph, import resolution, cycles
-      resolve.rs           # names -> DefIds, scopes, visibility
-      types.rs             # Type representation, subtyping, substitution
-      check.rs             # bidirectional type checker, narrowing
-      exhaust.rs           # match exhaustiveness and reachability
-      contracts.rs         # contract conformance, `implements`, Eq derivation
-      desugar.rs           # posting -> module + descriptor, except, elif
-      ir.rs                # typed IR consumed by codegen
-    codegen/
-      rust.rs              # IR -> Rust source
-      project.rs           # writes the generated Cargo project
-    fmt/                   # formatter: AST + comments -> canonical source
+    driver/                # what runs the pipeline, and what every stage shares
+      cli.rs               # the commands
+      build/               # writes the generated Cargo project, runs rustc
+      source/              # file -> module graph, import resolution, cycles
+      diag/                # Diagnostic, rendering
+      span.rs              # FileId, Span, SourceMap
+      stack.rs             # large-stack thread for deep recursion
+    pipeline/              # the stages: machinery and dispatch only
+      lexer/               # tokens with INDENT/DEDENT, numbers, strings
+      ast/                 # untyped syntax tree, every node has a Span
+      parser/              # resilient recursive descent + precedence climbing
+      sema/
+        types.rs           # Type representation, subtyping, substitution
+        info.rs            # RecordInfo, EnumInfo, FuncSig, ContractInfo
+        typed.rs           # the typed tables that codegen reads
+        infer.rs           # type-argument inference, unification
+        resolve/           # names, scopes, visibility, imports, cycles
+        checker/           # bidirectional type checker core
+        flow.rs            # narrowing
+        exhaust.rs         # match exhaustiveness and reachability
+        unused.rs          # unused-binding warnings
+        prelude.ouro       # the prelude, written in Ouro
+      codegen/             # typed tables -> Rust source: emitter, helpers, mangling
+      fmt/                 # formatter core: AST + comments -> canonical source
+    constructs/            # one folder per language construct (records, enums,
+                           # contracts, functions, matching, ...); each holds
+                           # its parse.rs, check.rs, codegen.rs, fmt.rs, tests.rs
     lsp/                   # language server over stdio (shares everything above)
+  tests/                   # runners: fixtures, fmt, lsp, editors, examples, ...
 runtime/                   # crate `ouro_rt`, linked into every program
-  src/lib.rs               # str/list/option helpers, traps, printing, Date
+  src/                     # lib.rs, arith, strings, lists, dates, show
 editors/
   tree-sitter-ouro/        # grammar.js, src/scanner.c (indentation), queries/
     queries/               # highlights.scm, indents.scm, folds.scm
   nvim/                    # documented Neovim setup
 tests/
-  fixtures/pass/*.ouro     # + .stdout: expected program output
-  fixtures/fail/*.ouro     # + .stderr: expected diagnostics (snapshot)
+  fixtures/<construct>/pass/   # .ouro + .stdout: expected program output
+  fixtures/<construct>/fail/   # .ouro + .stderr: expected diagnostics (snapshot)
+  fixtures/<construct>/trap/   # programs that stop at runtime
+  fixtures/<construct>/warn/   # programs that compile with warnings
+  fmt/                     # NAME.in.ouro and NAME.out.ouro formatter cases
 ```
+
+`layout.md` explains why the compiler is cut this way and the rules for
+where code goes. Language rules for one construct (parsing, checking,
+code generation, formatting) live in that construct's folder. The stage
+folders hold only what every construct shares.
 
 ## Pipeline
 
@@ -607,9 +624,9 @@ initializer that refers to itself is rejected by the dependency check in
 - **Unit tests per stage:** lexer token streams, parser AST snapshots, checker
   cases, and exhaustiveness cases.
 - **Fixtures** exercise the real entry point, as `v0.md` and `v1.md` require:
-  - `tests/fixtures/pass/name.ouro` is built and run, and its stdout is
-    compared against `name.stdout`;
-  - `tests/fixtures/fail/name.ouro` is checked, and its rendered diagnostics
+  - `tests/fixtures/<construct>/pass/name.ouro` is built and run, and its
+    stdout is compared against `name.stdout`;
+  - `tests/fixtures/<construct>/fail/name.ouro` is checked, and its rendered diagnostics
     are compared against `name.stderr`. That includes file, line, column, and
     message, so diagnostic regressions are caught.
 - Every fixture is also run through the formatter: the output must be

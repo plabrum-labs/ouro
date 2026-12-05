@@ -1,8 +1,0 @@
-error: this `match` doesn't handle every case
-  --> tests/fixtures/fail/list_pattern_not_exhaustive.ouro:2:5
-   |
- 2 |     match xs:
-   |     ^^^^^^^^ `[]` isn't handled
-   |
-   = note: add a `case []:`, or a `case _:` to handle everything else
-

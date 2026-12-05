@@ -64,7 +64,7 @@ local function expect_capture(buf, needle, offset, want)
 end
 
 -- 1. Parser loads and the filetype is detected.
-local fixture = 'tests/fixtures/pass/strings_and_comments.ouro'
+local fixture = 'tests/fixtures/strings/pass/strings_and_comments.ouro'
 local buf = open(fixture)
 check(vim.bo[buf].filetype == 'ouro', 'filetype: want ouro, got ' .. vim.bo[buf].filetype)
 local ok, parser = pcall(vim.treesitter.get_parser, buf, 'ouro')
@@ -88,20 +88,20 @@ expect_capture(buf, '{name}', 1, 'variable')
 expect_capture(buf, 'print(message)', 0, 'function.builtin')
 expect_capture(buf, 'if times > 1', 0, 'keyword.conditional.ternary')
 
-local buf2 = open('tests/fixtures/pass/arithmetic.ouro')
+local buf2 = open('tests/fixtures/operators/pass/arithmetic.ouro')
 expect_capture(buf2, '0x1F', 0, 'number')
 expect_capture(buf2, '1.5e3', 0, 'number.float')
 expect_capture(buf2, 'a ** 2', 2, 'operator')
 expect_capture(buf2, 'and not', 0, 'keyword.operator')
 
-local buf3 = open('tests/fixtures/pass/optionals.ouro')
+local buf3 = open('tests/fixtures/operators/pass/optionals.ouro')
 expect_capture(buf3, 'int | None:', 6, 'type.builtin')
 expect_capture(buf3, 'return None', 7, 'constant.builtin')
 expect_capture(buf3, 'label: str', 7, 'type.builtin')
-local buf4 = open('tests/fixtures/pass/optional_widening.ouro')
+local buf4 = open('tests/fixtures/operators/pass/optional_widening.ouro')
 expect_capture(buf4, 'pick(True)', 5, 'boolean')
 
-local buf5 = open('tests/fixtures/pass/records_basic.ouro')
+local buf5 = open('tests/fixtures/records/pass/records_basic.ouro')
 check(not vim.treesitter.get_parser(buf5, 'ouro'):parse()[1]:root():has_error(), 'records_basic: tree has errors')
 expect_capture(buf5, 'record Line', 0, 'keyword.type')
 expect_capture(buf5, 'record Line', 7, 'type.definition')
@@ -114,14 +114,14 @@ expect_capture(buf5, 'self.cents', 0, 'variable.builtin')
 expect_capture(buf5, 'self.cents', 5, 'variable.member')
 expect_capture(buf5, 'Line(description=', 0, 'constructor')
 expect_capture(buf5, 'replace(self', 0, 'function.builtin')
-local buf6 = open('tests/fixtures/pass/distinct_types.ouro')
+local buf6 = open('tests/fixtures/aliases/pass/distinct_types.ouro')
 expect_capture(buf6, 'record InvoiceId', 0, 'keyword.type')
 expect_capture(buf6, 'record InvoiceId', 7, 'type.definition')
-local buf7 = open('tests/fixtures/pass/aliases.ouro')
+local buf7 = open('tests/fixtures/aliases/pass/aliases.ouro')
 expect_capture(buf7, 'type Cents', 0, 'keyword.type')
 expect_capture(buf7, 'type MaybeName = str | None', 23, 'type.builtin')
 
-local buf8 = open('tests/fixtures/pass/match_patterns.ouro')
+local buf8 = open('tests/fixtures/matching/pass/match_patterns.ouro')
 expect_capture(buf8, 'enum Light', 0, 'keyword.type')
 expect_capture(buf8, 'enum Light', 5, 'type.definition')
 expect_capture(buf8, '    Red', 4, 'constructor')
@@ -134,7 +134,7 @@ expect_capture(buf8, 'as _move', 0, 'keyword')
 expect_capture(buf8, 'light=Red | Yellow', 6, 'constructor')
 expect_capture(buf8, 'run(Command.Move(0, 0))', 12, 'constructor')
 expect_capture(buf8, 'case Stop:', 5, 'constructor')
-local buf9 = open('tests/fixtures/pass/except_propagate.ouro')
+local buf9 = open('tests/fixtures/errors/pass/except_propagate.ouro')
 expect_capture(buf9, 'divide(a, b) except err', 13, 'keyword.exception')
 expect_capture(buf9, 'raise DivError.DivideByZero', 0, 'keyword.exception')
 expect_capture(buf9, 'int raises DivError', 4, 'keyword.exception')
@@ -142,13 +142,13 @@ expect_capture(buf9, '    try:', 4, 'keyword.exception')
 expect_capture(buf9, 'except QuotientError as e', 4, 'keyword.exception')
 expect_capture(buf9, 'except QuotientError as e', 7, 'constructor')
 expect_capture(buf9, 'except QuotientError as e', 24, 'variable')
-local buf10 = open('tests/fixtures/pass/generics_basic.ouro')
+local buf10 = open('tests/fixtures/functions/pass/generics_basic.ouro')
 expect_capture(buf10, 'def contains[T: Eq]', 13, 'type.definition')
 expect_capture(buf10, 'case [head, *rest]', 6, 'variable')
 expect_capture(buf10, 'case [head, *rest]', 12, 'operator')
 
 -- 3. Indentation.
-buf = open('tests/fixtures/pass/control_flow.ouro')
+buf = open('tests/fixtures/control/pass/control_flow.ouro')
 local indentexpr = vim.api.nvim_get_option_value('indentexpr', { buf = buf })
 check(indentexpr:find("require'ouro'.indentexpr", 1, true) ~= nil, 'indentexpr: got ' .. indentexpr)
 
@@ -174,20 +174,20 @@ expect_new_line_indent(buf, '    else:', 8)
 expect_new_line_indent(buf, '        return "large"', 4)
 expect_new_line_indent(buf, '    print(sum_to(n=100000', 4)
 
-local mbuf = open('tests/fixtures/pass/match_patterns.ouro')
+local mbuf = open('tests/fixtures/matching/pass/match_patterns.ouro')
 expect_new_line_indent(mbuf, 'enum Light:', 4)
 expect_new_line_indent(mbuf, 'def classify(n: int) -> str:', 4)
 expect_new_line_indent(mbuf, '    match n:', 8)
 expect_new_line_indent(mbuf, '        case 0:', 12)
 expect_new_line_indent(mbuf, '            return "zero"', 8)
-local ebuf = open('tests/fixtures/pass/optional_except.ouro')
+local ebuf = open('tests/fixtures/errors/pass/optional_except.ouro')
 expect_new_line_indent(ebuf, '    y = checked_add(x, c) except: return None', 4)
-local rbuf = open('tests/fixtures/pass/except_propagate.ouro')
+local rbuf = open('tests/fixtures/errors/pass/except_propagate.ouro')
 expect_new_line_indent(rbuf, '    first = divide(a, b) except err:', 8)
 expect_new_line_indent(rbuf, '    try:', 8)
 expect_new_line_indent(rbuf, '    except QuotientError as e:', 8)
 
-buf = open('tests/fixtures/pass/records_basic.ouro')
+buf = open('tests/fixtures/records/pass/records_basic.ouro')
 expect_new_line_indent(buf, 'record Line implements Eq:', 4)
 expect_new_line_indent(buf, '    quantity: int = 1', 4)
 expect_new_line_indent(buf, '    property total(self) -> int:', 8)
@@ -203,7 +203,7 @@ expect_new_line_indent(0, '    x = f(', 8)
 
 -- Reindenting every pass fixture (gg=G) leaves it unchanged, except the
 -- deliberately over-indented comment, which moves to its block's level.
-for _, path in ipairs(vim.fn.glob('tests/fixtures/pass/**/*.ouro', false, true)) do
+for _, path in ipairs(vim.fn.glob('tests/fixtures/*/pass/**/*.ouro', false, true)) do
   do
     local b = open(path)
     local before = vim.api.nvim_buf_get_lines(b, 0, -1, false)
@@ -224,7 +224,7 @@ for _, path in ipairs(vim.fn.glob('tests/fixtures/pass/**/*.ouro', false, true))
 end
 
 -- 4. Folding.
-buf = open('tests/fixtures/pass/control_flow.ouro')
+buf = open('tests/fixtures/control/pass/control_flow.ouro')
 local foldexpr = vim.api.nvim_get_option_value('foldexpr', { win = 0 })
 check(foldexpr:find('vim.treesitter.foldexpr', 1, true) ~= nil, 'foldexpr: got ' .. foldexpr)
 check(vim.wo.foldmethod == 'expr', 'foldmethod: got ' .. vim.wo.foldmethod)
@@ -241,7 +241,7 @@ check(
 )
 check(foldlevel_at('def classify') == 1 and vim.fn.foldclosed(find(buf, 'def main') + 1) == -1, 'unexpected fold state')
 
-buf = open('tests/fixtures/pass/records_basic.ouro')
+buf = open('tests/fixtures/records/pass/records_basic.ouro')
 check(foldlevel_at('record Line') == 1, 'no fold starts at a record header')
 check(foldlevel_at('        return self.cents') == 2, 'a property body should fold inside its record')
 

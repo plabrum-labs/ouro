@@ -1,0 +1,155 @@
+use super::*;
+
+fn opt(t: Type) -> Type {
+    optional(t)
+}
+
+#[test]
+fn same_named_types_display_with_their_module() {
+    let a = Type::Named(DefId(1), "Point".into(), Vec::new());
+    let b = Type::Named(DefId(2), "Point".into(), Vec::new());
+    set_qualified_names(HashMap::from([
+        (DefId(1), "geometry.Point".into()),
+        (DefId(2), "shapes.Point".into()),
+    ]));
+    assert_eq!(a.to_string(), "geometry.Point");
+    assert_eq!(opt(b.clone()).to_string(), "shapes.Point | None");
+    assert_eq!(b.message_name().as_deref(), Some("shapes.Point"));
+    set_qualified_names(HashMap::new());
+    assert_eq!(a.to_string(), "Point");
+}
+
+#[test]
+fn optional_flattens() {
+    let int_opt = opt(Type::Int);
+    assert_eq!(int_opt, Type::Optional(Box::new(Type::Int)));
+    assert_eq!(opt(int_opt.clone()), int_opt);
+    assert_eq!(opt(opt(opt(Type::Str))), opt(Type::Str));
+    assert_eq!(opt(Type::None), Type::None);
+    assert_eq!(opt(Type::Error), Type::Error);
+    // A list of optionals is not itself optional.
+    let l = Type::List(Box::new(int_opt.clone()));
+    assert_eq!(opt(l.clone()), Type::Optional(Box::new(l)));
+}
+
+#[test]
+fn optional_subtyping() {
+    let int_opt = opt(Type::Int);
+    assert!(is_subtype(&Type::Int, &Type::Int));
+    assert!(is_subtype(&Type::Int, &int_opt));
+    assert!(is_subtype(&Type::None, &int_opt));
+    assert!(is_subtype(&int_opt, &int_opt));
+    assert!(!is_subtype(&int_opt, &Type::Int));
+    assert!(!is_subtype(&Type::None, &Type::Int));
+    assert!(!is_subtype(&Type::Float, &int_opt));
+    assert!(!is_subtype(&Type::Int, &Type::Float));
+    // Covariance.
+    assert!(is_subtype(
+        &Type::List(Box::new(Type::Int)),
+        &Type::List(Box::new(int_opt.clone()))
+    ));
+    assert!(is_subtype(
+        &Type::Tuple(vec![Type::Int, Type::None]),
+        &Type::Tuple(vec![int_opt.clone(), int_opt.clone()])
+    ));
+    // Error is compatible both ways.
+    assert!(is_subtype(&Type::Error, &Type::Int));
+    assert!(is_subtype(&Type::Str, &Type::Error));
+}
+
+#[test]
+fn join_widens_with_none() {
+    let int_opt = opt(Type::Int);
+    assert_eq!(join(&Type::Int, &Type::None), Some(int_opt.clone()));
+    assert_eq!(join(&Type::None, &Type::Int), Some(int_opt.clone()));
+    assert_eq!(join(&Type::Int, &int_opt), Some(int_opt.clone()));
+    assert_eq!(join(&int_opt, &Type::None), Some(int_opt.clone()));
+    assert_eq!(join(&Type::None, &Type::None), Some(Type::None));
+    assert_eq!(join(&Type::Int, &Type::Float), None);
+    assert_eq!(join(&Type::Int, &opt(Type::Str)), None);
+    let list = |t: Type| Type::List(Box::new(t));
+    assert_eq!(
+        join(&list(Type::Int), &list(Type::None)),
+        Some(list(int_opt.clone()))
+    );
+    assert_eq!(
+        join(&opt(list(Type::Int)), &list(Type::None)),
+        Some(opt(list(int_opt.clone())))
+    );
+    assert_eq!(join(&list(Type::Int), &list(Type::Str)), None);
+    assert_eq!(
+        join(
+            &Type::Tuple(vec![Type::Int, Type::None]),
+            &Type::Tuple(vec![Type::None, Type::Str])
+        ),
+        Some(Type::Tuple(vec![int_opt.clone(), opt(Type::Str)]))
+    );
+}
+
+#[test]
+fn eq_and_printable() {
+    let no = |_: DefId| false;
+    let np = |_: TypeParamId| false;
+    assert!(Type::Int.is_eq(&no, &np) && Type::Str.is_eq(&no, &np) && Type::Bool.is_eq(&no, &np));
+    assert!(Type::None.is_eq(&no, &np) && opt(Type::Int).is_eq(&no, &np));
+    assert!(!Type::Float.is_eq(&no, &np) && !opt(Type::Float).is_eq(&no, &np));
+    let rec = Type::Named(DefId(0), "R".into(), Vec::new());
+    assert!(!rec.is_eq(&no, &np) && opt(rec.clone()).is_eq(&|_| true, &np));
+    assert!(!rec.is_printable());
+    assert!(opt(Type::Float).is_printable());
+    assert!(!Type::None.is_printable());
+    assert!(Type::List(Box::new(Type::Int)).is_eq(&|_| false, &np));
+    assert!(!Type::List(Box::new(Type::Float)).is_eq(&|_| false, &np));
+    assert!(!Type::Tuple(vec![Type::Int, Type::Float]).is_eq(&|_| false, &np));
+    assert!(!Type::List(Box::new(Type::Int)).is_printable());
+}
+
+#[test]
+fn function_types() {
+    let e1 = Type::Named(DefId(1), "E1".into(), Vec::new());
+    let e2 = Type::Named(DefId(2), "E2".into(), Vec::new());
+    let f = |raises: Vec<Type>| Type::func(vec![Type::Int], Type::Str, raises);
+    // Raising less is fine; parameters and results are invariant.
+    assert!(is_subtype(&f(vec![]), &f(vec![e1.clone()])));
+    assert!(is_subtype(
+        &f(vec![e1.clone()]),
+        &f(vec![e2.clone(), e1.clone()])
+    ));
+    assert!(!is_subtype(&f(vec![e1.clone()]), &f(vec![])));
+    assert!(!is_subtype(&f(vec![e1.clone()]), &f(vec![e2.clone()])));
+    assert!(is_subtype(&f(vec![e1.clone()]), &f(vec![Type::Error])));
+    let g = Type::func(vec![Type::Int], opt(Type::Str), vec![]);
+    assert!(!is_subtype(&f(vec![]), &g));
+    assert!(!is_subtype(&g, &f(vec![])));
+    // `None` drops out and order doesn't matter.
+    assert_eq!(f(vec![Type::None]), f(vec![]));
+    assert_eq!(
+        f(vec![e2.clone(), e1.clone()]),
+        f(vec![e1.clone(), e2.clone()])
+    );
+    // Display.
+    assert_eq!(f(vec![]).to_string(), "fn(int) -> str");
+    assert_eq!(
+        f(vec![e2.clone(), e1.clone()]).to_string(),
+        "fn(int) -> str raises E1 | E2"
+    );
+    assert_eq!(opt(f(vec![])).to_string(), "(fn(int) -> str) | None");
+    let outer = Type::func(vec![], f(vec![]), vec![e1.clone()]);
+    assert_eq!(outer.to_string(), "fn() -> (fn(int) -> str) raises E1");
+    assert!(!f(vec![]).is_eq(&|_| true, &|_| true));
+    // A function that returns `T | None` collapses at `T = int | None`.
+    let tp = Type::Param(TypeParamId(0), "T".into());
+    let h = Type::func(vec![tp.clone()], opt(tp.clone()), vec![]);
+    assert!(h.collapses(&[(TypeParamId(0), opt(Type::Int))]));
+    assert!(!h.collapses(&[(TypeParamId(0), Type::Int)]));
+}
+
+#[test]
+fn display() {
+    assert_eq!(opt(Type::Int).to_string(), "int | None");
+    assert_eq!(Type::None.to_string(), "None");
+    assert_eq!(
+        opt(Type::Named(DefId(3), "InvoiceId".into(), Vec::new())).to_string(),
+        "InvoiceId | None"
+    );
+}
