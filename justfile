@@ -14,6 +14,10 @@ check file:
 build:
     cargo build
 
+# Fast check while editing: compile the compiler and its tests, run nothing
+compile:
+    cargo build -p ouro --all-targets
+
 # Everything: unit tests, fixtures, fmt, LSP, editors, examples (what CI runs)
 test:
     cargo test --workspace

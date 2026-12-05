@@ -31,7 +31,8 @@ Files exist only if the construct needs them:
 
 Rules:
 
-- `pipeline/` holds machinery and dispatch, never a construct's rules. A check about records lives in `constructs/records/check.rs`.
+- New construct code goes in its folder, not in `pipeline/`: a check about records goes in `constructs/records/check.rs`.
+- Older code that mixes several constructs is still in `pipeline/` (all of dates, for example). If a construct's folder doesn't have what you're looking for, grep `pipeline/`.
 - A new construct gets a new folder in `constructs/`.
 - Keep files under about 1,000 lines. Split by topic inside the folder.
 - Tests live in `tests.rs` files, not at the bottom of source files.
@@ -39,8 +40,9 @@ Rules:
 
 ## Commands
 
-Everything goes through `just`. Never type cargo commands by hand.
+Use `just` recipes, not raw cargo commands. If no recipe fits, add one to the `justfile`.
 
+- `just compile`: compile the compiler and its tests without running anything. The fastest check while editing.
 - `just test-construct <name>`: unit tests, `tests/fixtures/<name>/` and `tests/fmt/<name>.*`. Use this while working.
 - `just ci`: `lint` then `test`. Run it once before calling a change done.
 - `just test`, `just lint`, `just fix` (fmt and clippy --fix).
