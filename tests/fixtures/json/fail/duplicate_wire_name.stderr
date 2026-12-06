@@ -1,0 +1,9 @@
+error: fields `user_id` and `userId` both go on the wire as `userId` with `Names.Camel`
+  --> tests/fixtures/json/fail/duplicate_wire_name.ouro:6:5
+   |
+ 6 |     userId: int
+   |     ^^^^^^
+   |
+ 5 |     user_id: int
+   |     ------- `user_id` is declared here
+

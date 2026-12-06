@@ -67,9 +67,10 @@ pub enum CallKind {
     /// `xs.map(f)` and the other list methods.
     ListMethod(ListMethod),
     /// `v.encode()` on a `Json` value of this type: the JSON text.
-    JsonEncode(Type),
+    /// The span of the `names=` value (typed in `expr_types`), if given.
+    JsonEncode(Type, Option<Span>),
     /// `X.decode(text)`: this type from JSON text, raising `ValidationError`.
-    JsonDecode(Type),
+    JsonDecode(Type, Option<Span>),
 }
 
 /// The methods of `list[T]`.

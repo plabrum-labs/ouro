@@ -1,0 +1,10 @@
+from json import Json
+
+
+record User implements Json:
+    user_id: int
+
+
+def main() -> None:
+    u = User(user_id=1)
+    print(u.encode(names=Names.Camel))

@@ -1,0 +1,6 @@
+error: unknown name `Names`
+   --> tests/fixtures/json/fail/names_not_imported.ouro:10:26
+    |
+ 10 |     print(u.encode(names=Names.Camel))
+    |                          ^^^^^
+

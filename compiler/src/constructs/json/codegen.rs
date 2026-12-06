@@ -21,20 +21,61 @@ impl Gen<'_> {
     }
 
     /// `v.encode()`: `recv` is the Rust of `v`.
-    pub(crate) fn json_encode_call(&mut self, t: &Type, recv: &str, loc: &str) -> String {
+    /// `camel` is the Rust `bool` expression for `names=Names.Camel`.
+    pub(crate) fn json_encode_call(
+        &mut self,
+        t: &Type,
+        recv: &str,
+        loc: &str,
+        camel: &str,
+    ) -> String {
         let n = self.json_type(t);
+        // The receiver is evaluated before `names=`, once each.
         format!(
-            "{{ let mut __o = ::std::string::String::new(); {MOD}::__json_enc_{n}(&mut __o, &({recv}), {loc}); ::ouro_rt::Str::from(__o) }}"
+            "{{ let __jv = &({recv}); let __jc: bool = {camel}; let mut __o = ::std::string::String::new(); {MOD}::__json_enc_{n}(&mut __o, __jv, {loc}, __jc); ::ouro_rt::Str::from(__o) }}"
         )
     }
 
+    /// The Rust `bool` for a `names=` value `e` (Rust of the expression):
+    /// whether it is `Names.Camel`.
+    pub(crate) fn json_camel_of(&self, e: &str) -> String {
+        let id = self
+            .typed
+            .res
+            .scopes
+            .iter()
+            .find_map(|s| s.json_names)
+            .expect("`names=` was checked against `Names`");
+        let name = &self.typed.types[id.0 as usize].name;
+        let m = self.typed.res.type_module(id);
+        let d = item_path(self.typed, m, &mangle("d", name));
+        let case = mangle("c", "Camel");
+        format!("::std::matches!(&*({e}).0, {d}::{case})")
+    }
+
     /// `X.decode(text)`: a `Result` with the program's error type.
-    pub(crate) fn json_decode_call(&mut self, t: &Type, text: &str) -> String {
+    /// `text` and `camel` are evaluated in the order given by `names_first`.
+    pub(crate) fn json_decode_call(
+        &mut self,
+        t: &Type,
+        text: &str,
+        camel: &str,
+        names_first: bool,
+    ) -> String {
         let n = self.json_type(t);
         if !self.json_decoded.contains(&n) {
             self.json_decoded.push(n);
         }
-        format!("{MOD}::__json_decode_{n}(&({text}))")
+        let (jt, jc) = (
+            format!("let __jt = {text};"),
+            format!("let __jc: bool = {camel};"),
+        );
+        let lets = if names_first {
+            format!("{jc} {jt}")
+        } else {
+            format!("{jt} {jc}")
+        };
+        format!("{{ {lets} {MOD}::__json_decode_{n}(&__jt, __jc) }}")
     }
 
     /// The module with every function the program's calls need.
@@ -54,13 +95,13 @@ impl Gen<'_> {
             let ty = rust_type(&t, self.typed);
             self.line("");
             self.line(&format!(
-                "pub(crate) fn __json_enc_{i}(__out: &mut ::std::string::String, __v: &{ty}, __loc: &::ouro_rt::Loc) {{"
+                "pub(crate) fn __json_enc_{i}(__out: &mut ::std::string::String, __v: &{ty}, __loc: &::ouro_rt::Loc, __camel: bool) {{"
             ));
             let body = self.enc_body(&t);
             self.line(&format!("    {body}"));
             self.line("}");
             self.line(&format!(
-                "pub(crate) fn __json_dec_{i}(__v: &j::Value, __p: &mut j::Problems) -> ::std::option::Option<{ty}> {{"
+                "pub(crate) fn __json_dec_{i}(__v: &j::Value, __p: &mut j::Problems, __camel: bool) -> ::std::option::Option<{ty}> {{"
             ));
             let body = self.dec_body(&t);
             self.line(&format!("    {body}"));
@@ -68,13 +109,13 @@ impl Gen<'_> {
             if self.json_decoded.contains(&i) {
                 let ve = self.validation_error_parts();
                 self.line(&format!(
-                    "pub(crate) fn __json_decode_{i}(__text: &str) -> ::std::result::Result<{ty}, crate::__Raised> {{"
+                    "pub(crate) fn __json_decode_{i}(__text: &str, __camel: bool) -> ::std::result::Result<{ty}, crate::__Raised> {{"
                 ));
                 self.line("    let mut __p = j::Problems::new();");
                 self.line("    let __r = match j::parse(__text) {");
                 self.line("        ::std::result::Result::Err(__e) => { __p.not_json(&__e); ::std::option::Option::None }");
                 self.line(&format!(
-                    "        ::std::result::Result::Ok(__v) => __json_dec_{i}(&__v, &mut __p),"
+                    "        ::std::result::Result::Ok(__v) => __json_dec_{i}(&__v, &mut __p, __camel),"
                 ));
                 self.line("    };");
                 self.line("    match __r {");
@@ -147,4 +188,19 @@ struct ErrorParts {
 /// The call of generated function `prefix` for `t`.
 pub(super) fn call_of(n: usize, prefix: &str) -> String {
     format!("{MOD}::__json_{prefix}_{n}")
+}
+
+/// The Rust `&str` expression for the wire name of field `name`: one
+/// literal, or a pick between the camelCase and as-written spellings.
+pub(super) fn wire(name: &str) -> String {
+    let c = super::names::camel(name);
+    if c == name {
+        str_lit(name)
+    } else {
+        format!(
+            "if __camel {{ {} }} else {{ {} }}",
+            str_lit(&c),
+            str_lit(name)
+        )
+    }
 }

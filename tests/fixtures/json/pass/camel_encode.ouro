@@ -1,0 +1,22 @@
+from json import Json, Names
+
+
+record Item implements Json:
+    unit_price: int
+    item_name: str
+    line_2: str
+    _hidden: int
+
+
+record Post implements Json:
+    like_count: int
+    author_name: str | None
+    items: list[Item]
+
+
+def main() -> None:
+    item = Item(unit_price=5, item_name="pen", line_2="b", _hidden=1)
+    post = Post(like_count=2, author_name=None, items=[item])
+    print(post.encode())
+    print(post.encode(names=Names.AsWritten))
+    print(post.encode(names=Names.Camel))

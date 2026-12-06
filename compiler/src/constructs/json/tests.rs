@@ -207,3 +207,82 @@ fn decode_takes_its_type_from_an_except_annotation() {
         "{head}def f(t: str) -> int:\n    p: Page[User] = Page.decode(t) except e:\n        return e.status\n    return 1\n\ndef main() -> None:\n    pass\n"
     ));
 }
+
+#[test]
+fn names_keyword_is_accepted_on_encode_and_decode() {
+    let head = format!("from json import Json, Names, ValidationError\n\n{USER}");
+    pass(&format!(
+        "{head}def f(u: User, t: str) -> str raises ValidationError:\n    v = User.decode(t, names=Names.Camel)\n    return u.encode(names=Names.Camel) + v.encode(names=Names.AsWritten)\n\ndef main() -> None:\n    pass\n"
+    ));
+}
+
+#[test]
+fn names_of_the_wrong_type_is_rejected() {
+    let head = format!("from json import Json, Names, ValidationError\n\n{USER}");
+    let d = project(&format!(
+        "{head}def f(u: User) -> str:\n    return u.encode(names=1)\n\ndef main() -> None:\n    pass\n"
+    ));
+    assert_eq!(d.len(), 1, "{d:?}");
+    let d = project(&format!(
+        "{head}def f(t: str) -> User raises ValidationError:\n    return User.decode(t, names=\"camel\")\n\ndef main() -> None:\n    pass\n"
+    ));
+    assert_eq!(d.len(), 1, "{d:?}");
+}
+
+#[test]
+fn names_by_position_is_rejected() {
+    let head = format!("from json import Json, Names, ValidationError\n\n{USER}");
+    let d = project(&format!(
+        "{head}def f(u: User) -> str:\n    return u.encode(Names.Camel)\n\ndef main() -> None:\n    pass\n"
+    ));
+    assert_eq!(d.len(), 1, "{d:?}");
+    let d = project(&format!(
+        "{head}def f(t: str) -> User raises ValidationError:\n    return User.decode(t, Names.Camel)\n\ndef main() -> None:\n    pass\n"
+    ));
+    assert_eq!(d.len(), 1, "{d:?}");
+}
+
+#[test]
+fn names_is_usable_without_importing_json_contract() {
+    let user = "record Point:\n    x: int\n\n";
+    let d = project(&format!(
+        "from json import Names\n\n{user}def f(n: Names) -> int:\n    return 1\n\ndef main() -> None:\n    pass\n"
+    ));
+    assert!(d.is_empty(), "{d:?}");
+}
+
+#[test]
+fn camel_names() {
+    use super::names::camel;
+    assert_eq!(camel("like_count"), "likeCount");
+    assert_eq!(camel("line_2"), "line2");
+    assert_eq!(camel("a__b"), "a__b");
+    assert_eq!(camel("_a_b_"), "_aB_");
+    assert_eq!(camel("user_id"), "userId");
+    assert_eq!(camel("userId"), "userId");
+    assert_eq!(camel("a_b_c"), "aBC");
+    assert_eq!(camel(""), "");
+}
+
+#[test]
+fn wire_name_clash_in_a_record() {
+    let d = json("record R implements Json:\n    user_id: int\n    userId: int");
+    assert_eq!(
+        d,
+        ["fields `user_id` and `userId` both go on the wire as `userId` with `Names.Camel`"]
+    );
+}
+
+#[test]
+fn wire_name_clash_in_a_payload_variant() {
+    let d = json("enum E implements Json:\n    A(user_id: int, userId: int)\n    B(user_id: int)");
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert!(d[0].contains("`user_id` and `userId`"), "{d:?}");
+}
+
+#[test]
+fn no_wire_name_clash_for_distinct_fields() {
+    pass(&format!(
+        "{HEAD}record R implements Json:\n    user_id: int\n    user_name: str\n\nenum E implements Json:\n    A(user_id: int)\n    B(user_id: int)\n\ndef main() -> None:\n    pass\n"
+    ));
+}

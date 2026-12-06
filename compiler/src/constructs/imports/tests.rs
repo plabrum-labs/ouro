@@ -127,3 +127,10 @@ fn imports_json_validation_error_importable() {
     let diags = check(&[("main.ouro", main)]);
     assert!(diags.is_empty(), "{:?}", messages(&diags));
 }
+
+#[test]
+fn imports_json_names_importable() {
+    let main = "from json import Names\n\n\ndef pick(n: Names) -> Names:\n    return n\n\n\ndef main() -> None:\n    a: Names = pick(Names.Camel)\n    _ = pick(Names.AsWritten)\n    _ = a\n";
+    let diags = check(&[("main.ouro", main)]);
+    assert!(diags.is_empty(), "{:?}", messages(&diags));
+}

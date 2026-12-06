@@ -282,23 +282,77 @@ fn json_hover_and_generated_calls() {
     for (needle, n) in [("Json", 0), ("Json:", 0)] {
         let text = hover(needle, n);
         assert!(text.contains("contract Json (from json)"), "{text}");
-        assert!(text.contains("def encode(self) -> str"), "{text}");
         assert!(
-            text.contains("def decode(text: str) -> Self raises ValidationError"),
+            text.contains("def encode(self, names: Names = Names.AsWritten) -> str"),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                "def decode(text: str, names: Names = Names.AsWritten) -> Self raises ValidationError"
+            ),
             "{text}"
         );
         let _ = c.definition(&main_uri, &pos(main, needle, n));
     }
     let enc = hover("encode()", 0);
-    assert!(enc.contains("def encode(self) -> str"), "{enc}");
+    assert!(
+        enc.contains("def encode(self, names: Names = Names.AsWritten) -> str"),
+        "{enc}"
+    );
     assert!(enc.contains("`User`"), "{enc}");
     let dec = hover("decode(text", 0);
     assert!(
-        dec.contains("def decode(text: str) -> User raises ValidationError"),
+        dec.contains(
+            "def decode(text: str, names: Names = Names.AsWritten) -> User raises ValidationError"
+        ),
         "{dec}"
     );
     let def = c.definition(&main_uri, &pos(main, "decode(text", 0));
     assert!(!def.is_null(), "{def}");
+    assert!(
+        c.diagnostics().values().all(Vec::is_empty),
+        "{:?}",
+        c.diagnostics()
+    );
+    std::fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn json_names_hover_and_definition() {
+    let main = "from json import Json, Names\n\n\nrecord User implements Json:\n    name: str\n\n\ndef main() -> None:\n    u = User(name=\"a\")\n    text = u.encode(names=Names.Camel)\n    print(text)\n";
+    let dir = std::env::temp_dir().join(format!("ouro-lsp-names-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("main.ouro"), "").unwrap();
+    let main_uri = path_to_uri(&dir.join("main.ouro"));
+    let docs = HashMap::from([(main_uri.clone(), main.to_string())]);
+    let c = check(&docs, &main_uri).unwrap();
+    let hover = |needle: &str, n: usize| -> String {
+        let h = c.hover(&main_uri, &pos(main, needle, n));
+        h["contents"]["value"].as_str().unwrap_or("").to_string()
+    };
+    let enc = hover("encode(names", 0);
+    assert!(
+        enc.contains("def encode(self, names: Names = Names.AsWritten) -> str"),
+        "{enc}"
+    );
+    let kw = hover("names=Names", 0);
+    assert!(kw.contains("names: Names"), "{kw}");
+    let d = c.definition(&main_uri, &pos(main, "names=Names", 0));
+    assert!(
+        d["uri"].as_str().is_some_and(|u| u.ends_with("json.ouro")),
+        "{d}"
+    );
+    let ty = hover("Names.Camel", 0);
+    assert!(ty.contains("Names"), "{ty}");
+    let case = hover("Camel", 0);
+    assert!(case.contains("Camel"), "{case}");
+    for (needle, n) in [("Names.Camel", 0), ("Names", 0)] {
+        let d = c.definition(&main_uri, &pos(main, needle, n));
+        assert!(
+            d["uri"].as_str().is_some_and(|u| u.ends_with("json.ouro")),
+            "{needle}: {d}"
+        );
+    }
     assert!(
         c.diagnostics().values().all(Vec::is_empty),
         "{:?}",

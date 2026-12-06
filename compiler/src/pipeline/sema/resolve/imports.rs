@@ -10,6 +10,9 @@ impl<'a> Resolver<'a> {
         if self.is_library_json(m) {
             if let Some(&Item::Type(error)) = self.res.scopes[m].own.get("ValidationError") {
                 self.res.scopes[m].json = Some(error);
+                if let Some(&Item::Type(n)) = self.res.scopes[m].own.get("Names") {
+                    self.res.scopes[m].json_names = Some(n);
+                }
             }
         }
         for linked in &program.modules[m].imports {
@@ -29,6 +32,12 @@ impl<'a> Resolver<'a> {
                 }
                 continue;
             };
+            // Any import of the shipped `json` module can reach `Names`.
+            if self.is_library_json(target) {
+                if let Some(&Item::Type(n)) = self.res.scopes[target].own.get("Names") {
+                    self.res.scopes[m].json_names = Some(n);
+                }
+            }
             match &linked.import.kind {
                 ImportKind::Module(path) => {
                     let parts: Vec<String> = path.parts.iter().map(|p| p.name.clone()).collect();

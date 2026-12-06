@@ -1,0 +1,24 @@
+from json import Json, ValidationError, Names
+
+
+record Item implements Json:
+    unit_price: int
+    item_name: str
+
+
+record Order implements Json:
+    order_id: int
+    line_items: list[Item]
+
+
+def main() -> None:
+    text = '{"orderId": 7, "lineItems": [{"unitPrice": 3, "itemName": "pen"}]}'
+    try:
+        order = Order.decode(text, names=Names.Camel)
+        print(order.order_id)
+        _ = [print(i.unit_price) for i in order.line_items]
+        print(order.encode(names=Names.Camel) == text)
+        again = Order.decode(order.encode(), names=Names.AsWritten)
+        _ = [print(i.item_name) for i in again.line_items]
+    except ValidationError as err:
+        print(err.status)

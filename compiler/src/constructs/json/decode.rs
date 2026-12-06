@@ -2,7 +2,7 @@
 //! A body returns `None` when something under it was wrong (the problem is
 //! already in `__p`).
 
-use super::codegen::call_of;
+use super::codegen::{call_of, wire};
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::info::FieldInfo;
 use crate::pipeline::sema::types::{DefId, Type};
@@ -37,7 +37,7 @@ impl Gen<'_> {
             }
             Type::Named(..) => {
                 let n = self.json_type(t);
-                format!("{}({v}, __p)", call_of(n, "dec"))
+                format!("{}({v}, __p, __camel)", call_of(n, "dec"))
             }
             _ => unreachable!("type `{t}` isn't Json"),
         }
@@ -57,7 +57,7 @@ impl Gen<'_> {
             return self.dec_enum(*id, args, &map, info.variants.clone());
         }
         let fields = typed.any_record(*id).expect("a record").fields.clone();
-        let known: Vec<String> = fields.iter().map(|f| str_lit(&f.name)).collect();
+        let known: Vec<String> = fields.iter().map(|f| wire(&f.name)).collect();
         let build = |g: &Self, parts: &[String]| g.build(*id, parts, args);
         let body = self.dec_fields(&fields, &map, &known, build);
         format!("let __f = j::expect_object(__v, __p)?; {body}")
@@ -106,7 +106,7 @@ impl Gen<'_> {
         }
         for (i, v) in variants.iter().enumerate() {
             let mut known = vec![str_lit("type")];
-            known.extend(v.fields.iter().map(|f| str_lit(&f.name)));
+            known.extend(v.fields.iter().map(|f| wire(&f.name)));
             let build = |g: &Self, parts: &[String]| g.build_variant(id, i, parts, args);
             let body = self.dec_fields(&v.fields, map, &known, build);
             arms += &format!("{} => {{ {body} }} ", str_lit(&v.name));
@@ -128,7 +128,7 @@ impl Gen<'_> {
         let mut s = format!("j::reject_unknown(__f, &[{}], __p); ", known.join(", "));
         for (i, f) in fields.iter().enumerate() {
             let ty = generic_subst(&f.ty, map);
-            let key = str_lit(&f.name);
+            let key = wire(&f.name);
             let body = self.dec(&ty, "__x", 1);
             let absent = match &f.default {
                 Some(default) => {

@@ -591,6 +591,8 @@ written once per concrete type. The runtime side is `ouro_rt::json`: a parser
 that keeps number text (so `1.0` isn't an `int`), a writer, a `Problems`
 collector that tracks the path, and decoders for the scalar types.
 
+Every generated function takes a `__camel: bool` parameter and passes it down. Where a field's two wire names differ, it picks between two string literals (`if __camel { "likeCount" } else { "like_count" }`), so nothing is renamed at runtime. A call's `names=` becomes `matches!(e, Names::Camel)`, or `false` when absent.
+
 A decoder walks the parsed value and records every problem instead of
 stopping. A wrap decodes its base, then runs its `check`, and an `Invalid`
 becomes a problem at that path. The entry function `__json_decode_N` returns

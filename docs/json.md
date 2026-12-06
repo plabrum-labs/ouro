@@ -1,6 +1,6 @@
 # JSON: Records on the Wire
 
-Status: `Json`, `encode` and strict `decode` are built (OURO-19). Wire names and `Names.Camel` are not (OURO-20). Everything else here is a sketch, and the syntax is provisional.
+Status: `Json`, `encode`, strict `decode` and wire names (`Names.Camel`) are built (OURO-19, OURO-20). Everything else here is a sketch, and the syntax is provisional.
 
 This is Ouro's small version of pydantic. It replaces the `schema` form that `web-forms.md` sketched. There is no schema form: a schema is a record that implements `Json`, and a rule on a value lives in the value's type.
 
@@ -161,7 +161,7 @@ Enums opt in like records: `enum InvoiceState implements Json`. Tuples and funct
 
 ## Wire names
 
-Field names go on the wire as written. To change the naming, pass an option. Don't change the type:
+Field names go on the wire as written (`Names.AsWritten`, the default). To change the naming, pass an option. Don't change the type:
 
 ```python
 post.encode()                         # {"like_count": 3}

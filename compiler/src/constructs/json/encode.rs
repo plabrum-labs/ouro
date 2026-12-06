@@ -1,6 +1,6 @@
 //! The bodies of `__json_enc_N`: `__v` is the value, `__out` the text so far.
 
-use super::codegen::call_of;
+use super::codegen::{call_of, wire};
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::info::FieldInfo;
 use crate::pipeline::sema::types::Type;
@@ -31,7 +31,7 @@ impl Gen<'_> {
             }
             Type::Named(..) => {
                 let n = self.json_type(t);
-                format!("{}(__out, {val}, __loc);", call_of(n, "enc"))
+                format!("{}(__out, {val}, __loc, __camel);", call_of(n, "enc"))
             }
             _ => unreachable!("type `{t}` isn't Json"),
         }
@@ -102,7 +102,7 @@ impl Gen<'_> {
             s += &format!(
                 "j::write_key(__out, {}, {}); {body} ",
                 first + i,
-                str_lit(&f.name)
+                wire(&f.name)
             );
         }
         s

@@ -1,0 +1,6 @@
+error: expected `Names`, found `str`
+   --> tests/fixtures/json/fail/names_wrong_type.ouro:10:26
+    |
+ 10 |     print(u.encode(names="camel"))
+    |                          ^^^^^^^ argument `names` of `encode` must be `Names`
+

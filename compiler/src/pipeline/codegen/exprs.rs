@@ -243,6 +243,22 @@ impl Gen<'_> {
         self.typed.instances.get(&span).cloned().unwrap_or_default()
     }
 
+    /// The Rust `bool` for the `names=` argument of a generated `encode` or
+    /// `decode` call: `false` when absent.
+    fn json_names_arg(&mut self, names: Option<Span>, args: &[Arg]) -> String {
+        let found = names.and(
+            args.iter()
+                .find(|a| a.name.as_ref().is_some_and(|n| n.name == "names")),
+        );
+        match found {
+            Some(a) => {
+                let e = self.expr(&a.value);
+                self.json_camel_of(&e)
+            }
+            None => "false".to_string(),
+        }
+    }
+
     /// Construction, wrapping a value, method calls and `replace`.
     pub(crate) fn special_call(
         &mut self,
@@ -252,17 +268,22 @@ impl Gen<'_> {
         args: &[Arg],
     ) -> String {
         match kind {
-            CallKind::JsonEncode(t) => {
+            CallKind::JsonEncode(t, names) => {
                 let ExprKind::Field { base, .. } = &func.kind else {
                     unreachable!("`encode` is called on a value")
                 };
                 let recv = self.expr(base);
                 let loc = self.loc(span);
-                self.json_encode_call(&t, &recv, &loc)
+                let camel = self.json_names_arg(names, args);
+                self.json_encode_call(&t, &recv, &loc, &camel)
             }
-            CallKind::JsonDecode(t) => {
-                let text = self.expr(&args[0].value);
-                let call = self.json_decode_call(&t, &text);
+            CallKind::JsonDecode(t, names) => {
+                let is_names = |a: &Arg| a.name.as_ref().is_some_and(|n| n.name == "names");
+                let text_arg = args.iter().position(|a| !is_names(a)).unwrap_or(0);
+                let names_first = args.iter().position(is_names).is_some_and(|i| i < text_arg);
+                let text = self.expr(&args[text_arg].value);
+                let camel = self.json_names_arg(names, args);
+                let call = self.json_decode_call(&t, &text, &camel, names_first);
                 self.failing(span, call)
             }
             CallKind::Wrap(id) => {

@@ -1,0 +1,30 @@
+from json import Json, ValidationError, Names
+
+
+enum Event implements Json:
+    Joined(user_name: str, join_age: int)
+    Left
+    Moved(new_place: str | None)
+
+
+enum Color implements Json:
+    Red_Dark
+    Blue
+
+
+def attempt(text: str) -> None:
+    try:
+        e = Event.decode(text, names=Names.Camel)
+        print(e.encode(names=Names.Camel))
+    except ValidationError as err:
+        _ = [print(f"{p.path}: {p.message}") for p in err.problems]
+
+
+def main() -> None:
+    print(Event.Joined(user_name="z", join_age=3).encode(names=Names.Camel))
+    print(Event.Left.encode(names=Names.Camel))
+    print(Color.Red_Dark.encode(names=Names.Camel))
+    attempt('{"type": "Joined", "userName": "a", "joinAge": 1}')
+    attempt('{"type": "Moved", "newPlace": null}')
+    attempt('{"type": "Joined", "userName": "a"}')
+    attempt('{"type": "Joined", "user_name": "a", "joinAge": 1}')

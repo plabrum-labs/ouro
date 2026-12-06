@@ -1667,3 +1667,19 @@ checks library and fixtures use them. Low for the regex scope.
 - **`implements Json, Checked`** is a parse error today (one contract per record). There is no Json-specific message.
 
 **Cost of reversing.** Low for the messages and wire formats. Medium for allowing several contracts per record, which touches the parser and every contract check.
+
+## JC-030: Wire names for Json (OURO-20)
+
+**Question.** How does a `Json` type put its fields on the wire in camelCase?
+
+**Decision.** Made in the run, each cheap to change. Plan: `docs/plans/json-wire-names.md`.
+
+- `Names` is a plain enum in the shipped `json.ouro`, `enum Names: AsWritten, Camel`, imported with `from json import Names`. Leaving `names=` out means `Names.AsWritten`.
+- `names=` takes any `Names` value at runtime, not only a constant, so a later `Router(names=...)` can store it and pass it on.
+- A wire-name clash is checked at the declaration of every type that implements `Json`, for every naming option. `user_id` and `userId` in one record is an error even if nothing encodes it with `Names.Camel`. Message: "fields `user_id` and `userId` both go on the wire as `userId` with `Names.Camel`". It points at the second field, with a label on the first.
+- Camel rule: drop each `_` that comes after a letter or digit and is followed by one, and uppercase the next character (`like_count` becomes `likeCount`, `line_2` becomes `line2`). Leading and trailing underscores stay. Nothing else changes case.
+- `Names` renames only record and payload-variant field names. Plain enum case names and the `"type"` key stay as written.
+- `names` is keyword-only. Passing it by position is the usual "takes N arguments" error.
+- Both wire names are worked out at compile time. Generated functions take a `__camel: bool` and pick between two string literals, so the runtime does no renaming.
+
+**Cost of reversing.** Low for the camel rule and messages. Medium for the clash check at declaration, which would need to move to the call if it proves too strict.

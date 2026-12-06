@@ -1,0 +1,29 @@
+from json import Json, ValidationError, Names
+
+
+record Item implements Json:
+    unit_price: int
+
+
+record Order implements Json:
+    order_id: int
+    items: list[Item]
+
+
+def attempt(text: str, names: Names) -> None:
+    try:
+        order = Order.decode(text, names=names)
+        print(order.order_id)
+    except ValidationError as err:
+        _ = [print(f"{p.path}: {p.message}") for p in err.problems]
+
+
+def main() -> None:
+    attempt('{"items": []}', Names.Camel)
+    attempt('{"orderId": 1, "items": [], "order_id": 2}', Names.Camel)
+    attempt(
+        '{"orderId": 1, "items": [{"unitPrice": 1}, {"unitPrice": "x"}]}',
+        Names.Camel,
+    )
+    attempt('{"orderId": 1, "items": [{"unit_price": 1}]}', Names.Camel)
+    attempt('{"order_id": 1, "items": [{"unit_price": "x"}]}', Names.AsWritten)

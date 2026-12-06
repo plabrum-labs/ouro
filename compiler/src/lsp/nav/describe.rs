@@ -113,6 +113,11 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
         }
     }
     if let Some(kw) = kwargs.iter().find(|k| k.name == span) {
+        if kw.text == "names" {
+            if let Some(found) = crate::constructs::json::lsp::names_param_hover(a, kw.func, span) {
+                return found;
+            }
+        }
         let f = match res.uses.get(&kw.func) {
             Some(&Res::Func(f)) => Some(f),
             _ => match a.typed.member_refs.get(&kw.func) {

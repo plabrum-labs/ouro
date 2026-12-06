@@ -14,3 +14,9 @@ record ValidationError implements Json:
     """Every problem found while decoding, with the HTTP status to report."""
     problems: list[Problem]
     status: int = 422
+
+
+# How field names are written on the wire.
+enum Names:
+    AsWritten
+    Camel

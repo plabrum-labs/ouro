@@ -1,0 +1,8 @@
+{"type": "Joined", "userName": "z", "joinAge": 3}
+{"type": "Left"}
+"Red_Dark"
+{"type": "Joined", "userName": "a", "joinAge": 1}
+{"type": "Moved", "newPlace": null}
+joinAge: missing
+user_name: unknown field
+userName: missing

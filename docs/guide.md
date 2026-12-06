@@ -1218,6 +1218,49 @@ error: `NewUser` can't implement `Json`
 
 A generic record is `Json` per concrete type, and `decode` takes its type from the annotation, as in `p: Page[User] = Page.decode(text) except e: ...`. A `record` has one contract, so it can't implement both `Json` and `Checked` yet; put the rules on wraps, as above.
 
+#### Wire names
+
+Fields go on the wire as written. Pass `names=Names.Camel` to `encode` or `decode` to use camelCase keys. Paths in a `ValidationError` use the wire names too:
+
+```ouro
+from json import Json, ValidationError, Names
+
+
+record Post implements Json:
+    like_count: int
+    author_name: str
+
+
+def main() -> None:
+    post = Post(like_count=3, author_name="ann")
+    print(post.encode())
+    print(post.encode(names=Names.Camel))
+    try:
+        p = Post.decode('{"likeCount": 3}', names=Names.Camel)
+        print(p.like_count)
+    except ValidationError as e:
+        _ = [print(f"{p.path}: {p.message}") for p in e.problems]
+```
+
+```output
+{"like_count": 3, "author_name": "ann"}
+{"likeCount": 3, "authorName": "ann"}
+authorName: missing
+```
+
+`names` is keyword-only and takes any `Names` value, so a function can pass one on. Leaving it out means `Names.AsWritten`. Only record and payload-case field names change: plain case names and the `"type"` key stay as written. Two fields that get the same wire name are a compile error, even if nothing encodes the type with `Names.Camel`:
+
+```text
+error: fields `user_id` and `userId` both go on the wire as `userId` with `Names.Camel`
+  --> main.ouro:6:5
+   |
+ 6 |     userId: int
+   |     ^^^^^^
+   |
+ 5 |     user_id: int
+   |     ------- `user_id` is declared here
+```
+
 ### `Date`
 
 `Date` is a built-in calendar date. `Date.of(year, month, day)` returns

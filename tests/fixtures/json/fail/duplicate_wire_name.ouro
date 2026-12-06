@@ -1,0 +1,10 @@
+from json import Json
+
+
+record User implements Json:
+    user_id: int
+    userId: int
+
+
+def main() -> None:
+    pass

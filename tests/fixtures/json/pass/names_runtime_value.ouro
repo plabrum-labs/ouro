@@ -1,0 +1,29 @@
+from json import Json, ValidationError, Names
+
+
+record Post implements Json:
+    like_count: int
+
+
+def pick(loud: bool) -> Names:
+    if loud:
+        return Names.Camel
+    return Names.AsWritten
+
+
+def send(p: Post, names: Names) -> str:
+    return p.encode(names=names)
+
+
+def main() -> None:
+    p = Post(like_count=4)
+    chosen = Names.Camel
+    print(p.encode(names=chosen))
+    print(send(p, Names.AsWritten))
+    print(send(p, pick(True)))
+    print(send(p, pick(False)))
+    try:
+        back = Post.decode(send(p, chosen), names=chosen)
+        print(back.like_count)
+    except ValidationError as err:
+        print(err.status)

@@ -1,6 +1,7 @@
+use super::names::camel;
 use crate::driver::diag::Diagnostic;
 use crate::pipeline::ast::{Arg, Decl, Expr, Member};
-use crate::pipeline::sema::checker::Checker;
+use crate::pipeline::sema::checker::{Checker, Ctx};
 use crate::pipeline::sema::info::{FieldInfo, ParamSig};
 use crate::pipeline::sema::typed::CallKind;
 use crate::pipeline::sema::types::{DefId, Type};
@@ -12,12 +13,15 @@ impl Checker<'_> {
     pub(crate) fn check_json(&mut self, id: DefId, decl: &Decl) {
         let name = decl.name.name.clone();
         let mut fields: Vec<FieldInfo> = Vec::new();
+        // The fields that share one wire object: a record's, or one variant's.
+        let mut groups: Vec<Vec<FieldInfo>> = Vec::new();
         if let Some(info) = self.typed.any_record(id) {
             if info.json.is_none() {
                 return;
             }
             if info.base.is_none() {
                 fields.extend(info.fields.iter().cloned());
+                groups.push(info.fields.clone());
             } else if let Some(base) = info.base.clone() {
                 // The wrapped value is the only thing on the wire.
                 if !self.typed.is_json(&base) {
@@ -35,9 +39,13 @@ impl Checker<'_> {
             }
             for v in &info.variants {
                 fields.extend(v.fields.iter().cloned());
+                groups.push(v.fields.clone());
             }
         } else {
             return;
+        }
+        for group in &groups {
+            self.check_wire_clashes(group);
         }
         for f in fields {
             if !self.typed.is_json(&f.ty) {
@@ -62,6 +70,29 @@ impl Checker<'_> {
                     .with_note(format!("remove `{method}`, or stop implementing `Json`")),
                 );
             }
+        }
+    }
+}
+
+impl Checker<'_> {
+    /// Two fields that get the same wire name under `Names.Camel` are an
+    /// error at the second one.
+    fn check_wire_clashes(&mut self, fields: &[FieldInfo]) {
+        for (i, b) in fields.iter().enumerate() {
+            let wire = camel(&b.name);
+            let Some(a) = fields[..i].iter().find(|a| camel(&a.name) == wire) else {
+                continue;
+            };
+            self.err(
+                Diagnostic::error(
+                    b.span,
+                    format!(
+                        "fields `{}` and `{}` both go on the wire as `{wire}` with `Names.Camel`",
+                        a.name, b.name
+                    ),
+                )
+                .with_label(a.span, format!("`{}` is declared here", a.name)),
+            );
         }
     }
 }
@@ -109,6 +140,42 @@ impl Checker<'_> {
         false
     }
 
+    /// Take the keyword argument `names=` out of `args` and check it against
+    /// the json library's `Names`; returns its span (the typed value is in
+    /// `expr_types`) and the other arguments. Without `Names` in scope
+    /// the value is only synthesized, and the unknown name is reported there.
+    fn take_names(
+        &mut self,
+        func: &str,
+        args: &[Arg],
+    ) -> (Option<crate::driver::span::Span>, Vec<Arg>) {
+        let is_names = |a: &Arg| a.name.as_ref().is_some_and(|n| n.name == "names");
+        let Some(arg) = args.iter().find(|a| is_names(a)) else {
+            return (None, args.to_vec());
+        };
+        let found = self.typed.res.scopes.iter().find_map(|s| s.json_names);
+        match found {
+            Some(id) => {
+                let ty = Type::Named(id, "Names".into(), Vec::new());
+                let param = ParamSig {
+                    name: "names".into(),
+                    span: None,
+                    ty: ty.clone(),
+                };
+                let ctx = Ctx::Arg {
+                    func,
+                    param: &param,
+                };
+                self.check(&arg.value, &ty, &ctx);
+            }
+            None => {
+                self.synth_with(&arg.value, Type::Error);
+            }
+        }
+        let rest = args.iter().filter(|a| !is_names(a)).cloned().collect();
+        (Some(arg.value.span), rest)
+    }
+
     /// `v.encode()` on a record or enum value of type `t`: no arguments,
     /// returns the JSON text.
     pub(crate) fn json_encode_call(
@@ -118,13 +185,15 @@ impl Checker<'_> {
         t: &Type,
         args: &[Arg],
     ) -> Type {
+        let (names, args) = self.take_names("encode", args);
+        let args = args.as_slice();
         if !self.json_usable(t, callee.span) {
             self.synth_args(args);
             return Type::Error;
         }
         self.typed
             .calls
-            .insert(call.span, CallKind::JsonEncode(t.clone()));
+            .insert(call.span, CallKind::JsonEncode(t.clone(), names));
         self.args(call, "encode", None, &[], args, &mut None);
         Type::Str
     }
@@ -140,6 +209,8 @@ impl Checker<'_> {
         args: &[Arg],
         hint: Option<Type>,
     ) -> Type {
+        let (names, args) = self.take_names("decode", args);
+        let args = args.as_slice();
         let name = self.typed.types[id.0 as usize].name.clone();
         let generic = !self.typed.types[id.0 as usize].params.is_empty();
         let targs: Vec<Type> = match hint {
@@ -163,7 +234,7 @@ impl Checker<'_> {
         }
         self.typed
             .calls
-            .insert(call.span, CallKind::JsonDecode(t.clone()));
+            .insert(call.span, CallKind::JsonDecode(t.clone(), names));
         let text = ParamSig {
             name: "text".into(),
             span: None,
