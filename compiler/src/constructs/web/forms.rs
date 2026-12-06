@@ -449,8 +449,10 @@ impl Checker<'_> {
                 }
                 // `sort=` is checked after the body, in `listing_sort`.
                 "sort" if word == "listing" => {}
-                // Columns of filters and search aren't built yet.
-                "filters" | "search" if word == "listing" => {}
+                // `search=` is checked after the body, in `listing_search`.
+                "search" if word == "listing" => {}
+                // Columns of filters aren't built yet.
+                "filters" if word == "listing" => {}
                 _ => self.unknown_setting(p, word, allowed),
             }
         }

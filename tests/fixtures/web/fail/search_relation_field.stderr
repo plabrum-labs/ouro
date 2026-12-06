@@ -1,0 +1,8 @@
+error: `search=` needs a column, not a relationship
+   --> tests/fixtures/web/fail/search_relation_field.ouro:34:41
+    |
+ 34 | listing items(session: Session, search=[Item.author]) -> list[ItemOut]:
+    |                                         ^^^^^^^^^^^
+    |
+    = note: search a column of the related model, as in `Post.author.handle`
+

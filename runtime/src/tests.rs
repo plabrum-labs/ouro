@@ -383,3 +383,35 @@ mod sorts {
         assert!(run(r#"[{"direction": "asc"}]"#, false).0.is_none());
     }
 }
+
+mod search {
+    use crate::json::{parse, Problems};
+    use crate::web::decode_search;
+
+    fn run(text: &str) -> (Option<String>, Vec<(String, String)>) {
+        let mut p = Problems::new();
+        let r = decode_search(&parse(text).unwrap(), &mut p);
+        (r, p.into_vec())
+    }
+
+    #[test]
+    fn string_is_trimmed() {
+        assert_eq!(run(r#"" Rust ""#), (Some("Rust".to_string()), vec![]));
+    }
+
+    #[test]
+    fn null_and_blank_mean_no_search() {
+        assert_eq!(run("null"), (None, vec![]));
+        assert_eq!(run(r#""""#), (None, vec![]));
+        assert_eq!(run(r#""  \t ""#), (None, vec![]));
+    }
+
+    #[test]
+    fn other_types_are_problems() {
+        for text in ["1", "true", "[]", r#"{"a": 1}"#] {
+            let (r, p) = run(text);
+            assert_eq!(r, None);
+            assert_eq!(p.len(), 1, "{text}");
+        }
+    }
+}

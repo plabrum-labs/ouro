@@ -1561,7 +1561,67 @@ def main() -> None:
 
 A request can only sort by a column listed in `sort=`, and a bad one is a 422 that lists the allowed columns.
 
-Filters, search, dependencies, guards and `serve()` aren't built yet. See `docs/web-forms.md`.
+#### Searching a listing
+
+`search=` lists string columns (`str` or `str | None`), of the model or through a relationship. A request's `search` text keeps the rows where any of those columns contains it, ignoring case, and puts the rows that match more columns first. `total` counts only the matches. The text is trimmed, and `null` or an empty string means no search. `%` and `_` are ordinary characters. The request's `sorts` and `sort=` then break ties. A `search` sent to a listing with no `search=` columns is a 422.
+
+```ouro
+from json import Json
+from orm import Session, connect, create_tables, model, transaction
+from web import Request, Router, group, listing, handle
+
+
+model Post(table="posts"):
+    id: PostId
+    title: str
+    body: str | None
+
+
+record PostOut implements Json:
+    id: int
+    title: str
+
+
+def to_out(p: Post) -> PostOut:
+    return PostOut(id=p.id.value, title=p.title)
+
+
+group posts(path="/posts")
+
+
+listing posts(session: Session, search=[Post.title, Post.body]) -> list[PostOut]:
+    return session.query(Post).map(to_out)
+
+
+listing posts.plain(session: Session) -> list[PostOut]:
+    return session.query(Post).map(to_out)
+
+
+def show(router: Router, path: str, body: str) -> None:
+    r = handle(router, Request(method="POST", path=path, body=body))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        _ = session.add(Post, title="Hello world", body=None)
+        _ = session.add(Post, title="other", body="none")
+        _ = session.add(Post, title="say hello", body="HELLO")
+    router = Router(groups=[posts], database=db)
+    show(router, "/posts/query", '{"search": "hello"}')
+    show(router, "/posts/query", '{"search": ""}')
+    show(router, "/posts/plain/query", '{"search": "hello"}')
+```
+
+```output
+200 {"items": [{"id": 3, "title": "say hello"}, {"id": 1, "title": "Hello world"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+200 {"items": [{"id": 1, "title": "Hello world"}, {"id": 2, "title": "other"}, {"id": 3, "title": "say hello"}], "total": 3, "limit": 25, "offset": 0, "has_more": false}
+422 {"problems": [{"path": "search", "message": "this listing has no search columns"}], "status": 422}
+```
+
+Filters, dependencies, guards and `serve()` aren't built yet. See `docs/web-forms.md`.
 
 ### `Date`
 

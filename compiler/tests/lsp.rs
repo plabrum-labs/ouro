@@ -2352,3 +2352,61 @@ fn listing_query_hover_and_definition() {
     let (file, line, _, _) = def_at(&mut c, uri, LISTING_QUERY, "title.desc", 0);
     assert_eq!((file.as_str(), line), ("listing_query_nav.ouro", 12));
 }
+
+const LISTING_SEARCH: &str = "\
+from json import Json
+from orm import Session, model
+from web import group, listing
+
+model Author(table=\"authors\"):
+    id: AuthorId
+    handle: str
+
+
+model Post(table=\"posts\"):
+    id: PostId
+    author: Author
+    title: str
+
+
+record Out implements Json:
+    title: str
+
+
+def to_out(p: Post) -> Out:
+    return Out(title=p.title)
+
+
+group posts(path=\"/posts\")
+
+
+listing posts(session: Session, search=[Post.title, Post.author.handle]) -> list[Out]:
+    return session.query(Post).map(to_out)
+";
+
+/// Hover on a listing's `search=` setting and its columns, and go-to-definition.
+#[test]
+fn listing_search_hover_and_definition() {
+    let mut c = Client::start();
+    c.initialize();
+    let uri = "file:///tmp/listing_search_nav.ouro";
+    c.open(uri, LISTING_SEARCH);
+    assert!(c.diagnostics(uri).is_empty());
+    let mut hover = |needle: &str, nth: usize| hover_at(&mut c, uri, LISTING_SEARCH, needle, nth);
+    let h = hover("search=", 0);
+    assert!(
+        h.contains("`title`, `author.handle`")
+            && h.contains("ignoring case")
+            && h.contains("NULL")
+            && h.contains("more columns come first")
+            && h.contains("`search`")
+            && h.contains("422"),
+        "{h}"
+    );
+    let h = hover("title,", 0);
+    assert!(h.contains("posts.title: str"), "{h}");
+    let h = hover("handle]", 0);
+    assert!(h.contains("handle: str"), "{h}");
+    let (file, line, _, _) = def_at(&mut c, uri, LISTING_SEARCH, "title,", 0);
+    assert_eq!((file.as_str(), line), ("listing_search_nav.ouro", 12));
+}

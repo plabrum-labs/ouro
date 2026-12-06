@@ -1,0 +1,22 @@
+/posts/query {"search": "hello"} -> 200 {"items": [{"id": 3, "title": "say hello"}, {"id": 1, "title": "Hello world"}, {"id": 2, "title": "world"}], "total": 3, "limit": 25, "offset": 0, "has_more": false}
+/posts/query {"search": "  WORLD "} -> 200 {"items": [{"id": 1, "title": "Hello world"}, {"id": 2, "title": "world"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+/posts/query {"search": "hello", "limit": 1} -> 200 {"items": [{"id": 3, "title": "say hello"}], "total": 3, "limit": 1, "offset": 0, "has_more": true}
+/posts/query {"search": "hello", "limit": 1, "offset": 1} -> 200 {"items": [{"id": 1, "title": "Hello world"}], "total": 3, "limit": 1, "offset": 1, "has_more": true}
+/posts/query {"search": ""} -> 200 {"items": [{"id": 1, "title": "Hello world"}, {"id": 2, "title": "world"}, {"id": 3, "title": "say hello"}, {"id": 4, "title": "100% sure"}, {"id": 5, "title": "other"}], "total": 5, "limit": 25, "offset": 0, "has_more": false}
+/posts/query {"search": "   "} -> 200 {"items": [{"id": 1, "title": "Hello world"}, {"id": 2, "title": "world"}, {"id": 3, "title": "say hello"}, {"id": 4, "title": "100% sure"}, {"id": 5, "title": "other"}], "total": 5, "limit": 25, "offset": 0, "has_more": false}
+/posts/query {"search": null} -> 200 {"items": [{"id": 1, "title": "Hello world"}, {"id": 2, "title": "world"}, {"id": 3, "title": "say hello"}, {"id": 4, "title": "100% sure"}, {"id": 5, "title": "other"}], "total": 5, "limit": 25, "offset": 0, "has_more": false}
+/posts/query {"limit": 2} -> 200 {"items": [{"id": 1, "title": "Hello world"}, {"id": 2, "title": "world"}], "total": 5, "limit": 2, "offset": 0, "has_more": true}
+/posts/query {"search": "%"} -> 200 {"items": [{"id": 4, "title": "100% sure"}], "total": 1, "limit": 25, "offset": 0, "has_more": false}
+/posts/query {"search": "a_b"} -> 200 {"items": [{"id": 4, "title": "100% sure"}], "total": 1, "limit": 25, "offset": 0, "has_more": false}
+/posts/query {"search": "a%b"} -> 200 {"items": [], "total": 0, "limit": 25, "offset": 0, "has_more": false}
+/posts/query {"search": "zzz"} -> 200 {"items": [], "total": 0, "limit": 25, "offset": 0, "has_more": false}
+/posts/byauthor/query {"search": "bobby"} -> 200 {"items": [{"id": 2, "title": "world"}, {"id": 4, "title": "100% sure"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+/posts/byauthor/query {"search": "ann"} -> 200 {"items": [{"id": 3, "title": "say hello"}, {"id": 1, "title": "Hello world"}, {"id": 5, "title": "other"}], "total": 3, "limit": 25, "offset": 0, "has_more": false}
+/posts/byauthor/query {"search": "o"} -> 200 {"items": [{"id": 2, "title": "world"}, {"id": 3, "title": "say hello"}, {"id": 1, "title": "Hello world"}, {"id": 4, "title": "100% sure"}, {"id": 5, "title": "other"}], "total": 5, "limit": 25, "offset": 0, "has_more": false}
+/posts/byauthor/query {"search": "o", "sorts": [{"column": "rank", "direction": "desc"}]} -> 200 {"items": [{"id": 2, "title": "world"}, {"id": 5, "title": "other"}, {"id": 4, "title": "100% sure"}, {"id": 1, "title": "Hello world"}, {"id": 3, "title": "say hello"}], "total": 5, "limit": 25, "offset": 0, "has_more": false}
+/posts/none/query {"search": "hello"} -> 422 {"problems": [{"path": "search", "message": "this listing has no search columns"}], "status": 422}
+/posts/none/query {"search": ""} -> 422 {"problems": [{"path": "search", "message": "this listing has no search columns"}], "status": 422}
+/posts/none/query {"search": null} -> 200 {"items": [{"id": 1, "title": "Hello world"}, {"id": 2, "title": "world"}, {"id": 3, "title": "say hello"}, {"id": 4, "title": "100% sure"}, {"id": 5, "title": "other"}], "total": 5, "limit": 25, "offset": 0, "has_more": false}
+/posts/sorted/query {"search": "hello"} -> 422 {"problems": [{"path": "search", "message": "this listing has no search columns"}], "status": 422}
+/posts/query {"search": 5} -> 422 {"problems": [{"path": "search", "message": "expected a string or null, got a number"}], "status": 422}
+/posts/query {"search": ["a"]} -> 422 {"problems": [{"path": "search", "message": "expected a string or null, got an array"}], "status": 422}

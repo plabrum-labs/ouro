@@ -1862,3 +1862,20 @@ checks library and fixtures use them. Low for the regex scope.
 - Internal: the runtime has `orm::Mapped<T, F: ?Sized>{query, f}` with manual Clone, PartialEq, Debug and Show, and `types.rs` maps `MappedQuery` to it. `Typed` gains `listing_sources` and `listing_sorts`. The parser, formatter and tree-sitter grammar need no change: `sort=` is already a keyword setting and `.map` an ordinary method call.
 
 **Cost of reversing.** Medium. The checks are in `constructs/web/listing.rs`, the lowering in `listing_codegen.rs`, and the runtime in `runtime/src/orm_query.rs` and `web.rs`. Making `MappedQuery` public or allowing an unmapped `Query[M]` return touches the return rules in `listing.rs` and the type mapping.
+
+## JC-040: Listing search= (OURO-30)
+
+**Question.** Which details does `search=` on a query listing leave open? Plan: `docs/plans/listing-search.md`. Design: `docs/web-forms.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `search=` is a list literal of columns of `M`, checked the way `sort=` is: same model, a relationship field is not a column, no duplicates. Each column must be `str` or `str | None`. Any other type is an error, and so is `.desc`. `search=[]` is allowed and means there are no search columns.
+- `search=` on a listing that returns a plain list is an error, as `sort=` is.
+- Matching is `instr(lower(col), lower(?)) > 0`, with the text bound as a parameter. No `LIKE`, so `%` and `_` match literally. `lower()` is SQLite's, so case folding is ASCII only. A NULL column doesn't match.
+- A row matches when any column matches. Its rank is the sum of `COALESCE(hit, 0)` over the columns.
+- Order: rank descending first (only when a search is given), then the request's `sorts`, the declared `sort=`, the query's `order_by`, then `M.id`. This is the "best match first" rule in `web-forms.md`.
+- The request key is `search`. Its value is a string or `null`. It is trimmed, and `null` or an empty string after trimming means no search. Any other JSON type is a 422.
+- `search` is a known key on every listing. A non-null `search` on a listing with no `search=` columns (any plain-list listing, or a query listing without `search=`) is a 422, "this listing has no search columns", even when the text is empty.
+- Internal: `Typed` gains `listing_searches`. `listing_sort` and the search check share one column-list helper. The parser, formatter and tree-sitter grammar need no change: `search=` is already a keyword setting, like `sort=`.
+
+**Cost of reversing.** Medium. The checks are in `constructs/web/listing.rs`, the lowering in `listing_codegen.rs`, and the runtime in `runtime/src/orm_query.rs` and `web.rs`. Changing the matching rule (for example to `LIKE` or full-text search) is a runtime change in `Query::search`.

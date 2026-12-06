@@ -170,35 +170,56 @@ impl Checker<'_> {
     /// The `sort=` setting of listing `id`, checked once its body is, so the
     /// model it sorts is known. The columns go to `Typed::listing_sorts`.
     pub(crate) fn listing_sort(&mut self, id: FuncId, decl: &Decl) {
-        let Some(state) = self.listing_ret.as_ref().filter(|l| l.func == id) else {
-            return;
-        };
+        if let Some(cols) = self.listing_columns(id, decl, "sort") {
+            self.typed.listing_sorts.insert(id, cols);
+        }
+    }
+
+    /// The `search=` setting of listing `id`: string columns only, no `.desc`.
+    /// The columns go to `Typed::listing_searches`.
+    pub(crate) fn listing_search(&mut self, id: FuncId, decl: &Decl) {
+        if let Some(cols) = self.listing_columns(id, decl, "search") {
+            self.typed.listing_searches.insert(id, cols);
+        }
+    }
+
+    /// The column list of the `sort=` or `search=` setting (`setting`) of
+    /// listing `id`, or `None` when there is none or it is not usable.
+    fn listing_columns(
+        &mut self,
+        id: FuncId,
+        decl: &Decl,
+        setting: &str,
+    ) -> Option<Vec<ColumnRef>> {
+        let search = setting == "search";
+        let state = self.listing_ret.as_ref().filter(|l| l.func == id)?;
         let returned = state.first.is_some();
-        let Some(sort) = decl
+        let list = decl
             .params
             .iter()
             .flatten()
-            .find(|p| p.name.name == "sort")
-            .and_then(|p| p.default.as_ref())
-        else {
-            return;
-        };
-        let ExprKind::List(items) = &sort.kind else {
+            .find(|p| p.name.name == setting)
+            .and_then(|p| p.default.as_ref())?;
+        let ExprKind::List(items) = &list.kind else {
             self.err(
-                Diagnostic::error(sort.span, "`sort=` must be a list of columns")
-                    .with_note("write the columns of the listed model, as in `sort=[Post.posted_at.desc, Post.author.handle]`"),
+                Diagnostic::error(list.span, format!("`{setting}=` must be a list of columns"))
+                    .with_note(if search {
+                        "write the string columns of the listed model, as in `search=[Post.title, Post.author.handle]`"
+                    } else {
+                        "write the columns of the listed model, as in `sort=[Post.posted_at.desc, Post.author.handle]`"
+                    }),
             );
-            return;
+            return None;
         };
         let Some(source) = self.typed.listing_sources.get(&id).cloned() else {
             if returned {
                 self.err(
-                    Diagnostic::error(sort.span, "`sort=` needs a listing that returns a query")
+                    Diagnostic::error(list.span, format!("`{setting}=` needs a listing that returns a query"))
                         .with_primary_label("this listing returns a plain list")
-                        .with_note("return `session.query(...)` (maybe with `.map(...)`), so the sort runs in SQL"),
+                        .with_note(format!("return `session.query(...)` (maybe with `.map(...)`), so the {} runs in SQL", if search { "search" } else { "sort" })),
                 );
             }
-            return;
+            return None;
         };
         let mut seen: Vec<ColumnRef> = Vec::new();
         let mut cols: Vec<ColumnRef> = Vec::new();
@@ -211,7 +232,7 @@ impl Checker<'_> {
             }
             let Some(col) = self.typed.columns.get(&item.span).cloned() else {
                 self.err(
-                    Diagnostic::error(item.span, "`sort=` needs a column")
+                    Diagnostic::error(item.span, format!("`{setting}=` needs a column"))
                         .with_note("write a column of the model, as in `Post.posted_at.desc`"),
                 );
                 continue;
@@ -222,7 +243,7 @@ impl Checker<'_> {
                 self.err(
                     Diagnostic::error(
                         item.span,
-                        format!("this listing sorts `{model_name}` rows, not `{other}`"),
+                        format!("this listing {} `{model_name}` rows, not `{other}`", if search { "searches" } else { "sorts" }),
                     )
                     .with_note(format!("write columns of `{model_name}`, or reach `{other}` through a relationship")),
                 );
@@ -236,18 +257,44 @@ impl Checker<'_> {
             };
             if self.relation_target(&inner).is_some() {
                 self.err(
-                    Diagnostic::error(item.span, "`sort=` needs a column, not a relationship")
-                        .with_note(
-                            "sort by a column of the related model, as in `Post.author.handle`",
-                        ),
+                    Diagnostic::error(
+                        item.span,
+                        format!("`{setting}=` needs a column, not a relationship"),
+                    )
+                    .with_note(if search {
+                        "search a column of the related model, as in `Post.author.handle`"
+                    } else {
+                        "sort by a column of the related model, as in `Post.author.handle`"
+                    }),
                 );
                 continue;
+            }
+            if search {
+                if matches!(&t, Type::Named(id, _, _) if self.is_orm_type(*id, "Desc")) {
+                    self.err(
+                        Diagnostic::error(item.span, "`search=` columns have no direction")
+                            .with_note(
+                                "drop the `.desc`; matches are ranked by how many columns match",
+                            ),
+                    );
+                    continue;
+                }
+                if !matches!(&inner, Type::Str)
+                    && !matches!(&inner, Type::Optional(b) if **b == Type::Str)
+                {
+                    self.err(
+                        Diagnostic::error(item.span, "`search=` needs a `str` column")
+                            .with_primary_label(format!("this column is `{inner}`"))
+                            .with_note("search `str` or `str | None` columns"),
+                    );
+                    continue;
+                }
             }
             let same = |c: &ColumnRef| c.path == col.path && c.field == col.field;
             if seen.iter().any(same) {
                 self.err(Diagnostic::error(
                     item.span,
-                    "this column is already in `sort=`",
+                    format!("this column is already in `{setting}=`"),
                 ));
                 continue;
             }
@@ -256,6 +303,6 @@ impl Checker<'_> {
         }
         self.in_query -= 1;
         self.query_models.pop();
-        self.typed.listing_sorts.insert(id, cols);
+        Some(cols)
     }
 }

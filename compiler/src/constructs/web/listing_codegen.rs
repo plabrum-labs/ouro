@@ -2,8 +2,8 @@
 //! the count, the paged SQL query and the page response.
 //!
 //! The body returns a `Query<M>` or a `Mapped<M, F>`. The handler adds the
-//! joins the `sort=` columns need, counts the rows, orders them (the request's
-//! `sorts` in request order, then the declared `sort=`; the runtime adds the
+//! joins the `sort=` and `search=` columns need, counts the rows, orders them (the request's
+//! `search` rank first, then `sorts` in request order, then the declared `sort=`; the runtime adds the
 //! query's own order and the id tiebreak), pages them, decodes the rows and
 //! maps `F` over them.
 
@@ -19,6 +19,22 @@ impl Gen<'_> {
     pub(crate) fn web_sort_names(&self) -> Option<Vec<String>> {
         self.typed.listing_sources.get(&self.func)?;
         let cols = self.typed.listing_sorts.get(&self.func)?;
+        Some(
+            cols.iter()
+                .map(|c| {
+                    let mut parts = c.path.clone();
+                    parts.push(c.field.clone());
+                    parts.join(".")
+                })
+                .collect(),
+        )
+    }
+
+    /// The dotted names of the current listing's `search=` columns, if it
+    /// returns a query.
+    pub(crate) fn web_search_names(&self) -> Option<Vec<String>> {
+        self.typed.listing_sources.get(&self.func)?;
+        let cols = self.typed.listing_searches.get(&self.func)?;
         Some(
             cols.iter()
                 .map(|c| {
@@ -55,7 +71,13 @@ impl Gen<'_> {
             .get(&self.func)
             .cloned()
             .unwrap_or_default();
-        let refs: Vec<&_> = cols.iter().collect();
+        let searches = self
+            .typed
+            .listing_searches
+            .get(&self.func)
+            .cloned()
+            .unwrap_or_default();
+        let refs: Vec<&_> = cols.iter().chain(searches.iter()).collect();
         let joins = self.column_joins(&refs);
         let frags: Vec<String> = cols.iter().map(|c| self.query_column(c)).collect();
         self.line(&format!(
@@ -77,6 +99,7 @@ impl Gen<'_> {
             "__first.extend(::std::vec![{}]);",
             declared.join(", ")
         ));
+        let search_frags: Vec<String> = searches.iter().map(|c| self.query_column(c)).collect();
         self.line(&format!("let __qr = {result};"));
         let (q, map) = if source.mapped {
             ("__qr.query", true)
@@ -84,6 +107,13 @@ impl Gen<'_> {
             ("__qr", false)
         };
         self.line(&format!("let __q = ({q}){joins};"));
+        if !searches.is_empty() {
+            self.line(&format!(
+                "let (__q, __rank) = match &__search {{ ::std::option::Option::Some(__t) => {{ let (__q, __r) = __q.search(&[{}], __t); (__q, ::std::option::Option::Some(__r)) }} ::std::option::Option::None => (__q, ::std::option::Option::None) }};",
+                search_frags.join(", ")
+            ));
+            self.line("let __first: ::std::vec::Vec<::ouro_rt::orm::Frag> = __rank.into_iter().chain(__first).collect();");
+        }
         self.line(&format!("let __total = __q.total({LOC});"));
         self.line("let __q = __q.listing_order(__first).page(__limit, __offset);");
         let dec = self.orm_decoder_path(source.model);

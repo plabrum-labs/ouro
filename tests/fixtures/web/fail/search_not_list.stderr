@@ -1,0 +1,8 @@
+error: `search=` must be a list of columns
+   --> tests/fixtures/web/fail/search_not_list.ouro:34:40
+    |
+ 34 | listing items(session: Session, search=Item.name) -> list[ItemOut]:
+    |                                        ^^^^^^^^^
+    |
+    = note: write the string columns of the listed model, as in `search=[Post.title, Post.author.handle]`
+

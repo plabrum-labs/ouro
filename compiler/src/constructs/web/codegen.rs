@@ -468,6 +468,7 @@ impl Gen<'_> {
         if listing {
             known.push("\"limit\"".to_string());
             known.push("\"offset\"".to_string());
+            known.push("\"search\"".to_string());
             if sorts.is_some() {
                 known.push("\"sorts\"".to_string());
             }
@@ -506,6 +507,11 @@ impl Gen<'_> {
                     allowed.join(", ")
                 ));
             }
+            if self.web_search_names().is_some_and(|n| !n.is_empty()) {
+                self.line("        if let ::std::option::Option::Some(__fv) = j::field(__f, \"search\") { __p.push_field(\"search\"); __search = ::ouro_rt::web::decode_search(__fv, __p); __p.pop(); }");
+            } else {
+                self.line("        if let ::std::option::Option::Some(__fv) = j::field(__f, \"search\") { if !matches!(__fv, j::Value::Null) { __p.push_field(\"search\"); __p.add(\"this listing has no search columns\"); __p.pop(); } }");
+            }
             self.line("        __limits = (__limit, __offset);");
         }
         self.line("    }");
@@ -517,6 +523,7 @@ impl Gen<'_> {
     fn web_listing(&mut self, body_fn: &str, sig: &FuncSig, inputs: &[(String, Type)]) {
         self.line("let mut __limits: (::std::option::Option<i64>, ::std::option::Option<i64>) = (::std::option::Option::None, ::std::option::Option::None);");
         self.line("let mut __sorts: ::std::vec::Vec<(usize, bool)> = ::std::vec::Vec::new();");
+        self.line("let mut __search: ::std::option::Option<::std::string::String> = ::std::option::Option::None;");
         self.web_inputs(inputs, true);
         self.line("if !__p.is_empty() { return crate::__web::invalid(__pp, __camel); }");
         self.line("let (__limit, __offset) = (__limits.0.unwrap(), __limits.1.unwrap());");

@@ -12,8 +12,8 @@
 //! A group's `load=` may take `(session, id)`.
 //!
 //! A listing may return a query (`session.query(M).map(f)`). `listing.rs`
-//! checks the return shapes and `sort=` against the model; `listing_codegen.rs`
-//! lowers it to a SQL count, ordering and `LIMIT/OFFSET`.
+//! checks the return shapes and `sort=` and `search=` against the model; `listing_codegen.rs`
+//! lowers it to a SQL count, the search filter and rank, ordering and `LIMIT/OFFSET`.
 //!
 //! Decisions: the "Web forms" section of `docs/decisions.md` (and JC-031 in
 //! `docs/judgment-calls.md`). Design: `docs/web-forms.md`, plan: `docs/plans/web-forms.md`.

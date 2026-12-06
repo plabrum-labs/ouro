@@ -83,6 +83,16 @@ impl Frag {
         Frag::suffix(frag, &format!(" {dir} NULLS LAST"))
     }
 
+    /// One search hit: `COALESCE(instr(lower(col), lower(?)) > 0, 0)`, with
+    /// `text` bound. 1 when the column contains `text` (ASCII case folded,
+    /// `%` and `_` literal), else 0, also for a NULL column.
+    pub fn search_hit(col: Frag, text: &str) -> Frag {
+        Frag::fill(
+            "COALESCE(instr(lower({0}), lower({1})) > 0, 0)",
+            &[col, Frag::value(Value::Text(text.to_string()))],
+        )
+    }
+
     fn suffix(mut frag: Frag, text: &str) -> Frag {
         frag.sql.push_str(text);
         frag
@@ -339,6 +349,24 @@ impl<T> Query<T> {
         orders.push(Frag::new(&format!("{}.id ASC", self.table)));
         self.orders = orders;
         self
+    }
+
+    /// Search `cols` for `text`: keep rows where any column matches, and
+    /// return the rank term (hits summed, `DESC`) for `listing_order`. With
+    /// no columns the query is unchanged and the rank is a constant.
+    pub fn search(self, cols: &[Frag], text: &str) -> (Query<T>, Frag) {
+        if cols.is_empty() {
+            return (self, Frag::new("(0 + 0) DESC NULLS LAST"));
+        }
+        let hits: Vec<Frag> = cols
+            .iter()
+            .map(|c| Frag::search_hit(c.clone(), text))
+            .collect();
+        let any = Frag::join(" OR ", hits.clone());
+        let rank = Frag::join(" + ", hits);
+        let cond = Frag::fill("({0})", &[any]);
+        let rank = Frag::fill("({0})", &[rank]);
+        (self.where_(cond), Frag::order_term(rank, true))
     }
 
     /// Set `LIMIT` and `OFFSET`, replacing any the query had.

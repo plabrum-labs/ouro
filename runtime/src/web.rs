@@ -123,6 +123,23 @@ pub fn decode_sorts(
     ok.then_some(out)
 }
 
+/// Decode a request's optional `search` value: `null` or a string.
+/// The text is trimmed; empty means no search (`None`). Any other type is a
+/// problem in `p`, and the result is `None`.
+pub fn decode_search(value: &Value, p: &mut Problems) -> Option<String> {
+    match value {
+        Value::Null => None,
+        Value::String(s) => {
+            let t = s.trim();
+            (!t.is_empty()).then(|| t.to_string())
+        }
+        _ => {
+            p.wrong_kind("a string or null", value);
+            None
+        }
+    }
+}
+
 fn decode_sort(item: &Value, wire: &[String], p: &mut Problems) -> Option<(usize, bool)> {
     let fields = expect_object(item, p)?;
     reject_unknown(fields, &["column", "direction"], p);

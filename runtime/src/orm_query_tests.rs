@@ -428,3 +428,114 @@ fn mapped_clone_eq_show() {
     assert_eq!(out, "<query>");
     assert_eq!(format!("{m:?}"), "<query>");
 }
+
+fn tagged(s: i64) -> Query<Post> {
+    for ddl in [
+        "CREATE TABLE note (id INTEGER PRIMARY KEY, title TEXT NOT NULL, body TEXT)",
+        "INSERT INTO note (title, body) VALUES \
+         ('Rust tips', 'nothing'), ('misc', 'RUST and more'), ('RUSTY rust', 'rust'), \
+         ('x', NULL), ('100% sure', 'a_b'), ('1000 sure', 'axb')",
+    ] {
+        try_exec(s, ddl, &[]).unwrap();
+    }
+    Query::new(s, "note", &["id", "title", "body"])
+}
+
+fn note_cols() -> Vec<Frag> {
+    vec![col("note.title"), col("note.body")]
+}
+
+fn search_titles(q: Query<Post>, text: &str) -> Vec<String> {
+    let (q, rank) = q.search(&note_cols(), text);
+    titles(q.listing_order(vec![rank]).try_all(decode_note).unwrap())
+}
+
+fn decode_note(row: &mut Row, _: &Loads) -> Post {
+    let id = int(row.take());
+    let title = text(row.take());
+    let _ = row.take();
+    (id, title, None)
+}
+
+#[test]
+fn search_hit_sql_and_params() {
+    let f = Frag::search_hit(col("post.title"), "Ab");
+    assert_eq!(f.sql, "COALESCE(instr(lower(post.title), lower(?)) > 0, 0)");
+    assert_eq!(f.params, vec![Value::Text("Ab".into())]);
+}
+
+#[test]
+fn search_ranks_more_columns_first_case_insensitively() {
+    let s = setup();
+    let q = tagged(s);
+    assert_eq!(
+        search_titles(q, "rust"),
+        ["RUSTY rust", "Rust tips", "misc"]
+    );
+}
+
+#[test]
+fn search_null_column_does_not_match() {
+    let s = setup();
+    let q = tagged(s);
+    // 'x' has a NULL body: only its title can hit. '1000 sure' hits on body.
+    assert_eq!(search_titles(q.clone(), "x"), ["x", "1000 sure"]);
+    assert!(search_titles(q, "zzz").is_empty());
+}
+
+#[test]
+fn search_percent_and_underscore_are_literal() {
+    let s = setup();
+    let q = tagged(s);
+    assert_eq!(search_titles(q.clone(), "0%"), ["100% sure"]);
+    assert_eq!(search_titles(q, "a_b"), ["100% sure"]);
+}
+
+#[test]
+fn search_total_counts_only_matches() {
+    let s = setup();
+    let (q, rank) = tagged(s).search(&note_cols(), "rust");
+    let q = q.listing_order(vec![rank]).page(1, 0);
+    assert_eq!(q.try_total().unwrap(), 3);
+    assert_eq!(q.try_count().unwrap(), 1);
+}
+
+#[test]
+fn search_with_join_and_other_where_orders_params() {
+    let s = setup();
+    let q = posts(s)
+        .join(
+            true,
+            "author",
+            "post_author",
+            "post_author.id = post.author_id",
+        )
+        .where_(eq_int("post.id", 1).clone())
+        .where_(Frag::binary(
+            col("post.title"),
+            "<>",
+            Frag::value(Value::Text("zz".into())),
+        ));
+    let cols = [col("post.title"), col("post_author.name")];
+    let (q, rank) = q.search(&cols, "A");
+    let q = q.listing_order(vec![rank]);
+    let r = q.try_all(decode).unwrap();
+    // Post 1 ('a1' by 'ann') matches both columns.
+    assert_eq!(titles(r), ["a1"]);
+    let shown = format!("{q:?}");
+    let marks = shown.matches("lower(?)").count();
+    assert_eq!(marks, 4); // two in WHERE, two in ORDER BY
+    assert_eq!(q.try_total().unwrap(), 1);
+}
+
+#[test]
+fn search_without_columns_changes_nothing() {
+    let s = setup();
+    let (q, rank) = posts(s).search(&[], "a");
+    assert_eq!(q, posts(s));
+    let q = q.listing_order(vec![rank]);
+    assert_eq!(
+        titles(q.try_all(decode).unwrap()),
+        ["a1", "a2", "b1", "orphan"]
+    );
+}

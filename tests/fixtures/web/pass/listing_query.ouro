@@ -101,3 +101,5 @@ def main() -> None:
         "/posts/named/query",
         '{"limit": 3, "sorts": [{"column": "title", "direction": "desc"}]}',
     )
+    show(router, "/posts/query", '{"search": "a"}')
+    show(router, "/posts/query", '{"search": null}')

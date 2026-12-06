@@ -7,3 +7,5 @@
 /posts/query {"sorts": [{"column": "nope"}]} -> 422 {"problems": [{"path": "sorts[0].column", "message": "unknown column \"nope\", expected one of title"}], "status": 422}
 /posts/query {"sorts": [{"column": "title", "direction": "up"}]} -> 422 {"problems": [{"path": "sorts[0].direction", "message": "unknown direction \"up\", expected \"asc\" or \"desc\""}], "status": 422}
 /posts/named/query {"limit": 3, "sorts": [{"column": "title", "direction": "desc"}]} -> 200 {"items": [{"title": "d", "handle": "ann"}, {"title": "c", "handle": "ann"}, {"title": "b", "handle": "bob"}], "total": 5, "limit": 3, "offset": 0, "has_more": true}
+/posts/query {"search": "a"} -> 422 {"problems": [{"path": "search", "message": "this listing has no search columns"}], "status": 422}
+/posts/query {"search": null} -> 200 {"items": [{"id": 2, "title": "a", "rank": 2, "author_id": 1}, {"id": 3, "title": "a", "rank": 1, "author_id": 2}, {"id": 1, "title": "b", "rank": null, "author_id": 2}, {"id": 4, "title": "c", "rank": 2, "author_id": 1}, {"id": 5, "title": "d", "rank": null, "author_id": 1}], "total": 5, "limit": 25, "offset": 0, "has_more": false}

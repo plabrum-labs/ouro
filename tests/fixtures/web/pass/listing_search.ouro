@@ -1,0 +1,99 @@
+from json import Json
+from orm import Session, connect, create_tables, model, transaction
+from web import Request, Router, group, listing, handle
+
+
+model Author(table="authors"):
+    id: AuthorId
+    handle: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: Author
+    title: str
+    body: str | None
+    rank: int
+
+
+record PostOut implements Json:
+    id: int
+    title: str
+
+
+def to_out(p: Post) -> PostOut:
+    return PostOut(id=p.id.value, title=p.title)
+
+
+group posts(path="/posts")
+
+
+listing posts(session: Session, search=[Post.title, Post.body]) -> list[PostOut]:
+    return session.query(Post).map(to_out)
+
+
+listing posts.byauthor(
+    session: Session,
+    sort=[Post.rank],
+    search=[Post.author.handle, Post.title],
+) -> list[PostOut]:
+    return session.query(Post).map(to_out)
+
+
+listing posts.none(session: Session, search=[]) -> list[PostOut]:
+    return session.query(Post).map(to_out)
+
+
+listing posts.sorted(session: Session, sort=[Post.title]) -> list[PostOut]:
+    return session.query(Post).map(to_out)
+
+
+def show(router: Router, path: str, body: str) -> None:
+    r = handle(router, Request(method="POST", path=path, body=body))
+    print(f"{path} {body} -> {r.status} {r.body}")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        ann = session.add(Author, handle="ann")
+        bob = session.add(Author, handle="Bobby")
+        _ = session.add(Post, author_id=ann.id, title="Hello world", body=None, rank=3)
+        _ = session.add(
+            Post,
+            author_id=bob.id,
+            title="world",
+            body="hello there",
+            rank=1,
+        )
+        _ = session.add(Post, author_id=ann.id, title="say hello", body="HELLO", rank=2)
+        _ = session.add(Post, author_id=bob.id, title="100% sure", body="a_b", rank=4)
+        _ = session.add(Post, author_id=ann.id, title="other", body="none", rank=5)
+    router = Router(groups=[posts], database=db)
+    show(router, "/posts/query", '{"search": "hello"}')
+    show(router, "/posts/query", '{"search": "  WORLD "}')
+    show(router, "/posts/query", '{"search": "hello", "limit": 1}')
+    show(router, "/posts/query", '{"search": "hello", "limit": 1, "offset": 1}')
+    show(router, "/posts/query", '{"search": ""}')
+    show(router, "/posts/query", '{"search": "   "}')
+    show(router, "/posts/query", '{"search": null}')
+    show(router, "/posts/query", '{"limit": 2}')
+    show(router, "/posts/query", '{"search": "%"}')
+    show(router, "/posts/query", '{"search": "a_b"}')
+    show(router, "/posts/query", '{"search": "a%b"}')
+    show(router, "/posts/query", '{"search": "zzz"}')
+    show(router, "/posts/byauthor/query", '{"search": "bobby"}')
+    show(router, "/posts/byauthor/query", '{"search": "ann"}')
+    show(router, "/posts/byauthor/query", '{"search": "o"}')
+    show(
+        router,
+        "/posts/byauthor/query",
+        '{"search": "o", "sorts": [{"column": "rank", "direction": "desc"}]}',
+    )
+    show(router, "/posts/none/query", '{"search": "hello"}')
+    show(router, "/posts/none/query", '{"search": ""}')
+    show(router, "/posts/none/query", '{"search": null}')
+    show(router, "/posts/sorted/query", '{"search": "hello"}')
+    show(router, "/posts/query", '{"search": 5}')
+    show(router, "/posts/query", '{"search": ["a"]}')

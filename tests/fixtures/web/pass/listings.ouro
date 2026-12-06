@@ -51,5 +51,8 @@ def main() -> None:
     show(plain, "/items/query", '{"offset": -1}')
     show(plain, "/items/query", '{"limit": "x", "offset": 1.5}')
     show(plain, "/items/query", '{"filters": []}')
+    show(plain, "/items/query", '{"search": "x"}')
+    show(plain, "/items/query", '{"search": ""}')
+    show(plain, "/items/query", '{"search": null}')
     show(plain, "/items/other/query", "")
     show(Router(groups=[items], names=Names.Camel), "/items/query", '{"limit": 1}')

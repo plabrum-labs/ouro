@@ -258,9 +258,10 @@ fn setting_hover(a: &Analysis, f: FuncId, decl: &Decl, word: &str, name: &str) -
                 .into(),
         ),
         ("listing", "sort") => Some(sort_hover(a, f)),
-        ("listing", "filters" | "search") => Some(format!(
-            "{name}: columns\n\nNamed columns come with the ORM; not checked yet."
-        )),
+        ("listing", "search") => Some(search_hover(a, f)),
+        ("listing", "filters") => Some(
+            "filters: columns\n\nNamed columns come with the ORM; not checked yet.".into(),
+        ),
         _ => None,
     }
 }
@@ -292,5 +293,29 @@ fn sort_hover(a: &Analysis, f: FuncId) -> String {
         "sort: list of columns\n\nDefault order: ORDER BY {}, then the id.\n\nA request may sort by {} in `sorts` (a leading `-` is descending). The sort, the page and the count run in SQL.",
         order.join(", "),
         allowed.join(", ")
+    )
+}
+
+/// What a listing's `search=` does: the columns, the matching rule, the rank
+/// and the request key.
+fn search_hover(a: &Analysis, f: FuncId) -> String {
+    let cols = a.typed.listing_searches.get(&f).filter(|c| !c.is_empty());
+    let head = match cols {
+        None => "search: list of string columns\n\nThe columns a request's `search` looks in. The listing must return a query."
+            .to_string(),
+        Some(cols) => {
+            let names: Vec<String> = cols
+                .iter()
+                .map(|c| {
+                    let mut name = c.path.clone();
+                    name.push(c.field.clone());
+                    format!("`{}`", name.join("."))
+                })
+                .collect();
+            format!("search: list of string columns\n\nSearches {}.", names.join(", "))
+        }
+    };
+    format!(
+        "{head}\n\nA row matches a column when the column contains the text, ignoring case (ASCII letters only). A NULL column doesn't match. Rows matching more columns come first, ahead of any sort order.\n\nThe request key is `search`: a string or null, and empty means no search. A listing with no search columns answers 422 to a `search`."
     )
 }
