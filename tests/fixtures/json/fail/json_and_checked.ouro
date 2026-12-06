@@ -1,0 +1,12 @@
+from json import Json
+from checks import Checked, Invalid
+
+record Age implements Json, Checked:
+    n: int
+
+    def check(self) -> None raises Invalid:
+        pass
+
+
+def main() -> None:
+    pass

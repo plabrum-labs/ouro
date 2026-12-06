@@ -1,0 +1,9 @@
+{"type": "Joined", "name": "z", "age": 3}
+{"type": "Left"}
+{"type": "Joined", "name": "a", "age": 1}
+{"type": "Left"}
+{"type": "Moved", "to": null}
+type: unknown case "Nope"
+type: missing
+age: missing
+extra: unknown field

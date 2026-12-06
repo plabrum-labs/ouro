@@ -1,0 +1,8 @@
+error: `User` implements `Json`, so `encode` is generated
+  --> tests/fixtures/json/fail/own_encode_method.ouro:6:9
+   |
+ 6 |     def encode(self) -> str:
+   |         ^^^^^^
+   |
+   = note: remove `encode`, or stop implementing `Json`
+

@@ -1642,3 +1642,28 @@ checks library and fixtures use them. Low for the regex scope.
 - **Where it runs:** `check_project` and `compile_project` (`ouro check`, `build`, `run`). The language server doesn't run probes, because that would call cargo on every edit. It still treats constant builds as not raising.
 
 **Cost of reversing.** Medium. Dropping the probe for an interpreter means reimplementing codegen semantics. The messages and the constant rule are cheap to change.
+
+## JC-029: The Json contract (OURO-19)
+
+**Question.** How do `implements Json`, `encode` and strict `decode` work?
+
+**Decision.** Made in the run, each cheap to change. Plan: `docs/plans/json.md`.
+
+- New construct folder `constructs/json/`, fixtures in `tests/fixtures/json/`.
+- A record still has one contract (`decisions.md`), so `Json` can't combine with `Checked` or `Eq`. Field checks still run through `Checked` wraps. A record's own check on decode needs several contracts per record: a later language change.
+- A single-value record (`record X(base)`) is `Json` when its base is, without declaring it. It goes on the wire as its base value, and decoding runs its `check`, where an `Invalid` becomes a problem at that path.
+- Enums opt in: plain (case name) and payload (`{"type": ...}`). Enums with values don't exist yet.
+- Generic records are encoded per concrete type. `record Page[T] implements Json` accepts fields of type `T`, and `encode`/`decode` on `Page[User]` where `User` isn't `Json` is an error at the call.
+- `Json` is in scope inside the shipped `json.ouro`. Elsewhere it needs `from json import Json`, like `Checked`.
+- A `Json` type can't declare its own `encode` or `decode` method. Calling `encode` on a non-`Json` type says "`X` isn't `Json`".
+- Encode output looks like Python's `json.dumps`: fields in declaration order, `None` as `null`, non-ASCII as is, RFC 8259 escapes. A NaN or infinite float traps ("can't encode nan as JSON").
+- Problem messages: `missing`, `unknown field`, `expected a string, got a number`, `expected an integer, got a fraction`, `out of range for int`, `unknown case "X"`, `expected a date like "2026-02-14"`. Text that isn't JSON is one problem at path `""`, `isn't JSON: <what> at line L, column C`. A non-object top level says `expected an object, got an array`.
+- **Generic `decode` takes its type from the expected type:** an annotation, including `x: Page[User] = Page.decode(t) except ...`, because there is no `Page[User].decode` syntax.
+- **No type parameters at a call:** `encode`/`decode` on a type that still contains a type parameter is an error at the call, since there are no `T: Json` bounds yet.
+- **Nested optionals aren't flattened:** a `Page[int | None]` field of type `T | None` can't tell a nested `None` from an absent one on the wire.
+- **Exponent numbers aren't ints:** `1e2` is not an `int`, consistent with `1.0`.
+- **Datetimes on the wire** need `Z` or `±hh:mm` and no fractional seconds.
+- **`out of range for float`** is a new message, for numbers too large for a float.
+- **`implements Json, Checked`** is a parse error today (one contract per record). There is no Json-specific message.
+
+**Cost of reversing.** Low for the messages and wire formats. Medium for allowing several contracts per record, which touches the parser and every contract check.

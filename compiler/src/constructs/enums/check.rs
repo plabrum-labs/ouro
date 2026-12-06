@@ -63,7 +63,7 @@ impl Checker<'_> {
                 broken: v.broken,
             });
         }
-        info.eq = self.relation_eq(decl, "enum");
+        (info.eq, _, info.json) = self.relation(decl, "enum");
         info
     }
 

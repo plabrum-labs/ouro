@@ -26,6 +26,7 @@ mod kwargs;
 
 use describe::*;
 use hover::*;
+pub(crate) use kwargs::method_calls;
 use kwargs::*;
 
 /// What is under the cursor.
@@ -104,6 +105,7 @@ pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
             .filter_map(|(s, acc)| date_field(*s, acc).map(|f| f.0)),
     );
     let kwargs = keyword_args(&a.module);
+    names.extend(crate::constructs::json::lsp::call_names(a));
     names.extend(kwargs.iter().map(|k| k.name));
     let imported = import_names(a);
     names.extend(imported.iter().map(|(s, _)| *s));
@@ -145,6 +147,8 @@ enum Imported {
     Builtin(crate::pipeline::sema::resolve::Builtin),
     /// The built-in `Checked` contract (`from checks import Checked`).
     Checked,
+    /// The built-in `Json` contract (`from json import Json`).
+    Json,
 }
 
 /// Every name an `import` or `from ... import` line brings in, and every
@@ -176,6 +180,8 @@ fn import_names(a: &Analysis) -> Vec<(Span, Imported)> {
                         out.push((n.span, Imported::Item(item)));
                     } else if n.name == "Checked" && res.scopes[mi].checked.is_some() {
                         out.push((n.span, Imported::Checked));
+                    } else if n.name == "Json" && res.scopes[mi].json.is_some() {
+                        out.push((n.span, Imported::Json));
                     }
                 }
             }
@@ -195,6 +201,24 @@ fn import_names(a: &Analysis) -> Vec<(Span, Imported)> {
             {
                 if name.name == "Checked" {
                     out.push((name.span, Imported::Checked));
+                }
+            }
+        }
+    }
+    // `implements Json` on a declaration.
+    if res.scopes.iter().any(|s| s.json.is_some()) {
+        for d in all_decls(&a.module) {
+            if let Some(Relation {
+                target:
+                    TypeExpr {
+                        kind: TypeExprKind::Name { name, .. },
+                        ..
+                    },
+                ..
+            }) = &d.relation
+            {
+                if name.name == "Json" {
+                    out.push((name.span, Imported::Json));
                 }
             }
         }

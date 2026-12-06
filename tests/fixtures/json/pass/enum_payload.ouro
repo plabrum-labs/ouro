@@ -1,0 +1,27 @@
+from json import Json, ValidationError
+
+
+enum Event implements Json:
+    Joined(name: str, age: int)
+    Left
+    Moved(to: str | None)
+
+
+def attempt(text: str) -> None:
+    try:
+        e = Event.decode(text)
+        print(e.encode())
+    except ValidationError as err:
+        _ = [print(f"{p.path}: {p.message}") for p in err.problems]
+
+
+def main() -> None:
+    print(Event.Joined(name="z", age=3).encode())
+    print(Event.Left.encode())
+    attempt('{"type": "Joined", "name": "a", "age": 1}')
+    attempt('{"type": "Left"}')
+    attempt('{"type": "Moved", "to": null}')
+    attempt('{"type": "Nope"}')
+    attempt('{"name": "a"}')
+    attempt('{"type": "Joined", "name": "a"}')
+    attempt('{"type": "Left", "extra": 1}')

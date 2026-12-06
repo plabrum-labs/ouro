@@ -98,7 +98,7 @@ impl Checker<'_> {
                 }
             }
         }
-        (info.eq, info.invalid) = self.relation(decl, "record");
+        (info.eq, info.invalid, info.json) = self.relation(decl, "record");
         info
     }
 

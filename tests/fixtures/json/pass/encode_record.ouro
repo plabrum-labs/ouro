@@ -1,0 +1,27 @@
+from json import Json
+
+
+record Address implements Json:
+    city: str
+    zip: str | None
+
+
+record User implements Json:
+    name: str
+    age: int
+    score: float
+    admin: bool
+    tags: list[str]
+    address: Address
+
+
+def main() -> None:
+    u = User(
+        name='Ada "the" Countess\n',
+        age=36,
+        score=1.5,
+        admin=False,
+        tags=["math", "café"],
+        address=Address(city="London", zip=None),
+    )
+    print(u.encode())

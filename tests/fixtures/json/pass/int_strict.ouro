@@ -1,0 +1,22 @@
+from json import Json, ValidationError
+
+
+record Counter implements Json:
+    n: int
+    ratio: float
+
+
+def attempt(text: str) -> None:
+    try:
+        c = Counter.decode(text)
+        print(c.encode())
+    except ValidationError as e:
+        _ = [print(f"{p.path}: {p.message}") for p in e.problems]
+
+
+def main() -> None:
+    attempt('{"n": 3, "ratio": 2}')
+    attempt('{"n": 3.0, "ratio": 1.5}')
+    attempt('{"n": 1.5, "ratio": 1.5}')
+    attempt('{"n": 99999999999999999999, "ratio": 1.5}')
+    attempt('{"n": "3", "ratio": 1.5}')

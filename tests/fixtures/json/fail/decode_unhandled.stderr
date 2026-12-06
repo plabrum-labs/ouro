@@ -1,0 +1,8 @@
+error: `User.decode` can raise `ValidationError`, which `main` can't pass on
+  --> tests/fixtures/json/fail/decode_unhandled.ouro:8:9
+   |
+ 8 |     u = User.decode("{}")
+   |         ^^^^^^^^^^^^^^^^^ this call can raise `ValidationError`
+   |
+   = note: handle it here with `try`/`except`, or `x = User.decode(...) except e: ...`
+

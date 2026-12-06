@@ -1,0 +1,9 @@
+from json import Json
+
+record User implements Json:
+    name: str
+
+
+def main() -> None:
+    u = User.decode("{}")
+    print(u.name)

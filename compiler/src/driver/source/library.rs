@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 /// Every embedded module as `(name, source)`.
 const MODULES: &[(&str, &str)] = &[
     ("checks", include_str!("library/checks.ouro")),
+    ("json", include_str!("library/json.ouro")),
     ("ouro_testlib", include_str!("library/ouro_testlib.ouro")),
     (
         "ouro_testlib_regex",

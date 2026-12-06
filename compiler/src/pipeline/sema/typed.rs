@@ -40,7 +40,7 @@ pub enum DatePart {
 }
 
 /// What a call does, when it isn't a plain function or built-in call.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CallKind {
     /// `Invoice(id=..., ...)`
     Construct(DefId),
@@ -66,6 +66,10 @@ pub enum CallKind {
     FnValue,
     /// `xs.map(f)` and the other list methods.
     ListMethod(ListMethod),
+    /// `v.encode()` on a `Json` value of this type: the JSON text.
+    JsonEncode(Type),
+    /// `X.decode(text)`: this type from JSON text, raising `ValidationError`.
+    JsonDecode(Type),
 }
 
 /// The methods of `list[T]`.
@@ -241,6 +245,31 @@ impl Typed {
             },
             &|p| self.param_eq.contains(&p),
         )
+    }
+
+    /// Whether `t` can go on the wire as JSON: scalars, dates, optionals and
+    /// lists of `Json`, records and enums that implement `Json`, records
+    /// wrapping a `Json` value, and type parameters. Tuples and functions
+    /// are not.
+    pub fn is_json(&self, t: &Type) -> bool {
+        match t {
+            Type::Int | Type::Float | Type::Str | Type::Bool | Type::Date | Type::DateTime => true,
+            Type::Error | Type::Param(..) => true,
+            Type::None | Type::Tuple(_) | Type::Fn { .. } => false,
+            Type::Optional(t) | Type::List(t) => self.is_json(t),
+            Type::Named(id, _, args) => {
+                let own = match &self.types[id.0 as usize].kind {
+                    TypeKind::Record(r) => match &r.base {
+                        Some(base) => self.is_json(base),
+                        None => r.json.is_some(),
+                    },
+                    TypeKind::Enum(e) => e.json.is_some(),
+                    TypeKind::Alias { .. } => true,
+                    TypeKind::Contract(_) | TypeKind::Impl(_) => false,
+                };
+                own && args.iter().all(|a| self.is_json(a))
+            }
+        }
     }
 
     /// Whether `<` works on `t`: `int`, `float`, `str`, `Date`, `DateTime`

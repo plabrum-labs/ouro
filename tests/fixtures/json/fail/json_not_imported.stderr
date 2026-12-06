@@ -1,0 +1,8 @@
+error: `Json` isn't available in this file
+  --> tests/fixtures/json/fail/json_not_imported.ouro:1:24
+   |
+ 1 | record User implements Json:
+   |                        ^^^^
+   |
+   = note: add `from json import Json`
+

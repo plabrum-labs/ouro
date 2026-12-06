@@ -507,7 +507,13 @@ impl Checker<'_> {
         ex: &Except,
     ) {
         self.frames.push(Vec::new());
-        let vt = self.synth(value);
+        // The annotation is the expected type of the call (`Page.decode`
+        // needs it to pick its type arguments).
+        let declared = ty.map(|te| self.lower(te, false));
+        let vt = match &declared {
+            Some(d) => self.synth_with(value, d.clone()),
+            None => self.synth(value),
+        };
         let raised = self.frames.pop().unwrap_or_default();
         let mut raised_types: Vec<Type> = Vec::new();
         for r in &raised {
@@ -590,9 +596,8 @@ impl Checker<'_> {
                     .with_note("end it with a `return` or a `raise`; after an `except`, the name holds the success value, so the failure case must not continue"),
             );
         }
-        let t = match ty {
-            Some(te) => {
-                let declared = self.lower(te, false);
+        let t = match (ty, declared) {
+            (Some(te), Some(declared)) => {
                 if !ok.is_error() && !is_subtype(&ok, &declared) {
                     self.err(
                         Diagnostic::error(
@@ -605,7 +610,7 @@ impl Checker<'_> {
                 }
                 declared
             }
-            None => ok,
+            _ => ok,
         };
         if let BindTarget::Name(ident) = target {
             if let Some(&id) = self.typed.res.bindings.get(&ident.span) {

@@ -1,0 +1,12 @@
+from json import Json
+
+record Plain:
+    n: int
+
+record Page[T] implements Json:
+    items: list[T]
+
+
+def main() -> None:
+    p = Page(items=[Plain(n=1)])
+    print(p.encode())

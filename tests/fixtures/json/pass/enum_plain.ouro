@@ -1,0 +1,26 @@
+from json import Json, ValidationError
+
+
+enum Role implements Json:
+    Admin
+    Guest
+
+
+record Account implements Json:
+    name: str
+    role: Role
+
+
+def attempt(text: str) -> None:
+    try:
+        a = Account.decode(text)
+        print(a.encode())
+    except ValidationError as e:
+        _ = [print(f"{p.path}: {p.message}") for p in e.problems]
+
+
+def main() -> None:
+    print(Role.Admin.encode())
+    attempt('{"name": "a", "role": "Guest"}')
+    attempt('{"name": "a", "role": "Root"}')
+    attempt('{"name": "a", "role": 1}')

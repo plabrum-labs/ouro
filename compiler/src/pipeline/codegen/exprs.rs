@@ -252,6 +252,19 @@ impl Gen<'_> {
         args: &[Arg],
     ) -> String {
         match kind {
+            CallKind::JsonEncode(t) => {
+                let ExprKind::Field { base, .. } = &func.kind else {
+                    unreachable!("`encode` is called on a value")
+                };
+                let recv = self.expr(base);
+                let loc = self.loc(span);
+                self.json_encode_call(&t, &recv, &loc)
+            }
+            CallKind::JsonDecode(t) => {
+                let text = self.expr(&args[0].value);
+                let call = self.json_decode_call(&t, &text);
+                self.failing(span, call)
+            }
             CallKind::Wrap(id) => {
                 let built = self.expr(&args[0].value);
                 self.checked_value(id, span, built)

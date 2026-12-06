@@ -1,0 +1,22 @@
+from json import Json, ValidationError
+
+
+record Profile implements Json:
+    name: str
+    bio: str | None
+    age: int | None = None
+
+
+def attempt(text: str) -> None:
+    try:
+        p = Profile.decode(text)
+        print(p.encode())
+    except ValidationError as e:
+        _ = [print(f"{p.path}: {p.message}") for p in e.problems]
+
+
+def main() -> None:
+    attempt('{"name": "a", "bio": null}')
+    attempt('{"name": "a", "bio": "hi", "age": 3}')
+    attempt('{"name": null, "bio": null}')
+    attempt('{"name": "a"}')

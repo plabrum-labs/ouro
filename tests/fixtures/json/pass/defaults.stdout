@@ -1,0 +1,3 @@
+{"theme": "dark", "size": 12, "ratio": 1.5}
+{"theme": "dark", "size": 20, "ratio": 1.5}
+theme: expected a string, got null

@@ -1,0 +1,6 @@
+error: expected `:` after the record header, found `,`
+  --> tests/fixtures/json/fail/json_and_checked.ouro:4:27
+   |
+ 4 | record Age implements Json, Checked:
+   |                           ^
+

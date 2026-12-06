@@ -93,6 +93,8 @@ fn generate_here(module: &Module, typed: &Typed, map: &SourceMap, probe: bool) -
         caught: Vec::new(),
         probe,
         probe_runs: Vec::new(),
+        json: Vec::new(),
+        json_decoded: Vec::new(),
     };
     g.program();
     g.out
@@ -157,6 +159,12 @@ pub(crate) struct Gen<'a> {
     /// For each constant build seen, its index in `const_checks` and the
     /// Rust of its checked build (a `Result`).
     pub(crate) probe_runs: Vec<(usize, String)>,
+    /// The concrete types `encode` and `decode` are called on or reach,
+    /// in the order found; each gets `__json_enc_N` and `__json_dec_N`.
+    pub(crate) json: Vec<Type>,
+    /// The numbers in `json` that `decode` is called on directly: only they
+    /// get a `__json_decode_N` (which raises `ValidationError`).
+    pub(crate) json_decoded: Vec<usize>,
 }
 
 impl Gen<'_> {
@@ -239,6 +247,8 @@ impl Gen<'_> {
             self.indent -= 1;
             self.line("}");
         }
+        self.file = self.map.file(typed.res.modules[0].file);
+        self.emit_json();
         {
             self.line("");
             self.line("/// Every error type of the program: all fallible functions share it.");

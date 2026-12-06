@@ -1,0 +1,9 @@
+from json import Json
+
+record Reading implements Json:
+    value: float
+
+
+def main() -> None:
+    print(Reading(value=1.5).encode())
+    print(Reading(value=0.0 / 0.0).encode())

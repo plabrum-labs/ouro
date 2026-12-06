@@ -1,0 +1,8 @@
+from json import Json
+
+record Point implements Json:
+    xy: tuple[int, int]
+
+
+def main() -> None:
+    pass

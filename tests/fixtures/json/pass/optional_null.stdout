@@ -1,0 +1,4 @@
+{"name": "a", "bio": null, "age": null}
+{"name": "a", "bio": "hi", "age": 3}
+name: expected a string, got null
+bio: missing

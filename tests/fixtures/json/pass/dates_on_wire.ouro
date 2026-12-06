@@ -1,0 +1,28 @@
+from json import Json, ValidationError
+
+
+record Event implements Json:
+    day: Date
+    at: DateTime | None = None
+
+
+def attempt(text: str) -> None:
+    try:
+        e = Event.decode(text)
+        print(e.encode())
+    except ValidationError as err:
+        _ = [print(f"{p.path}: {p.message}") for p in err.problems]
+
+
+def main() -> None:
+    d = Date.of(2026, 2, 14) except:
+        return
+    t = DateTime.of(2026, 2, 14, 9, 30, 0, 60) except:
+        return
+    print(Event(day=d, at=t).encode())
+    print(Event(day=d).encode())
+    attempt('{"day": "2026-02-14", "at": "2026-02-14T09:30:00+01:00"}')
+    attempt('{"day": "2026-02-30"}')
+    attempt('{"day": "14/02/2026"}')
+    attempt('{"day": "2026-02-14", "at": "2026-02-14T09:30:00"}')
+    attempt('{"day": 5}')

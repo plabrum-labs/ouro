@@ -100,3 +100,30 @@ fn imports_checked_from_project_checks_is_missing() {
         messages(&diags)
     );
 }
+
+#[test]
+fn imports_json_from_library_json_resolves() {
+    let main = "from json import Json\n\n\ndef main() -> None:\n    print(1)\n";
+    let diags = check(&[("main.ouro", main)]);
+    assert!(diags.is_empty(), "{:?}", messages(&diags));
+}
+
+#[test]
+fn imports_json_unknown_name_is_missing() {
+    let main = "from json import Nope\n\n\ndef main() -> None:\n    print(1)\n";
+    let diags = check(&[("main.ouro", main)]);
+    assert!(
+        messages(&diags)
+            .iter()
+            .any(|m| m.contains("has no name `Nope`")),
+        "{:?}",
+        messages(&diags)
+    );
+}
+
+#[test]
+fn imports_json_validation_error_importable() {
+    let main = "from json import ValidationError\n\n\ndef f() -> None raises ValidationError:\n    raise ValidationError(problems=[])\n\n\ndef main() -> None:\n    try:\n        f()\n    except ValidationError as e:\n        print(e.status)\n";
+    let diags = check(&[("main.ouro", main)]);
+    assert!(diags.is_empty(), "{:?}", messages(&diags));
+}

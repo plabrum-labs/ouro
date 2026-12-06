@@ -1108,6 +1108,116 @@ error: `Handle("Root!")` fails its check: must match [a-z0-9_]+
    = note: `check` ran while compiling, because every argument is a constant
 ```
 
+### JSON
+
+`implements Json` asks the compiler to generate `encode` and a strict `decode` for a record or enum. `Json`, `ValidationError` and `Problem` come from the built-in `json` module.
+
+```ouro
+from json import Json, ValidationError
+
+record User implements Json:
+    name: str
+    tags: list[str]
+    nick: str | None = None
+
+
+def main() -> None:
+    u = User(name="Ada", tags=["a", "b"])
+    print(u.encode())
+    try:
+        back = User.decode('{"name": "Bo", "tags": [], "nick": null}')
+        print(back.name)
+    except ValidationError as e:
+        print(e.status)
+```
+
+```output
+{"name": "Ada", "tags": ["a", "b"], "nick": null}
+Bo
+```
+
+`v.encode()` returns a `str`: fields in declaration order, `None` as `null`. `X.decode(text)` raises `ValidationError`, so it needs a `try` or `raises` like any raising call.
+
+Decoding is strict: nothing is coerced, unknown fields are problems, and `null` is only accepted where the type has `| None`. Every problem is collected, with its path, into one `ValidationError`. It has `problems` (each with `path` and `message`) and `status`, which is 422.
+
+```ouro
+from json import Json, ValidationError
+from checks import Checked, Invalid, length
+
+
+record Handle(str) implements Checked:
+    def check(self) -> None raises Invalid:
+        length(self.value, 3, 8)
+
+
+record Author implements Json:
+    handle: Handle
+
+
+record Post implements Json:
+    title: str
+    author: Author
+    tags: list[str]
+    views: int
+
+
+def main() -> None:
+    text = '{"title": 7, "author": {"handle": "ab"}, "tags": ["x", 2], "extra": true}'
+    try:
+        p = Post.decode(text)
+        print(p.title)
+    except ValidationError as e:
+        print(e.status)
+        _ = [print(f"{p.path}: {p.message}") for p in e.problems]
+```
+
+```output
+422
+extra: unknown field
+title: expected a string, got a number
+author.handle: must be 3 to 8 characters
+tags[1]: expected a string, got a number
+views: missing
+```
+
+A single-value record such as `Handle` goes on the wire as its base value, and doesn't need to say `implements Json` when its base is `Json`. Decoding runs its `check`, and a failure becomes a problem at that path. Text that isn't JSON is one problem at path `""`, such as `isn't JSON: ... at line 1, column 5`.
+
+An enum that implements `Json` encodes a plain case as its name and a payload case as an object with a `"type"` field:
+
+```ouro
+from json import Json, ValidationError
+
+enum Event implements Json:
+    Joined(name: str, age: int)
+    Left
+
+
+def main() -> None:
+    print(Event.Joined(name="z", age=3).encode())
+    try:
+        e = Event.decode('{"type": "Nope"}')
+        print(e.encode())
+    except ValidationError as err:
+        _ = [print(f"{p.path}: {p.message}") for p in err.problems]
+```
+
+```output
+{"type": "Joined", "name": "z", "age": 3}
+type: unknown case "Nope"
+```
+
+Every field of a `Json` type must itself be `Json`:
+
+```text
+error: `NewUser` can't implement `Json`
+  --> main.ouro:8:5
+   |
+ 8 |     author: User
+   |     ^^^^^^ field `author` has type `User`, which isn't `Json`
+```
+
+A generic record is `Json` per concrete type, and `decode` takes its type from the annotation, as in `p: Page[User] = Page.decode(text) except e: ...`. A `record` has one contract, so it can't implement both `Json` and `Checked` yet; put the rules on wraps, as above.
+
 ### `Date`
 
 `Date` is a built-in calendar date. `Date.of(year, month, day)` returns

@@ -13,6 +13,7 @@ use std::rc::Rc;
 
 mod arith;
 mod dates;
+pub mod json;
 mod lists;
 mod regex;
 mod show;
@@ -329,6 +330,8 @@ pub mod stack_guard {
     pub fn enter_thread() {}
 }
 
+#[cfg(test)]
+mod json_tests;
 #[cfg(test)]
 mod regex_tests;
 #[cfg(test)]

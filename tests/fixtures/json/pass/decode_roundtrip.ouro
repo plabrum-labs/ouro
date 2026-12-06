@@ -1,0 +1,21 @@
+from json import Json, ValidationError
+
+
+record User implements Json:
+    name: str
+    tags: list[str]
+    nick: str | None
+
+
+def roundtrip(text: str) -> None:
+    try:
+        u = User.decode(text)
+        print(u.encode())
+        print(u.name)
+    except ValidationError as e:
+        print(e.status)
+
+
+def main() -> None:
+    roundtrip('{"name": "Ada", "tags": ["a", "b"], "nick": null}')
+    roundtrip('  {"nick": "A", "tags": [], "name": "Bo"}  ')

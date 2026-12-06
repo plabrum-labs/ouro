@@ -1,6 +1,6 @@
 # JSON: Records on the Wire
 
-Status: design sketch. Nothing here is built. Syntax is provisional.
+Status: `Json`, `encode` and strict `decode` are built (OURO-19). Wire names and `Names.Camel` are not (OURO-20). Everything else here is a sketch, and the syntax is provisional.
 
 This is Ouro's small version of pydantic. It replaces the `schema` form that `web-forms.md` sketched. There is no schema form: a schema is a record that implements `Json`, and a rule on a value lives in the value's type.
 
@@ -47,7 +47,7 @@ Properties aren't encoded. A computed value that belongs on the wire goes in a f
 
 ## Checked types
 
-*Status: checked types work at runtime (the constructor and `replace`). Constants are checked at compile time (OURO-18), and decoding doesn't exist yet.*
+*Status: checked types work at runtime (the constructor and `replace`). Constants are checked at compile time (OURO-18), and decoding runs `check` and reports a failure as a problem (OURO-19).*
 
 A rule on a value belongs to a type. A single-value record (`record X(base)`) is the usual home for one:
 

@@ -17,6 +17,8 @@ pub mod errors;
 pub mod functions;
 /// Imports: `import` and `from ... import` statements.
 pub mod imports;
+/// `Json`: the generated `encode` and strict `decode` of a record or enum.
+pub mod json;
 /// Lambdas and closures (`fn(x) => ...`).
 pub mod lambdas;
 /// Lists, tuples, comprehensions and list methods.

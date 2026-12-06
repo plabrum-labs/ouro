@@ -1,0 +1,8 @@
+error: `Plain` isn't `Json`
+  --> tests/fixtures/json/fail/encode_not_json.ouro:9:11
+   |
+ 9 |     print(p.encode())
+   |           ^^^^^^^^
+   |
+   = note: declare it as `implements Json` to use `encode` and `decode`
+

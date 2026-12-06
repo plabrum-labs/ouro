@@ -1,0 +1,21 @@
+from json import Json, ValidationError
+
+
+record Settings implements Json:
+    theme: str = "dark"
+    size: int = 12
+    ratio: float = 1.5
+
+
+def attempt(text: str) -> None:
+    try:
+        s = Settings.decode(text)
+        print(s.encode())
+    except ValidationError as e:
+        _ = [print(f"{p.path}: {p.message}") for p in e.problems]
+
+
+def main() -> None:
+    attempt("{}")
+    attempt('{"size": 20}')
+    attempt('{"theme": null}')

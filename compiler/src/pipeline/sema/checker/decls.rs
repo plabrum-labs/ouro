@@ -106,8 +106,12 @@ impl Checker<'_> {
                 DeclHead::Record => {
                     self.check_eq(id, decl);
                     self.check_size(id);
+                    self.check_json(id, decl);
                 }
-                DeclHead::Enum => self.check_enum_eq(id, decl),
+                DeclHead::Enum => {
+                    self.check_enum_eq(id, decl);
+                    self.check_json(id, decl);
+                }
                 _ => {}
             }
         }
@@ -242,25 +246,22 @@ impl Checker<'_> {
         }
     }
 
-    /// Whether the declaration says `implements Eq`; any other relation is
-    /// reported. A record may also say `implements Checked` (see
-    /// [`Self::relation`]).
-    pub(crate) fn relation_eq(&mut self, decl: &Decl, noun: &str) -> bool {
-        self.relation(decl, noun).0
-    }
-
-    /// What the declaration says it implements: whether `Eq`, and the
-    /// `Invalid` record if `Checked`. Only a record may be `Checked`, and
+    /// What the declaration says it implements: whether `Eq`, the
+    /// `Invalid` record if `Checked`, and the `Json` contract if `Json`. Only a record may be `Checked`, and
     /// only where `from checks import Checked` is in scope. Anything else is
     /// reported.
-    pub(crate) fn relation(&mut self, decl: &Decl, noun: &str) -> (bool, Option<DefId>) {
+    pub(crate) fn relation(
+        &mut self,
+        decl: &Decl,
+        noun: &str,
+    ) -> (bool, Option<DefId>, Option<DefId>) {
         let Some(rel) = &decl.relation else {
-            return (false, None);
+            return (false, None, None);
         };
         let is_record = noun == "record";
         match &rel.target.kind {
             TypeExprKind::Name { name, args } if name.name == "Eq" && args.is_empty() => {
-                (true, None)
+                (true, None, None)
             }
             TypeExprKind::Name { name, args }
                 if is_record && name.name == "Checked" && args.is_empty() =>
@@ -276,9 +277,21 @@ impl Checker<'_> {
                         .with_note("add `from checks import Checked`"),
                     );
                 }
-                (false, invalid)
+                (false, invalid, None)
             }
-            TypeExprKind::Error => (false, None),
+            // `Json`: the field rules are in `constructs/json/check.rs`.
+            TypeExprKind::Name { name, args } if name.name == "Json" && args.is_empty() => {
+                let m = self.typed.res.module_of_file(rel.target.span.file);
+                let json = self.typed.res.scopes[m].json;
+                if json.is_none() {
+                    self.err(
+                        Diagnostic::error(rel.target.span, "`Json` isn't available in this file")
+                            .with_note("add `from json import Json`"),
+                    );
+                }
+                (false, None, json)
+            }
+            TypeExprKind::Error => (false, None, None),
             _ => {
                 let article = if noun == "enum" { "an" } else { "a" };
                 let only = if is_record {
@@ -297,7 +310,7 @@ impl Checker<'_> {
                     ));
                 }
                 self.err(d);
-                (false, None)
+                (false, None, None)
             }
         }
     }

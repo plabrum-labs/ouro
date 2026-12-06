@@ -23,6 +23,7 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
                 ),
                 None,
             ),
+            Imported::Json => found(Some(crate::constructs::json::lsp::contract_hover()), None),
             Imported::Module(name, file) => {
                 found(Some(format!("module {name}")), Some(Span::point(file, 0)))
             }
@@ -72,6 +73,9 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
                 return found(crate::lsp::builtins::date_field_hover(name), None);
             }
         }
+    }
+    if let Some(f) = crate::constructs::json::lsp::call_hover(a, span) {
+        return f;
     }
     if let Some(f) = hook_of_contract(a, span) {
         return f;

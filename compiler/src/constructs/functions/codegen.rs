@@ -137,7 +137,7 @@ impl Gen<'_> {
     }
 
     pub(crate) fn call(&mut self, call: &Expr, func: &Expr, args: &[Arg]) -> String {
-        if let Some(&kind) = self.typed.calls.get(&call.span) {
+        if let Some(kind) = self.typed.calls.get(&call.span).cloned() {
             return self.special_call(kind, call.span, func, args);
         }
         let res = self.typed.res.uses.get(&func.span).copied();

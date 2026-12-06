@@ -150,6 +150,8 @@ pub struct RecordInfo {
     pub invalid: Option<DefId>,
     /// The `check` method of a checked record.
     pub checked: Option<FuncId>,
+    /// Declared `implements Json`: the built-in contract.
+    pub json: Option<DefId>,
     /// Methods and properties, by name.
     pub funcs: Vec<(String, FuncId)>,
 }
@@ -159,6 +161,8 @@ pub struct EnumInfo {
     pub variants: Vec<VariantInfo>,
     /// Declared `implements Eq`.
     pub eq: bool,
+    /// Declared `implements Json`: the built-in contract.
+    pub json: Option<DefId>,
 }
 
 #[derive(Clone, Debug)]

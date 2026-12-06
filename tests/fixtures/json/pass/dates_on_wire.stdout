@@ -1,0 +1,7 @@
+{"day": "2026-02-14", "at": "2026-02-14T09:30:00+01:00"}
+{"day": "2026-02-14", "at": null}
+{"day": "2026-02-14", "at": "2026-02-14T09:30:00+01:00"}
+day: expected a date like "2026-02-14"
+day: expected a date like "2026-02-14"
+at: expected a datetime like "2026-02-14T09:30:00+01:00"
+day: expected a string, got a number

@@ -1,0 +1,8 @@
+error: can't encode or decode `Page[T]` here
+  --> tests/fixtures/json/fail/type_parameter_call.ouro:8:12
+   |
+ 8 |     return p.encode()
+   |            ^^^^^^^^
+   |
+   = note: a type parameter isn't known until the program runs
+

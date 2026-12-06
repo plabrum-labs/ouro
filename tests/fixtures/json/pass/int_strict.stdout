@@ -1,0 +1,5 @@
+{"n": 3, "ratio": 2.0}
+n: expected an integer, got a fraction
+n: expected an integer, got a fraction
+n: out of range for int
+n: expected an integer, got a string

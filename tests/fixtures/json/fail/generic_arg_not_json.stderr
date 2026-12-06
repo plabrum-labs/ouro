@@ -1,0 +1,6 @@
+error: `Page[Plain]` isn't `Json`, because `Plain` isn't `Json`
+   --> tests/fixtures/json/fail/generic_arg_not_json.ouro:12:11
+    |
+ 12 |     print(p.encode())
+    |           ^^^^^^^^
+

@@ -1,0 +1,5 @@
+{"items": [1, 2], "next": null}
+{"items": [{"name": "a"}], "next": {"name": "b"}}
+{"items": [{"name": "x"}], "next": null}
+failed with 422
+{"items": [1, 2], "next": 3}

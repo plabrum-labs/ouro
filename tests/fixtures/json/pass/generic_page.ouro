@@ -1,0 +1,30 @@
+from json import Json, ValidationError
+
+
+record User implements Json:
+    name: str
+
+
+record Page[T] implements Json:
+    items: list[T]
+    next: T | None = None
+
+
+def load(text: str) -> int:
+    page: Page[User] = Page.decode(text) except e:
+        print(f"failed with {e.status}")
+        return 0
+    print(page.encode())
+    return 1
+
+
+def main() -> None:
+    print(Page(items=[1, 2]).encode())
+    print(Page(items=[User(name="a")], next=User(name="b")).encode())
+    _ = load('{"items": [{"name": "x"}]}')
+    _ = load('{"items": [{"name": 1}]}')
+    try:
+        p: Page[int] = Page.decode('{"items": [1, 2], "next": 3}')
+        print(p.encode())
+    except ValidationError as e:
+        print(e.status)

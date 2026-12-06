@@ -580,6 +580,24 @@ static functions, because those cannot be passed around as values. Instead:
 - Contract values are never `Eq`. The checker rejects `==` on them, so no
   `PartialEq` is generated.
 
+### `Json`
+
+`implements Json` generates nothing at the declaration. Each `v.encode()` and
+`X.decode(text)` call registers its concrete type, and at the end of codegen
+`constructs/json/` writes the generated module `crate::__json`: one
+`__json_enc_N` and one `__json_dec_N` per type reached, following fields
+recursively (records, enums, lists, optionals, wraps). A generic record is
+written once per concrete type. The runtime side is `ouro_rt::json`: a parser
+that keeps number text (so `1.0` isn't an `int`), a writer, a `Problems`
+collector that tracks the path, and decoders for the scalar types.
+
+A decoder walks the parsed value and records every problem instead of
+stopping. A wrap decodes its base, then runs its `check`, and an `Invalid`
+becomes a problem at that path. The entry function `__json_decode_N` returns
+`Err` with a `ValidationError` built from the collected problems, so it joins
+the same raise path as any `raises` call. Encoding a NaN or infinite float
+traps.
+
 ### `posting` and descriptors (milestone 3)
 
 - **Finding the contract.** For v1 the compiler simply knows that

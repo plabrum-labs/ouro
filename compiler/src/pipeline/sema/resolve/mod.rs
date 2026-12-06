@@ -255,6 +255,9 @@ pub struct ModScope {
     /// `from checks import Checked` (the shipped `checks` module): the
     /// `Invalid` record of that module, which a checked record raises.
     pub checked: Option<DefId>,
+    /// `from json import Json` (the shipped `json` module, where `Json` is
+    /// always in scope): the `ValidationError` record of that module.
+    pub json: Option<DefId>,
     /// Names of built-in modules brought in by `from math import exp`.
     pub builtin_imported: HashMap<String, Builtin>,
     /// Built-in modules brought in by `import math`.

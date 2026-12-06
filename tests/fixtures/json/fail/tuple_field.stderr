@@ -1,0 +1,6 @@
+error: `Point` can't implement `Json`
+  --> tests/fixtures/json/fail/tuple_field.ouro:4:5
+   |
+ 4 |     xy: tuple[int, int]
+   |     ^^ field `xy` has type `tuple[int, int]`, which isn't `Json`
+

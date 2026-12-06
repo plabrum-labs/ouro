@@ -1,0 +1,6 @@
+error: `NewUser` can't implement `Json`
+  --> tests/fixtures/json/fail/field_not_json.ouro:8:5
+   |
+ 8 |     author: User
+   |     ^^^^^^ field `author` has type `User`, which isn't `Json`
+

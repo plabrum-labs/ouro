@@ -304,6 +304,10 @@ impl Checker<'_> {
             _ => None,
         };
         if let Some(id) = on_type {
+            if n == "decode" && self.typed.member_func(id, n).is_none() {
+                self.typed.expr_types.insert(base.span, Type::Error);
+                return self.json_decode_call(call, callee, id, args, call_hint);
+            }
             if self.typed.enum_info(id).is_some() {
                 self.typed.expr_types.insert(base.span, Type::Error);
                 return self.variant_call(call, id, name, args, call_hint, None);
@@ -334,6 +338,14 @@ impl Checker<'_> {
                     Type::Named(id, _, targs) if self.typed.contract(*id).is_some() => {
                         let (id, targs) = (*id, targs.clone());
                         return self.hook_call(call, base, name, args, id, &targs);
+                    }
+                    Type::Named(id, ..)
+                        if n == "encode"
+                            && (self.typed.any_record(*id).is_some()
+                                || self.typed.enum_info(*id).is_some())
+                            && self.typed.member_func(*id, n).is_none() =>
+                    {
+                        return self.json_encode_call(call, callee, &bt, args);
                     }
                     Type::Named(id, _, targs) if self.typed.any_record(*id).is_some() => {
                         inst = targs.clone();

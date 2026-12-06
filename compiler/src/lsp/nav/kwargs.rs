@@ -10,7 +10,7 @@ pub(super) struct KwArg {
     pub(super) func: Span,
 }
 
-pub(super) fn keyword_args(module: &Module) -> Vec<KwArg> {
+fn walk(module: &Module) -> Vec<KwArg> {
     let mut out = Vec::new();
     for decl in all_decls(module) {
         if let Some(body) = &decl.body {
@@ -18,6 +18,21 @@ pub(super) fn keyword_args(module: &Module) -> Vec<KwArg> {
         }
     }
     out
+}
+
+pub(super) fn keyword_args(module: &Module) -> Vec<KwArg> {
+    let mut out = walk(module);
+    out.retain(|k| !k.text.is_empty());
+    out
+}
+
+/// Every method call `x.m(...)`: the span of `m`, and of the whole call.
+pub(crate) fn method_calls(module: &Module) -> Vec<(Span, Span)> {
+    walk(module)
+        .into_iter()
+        .filter(|k| k.text.is_empty())
+        .map(|k| (k.name, k.func))
+        .collect()
 }
 
 pub(super) fn block(b: &Block, out: &mut Vec<KwArg>) {
@@ -101,6 +116,14 @@ pub(super) fn expr(e: &Expr, out: &mut Vec<KwArg>) {
     match &e.kind {
         ExprKind::Call { func, args } => {
             expr(func, out);
+            // An empty `text` marks a method call, not a keyword argument.
+            if let ExprKind::Field { name, .. } = &func.kind {
+                out.push(KwArg {
+                    name: name.span,
+                    text: String::new(),
+                    func: e.span,
+                });
+            }
             for a in args {
                 if let Some(kw) = &a.name {
                     let func = match &func.kind {

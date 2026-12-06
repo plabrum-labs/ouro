@@ -6,6 +6,12 @@ impl<'a> Resolver<'a> {
     /// Bring in the names of module `m`'s imports.
     pub(super) fn imports(&mut self, m: usize) {
         let program = self.program;
+        // `Json` is in scope inside the shipped `json` module itself.
+        if self.is_library_json(m) {
+            if let Some(&Item::Type(error)) = self.res.scopes[m].own.get("ValidationError") {
+                self.res.scopes[m].json = Some(error);
+            }
+        }
         for linked in &program.modules[m].imports {
             let Some(target) = linked.target else {
                 if self.builtin_import(m, &linked.import) {
@@ -49,6 +55,18 @@ impl<'a> Resolver<'a> {
                             {
                                 if self.check_import_name(m, name, None) {
                                     self.res.scopes[m].checked = Some(invalid);
+                                }
+                                continue;
+                            }
+                        }
+                        // `from json import Json`: the built-in contract,
+                        // only from the shipped `json` module.
+                        if name.name == "Json" && self.is_library_json(target) {
+                            if let Some(&Item::Type(error)) =
+                                self.res.scopes[target].own.get("ValidationError")
+                            {
+                                if self.check_import_name(m, name, None) {
+                                    self.res.scopes[m].json = Some(error);
                                 }
                                 continue;
                             }
@@ -137,6 +155,12 @@ impl<'a> Resolver<'a> {
     fn is_library_checks(&self, m: usize) -> bool {
         let module = &self.program.modules[m];
         module.library && module.name == "checks"
+    }
+
+    /// Whether module `m` is the shipped `json` library module.
+    fn is_library_json(&self, m: usize) -> bool {
+        let module = &self.program.modules[m];
+        module.library && module.name == "json"
     }
 
     /// The contract `PostingRule` declared in module `m`, if it declares

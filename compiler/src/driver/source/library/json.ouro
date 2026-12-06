@@ -1,0 +1,16 @@
+# JSON support: the error a failed decode raises.
+#
+# `Json` is a built-in contract exported from this module. The compiler
+# generates `encode` and `decode` for a record or enum that implements it.
+
+
+record Problem implements Json:
+    """One thing wrong with the text: where, and what."""
+    path: str
+    message: str
+
+
+record ValidationError implements Json:
+    """Every problem found while decoding, with the HTTP status to report."""
+    problems: list[Problem]
+    status: int = 422

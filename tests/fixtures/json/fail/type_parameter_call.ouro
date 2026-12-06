@@ -1,0 +1,12 @@
+from json import Json
+
+record Page[T] implements Json:
+    items: list[T]
+
+
+def text_of[T](p: Page[T]) -> str:
+    return p.encode()
+
+
+def main() -> None:
+    print(text_of(Page(items=[1])))

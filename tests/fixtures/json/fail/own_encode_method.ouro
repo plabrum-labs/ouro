@@ -1,0 +1,11 @@
+from json import Json
+
+record User implements Json:
+    name: str
+
+    def encode(self) -> str:
+        return self.name
+
+
+def main() -> None:
+    pass

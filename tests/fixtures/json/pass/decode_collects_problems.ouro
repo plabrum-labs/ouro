@@ -1,0 +1,32 @@
+from json import Json, ValidationError, Problem
+from checks import Checked, Invalid, length
+
+
+record Handle(str) implements Checked:
+    def check(self) -> None raises Invalid:
+        length(self.value, 3, 8)
+
+
+record Author implements Json:
+    handle: Handle
+
+
+record Post implements Json:
+    title: str
+    author: Author
+    tags: list[str]
+    views: int
+
+
+def show(p: Problem) -> str:
+    return f"{p.path}: {p.message}"
+
+
+def main() -> None:
+    text = '{"title": 7, "author": {"handle": "ab"}, "tags": ["x", 2], "extra": true}'
+    try:
+        p = Post.decode(text)
+        print(p.title)
+    except ValidationError as e:
+        print(e.status)
+        _ = [print(show(p)) for p in e.problems]

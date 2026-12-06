@@ -1,0 +1,21 @@
+from json import Json, ValidationError
+
+
+record User implements Json:
+    name: str
+
+
+def attempt(text: str) -> None:
+    try:
+        u = User.decode(text)
+        print(u.name)
+    except ValidationError as e:
+        _ = [print(f"[{p.path}] {p.message}") for p in e.problems]
+
+
+def main() -> None:
+    attempt('{"name": ')
+    attempt("not json")
+    attempt("")
+    attempt("[1, 2]")
+    attempt('{"name": "a"} x')

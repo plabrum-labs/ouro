@@ -1,0 +1,12 @@
+from json import Json
+
+record User:
+    name: str
+
+record NewUser implements Json:
+    name: str
+    author: User
+
+
+def main() -> None:
+    pass
