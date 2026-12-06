@@ -32,6 +32,10 @@ test-construct name:
 test-unit filter="":
     cargo test -p ouro --lib {{filter}}
 
+# Runtime crate unit tests, optionally filtered
+test-runtime filter="":
+    cargo test -p ouro_rt {{filter}}
+
 # Fixture tests, optionally one construct's folder
 fixtures construct="":
     OURO_FIXTURES={{construct}} cargo test -p ouro --test fixtures

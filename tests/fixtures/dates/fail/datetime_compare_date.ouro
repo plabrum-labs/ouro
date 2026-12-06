@@ -1,0 +1,6 @@
+def main() -> None:
+    t = DateTime.of(2026, 2, 14, 9, 30, 0, 0)
+    d = Date.of(2026, 2, 14)
+    if t is None or d is None:
+        return
+    print(t < d)

@@ -9,6 +9,7 @@ pub fn rust_type(t: &Type, typed: &Typed) -> String {
         Type::Bool => "bool".into(),
         Type::Str => "::ouro_rt::Str".into(),
         Type::Date => "::ouro_rt::Date".into(),
+        Type::DateTime => "::ouro_rt::DateTime".into(),
         Type::None => "()".into(),
         Type::Optional(t) => format!("::std::option::Option<{}>", rust_type(t, typed)),
         Type::List(t) => format!("::ouro_rt::List<{}>", rust_type(t, typed)),

@@ -254,6 +254,42 @@ impl Checker<'_> {
             );
             return optional(Type::Date);
         }
+        if let (ExprKind::Name(_), Some(Res::Builtin(Builtin::DateTime))) =
+            (&sb.kind, self.typed.res.uses.get(&sb.span))
+        {
+            self.typed.expr_types.insert(base.span, Type::Error);
+            if n != "of" {
+                self.err(
+                    Diagnostic::error(name.span, format!("`DateTime` has no function `{n}`"))
+                        .with_note("make a date-time with `DateTime.of(year, month, day, hour, minute, second, offset_minutes)`"),
+                );
+                self.synth_args(args);
+                return Type::Error;
+            }
+            let part = |n: &str| ParamSig {
+                name: n.into(),
+                span: None,
+                ty: Type::Int,
+            };
+            self.typed.calls.insert(call.span, CallKind::DateTimeOf);
+            self.args(
+                call,
+                "DateTime.of",
+                None,
+                &[
+                    part("year"),
+                    part("month"),
+                    part("day"),
+                    part("hour"),
+                    part("minute"),
+                    part("second"),
+                    part("offset_minutes"),
+                ],
+                args,
+                &mut None,
+            );
+            return optional(Type::DateTime);
+        }
         // `Record.m(x, ...)`: the receiver is the first argument.
         let on_type = match &strip_parens(base).kind {
             ExprKind::Name(_) => match self.typed.res.uses.get(&strip_parens(base).span) {
@@ -320,6 +356,7 @@ impl Checker<'_> {
                                 | Type::Bool
                                 | Type::Str
                                 | Type::Date
+                                | Type::DateTime
                                 | Type::List(_)
                                 | Type::Tuple(_)
                         );

@@ -184,6 +184,49 @@ fn dates() {
 }
 
 #[test]
+fn datetimes() {
+    let dt = |y, mo, d, h, mi, s, off| DateTime::of(y, mo, d, h, mi, s, off);
+    assert!(dt(2026, 2, 29, 0, 0, 0, 0).is_none());
+    assert!(dt(2026, 2, 14, 24, 0, 0, 0).is_none());
+    assert!(dt(2026, 2, 14, -1, 0, 0, 0).is_none());
+    assert!(dt(2026, 2, 14, 0, 60, 0, 0).is_none());
+    assert!(dt(2026, 2, 14, 0, 0, 60, 0).is_none());
+    assert!(dt(2026, 2, 14, 23, 59, 59, 0).is_some());
+    assert!(dt(2026, 2, 14, 0, 0, 0, 1440).is_none());
+    assert!(dt(2026, 2, 14, 0, 0, 0, -1440).is_none());
+    assert!(dt(2026, 2, 14, 0, 0, 0, 1439).is_some());
+    assert!(dt(2026, 2, 14, 0, 0, 0, -1439).is_some());
+    let z = dt(2026, 2, 14, 9, 30, 0, 0).unwrap();
+    let plus = dt(2026, 2, 14, 10, 30, 0, 60).unwrap();
+    assert_eq!(z, plus);
+    assert_ne!(z, dt(2026, 2, 14, 9, 30, 1, 0).unwrap());
+    assert!(z < dt(2026, 2, 14, 9, 30, 1, 0).unwrap());
+    assert!(dt(2026, 2, 14, 10, 0, 0, 120).unwrap() < z);
+    assert_eq!(z.key_cmp(&plus), std::cmp::Ordering::Equal);
+    let show = |v: DateTime| {
+        let mut out = String::new();
+        v.show(&mut out);
+        out
+    };
+    assert_eq!(show(z), "2026-02-14T09:30:00Z");
+    assert_eq!(show(plus), "2026-02-14T10:30:00+01:00");
+    let minus = dt(2026, 2, 14, 9, 30, 0, -330).unwrap();
+    assert_eq!(show(minus), "2026-02-14T09:30:00-05:30");
+    // Before 1970.
+    let old = dt(1969, 12, 31, 23, 59, 59, 0).unwrap();
+    assert_eq!(old.secs, -1);
+    assert_eq!(show(old), "1969-12-31T23:59:59Z");
+    assert_eq!(
+        show(dt(1, 1, 1, 0, 0, 0, 0).unwrap()),
+        "0001-01-01T00:00:00Z"
+    );
+    // The offset moves the UTC moment across midnight; text keeps local time.
+    let late = dt(2026, 12, 31, 23, 30, 0, -60).unwrap();
+    assert_eq!(late, dt(2027, 1, 1, 0, 30, 0, 0).unwrap());
+    assert_eq!(show(late), "2026-12-31T23:30:00-01:00");
+}
+
+#[test]
 fn show_spec_matches_python() {
     let cases: &[(V, bool, bool, u64, bool, &str)] = &include!("show_spec_cases.in");
     for (v, left, zero, width, grouping, want) in cases {

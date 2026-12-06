@@ -175,7 +175,20 @@ open to revisiting later".
 **Decided**
 
 - `Date` is a standard-library calendar date with a checked construction path
-  and equality. Timestamps and time zones wait until an example needs them.
+  and equality.
+- Time zones (IANA names) and fractional seconds wait until an example needs
+  them.
+
+**Decided** (2026-12-05)
+
+- `DateTime` is a moment that always carries a fixed UTC offset. It stores
+  whole seconds since 1970 UTC and the offset in minutes, within ±24h
+  exclusive.
+- It is built with `DateTime.of(year, month, day, hour, minute, second,
+  offset_minutes)`, which returns `DateTime | None`, so the offset is required.
+- `==` and ordering compare the moment only, as Python's aware datetimes do.
+- It prints as ISO 8601 with `Z` or `±HH:MM`.
+- No IANA zone names, no fractional seconds, no fields yet.
 
 ## Aliases and distinct types
 

@@ -444,7 +444,7 @@ impl Checker<'_> {
                 );
                 Type::Error
             }
-            Some(Res::Builtin(b @ (Builtin::Bool | Builtin::Date))) => {
+            Some(Res::Builtin(b @ (Builtin::Bool | Builtin::Date | Builtin::DateTime))) => {
                 self.err(Diagnostic::error(
                     span,
                     format!("`{}` is a type, not a value", b.name()),

@@ -1,0 +1,8 @@
+error: `DateTime` is a type, not a function
+  --> tests/fixtures/dates/fail/datetime_called.ouro:2:9
+   |
+ 2 |     t = DateTime(2026, 2, 14, 9, 30, 0, 0)
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: make a date-time with `DateTime.of(...)`
+

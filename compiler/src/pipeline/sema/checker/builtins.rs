@@ -18,6 +18,14 @@ impl Checker<'_> {
                 self.synth_args(args);
                 Type::Error
             }
+            Builtin::DateTime => {
+                self.err(
+                    Diagnostic::error(call.span, "`DateTime` is a type, not a function")
+                        .with_note("make a date-time with `DateTime.of(...)`"),
+                );
+                self.synth_args(args);
+                Type::Error
+            }
             Builtin::CheckedAdd
             | Builtin::CheckedSub
             | Builtin::CheckedMul

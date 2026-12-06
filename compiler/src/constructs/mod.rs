@@ -7,7 +7,7 @@ pub mod aliases;
 pub mod contracts;
 /// Control flow: `if`/`elif`/`else`, `return` and bindings.
 pub mod control;
-/// Dates: the built-in `Date` type, `Date.of` and date parts.
+/// Dates: the built-in `Date` and `DateTime` types, `Date.of`, `DateTime.of` and date parts.
 pub mod dates;
 /// Enums: declarations with payload cases, and constructing a case.
 pub mod enums;

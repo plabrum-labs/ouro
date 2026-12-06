@@ -12,11 +12,11 @@ use crate::pipeline::sema::types::*;
 
 impl Checker<'_> {
     /// Whether values of `t` have a sort-key order: `int`, `float`, `str`,
-    /// `Date`, a record that wraps an `int`, `float` or `str`, and tuples of
+    /// `Date`, `DateTime`, a record that wraps an `int`, `float` or `str`, and tuples of
     /// those.
     pub(crate) fn is_ord(&self, t: &Type) -> bool {
         match t {
-            Type::Int | Type::Float | Type::Str | Type::Date | Type::Error => true,
+            Type::Int | Type::Float | Type::Str | Type::Date | Type::DateTime | Type::Error => true,
             Type::Tuple(ts) => ts.iter().all(|t| self.is_ord(t)),
             Type::Named(..) => matches!(
                 self.typed.erase(t),
@@ -34,9 +34,9 @@ impl Checker<'_> {
             {
                 "to sort by a record, return a tuple of its fields: `key=fn(x) => (x.a, x.b)`".into()
             }
-            Type::Param(..) => "a type parameter isn't ordered; pass a `key` that returns an `int`, `float`, `str` or `Date`".into(),
+            Type::Param(..) => "a type parameter isn't ordered; pass a `key` that returns an `int`, `float`, `str`, `Date` or `DateTime`".into(),
             Type::Optional(_) => "an optional isn't ordered; handle `None` in the key, as in `key=fn(x) => x.n if x.n is not None else 0`".into(),
-            _ => "keys can be `int`, `float`, `str`, `Date`, or tuples of those (compared item by item)".into(),
+            _ => "keys can be `int`, `float`, `str`, `Date`, `DateTime`, or tuples of those (compared item by item)".into(),
         }
     }
 

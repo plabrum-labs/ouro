@@ -276,7 +276,9 @@ impl Checker<'_> {
                 self.typed.accesses.insert(e.span, Access::Date(part));
                 Type::Int
             }
-            Type::Optional(inner) if matches!(**inner, Type::Named(..) | Type::Date) => {
+            Type::Optional(inner)
+                if matches!(**inner, Type::Named(..) | Type::Date | Type::DateTime) =>
+            {
                 self.might_be_none(base, &bt);
                 Type::Error
             }

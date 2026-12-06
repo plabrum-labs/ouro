@@ -79,6 +79,8 @@ pub enum Builtin {
     Range,
     /// The `Date` type (`Date.of(y, m, d)` makes one).
     Date,
+    /// The `DateTime` type (`DateTime.of(...)` makes one).
+    DateTime,
     /// `join(parts, sep)`.
     Join,
     /// `chars(s) -> list[str]`.
@@ -98,7 +100,7 @@ pub enum Builtin {
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 23] = [
+    pub const ALL: [Builtin; 24] = [
         Builtin::Print,
         Builtin::Int,
         Builtin::Float,
@@ -117,6 +119,7 @@ impl Builtin {
         Builtin::Min,
         Builtin::Range,
         Builtin::Date,
+        Builtin::DateTime,
         Builtin::Join,
         Builtin::Chars,
         Builtin::Split,
@@ -163,6 +166,7 @@ impl Builtin {
             Builtin::Min => "min",
             Builtin::Range => "range",
             Builtin::Date => "Date",
+            Builtin::DateTime => "DateTime",
             Builtin::Join => "join",
             Builtin::Chars => "chars",
             Builtin::Split => "split",
@@ -180,9 +184,12 @@ impl Builtin {
     /// How the built-in is described in messages.
     pub fn kind(self) -> &'static str {
         match self {
-            Builtin::Int | Builtin::Float | Builtin::Str | Builtin::Bool | Builtin::Date => {
-                "built-in type"
-            }
+            Builtin::Int
+            | Builtin::Float
+            | Builtin::Str
+            | Builtin::Bool
+            | Builtin::Date
+            | Builtin::DateTime => "built-in type",
             _ => "built-in function",
         }
     }

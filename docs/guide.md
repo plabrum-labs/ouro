@@ -476,7 +476,7 @@ The rules, briefly:
 - `fold(init, fn(acc, x) => ...)` takes the starting value first, because it
   fixes the accumulator's type. To start from `None` or `[]`, state the
   result type: `best: int | None = xs.fold(None, fn(acc, x) => ...)`.
-- `key=` is keyword-only, and keys are `int`, `float`, `str`, `Date`, a
+- `key=` is keyword-only, and keys are `int`, `float`, `str`, `Date`, `DateTime`, a
   record that wraps one of those, or tuples of them (compared item by item). The sort is
   stable. There is no `reverse=`: negate a number, `key=fn(s) => -s.total`.
 - `Record.method` is a function that takes the record first, so
@@ -1035,6 +1035,37 @@ def main() -> None:
 True
 ```
 
+### `DateTime`
+
+`DateTime` is a built-in moment in time that always carries a fixed UTC
+offset. `DateTime.of(year, month, day, hour, minute, second, offset_minutes)`
+returns `DateTime | None`: the offset is required, and the result is `None`
+when the time doesn't exist or the offset isn't within 24 hours. `==` and `<`
+compare the moment, so the same instant at different offsets is equal. A
+`DateTime` prints as ISO 8601, with `Z` for UTC and `+HH:MM` or `-HH:MM`
+otherwise.
+
+```ouro
+def main() -> None:
+    utc = DateTime.of(2026, 2, 14, 9, 30, 0, 0) except:
+        return
+    paris = DateTime.of(2026, 2, 14, 10, 30, 0, 60) except:
+        return
+    print(utc)
+    print(paris)
+    print(utc == paris)
+    print(utc < paris)
+    print(DateTime.of(2026, 2, 14, 24, 0, 0, 0))
+```
+
+```output
+2026-02-14T09:30:00Z
+2026-02-14T10:30:00+01:00
+True
+False
+None
+```
+
 ### Contracts and catalogs
 
 This is what Ouro is for. A platform author declares an extension point as a
@@ -1346,7 +1377,7 @@ Lists have these methods; each returns a new value. `T` is the element type.
 - `xs.map(f: fn(T) -> U) -> list[U]`
 - `xs.filter(f: fn(T) -> bool) -> list[T]`
 - `xs.fold(init: A, f: fn(A, T) -> A) -> A`
-- `xs.sorted() -> list[T]`, for ordered `T` (`int`, `float`, `str`, `Date`, and
+- `xs.sorted() -> list[T]`, for ordered `T` (`int`, `float`, `str`, `Date`, `DateTime`, and
   tuples of those)
 - `xs.sorted(key=f: fn(T) -> K) -> list[T]`, a stable sort for ordered `K`
 - `xs.any(f: fn(T) -> bool) -> bool` (`False` for an empty list)
@@ -1361,6 +1392,14 @@ See [Lambdas and list methods](#lambdas-and-list-methods).
 makes one, and is `None` when the date doesn't exist (month 13, February 30,
 February 29 in a common year). A `Date` has `.year`, `.month`, `.day` and
 `.weekday` (all `int`; Monday = 0 to Sunday = 6), supports `==` and `<` `<=` `>` `>=`, and prints as `2026-02-14`.
+
+### `DateTime`
+
+`DateTime` is a type: a moment in time with a UTC offset in minutes.
+`DateTime.of(year: int, month: int, day: int, hour: int, minute: int, second: int, offset_minutes: int) -> DateTime | None`
+makes one, and is `None` when the local time doesn't exist or the offset isn't
+within ±24 hours. `==` and ordering compare the moment, and a `DateTime` prints
+as ISO text, like `2026-02-14T09:30:00Z` or `2026-02-14T10:30:00+01:00`.
 
 ### The `math` module
 
@@ -1436,7 +1475,7 @@ compile error.
 | `int` | yes | yes | yes | no (`{float(n):.1f}`) |
 | `float` | yes | no | no | yes |
 | `str` | yes | no | no | no |
-| `bool`, optionals, `Date`, records (including `record X(Base)`), lists | no spec | | | |
+| `bool`, optionals, `Date`, `DateTime`, records (including `record X(Base)`), lists | no spec | | | |
 
 For a type that takes no spec, convert first: `{str(flag):>6}`.
 Not supported: `^` centring, fill characters, signs, `#`, `_`, `=`,

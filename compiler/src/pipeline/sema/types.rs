@@ -42,6 +42,8 @@ pub enum Type {
     Str,
     /// A calendar date.
     Date,
+    /// A calendar date and time of day with a UTC offset.
+    DateTime,
     /// The `None` type, whose only value is `None`.
     None,
     /// `T | None`. Never nested and never `Optional(None)`: build it with
@@ -184,7 +186,13 @@ impl Type {
         param: &dyn Fn(TypeParamId) -> bool,
     ) -> bool {
         match self {
-            Type::Int | Type::Str | Type::Bool | Type::Date | Type::None | Type::Error => true,
+            Type::Int
+            | Type::Str
+            | Type::Bool
+            | Type::Date
+            | Type::DateTime
+            | Type::None
+            | Type::Error => true,
             Type::Float | Type::Fn { .. } => false,
             Type::Optional(t) | Type::List(t) => t.is_eq(named, param),
             Type::Tuple(ts) => ts.iter().all(|t| t.is_eq(named, param)),
@@ -339,7 +347,13 @@ impl Type {
     /// Whether `print` and f-strings accept a value of this type.
     pub fn is_printable(&self) -> bool {
         match self {
-            Type::Int | Type::Float | Type::Bool | Type::Str | Type::Date | Type::Error => true,
+            Type::Int
+            | Type::Float
+            | Type::Bool
+            | Type::Str
+            | Type::Date
+            | Type::DateTime
+            | Type::Error => true,
             Type::Optional(t) => t.is_printable(),
             _ => false,
         }
@@ -443,6 +457,7 @@ impl fmt::Display for Type {
             Type::Bool => f.write_str("bool"),
             Type::Str => f.write_str("str"),
             Type::Date => f.write_str("Date"),
+            Type::DateTime => f.write_str("DateTime"),
             Type::None => f.write_str("None"),
             Type::Optional(t) if matches!(**t, Type::Fn { .. }) => write!(f, "({t}) | None"),
             Type::Optional(t) => write!(f, "{t} | None"),

@@ -52,6 +52,8 @@ pub enum CallKind {
     Replace(DefId),
     /// `Date.of(y, m, d)`
     DateOf,
+    /// `DateTime.of(y, mo, d, h, mi, s, offset_minutes)`
+    DateTimeOf,
     /// `Shape.Circle(radius=2.0)`: case `.1` of enum `.0` with a payload.
     Variant(DefId, usize),
     /// `X.hook(args)` where module `X` defines `hook` itself: a direct call.

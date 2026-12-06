@@ -308,7 +308,8 @@ impl Checker<'_> {
                     (Type::Int, Type::Int)
                     | (Type::Float, Type::Float)
                     | (Type::Str, Type::Str)
-                    | (Type::Date, Type::Date) => {}
+                    | (Type::Date, Type::Date)
+                    | (Type::DateTime, Type::DateTime) => {}
                     // A record that wraps a value orders like the value.
                     (Type::Named(a, ..), Type::Named(b, ..))
                         if a == b

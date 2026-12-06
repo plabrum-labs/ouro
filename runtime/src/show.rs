@@ -1,4 +1,4 @@
-use crate::{out_of_memory, Date, Str};
+use crate::{out_of_memory, Date, DateTime, Str};
 use std::fmt::Write as _;
 use std::io::Write as _;
 
@@ -52,6 +52,12 @@ impl<T: Show> Show for Option<T> {
 impl Show for Date {
     fn show(&self, out: &mut String) {
         let _ = write!(out, "{:04}-{:02}-{:02}", self.year, self.month, self.day);
+    }
+}
+
+impl Show for DateTime {
+    fn show(&self, out: &mut String) {
+        out.push_str(&self.iso());
     }
 }
 

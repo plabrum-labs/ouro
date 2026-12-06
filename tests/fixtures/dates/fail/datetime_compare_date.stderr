@@ -1,0 +1,8 @@
+error: can't compare `DateTime` with `Date` using `<`
+  --> tests/fixtures/dates/fail/datetime_compare_date.ouro:6:13
+   |
+ 6 |     print(t < d)
+   |             ^
+   |           - this is `DateTime`
+   |               - this is `Date`
+

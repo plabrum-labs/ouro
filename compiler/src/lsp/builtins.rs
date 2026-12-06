@@ -81,6 +81,10 @@ pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
             &["Date.of(year: int, month: int, day: int) -> Date | None"],
             "A calendar date; `None` when the date doesn't exist.",
         ),
+        Builtin::DateTime => (
+            &["DateTime.of(year: int, month: int, day: int, hour: int, minute: int, second: int, offset_minutes: int) -> DateTime | None"],
+            "A calendar date and time of day with a UTC offset; `None` when it doesn't exist.",
+        ),
         Builtin::Join => (
             &["join(parts: list[str], sep: str) -> str"],
             "Concatenates `parts` with `sep` between them.",

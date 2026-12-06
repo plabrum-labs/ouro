@@ -346,6 +346,7 @@ impl Nullable for bool {}
 impl Nullable for f64 {}
 impl Nullable for Str {}
 impl Nullable for Date {}
+impl Nullable for DateTime {}
 impl<T> Nullable for List<T> {}
 impl Nullable for () {
     fn canon(_: Option<()>) -> Option<()> {
@@ -413,6 +414,12 @@ impl Key for Str {
 }
 
 impl Key for Date {
+    fn key_cmp(&self, o: &Self) -> std::cmp::Ordering {
+        self.cmp(o)
+    }
+}
+
+impl Key for DateTime {
     fn key_cmp(&self, o: &Self) -> std::cmp::Ordering {
         self.cmp(o)
     }

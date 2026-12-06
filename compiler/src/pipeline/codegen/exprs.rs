@@ -271,6 +271,21 @@ impl Gen<'_> {
                 args,
                 None,
             ),
+            CallKind::DateTimeOf => self.ordered_call(
+                "::ouro_rt::DateTime::of",
+                None,
+                &[
+                    "year",
+                    "month",
+                    "day",
+                    "hour",
+                    "minute",
+                    "second",
+                    "offset_minutes",
+                ],
+                args,
+                None,
+            ),
             CallKind::Variant(id, i) => {
                 let typed = self.typed;
                 let v = &typed.enum_info(id).expect("an enum").variants[i];
@@ -415,6 +430,7 @@ impl Gen<'_> {
     pub(crate) fn builtin(&mut self, call: &Expr, b: Builtin, args: &[Arg]) -> String {
         match b {
             Builtin::Date => unreachable!("`Date(...)` reached codegen"),
+            Builtin::DateTime => unreachable!("`DateTime(...)` reached codegen"),
             Builtin::Print => {
                 let vals: Vec<String> = args
                     .iter()

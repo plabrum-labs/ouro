@@ -50,6 +50,7 @@ impl Checker<'_> {
                     "bool" => Some(Type::Bool),
                     "str" => Some(Type::Str),
                     "Date" => Some(Type::Date),
+                    "DateTime" => Some(Type::DateTime),
                     _ => None,
                 };
                 match base {
