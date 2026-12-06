@@ -1,0 +1,8 @@
+error: `check` can't build a `Counter`; it would run itself
+  --> tests/fixtures/contracts/fail/checked_self_construct.ouro:8:13
+   |
+ 8 |         c = replace(self, n=0)
+   |             ^^^^^^^^^^^^^^^^^^
+   |
+   = note: build the value outside `check`, or compare the fields directly
+

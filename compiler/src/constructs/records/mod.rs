@@ -4,10 +4,16 @@
 //! the Rust structs they become, and their formatting. Record and field
 //! docstrings (`"""..."""`) are parsed and shown on hover, nothing more.
 //!
+//! `checked.rs` is the built-in `Checked` contract: the `check` signature, the
+//! raise effect of building a checked record, and the generated call to
+//! `check`. Its decisions are under "Contracts and implementations" in
+//! `docs/decisions.md`.
+//!
 //! Decisions: the "Records" section of `docs/decisions.md`.
 //! Fixtures: `tests/fixtures/records/`.
 
 mod check;
+mod checked;
 mod codegen;
 mod fmt;
 mod parse;

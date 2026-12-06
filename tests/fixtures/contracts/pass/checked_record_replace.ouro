@@ -1,0 +1,27 @@
+from checks import Checked, Invalid
+
+
+record Range implements Checked:
+    start: int
+    end: int = 10
+
+    def check(self) -> None raises Invalid:
+        if self.end < self.start:
+            raise Invalid(message="end is before start")
+
+
+def main() -> None:
+    try:
+        r = Range(start=1)
+        print(f"{r.start}..{r.end}")
+        r2 = replace(r, end=5)
+        print(f"{r2.start}..{r2.end}")
+        r3 = replace(r2, start=20)
+        print(f"{r3.start}..{r3.end}")
+    except Invalid as e:
+        print(f"replace: {e.message}")
+    try:
+        bad = Range(start=20)
+        print(bad.start)
+    except Invalid as e:
+        print(f"default: {e.message}")

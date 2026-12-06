@@ -143,6 +143,8 @@ enum Imported {
     Module(String, FileId),
     /// A name of a built-in module (`from math import exp`).
     Builtin(crate::pipeline::sema::resolve::Builtin),
+    /// The built-in `Checked` contract (`from checks import Checked`).
+    Checked,
 }
 
 /// Every name an `import` or `from ... import` line brings in, and every
@@ -150,7 +152,7 @@ enum Imported {
 fn import_names(a: &Analysis) -> Vec<(Span, Imported)> {
     let res = &a.typed.res;
     let mut out = Vec::new();
-    for m in &res.modules {
+    for (mi, m) in res.modules.iter().enumerate() {
         for li in &m.imports {
             let (ImportKind::Module(path) | ImportKind::From { path, .. }) = &li.import.kind;
             let Some(t) = li.target else {
@@ -172,7 +174,27 @@ fn import_names(a: &Analysis) -> Vec<(Span, Imported)> {
                 for n in names {
                     if let Some(&item) = res.scopes[t].own.get(&n.name) {
                         out.push((n.span, Imported::Item(item)));
+                    } else if n.name == "Checked" && res.scopes[mi].checked.is_some() {
+                        out.push((n.span, Imported::Checked));
                     }
+                }
+            }
+        }
+    }
+    // `implements Checked` on a declaration.
+    if res.scopes.iter().any(|s| s.checked.is_some()) {
+        for d in all_decls(&a.module) {
+            if let Some(Relation {
+                target:
+                    TypeExpr {
+                        kind: TypeExprKind::Name { name, .. },
+                        ..
+                    },
+                ..
+            }) = &d.relation
+            {
+                if name.name == "Checked" {
+                    out.push((name.span, Imported::Checked));
                 }
             }
         }

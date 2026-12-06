@@ -1,0 +1,10 @@
+from checks import Checked
+
+
+record Handle(str) implements Checked:
+    def name(self) -> str:
+        return self.value
+
+
+def main() -> None:
+    print("x")

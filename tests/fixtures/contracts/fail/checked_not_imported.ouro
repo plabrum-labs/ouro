@@ -1,0 +1,7 @@
+record Handle(str) implements Checked:
+    def check(self) -> None:
+        pass
+
+
+def main() -> None:
+    print("x")

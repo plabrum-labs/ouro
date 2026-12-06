@@ -230,3 +230,36 @@ fn checks_module_hover_definition_and_no_library_diagnostics() {
     assert!(!c.diagnostics().contains_key(&path_to_uri(&extracted)));
     std::fs::remove_dir_all(dir).ok();
 }
+
+#[test]
+fn checked_hover_and_constructor_raises() {
+    let main = "from checks import Checked, Invalid\n\n\nrecord Handle(str) implements Checked:\n    def check(self) -> None raises Invalid:\n        if self.value == \"\":\n            raise Invalid(message=\"empty\")\n\n\ndef main() -> None:\n    try:\n        print(Handle(\"x\").value)\n    except Invalid as e:\n        print(e.message)\n";
+    let dir = std::env::temp_dir().join(format!("ouro-lsp-checked-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("main.ouro"), "").unwrap();
+    let main_uri = path_to_uri(&dir.join("main.ouro"));
+    let docs = HashMap::from([(main_uri.clone(), main.to_string())]);
+    let c = check(&docs, &main_uri).unwrap();
+    let hover = |needle: &str, n: usize| -> String {
+        let h = c.hover(&main_uri, &pos(main, needle, n));
+        h["contents"]["value"].as_str().unwrap_or("").to_string()
+    };
+    for (needle, n) in [("Checked", 0), ("Checked:", 0)] {
+        let text = hover(needle, n);
+        assert!(text.contains("contract Checked (from checks)"), "{text}");
+        assert!(
+            text.contains("def check(self) -> None raises Invalid"),
+            "{text}"
+        );
+        assert!(text.contains("raise `Invalid`"), "{text}");
+        let _ = c.definition(&main_uri, &pos(main, needle, n));
+    }
+    let call = hover("Handle(\"x", 0);
+    assert!(call.contains("can raise Invalid"), "{call}");
+    assert!(
+        c.diagnostics().values().all(Vec::is_empty),
+        "{:?}",
+        c.diagnostics()
+    );
+    std::fs::remove_dir_all(dir).ok();
+}

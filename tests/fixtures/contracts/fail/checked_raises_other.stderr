@@ -1,0 +1,8 @@
+error: `check` must be `def check(self) -> None raises Invalid`
+  --> tests/fixtures/contracts/fail/checked_raises_other.ouro:9:9
+   |
+ 9 |     def check(self) -> None raises Problem:
+   |         ^^^^^
+   |
+   = note: it must raise exactly `Invalid` from `checks`
+

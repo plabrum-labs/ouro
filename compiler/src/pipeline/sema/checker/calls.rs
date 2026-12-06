@@ -481,6 +481,7 @@ impl Checker<'_> {
         match &info.kind {
             TypeKind::Record(record @ RecordInfo { base: None, .. }) => {
                 self.typed.calls.insert(call.span, CallKind::Construct(id));
+                self.checked_build(call, id);
                 if info.params.is_empty() {
                     self.record_args(call, id, &info.name, record, args, true, &mut None);
                     return Type::Named(id, info.name.as_str().into(), Vec::new());
@@ -534,6 +535,7 @@ impl Checker<'_> {
                 base: Some(base), ..
             }) => {
                 self.typed.calls.insert(call.span, CallKind::Wrap(id));
+                self.checked_build(call, id);
                 let param = ParamSig {
                     name: "value".into(),
                     span: None,

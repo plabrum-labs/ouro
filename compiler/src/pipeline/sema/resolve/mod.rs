@@ -252,6 +252,9 @@ pub struct ModScope {
     /// `from ledger import posting` brings the `posting` form into scope:
     /// this is the `PostingRule` contract of the module it came from.
     pub posting: Option<DefId>,
+    /// `from checks import Checked` (the shipped `checks` module): the
+    /// `Invalid` record of that module, which a checked record raises.
+    pub checked: Option<DefId>,
     /// Names of built-in modules brought in by `from math import exp`.
     pub builtin_imported: HashMap<String, Builtin>,
     /// Built-in modules brought in by `import math`.

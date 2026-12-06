@@ -1589,3 +1589,39 @@ checks library and fixtures use them. Low for the regex scope.
 - `Date.of` returns `Date | None`, so a caller must narrow before `between`.
 
 **Cost of reversing.** Low. Each is a small change in the engine or the module.
+
+## JC-027: The Checked contract (OURO-17)
+
+**Question.** How does the built-in `Checked` contract work at runtime?
+
+**Decision.** Made in the run, each cheap to change.
+
+- `Checked` is imported with `from checks import Checked`, as `json.md` shows.
+  It isn't in the prelude, because the prelude stays empty.
+- The resolver intercepts that import, as it does for `from ledger import
+  posting`. A contract hook can't take an untyped `self` yet, so `Checked`
+  can't be an Ouro `contract` in `checks.ouro`. That file has a `#` comment
+  describing it.
+- Only the shipped `checks` counts. A project's own `checks.ouro` still wins,
+  and then `implements Checked` reports "isn't available".
+- A record has one contract: `implements Checked` or `implements Eq`, not both.
+  A record wrapping a value already gets `Eq` from its base.
+- `check` is a `def` (not a property) with only `self`, returns `None` and
+  raises exactly `Invalid`. Anything else is reported at `check`. A missing
+  `check` is reported at `implements Checked`. This keeps the hook one shape.
+- An enum can't implement `Checked`. A generic record already can't have
+  methods.
+- Constructor, wrap and `replace` calls go through the existing `call_raises`,
+  so unhandled ones are errors. A top-level `Handle("phil")` is an error until
+  OURO-18 checks constants.
+- `check` can't build its own type, directly with `Handle(...)` or with
+  `replace`. It would run itself forever. Other methods may build the type.
+- A checked build is `{ let t = <build>; <check>(t.clone()).map(move |_| t) }`
+  through `Gen::failing`. Fields filled from defaults are checked too.
+- Hover on `Checked` says it is a contract, names its hook and what runs it. It
+  leaves out decoding until decoding exists (OURO-8).
+- No change to the formatter or tree-sitter, since `implements <type>` already
+  parses.
+
+**Cost of reversing.** Low for the messages and hover. Medium for moving
+`Checked` into `checks.ouro`, which needs `self` hooks in contracts.

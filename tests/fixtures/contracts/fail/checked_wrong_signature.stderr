@@ -1,0 +1,8 @@
+error: `check` must be `def check(self) -> None raises Invalid`
+  --> tests/fixtures/contracts/fail/checked_wrong_signature.ouro:5:9
+   |
+ 5 |     def check(self) -> bool raises Invalid:
+   |         ^^^^^
+   |
+   = note: it must return `None`
+

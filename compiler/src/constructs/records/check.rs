@@ -98,7 +98,7 @@ impl Checker<'_> {
                 }
             }
         }
-        info.eq = self.relation_eq(decl, "record");
+        (info.eq, info.invalid) = self.relation(decl, "record");
         info
     }
 
@@ -502,6 +502,7 @@ impl Checker<'_> {
                 }
                 let name = name.to_string();
                 self.typed.calls.insert(call.span, CallKind::Replace(id));
+                self.checked_build(call, id);
                 self.record_args(call, id, &name, &record, rest, false, &mut None);
                 bt.clone()
             }

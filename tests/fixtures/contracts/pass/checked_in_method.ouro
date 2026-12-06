@@ -1,0 +1,21 @@
+from checks import Checked, Invalid
+
+
+record Counter implements Checked:
+    n: int
+
+    def check(self) -> None raises Invalid:
+        if self.n < 0:
+            raise Invalid(message="n is negative")
+
+    def add(self, k: int) -> Counter raises Invalid:
+        return Counter(n=self.n + k)
+
+
+def main() -> None:
+    try:
+        c = Counter(n=1)
+        print(c.add(2).n)
+        print(c.add(-5).n)
+    except Invalid as e:
+        print(e.message)

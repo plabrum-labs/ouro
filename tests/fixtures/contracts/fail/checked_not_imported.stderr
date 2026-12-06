@@ -1,0 +1,8 @@
+error: `Checked` isn't available in this file
+  --> tests/fixtures/contracts/fail/checked_not_imported.ouro:1:31
+   |
+ 1 | record Handle(str) implements Checked:
+   |                               ^^^^^^^
+   |
+   = note: add `from checks import Checked`
+

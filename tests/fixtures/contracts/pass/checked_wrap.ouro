@@ -1,0 +1,26 @@
+from checks import Checked, Invalid, length, matches
+
+
+record Handle(str) implements Checked:
+    """3 to 20 lowercase letters, digits or underscores."""
+    def check(self) -> None raises Invalid:
+        length(self.value, 3, 20)
+        matches(self.value, "[a-z0-9_]+")
+
+
+def make(s: str) -> Handle raises Invalid:
+    return Handle(s)
+
+
+def show(s: str) -> None:
+    try:
+        h = make(s)
+        print(f"ok {h.value}")
+    except Invalid as e:
+        print(f"{s}: {e.message}")
+
+
+def main() -> None:
+    show("phil_1")
+    show("Phil!")
+    show("ab")

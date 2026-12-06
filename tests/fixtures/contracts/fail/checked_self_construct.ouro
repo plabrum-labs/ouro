@@ -1,0 +1,13 @@
+from checks import Checked, Invalid
+
+
+record Counter implements Checked:
+    n: int
+
+    def check(self) -> None raises Invalid:
+        c = replace(self, n=0)
+        print(c.n)
+
+
+def main() -> None:
+    print("x")

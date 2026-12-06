@@ -1,0 +1,8 @@
+error: a top-level value can't call `Handle`, which can raise `Invalid`
+   --> tests/fixtures/contracts/fail/checked_top_level.ouro:10:5
+    |
+ 10 | h = Handle("phil")
+    |     ^^^^^^^^^^^^^^
+    |
+    = note: compute it in a function that declares `raises Invalid`, or handle the error there
+

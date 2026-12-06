@@ -204,7 +204,7 @@ fn record_declarations() {
     ok("record S implements Eq:\n    a: int\n\nrecord R implements Eq:\n    s: S | None\n    i: Id\n\nrecord Id(str)\n");
     assert_eq!(
         diags("record R implements Ord:\n    a: int\n"),
-        ["a record can only implement `Eq` for now"]
+        ["a record can only implement `Eq` or `Checked` for now"]
     );
     assert_eq!(
             diags("record R:\n    a: int = 1 + 2\n    b: str = f\"x\"\n    c: int = -1\n    d: int = \"x\"\n"),
@@ -377,4 +377,132 @@ fn docstring_in_an_expression_is_an_error() {
         parse_errors("def f() -> None:\n    \"\"\"hi\"\"\"\n"),
         [msg]
     );
+}
+
+#[test]
+fn checked_needs_the_import() {
+    assert_eq!(
+        diags("record R implements Checked:\n    a: int\n"),
+        ["`Checked` isn't available in this file"]
+    );
+}
+
+/// The errors of one project file `main.ouro`.
+fn project_errors(src: &str) -> Vec<String> {
+    use std::path::{Path, PathBuf};
+    let main = PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let read = |p: &Path| -> Result<String, String> {
+        if p == Path::new("/proj/main.ouro") {
+            Ok(src.to_string())
+        } else {
+            Err("missing".to_string())
+        }
+    };
+    let mut map = crate::SourceMap::new();
+    crate::check_project(&mut map, &spec, &read)
+        .iter()
+        .filter(|d| d.is_error())
+        .map(|d| d.message.clone())
+        .collect()
+}
+
+/// A checked record `R` with the given `check` member, in a project.
+fn checked_errors(check: &str) -> Vec<String> {
+    project_errors(&format!(
+        "from checks import Checked, Invalid\n\nrecord Other:\n    m: str\n\nrecord R implements Checked:\n    a: int\n{check}\n\ndef main() -> None:\n    pass\n"
+    ))
+}
+
+const WRONG: &str = "`check` must be `def check(self) -> None raises Invalid`";
+
+#[test]
+fn checked_with_the_import_has_no_relation_error() {
+    let errors = checked_errors(
+        "\n    def check(self) -> None raises Invalid:\n        if self.a < 0:\n            raise Invalid(message=\"negative\")\n",
+    );
+    assert!(errors.is_empty(), "{errors:?}");
+}
+
+#[test]
+fn checked_needs_a_check_method() {
+    assert_eq!(
+        checked_errors(""),
+        ["a record that implements `Checked` needs `def check(self) -> None raises Invalid`"]
+    );
+}
+
+#[test]
+fn checked_signature_is_validated() {
+    for check in [
+        "\n    def check(self, n: int) -> None raises Invalid:\n        pass\n",
+        "\n    def check(self) -> int raises Invalid:\n        return 1\n",
+        "\n    def check(self) -> None:\n        pass\n",
+        "\n    def check(self) -> None raises Invalid | Other:\n        pass\n",
+        "\n    property check(self) -> None:\n        pass\n",
+    ] {
+        let errors = checked_errors(check);
+        assert_eq!(
+            errors.first().map(String::as_str),
+            Some(WRONG),
+            "{check}: {errors:?}"
+        );
+    }
+}
+
+/// Errors of a project whose `main.ouro` has a checked `Handle(str)`, a
+/// checked `Box` with fields, and `rest` after them.
+fn raise_errors(rest: &str) -> Vec<String> {
+    project_errors(&format!(
+        "from checks import Checked, Invalid\n\nrecord Handle(str) implements Checked:\n    def check(self) -> None raises Invalid:\n        if self.value == \"\":\n            raise Invalid(message=\"empty\")\n\nrecord Box implements Checked:\n    n: int\n\n    def check(self) -> None raises Invalid:\n        if self.n < 0:\n            raise Invalid(message=\"negative\")\n\n{rest}\n"
+    ).replace("\\n", "\n"))
+}
+
+#[test]
+fn checked_calls_raise() {
+    let unhandled = |body: &str| raise_errors(&format!("def main() -> None:\n{body}"));
+    assert_eq!(unhandled("    b = Box(n=1)\n").len(), 1, "construct");
+    assert_eq!(unhandled("    h = Handle(\"x\")\n").len(), 1, "wrap");
+    assert_eq!(
+        unhandled("    b = Box(n=1)\n    c = replace(b, n=2)\n").len(),
+        2,
+        "replace"
+    );
+    let caught = "def main() -> None:\n    try:\n        h = Handle(\"x\")\n        b = replace(Box(n=1), n=2)\n    except Invalid:\n        pass\n";
+    assert!(
+        raise_errors(caught).is_empty(),
+        "{:?}",
+        raise_errors(caught)
+    );
+    let declared = "def make() -> Box raises Invalid:\n    return Box(n=1)\n\n\ndef main() -> None:\n    pass\n";
+    assert!(
+        raise_errors(declared).is_empty(),
+        "{:?}",
+        raise_errors(declared)
+    );
+}
+
+#[test]
+fn checked_build_at_top_level_is_an_error() {
+    let errors = raise_errors("b = Box(n=1)\n\n\ndef main() -> None:\n    pass\n");
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("top-level"), "{errors:?}");
+}
+
+#[test]
+fn checked_cannot_build_itself_in_check() {
+    let errors = project_errors(
+        "from checks import Checked, Invalid\n\nrecord Box implements Checked:\n    n: int\n\n    def check(self) -> None raises Invalid:\n        c = replace(self, n=1)\n\n    def other(self) -> Box raises Invalid:\n        return Box(n=1)\n\n\ndef main() -> None:\n    pass\n",
+    );
+    assert!(
+        errors
+            .iter()
+            .any(|e| e == "`check` can't build a `Box`; it would run itself"),
+        "{errors:?}"
+    );
+    assert_eq!(errors.len(), 1, "{errors:?}");
 }

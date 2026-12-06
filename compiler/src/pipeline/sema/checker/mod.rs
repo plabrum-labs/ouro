@@ -89,6 +89,7 @@ pub fn check<'a>(
     c.types();
     c.in_types = false;
     c.signatures();
+    c.checked_records();
     c.contracts();
     c.error_params();
     for i in 0..c.typed.res.func_locs.len() {

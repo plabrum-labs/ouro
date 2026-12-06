@@ -508,6 +508,15 @@ increment.
 - `implements Eq` adds `#[derive(PartialEq)]` to `RData`, which gives value
   equality. For generic records it adds `impl<T: PartialEq> PartialEq`, which
   gives conditional equality.
+- A record that implements `Checked` runs its `check` on every build. A
+  constructor, wrap or `replace` lowers to
+  `{ let t = <build>; <Record>::check(t.clone()).map(move |_| t) }`, passed
+  through `Gen::failing` so it propagates like any failing call. Fields filled
+  from defaults are checked too. The code is in
+  `compiler/src/constructs/records/checked.rs`. `Checked` itself isn't an Ouro
+  contract: the resolver intercepts `from checks import Checked` (only from the
+  shipped `checks`) and sets the `checked` field of the module's scope, which
+  `implements Checked` looks up.
 - A private field restricts construction, `replace`, and patterns outside its
   file. This is enforced in `resolve`. Codegen does not change.
 

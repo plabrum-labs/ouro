@@ -419,6 +419,9 @@ Examples kept needing this: sorting records by a field (`grades`, `report`,
 - Generated equality depends on the fields supporting equality (see Equality).
 - The default codec covers stored fields only. An API that needs a computed
   value puts it on a response record explicitly.
+- A record keeps an invariant by implementing `Checked` (see "Contracts and
+  implementations"): every way of building it runs `check`. `check` can't
+  build its own type.
 - Invariants start with smart constructors that `raise` an error type. When a module
   keeps raw construction private, `replace` and generated decoders must
   respect that boundary too.
@@ -738,6 +741,13 @@ Not chosen:
   called directly, as in `X.entries(invoice)`.
 - Immutable top-level declarations are allowed.
 - Apps build catalogs explicitly. Importing a module never registers anything.
+- `Checked` is a built-in contract, imported with `from checks import
+  Checked`. It has one hook, `def check(self) -> None raises Invalid`.
+  Constructors, wraps and `replace` of a record that implements it run `check`
+  and count as raising `Invalid`. Only records can implement it, and a record
+  has one contract (`implements Checked` or `implements Eq`, not both).
+  Constants aren't checked at compile time yet (OURO-18), so a top-level
+  `Handle("x")` is an error for now.
 
 ```python
 contract PostingRule[Source]:
@@ -826,7 +836,10 @@ rules = PostingCatalog(descriptors=[InvoiceRecognition.descriptor, InvoiceTax.de
   the same name still wins.
 - `checks` is the first shipped library module (written in Ouro). It holds
   `record Invalid:` with `message: str`, and the rules `length`, `matches`,
-  `between` and `max_items`, each returning `None` or raising `Invalid`.
+  `between` and `max_items`, each returning `None` or raising `Invalid`. It
+  also exports the built-in contract `Checked` (see "Contracts and
+  implementations"), which the resolver provides because it can't be written
+  in Ouro yet.
 - `ouro_regex` is an internal module with one function, `full_match(s, pattern)
   -> bool`. Only shipped library files can import it. In a project file the
   import is the usual "no module named" error, and a project file named

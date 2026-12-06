@@ -1,0 +1,6 @@
+error: an enum can only implement `Eq` for now
+  --> tests/fixtures/contracts/fail/checked_enum.ouro:4:23
+   |
+ 4 | enum Color implements Checked:
+   |                       ^^^^^^^
+

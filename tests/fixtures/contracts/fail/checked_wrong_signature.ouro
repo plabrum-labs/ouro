@@ -1,0 +1,12 @@
+from checks import Checked, Invalid
+
+
+record Handle(str) implements Checked:
+    def check(self) -> bool raises Invalid:
+        if self.value == "":
+            raise Invalid(message="empty")
+        return True
+
+
+def main() -> None:
+    print("x")

@@ -1,0 +1,6 @@
+error: a record that implements `Checked` needs `def check(self) -> None raises Invalid`
+  --> tests/fixtures/contracts/fail/checked_missing_check.ouro:4:20
+   |
+ 4 | record Handle(str) implements Checked:
+   |                    ^^^^^^^^^^^^^^^^^^
+

@@ -1,0 +1,4 @@
+1..10
+1..5
+replace: end is before start
+default: end is before start

@@ -31,3 +31,8 @@ def between[T: Ord](x: T, low: T, high: T) -> None raises Invalid:
 def max_items[T](xs: list[T], n: int) -> None raises Invalid:
     if len(xs) > n:
         raise Invalid(message=f"must have at most {n} items")
+
+
+# `Checked` is a built-in contract exported from this module, with one hook,
+# `def check(self) -> None raises Invalid`. The compiler provides it, because
+# contract hooks can't take `self` yet.

@@ -1044,6 +1044,37 @@ must match [a-z0-9_]+
 must be between 1 and 65535
 ```
 
+A record can carry a rule. `implements Checked` needs a
+`def check(self) -> None raises Invalid`, and every constructor call and
+`replace` of that record runs it, so the call can raise `Invalid`. A
+top-level `Handle("x")` is an error for now, because constants aren't
+checked at compile time yet.
+
+```ouro
+from checks import Checked, Invalid, length, matches
+
+record Handle(str) implements Checked:
+    def check(self) -> None raises Invalid:
+        length(self.value, 3, 20)
+        matches(self.value, "[a-z0-9_]+")
+
+def show(s: str) -> None:
+    try:
+        h = Handle(s)
+        print(f"ok {h.value}")
+    except Invalid as e:
+        print(f"{s}: {e.message}")
+
+def main() -> None:
+    show("phil_1")
+    show("Phil!")
+```
+
+```output
+ok phil_1
+Phil!: must match [a-z0-9_]+
+```
+
 ### `Date`
 
 `Date` is a built-in calendar date. `Date.of(year, month, day)` returns

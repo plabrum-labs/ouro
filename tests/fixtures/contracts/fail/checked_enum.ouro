@@ -1,0 +1,10 @@
+from checks import Checked
+
+
+enum Color implements Checked:
+    Red
+    Green
+
+
+def main() -> None:
+    print("x")

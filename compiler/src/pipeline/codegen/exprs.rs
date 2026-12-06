@@ -211,7 +211,7 @@ impl Gen<'_> {
     }
 
     /// `r_Record::f_name`: the Rust path of a method or property.
-    pub(super) fn method_path(&self, f: FuncId) -> String {
+    pub(crate) fn method_path(&self, f: FuncId) -> String {
         let owner = self.typed.res.func_locs[f.0 as usize]
             .owner
             .expect("a method has an owner");
@@ -252,7 +252,10 @@ impl Gen<'_> {
         args: &[Arg],
     ) -> String {
         match kind {
-            CallKind::Wrap(_) => self.expr(&args[0].value),
+            CallKind::Wrap(id) => {
+                let built = self.expr(&args[0].value);
+                self.checked_value(id, span, built)
+            }
             CallKind::FnValue => {
                 let t = self.fresh();
                 let f = self.expr(func);
@@ -397,7 +400,8 @@ impl Gen<'_> {
                         parts.push(format!("{}: {v}", mangle("v", &f.name)));
                     }
                 }
-                self.build(id, &parts, &self.instance(span))
+                let built = self.build(id, &parts, &self.instance(span));
+                self.checked_value(id, span, built)
             }
             CallKind::Replace(id) => {
                 let typed = self.typed;
@@ -422,7 +426,8 @@ impl Gen<'_> {
                     }
                 }
                 let built = self.build(id, &parts, &[]);
-                format!("{{ let {t} = {base}; {built} }}")
+                let built = format!("{{ let {t} = {base}; {built} }}");
+                self.checked_value(id, span, built)
             }
         }
     }

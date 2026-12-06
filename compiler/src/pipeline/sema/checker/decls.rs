@@ -243,19 +243,52 @@ impl Checker<'_> {
     }
 
     /// Whether the declaration says `implements Eq`; any other relation is
-    /// reported.
+    /// reported. A record may also say `implements Checked` (see
+    /// [`Self::relation`]).
     pub(crate) fn relation_eq(&mut self, decl: &Decl, noun: &str) -> bool {
+        self.relation(decl, noun).0
+    }
+
+    /// What the declaration says it implements: whether `Eq`, and the
+    /// `Invalid` record if `Checked`. Only a record may be `Checked`, and
+    /// only where `from checks import Checked` is in scope. Anything else is
+    /// reported.
+    pub(crate) fn relation(&mut self, decl: &Decl, noun: &str) -> (bool, Option<DefId>) {
         let Some(rel) = &decl.relation else {
-            return false;
+            return (false, None);
         };
+        let is_record = noun == "record";
         match &rel.target.kind {
-            TypeExprKind::Name { name, args } if name.name == "Eq" && args.is_empty() => true,
-            TypeExprKind::Error => false,
+            TypeExprKind::Name { name, args } if name.name == "Eq" && args.is_empty() => {
+                (true, None)
+            }
+            TypeExprKind::Name { name, args }
+                if is_record && name.name == "Checked" && args.is_empty() =>
+            {
+                let m = self.typed.res.module_of_file(rel.target.span.file);
+                let invalid = self.typed.res.scopes[m].checked;
+                if invalid.is_none() {
+                    self.err(
+                        Diagnostic::error(
+                            rel.target.span,
+                            "`Checked` isn't available in this file",
+                        )
+                        .with_note("add `from checks import Checked`"),
+                    );
+                }
+                (false, invalid)
+            }
+            TypeExprKind::Error => (false, None),
             _ => {
                 let article = if noun == "enum" { "an" } else { "a" };
+                let only = if is_record {
+                    "`Eq` or `Checked`"
+                } else {
+                    "`Eq`"
+                };
                 let mut d = Diagnostic::error(
                     rel.target.span,
-                    format!("{article} {noun} can only implement `Eq` for now"),
+                    format!("{article} {noun} can only implement {only} for now"),
                 );
                 if matches!(&rel.target.kind, TypeExprKind::Name { name, .. } if name.name == "Ord" || name.name == "Hash")
                 {
@@ -264,7 +297,7 @@ impl Checker<'_> {
                     ));
                 }
                 self.err(d);
-                false
+                (false, None)
             }
         }
     }

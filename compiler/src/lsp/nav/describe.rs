@@ -16,6 +16,13 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
             Imported::Item(Item::Func(f) | Item::Value(f)) => func(a, f, span),
             Imported::Item(Item::Type(t)) => type_decl(a, t, span),
             Imported::Builtin(b) => found(Some(crate::lsp::builtins::builtin_hover(b)), None),
+            Imported::Checked => found(
+                Some(
+                    "contract Checked (from checks)\n\ndef check(self) -> None raises Invalid\n\nConstructors and `replace` run `check` and raise `Invalid`."
+                        .to_string(),
+                ),
+                None,
+            ),
             Imported::Module(name, file) => {
                 found(Some(format!("module {name}")), Some(Span::point(file, 0)))
             }

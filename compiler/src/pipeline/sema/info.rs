@@ -145,6 +145,11 @@ pub struct RecordInfo {
     pub base: Option<Type>,
     /// Declared `implements Eq`.
     pub eq: bool,
+    /// Declared `implements Checked`: the `Invalid` record of the `checks`
+    /// module, which constructing the record can raise. `None` otherwise.
+    pub invalid: Option<DefId>,
+    /// The `check` method of a checked record.
+    pub checked: Option<FuncId>,
     /// Methods and properties, by name.
     pub funcs: Vec<(String, FuncId)>,
 }

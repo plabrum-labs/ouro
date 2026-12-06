@@ -79,3 +79,24 @@ fn imports_project_file_named_ouro_regex_does_not_hijack_library() {
     let diags = check(&[("main.ouro", main), ("ouro_regex.ouro", fake)]);
     assert!(diags.is_empty(), "{:?}", messages(&diags));
 }
+
+#[test]
+fn imports_checked_from_library_checks_resolves() {
+    let main = "from checks import Checked\n\n\ndef main() -> None:\n    print(1)\n";
+    let diags = check(&[("main.ouro", main)]);
+    assert!(diags.is_empty(), "{:?}", messages(&diags));
+}
+
+#[test]
+fn imports_checked_from_project_checks_is_missing() {
+    let own = "def length(n: int) -> int:\n    return n\n";
+    let main = "from checks import Checked\n\n\ndef main() -> None:\n    print(1)\n";
+    let diags = check(&[("main.ouro", main), ("checks.ouro", own)]);
+    assert!(
+        messages(&diags)
+            .iter()
+            .any(|m| m.contains("has no name `Checked`")),
+        "{:?}",
+        messages(&diags)
+    );
+}

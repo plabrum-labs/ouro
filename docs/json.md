@@ -47,6 +47,8 @@ Properties aren't encoded. A computed value that belongs on the wire goes in a f
 
 ## Checked types
 
+*Status: checked types work at runtime (the constructor and `replace`). Constants aren't checked at compile time yet (OURO-18), and decoding doesn't exist yet.*
+
 A rule on a value belongs to a type. A single-value record (`record X(base)`) is the usual home for one:
 
 ```python

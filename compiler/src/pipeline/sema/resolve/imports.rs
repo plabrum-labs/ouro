@@ -41,6 +41,18 @@ impl<'a> Resolver<'a> {
                                 continue;
                             }
                         }
+                        // `from checks import Checked`: the built-in contract,
+                        // only from the shipped `checks` module.
+                        if name.name == "Checked" && self.is_library_checks(target) {
+                            if let Some(&Item::Type(invalid)) =
+                                self.res.scopes[target].own.get("Invalid")
+                            {
+                                if self.check_import_name(m, name, None) {
+                                    self.res.scopes[m].checked = Some(invalid);
+                                }
+                                continue;
+                            }
+                        }
                         let Some(&item) = self.res.scopes[target].own.get(&name.name) else {
                             let mut d = Diagnostic::error(
                                 name.span,
@@ -119,6 +131,12 @@ impl<'a> Resolver<'a> {
             }
         }
         true
+    }
+
+    /// Whether module `m` is the shipped `checks` library module.
+    fn is_library_checks(&self, m: usize) -> bool {
+        let module = &self.program.modules[m];
+        module.library && module.name == "checks"
     }
 
     /// The contract `PostingRule` declared in module `m`, if it declares

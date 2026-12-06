@@ -1,0 +1,14 @@
+from checks import Checked
+
+
+record Problem:
+    message: str
+
+
+record Handle(str) implements Checked:
+    def check(self) -> None raises Problem:
+        raise Problem(message="no")
+
+
+def main() -> None:
+    print("x")
