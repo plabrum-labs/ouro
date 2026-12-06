@@ -85,6 +85,14 @@ impl Parser<'_> {
                         decls.push(d);
                     }
                 }
+                T::Name(_)
+                    if matches!(self.peek_nth(1), T::Name(_))
+                        && matches!(self.peek_nth(2), T::LParen | T::Dot) =>
+                {
+                    if let Some(d) = self.form_decl() {
+                        decls.push(d);
+                    }
+                }
                 _ => {
                     if !self.line_has_lexer_error() {
                         let span = self.span();
@@ -220,6 +228,7 @@ impl Parser<'_> {
             members: Vec::new(),
             variants: Vec::new(),
             header_error: false,
+            form: None,
             span: head_span,
         }
     }

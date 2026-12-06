@@ -1,0 +1,11 @@
+from web import group, detail
+
+
+group posts(path="/posts")
+
+detial posts.show(post) -> str:
+    return "x"
+
+
+def main() -> None:
+    print("hi")

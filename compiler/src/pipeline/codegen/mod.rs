@@ -248,6 +248,7 @@ impl Gen<'_> {
             self.line("}");
         }
         self.file = self.map.file(typed.res.modules[0].file);
+        self.emit_web();
         self.emit_json();
         {
             self.line("");
@@ -317,6 +318,8 @@ impl Gen<'_> {
                     self.func = f;
                     if decl.head == DeclHead::Value {
                         self.value(decl);
+                    } else if res.modules[m].name == "web" && decl.name.name == "handle" {
+                        self.web_handle(decl);
                     } else {
                         self.decl(decl);
                     }
@@ -347,6 +350,19 @@ impl Gen<'_> {
                         self.contract_decl(id);
                     } else {
                         self.impl_decl(id);
+                    }
+                }
+                DeclHead::Form => {
+                    if crate::constructs::web::check::is_group(decl)
+                        && res.scopes[m].forms.contains("group")
+                    {
+                        let f = (0..res.func_locs.len())
+                            .map(|f| FuncId(f as u32))
+                            .find(|&f| res.func_locs[f.0 as usize].decl == i && res.is_top_level(f))
+                            .expect("every group has an id");
+                        self.line("");
+                        self.func = f;
+                        self.web_group(decl, f);
                     }
                 }
                 DeclHead::Type | DeclHead::Property => {}

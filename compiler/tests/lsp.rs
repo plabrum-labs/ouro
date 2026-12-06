@@ -1799,3 +1799,79 @@ fn checks_module_hover_and_definition() {
     assert!(hover.contains("message: str"), "{hover}");
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// Forms from the `web` library: no spurious diagnostics, hover on the head
+/// word, members and settings, and go-to-definition to the group and `web`.
+#[test]
+fn web_forms_hover_and_definition() {
+    let mut c = Client::start();
+    c.initialize();
+    let dir = std::env::temp_dir().join(format!("ouro-lsp-web-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = "\
+from json import Json
+from web import group, detail, listing, action
+
+record Post implements Json:
+    title: str
+
+def get_post(id: int) -> Post:
+    return Post(title=\"x\")
+
+group posts(path=\"/posts\", load=get_post)
+
+detail posts(post) -> Post:
+    return post
+
+listing posts.recent() -> list[Post]:
+    return []
+
+action posts.delete(post, available=True) -> None:
+    pass
+
+action posts.purge(disabled=None) -> None:
+    pass
+";
+    let path = dir.join("main.ouro");
+    std::fs::write(&path, text).unwrap();
+    let uri = file_uri(&path);
+    c.open(&uri, text);
+    assert_eq!(c.diagnostics(&uri), Vec::<Value>::new());
+    let hover = |c: &mut Client, needle: &str, nth: usize| hover_at(c, &uri, text, needle, nth);
+    // Head words.
+    let h = hover(&mut c, "detail posts", 0);
+    assert!(
+        h.contains("form detail (from web)") && h.contains("GET <path>/<id>"),
+        "{h}"
+    );
+    let (file, _, _, _) = def_at(&mut c, &uri, text, "detail posts", 0);
+    assert_eq!(file, "web.ouro");
+    // Members: kind, endpoint and signature.
+    let h = hover(&mut c, "delete", 0);
+    assert!(
+        h.contains("action posts.delete(post: Post, available=...) -> None")
+            && h.contains("POST /posts/<id>/actions/delete"),
+        "{h}"
+    );
+    let h = hover(&mut c, "purge", 0);
+    assert!(h.contains("POST /posts/actions/purge"), "{h}");
+    let h = hover(&mut c, "recent", 0);
+    assert!(h.contains("POST /posts/recent/query"), "{h}");
+    let h = hover(&mut c, "posts(post)", 0);
+    assert!(h.contains("GET /posts/<id>"), "{h}");
+    // Settings.
+    let h = hover(&mut c, "available", 0);
+    assert!(h.contains("available: bool"), "{h}");
+    let h = hover(&mut c, "disabled", 0);
+    assert!(h.contains("disabled: str | None"), "{h}");
+    let h = hover(&mut c, "path=", 0);
+    assert!(h.contains("path: str"), "{h}");
+    let h = hover(&mut c, "load=", 0);
+    assert!(h.contains("load: fn(int) -> Post"), "{h}");
+    // The group part jumps to the group declaration.
+    let (file, line, start, end) = def_at(&mut c, &uri, text, "posts.delete", 0);
+    assert_eq!((file.as_str(), line, start, end), ("main.ouro", 9, 6, 11));
+    let h = hover(&mut c, "posts.delete", 0);
+    assert!(h.contains("group posts") && h.contains("\"/posts\""), "{h}");
+    std::fs::remove_dir_all(dir).ok();
+}

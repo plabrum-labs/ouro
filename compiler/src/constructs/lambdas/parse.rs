@@ -27,6 +27,7 @@ impl Parser<'_> {
                 span: self.since(name.span.start),
                 name,
                 ty,
+                default: None,
             });
             if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                 return Err(self.expected("`,` or `)` in the parameter list"));

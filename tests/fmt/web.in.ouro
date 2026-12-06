@@ -1,0 +1,16 @@
+group   posts( path="/posts",load=dao.get_post )
+
+detail posts(post,session:Session,me:Me)->PostSchema:
+    return transformers.post_schema(post)
+
+listing posts(session: Session, input:  ListQuery) -> list[PostItemSchema]:
+    return dao.posts(session)
+
+listing posts.timeline(session: Session) -> list[PostItemSchema]:
+    return dao.timeline(session)
+
+action posts.delete(post, session: Session, me: Me, available=post.author.id==me.id, disabled=None) -> None raises NotFound|Gone:
+    dao.delete_post(session, post)
+
+action posts.publish_draft(post, session: Session, me: Me, available=post.author_id_is_the_current_user_and_the_draft_is_still_open, disabled=dao.reason(post)) -> None | DraftConflict:
+    return None

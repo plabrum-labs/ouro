@@ -68,6 +68,7 @@ impl Parser<'_> {
                     span: name.span,
                     name,
                     ty: None,
+                    default: None,
                 });
                 if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                     return Err(self.expected("`,` or `)` in the parameter list"));
@@ -85,6 +86,7 @@ impl Parser<'_> {
                     span: name.span,
                     name,
                     ty: None,
+                    default: None,
                 });
                 if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                     return Err(self.expected("`,` or `)` in the parameter list"));
@@ -121,6 +123,7 @@ impl Parser<'_> {
                 span: name.span.to(ty.span),
                 name,
                 ty: Some(ty),
+                default: None,
             });
             if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                 return Err(self.expected("`,` or `)` in the parameter list"));

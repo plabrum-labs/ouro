@@ -113,6 +113,37 @@ module.exports = grammar({
       $.module_definition,
       $.posting_definition,
       $.constant_definition,
+      $.form_declaration,
+    ),
+
+    /**
+     * `group posts(path="/p")`, `detail posts(post) -> T:`,
+     * `action posts.delete(post) -> None raises E:`. The head word is a soft
+     * keyword; `group` has no body, the others may.
+     */
+    form_declaration: $ => seq(
+      field('head', $.identifier),
+      field('name', $.form_name),
+      field('parameters', $.form_parameters),
+      optional(seq('->', field('return_type', $._type))),
+      optional(field('raises', $.raises_clause)),
+      choice(
+        $._newline,
+        seq(':', field('body', $.block)),
+      ),
+    ),
+
+    form_name: $ => sep1($.identifier, '.'),
+
+    form_parameters: $ => seq('(', commaSep($.form_parameter), ')'),
+
+    /** `post`, `input: T`, or a setting `path="/posts"`. */
+    form_parameter: $ => seq(
+      field('name', $.identifier),
+      optional(choice(
+        seq(':', field('type', $._type)),
+        seq('=', field('value', $.expression)),
+      )),
     ),
 
     /** `NAME = e` or `NAME: T = e`, at top level or in a module/posting. */

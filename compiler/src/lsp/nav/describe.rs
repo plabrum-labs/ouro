@@ -29,6 +29,9 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
             }
         };
     }
+    if let Some(f) = crate::constructs::web::lsp::describe(a, span) {
+        return f;
+    }
     if let Some(&r) = res.uses.get(&span) {
         return match r {
             Res::Local(id) => {

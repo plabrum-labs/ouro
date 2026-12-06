@@ -1,0 +1,5 @@
+200 {"noteSlug": "first", "likeCount": 3}
+200 {"note_slug": "first", "like_count": 3}
+200 {"noteSlug": "second", "likeCount": 7}
+422 {"problems": [{"path": "rename.newSlug", "message": "unknown field"}, {"path": "rename.new_slug", "message": "missing"}, {"path": "extra.bonusPoints", "message": "unknown field"}, {"path": "extra.bonus_points", "message": "missing"}], "status": 422}
+422 {"problems": [{"path": "rename.new_slug", "message": "unknown field"}, {"path": "rename.newSlug", "message": "missing"}, {"path": "extra", "message": "missing"}], "status": 422}

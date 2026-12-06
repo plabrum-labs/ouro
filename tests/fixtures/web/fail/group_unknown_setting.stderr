@@ -1,0 +1,8 @@
+error: a group has no setting named `loda`
+   --> tests/fixtures/web/fail/group_unknown_setting.ouro:29:28
+    |
+ 29 | group posts(path="/posts", loda=get_post)
+    |                            ^^^^
+    |
+    = note: the settings are path, load
+

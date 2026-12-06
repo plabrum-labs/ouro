@@ -140,7 +140,7 @@ impl Gen<'_> {
 
     /// The pieces for building a `ValidationError` from `__ps` and a
     /// `Problem` from the strings `__a` and `__b`.
-    fn validation_error_parts(&self) -> ErrorParts {
+    pub(crate) fn validation_error_parts(&self) -> ErrorParts {
         let typed = self.typed;
         let err: DefId = typed
             .res
@@ -179,10 +179,10 @@ impl Gen<'_> {
     }
 }
 
-struct ErrorParts {
-    rust_type: String,
-    problem: String,
-    error: String,
+pub(crate) struct ErrorParts {
+    pub(crate) rust_type: String,
+    pub(crate) problem: String,
+    pub(crate) error: String,
 }
 
 /// The call of generated function `prefix` for `t`.

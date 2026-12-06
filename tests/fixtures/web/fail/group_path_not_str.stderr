@@ -1,0 +1,6 @@
+error: `path=` must be a `str`, but this is `int`
+   --> tests/fixtures/web/fail/group_path_not_str.ouro:29:18
+    |
+ 29 | group posts(path=5)
+    |                  ^ `int`
+

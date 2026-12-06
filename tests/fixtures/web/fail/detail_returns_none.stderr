@@ -1,0 +1,8 @@
+error: the output `None` doesn't implement `Json`
+   --> tests/fixtures/web/fail/detail_returns_none.ouro:31:23
+    |
+ 31 | detail posts(post) -> None:
+    |                       ^^^^ not `Json`
+    |
+    = note: an input, output or error of an endpoint is a record that `implements Json`
+

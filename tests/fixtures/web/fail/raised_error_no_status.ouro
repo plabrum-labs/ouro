@@ -1,0 +1,36 @@
+from json import Json
+from web import group, detail, listing, action
+
+
+record Post:
+    id: int
+
+
+record Out implements Json:
+    id: int
+
+
+record In implements Json:
+    text: str
+
+
+record Plain:
+    id: int
+
+
+record NoStatus implements Json:
+    message: str
+
+
+def get_post(id: int) -> Post:
+    return Post(id=id)
+
+
+group posts(path="/posts", load=get_post)
+
+action posts.delete(post) -> None raises NoStatus:
+    raise NoStatus(message="no")
+
+
+def main() -> None:
+    print(get_post(1).id)

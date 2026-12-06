@@ -1,0 +1,11 @@
+error: `posts` already has an unnamed detail
+   --> tests/fixtures/web/fail/duplicate_detail.ouro:34:8
+    |
+ 34 | detail posts(post) -> Out:
+    |        ^^^^^
+    |
+ 31 | detail posts(post) -> Out:
+    |        ----- first declared here
+    |
+    = note: member names are unique within a group
+

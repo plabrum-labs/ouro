@@ -7,7 +7,7 @@ use crate::pipeline::sema::types::Type;
 
 impl Gen<'_> {
     /// Statements that write `val` (a Rust expression of type `&t`).
-    fn enc(&mut self, t: &Type, val: &str, depth: usize) -> String {
+    pub(crate) fn enc(&mut self, t: &Type, val: &str, depth: usize) -> String {
         match t {
             Type::Int => format!("j::write_int(__out, *{val});"),
             Type::Float => format!("j::write_float(__out, *{val}, __loc);"),

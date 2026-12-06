@@ -1,0 +1,6 @@
+error: an action needs a return type
+   --> tests/fixtures/web/fail/form_without_return_type.ouro:31:8
+    |
+ 31 | action posts.delete(post):
+    |        ^^^^^^^^^^^^
+

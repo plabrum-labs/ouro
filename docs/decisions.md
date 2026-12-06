@@ -831,6 +831,19 @@ rules = PostingCatalog(descriptors=[InvoiceRecognition.descriptor, InvoiceTax.de
 - Building a catalog raises `DuplicateRuleId` (`-> PostingCatalog[Invoice]
   raises DuplicateRuleId`), so a duplicate is a typed failure, not a trap.
 
+## Web forms
+
+Built in OURO-9; the calls were made unreviewed, see JC-031 in `docs/judgment-calls.md`. Design: `docs/web-forms.md`.
+
+- `group`, `detail`, `listing` and `action` are compiler-known forms, available once imported from the shipped `web` library. Libraries can't define forms in Ouro yet; the parser shape is generic so `model` and `dependency` can reuse it.
+- There is no HTTP server. `handle(Router, Request) -> Response` runs a request. `serve()`, guards and the test client wait for OURO-11.
+- A group has a path and a `load` function taking one id (`int`, `str`, or a record wrapping one). An id that doesn't decode is a 422.
+- Routes: `GET <path>/<id>`, `POST <path>/<id>/actions/<name>`, `POST <path>/actions/<name>`, `POST <path>/query`. An unmatched route or a wrong method is a 404 with an empty body.
+- A listing returns an in-memory `list[T]` and the form pages it (`limit` 1 to 200, default 25; `offset` 0 or more). Filters, sort and search wait for OURO-10.
+- `available` gives a 403, `disabled` gives a 409 with the reason. Returned and raised errors differ only in which list declares them; each error's `status` becomes the response status. Rollback waits for OURO-11.
+- Wire names come from `Router.names` and apply to every decode and encode in `handle`.
+- A typed parameter that isn't `Json` (a dependency) is a compile error until OURO-11.
+
 ## Modules and files
 
 **Decided**

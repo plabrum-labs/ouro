@@ -1,0 +1,8 @@
+error: group `posts` has no `path`
+   --> tests/fixtures/web/fail/group_without_path.ouro:29:7
+    |
+ 29 | group posts(load=get_post)
+    |       ^^^^^
+    |
+    = note: `path` is the URL prefix of its endpoints: `path="/posts"`
+

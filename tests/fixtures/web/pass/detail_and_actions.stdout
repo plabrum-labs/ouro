@@ -1,0 +1,20 @@
+GET /posts/1 -> 200 {"id": 1, "text": "hello"}
+GET /posts/101 -> 404 {"what": "post 101", "status": 404}
+GET /posts/abc -> 422 {"problems": [{"path": "id", "message": "expected an integer, got a string"}], "status": 422}
+POST /posts/actions/create -> 200 {"id": 7, "text": "new"}
+POST /posts/actions/create -> 422 {"problems": [{"path": "text", "message": "expected a string, got a number"}], "status": 422}
+POST /posts/actions/create -> 422 {"problems": [{"path": "", "message": "isn't JSON: unexpected character 'o' at line 1, column 2"}], "status": 422}
+deleted 2
+POST /posts/2/actions/delete -> 204 
+POST /posts/1/actions/delete -> 403 {"status": 403}
+POST /posts/3/actions/pin -> 409 {"reason": "already pinned", "status": 409}
+pinned 4
+POST /posts/4/actions/pin -> 204 
+POST /posts/5/actions/touch -> 410 {"message": "touched too late", "status": 410}
+touched
+POST /posts/4/actions/touch -> 204 
+POST /posts/6/actions/publish -> 409 {"reason": "stale", "status": 409}
+POST /posts/7/actions/publish -> 204 
+GET /nothing -> 404 
+GET /posts/1/extra/more -> 404 
+DELETE /posts/1 -> 404 

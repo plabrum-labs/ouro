@@ -1,6 +1,7 @@
 //! Declaration collection: numbering functions and types, module tables.
 
 use super::*;
+use crate::constructs::web::check::{form_diagnostics, is_group};
 
 impl<'a> Resolver<'a> {
     /// The declaration an item was declared by.
@@ -31,15 +32,23 @@ impl<'a> Resolver<'a> {
         for m in 0..program.modules.len() {
             self.imports(m);
         }
+        for (m, info) in program.modules.iter().enumerate() {
+            let decls = &module.decls[info.decls.clone()];
+            self.diags
+                .extend(form_diagnostics(decls, &self.res.scopes[m]));
+        }
     }
 
     pub(super) fn collect_decl(&mut self, m: usize, i: usize) {
         let module = self.module;
         let decl = &module.decls[i];
         let name = &decl.name;
+        // A member's name (`detail posts`) is its group's, not a new one.
+        let binds = decl.head != DeclHead::Form || is_group(decl);
         let first = self.res.scopes[m]
             .own
             .get(&name.name)
+            .filter(|_| binds)
             .map(|&item| self.item_decl(item));
         let duplicate = first.is_some();
         if let Some(first) = first {
@@ -52,7 +61,7 @@ impl<'a> Resolver<'a> {
                 Diagnostic::error(name.span, message)
                     .with_label(first.name.span, "first defined here"),
             );
-        } else if let Some(b) = Builtin::from_name(&name.name) {
+        } else if let Some(b) = Builtin::from_name(&name.name).filter(|_| binds) {
             self.diags.push(
                 Diagnostic::error(
                     name.span,
@@ -62,6 +71,28 @@ impl<'a> Resolver<'a> {
             );
         }
         match decl.head {
+            // A `group` binds a top-level value (typed `Group` by the
+            // checker); other forms bind no name. Their heads are checked
+            // once the imports are in (`check_forms`).
+            DeclHead::Form if is_group(decl) => {
+                let id = FuncId(self.res.func_locs.len() as u32);
+                self.res.func_locs.push(FuncLoc {
+                    decl: i,
+                    member: None,
+                    owner: None,
+                });
+                if !duplicate {
+                    self.res.scopes[m]
+                        .own
+                        .insert(name.name.clone(), Item::Value(id));
+                }
+            }
+            // Any other form is a function nobody calls by name.
+            DeclHead::Form => self.res.func_locs.push(FuncLoc {
+                decl: i,
+                member: None,
+                owner: None,
+            }),
             DeclHead::Def | DeclHead::Property | DeclHead::Value => {
                 let id = FuncId(self.res.func_locs.len() as u32);
                 self.res.func_locs.push(FuncLoc {

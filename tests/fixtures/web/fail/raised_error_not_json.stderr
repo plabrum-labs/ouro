@@ -1,0 +1,8 @@
+error: the error `Plain` doesn't implement `Json`
+   --> tests/fixtures/web/fail/raised_error_not_json.ouro:31:42
+    |
+ 31 | action posts.delete(post) -> None raises Plain:
+    |                                          ^^^^^ not `Json`
+    |
+    = note: an endpoint's errors are sent as JSON: `record E implements Json`
+

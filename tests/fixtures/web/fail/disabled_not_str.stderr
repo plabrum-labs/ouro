@@ -1,0 +1,6 @@
+error: `disabled=` must be a `str | None`, but this is `bool`
+   --> tests/fixtures/web/fail/disabled_not_str.ouro:31:36
+    |
+ 31 | action posts.delete(post, disabled=True) -> None:
+    |                                    ^^^^ `bool`
+

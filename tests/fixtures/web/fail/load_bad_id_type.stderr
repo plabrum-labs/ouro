@@ -1,0 +1,8 @@
+error: `load`'s id parameter is `float`
+   --> tests/fixtures/web/fail/load_bad_id_type.ouro:32:33
+    |
+ 32 | group posts(path="/posts", load=get_float)
+    |                                 ^^^^^^^^^ not an id
+    |
+    = note: an id is an `int`, a `str`, or a record wrapping one
+

@@ -1,0 +1,8 @@
+error: an action has no setting named `availible`
+   --> tests/fixtures/web/fail/unknown_setting.ouro:31:27
+    |
+ 31 | action posts.delete(post, availible=True) -> None:
+    |                           ^^^^^^^^^
+    |
+    = note: did you mean `available`?
+

@@ -1,0 +1,8 @@
+error: `pots` is not a group declared in this module
+  --> tests/fixtures/web/fail/member_of_unknown_group.ouro:6:8
+   |
+ 6 | action pots.delete(post) -> None:
+   |        ^^^^
+   |
+   = note: did you mean `posts`?
+

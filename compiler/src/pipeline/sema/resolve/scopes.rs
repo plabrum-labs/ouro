@@ -10,7 +10,12 @@ impl<'a> Resolver<'a> {
             .owner
             .filter(|&o| self.res.type_decl(self.module, o).head == DeclHead::Contract);
         for param in decl.params.iter().flatten() {
-            self.bind(&param.name, LocalKind::Param);
+            // A form's setting is evaluated with the parameters before it in
+            // scope, and is not a name of its own.
+            match &param.default {
+                Some(default) => self.expr(default),
+                None => self.bind(&param.name, LocalKind::Param),
+            }
         }
         if let Some(body) = &decl.body {
             self.block(body);

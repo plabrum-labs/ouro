@@ -1,0 +1,8 @@
+error: a form has at most one object parameter
+   --> tests/fixtures/web/fail/two_object_params.ouro:31:25
+    |
+ 31 | action posts.move(post, other) -> None:
+    |                         ^^^^^
+    |
+    = note: an untyped parameter is the group's object; give the others a type
+

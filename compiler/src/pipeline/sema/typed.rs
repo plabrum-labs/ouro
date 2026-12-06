@@ -167,6 +167,8 @@ pub struct Typed {
     pub raises_at: HashMap<Span, Type>,
     /// Each `try` statement, keyed by the statement's span.
     pub tries: HashMap<Span, TryInfo>,
+    /// Each `group` declaration's `load`.
+    pub groups: HashMap<FuncId, crate::constructs::web::GroupInfo>,
 }
 
 /// What the checker worked out about a `try` statement.

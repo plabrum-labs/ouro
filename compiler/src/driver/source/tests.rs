@@ -34,12 +34,18 @@ fn library_modules_parse_and_import_only_ouro_regex() {
         assert!(parsed.diagnostics.is_empty(), "{n} parses cleanly");
         for imp in &parsed.module.imports {
             let (ImportKind::Module(p) | ImportKind::From { path: p, .. }) = &imp.kind;
-            assert_eq!(p.dotted(), "ouro_regex", "{n} imports only ouro_regex");
+            let d = p.dotted();
+            assert!(
+                d == "ouro_regex" || library::source(&d).is_some(),
+                "{n} imports only ouro_regex and library modules"
+            );
         }
         for line in src.lines() {
             let t = line.trim_start();
             assert!(
-                (!t.starts_with("import ") && !t.starts_with("from ")) || t.contains("ouro_regex"),
+                (!t.starts_with("import ") && !t.starts_with("from "))
+                    || t.contains("ouro_regex")
+                    || t.contains("json"),
                 "{n} has an import line: {line}"
             );
         }

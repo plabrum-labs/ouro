@@ -31,3 +31,5 @@ pub mod operators;
 pub mod records;
 /// Strings: `str`, literals and quoting, f-strings and format specs.
 pub mod strings;
+/// Web forms: `group`, `detail`, `listing` and `action` declarations.
+pub mod web;

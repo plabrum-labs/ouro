@@ -1,0 +1,11 @@
+error: `posts` already has an unnamed listing
+   --> tests/fixtures/web/fail/duplicate_listing.ouro:34:9
+    |
+ 34 | listing posts() -> list[Out]:
+    |         ^^^^^
+    |
+ 31 | listing posts() -> list[Out]:
+    |         ----- first declared here
+    |
+    = note: member names are unique within a group
+

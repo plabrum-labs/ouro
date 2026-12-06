@@ -1,0 +1,8 @@
+error: the object parameter must be first
+   --> tests/fixtures/web/fail/object_not_first.ouro:31:30
+    |
+ 31 | action posts.move(input: In, post) -> None:
+    |                              ^^^^
+    |
+    = note: an untyped parameter is the group's object; give the others a type
+

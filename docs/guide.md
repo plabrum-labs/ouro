@@ -1261,6 +1261,109 @@ error: fields `user_id` and `userId` both go on the wire as `userId` with `Names
    |     ------- `user_id` is declared here
 ```
 
+### Web forms
+
+The `web` library adds four declarations that turn functions into JSON endpoints: `group`, `detail`, `listing` and `action`. `handle(router, request)` runs a request through them and returns a `Response` with a `status` and a `body`. There is no server yet, so `handle` is how you reach an endpoint, in tests or from your own code.
+
+```ouro
+from json import Json
+from web import Request, Router, group, detail, listing, action, handle
+
+
+record Note:
+    id: int
+    title: str
+    pinned: bool
+
+
+record NoteOut implements Json:
+    id: int
+    title: str
+
+
+record NewNote implements Json:
+    title: str
+
+
+record NotFound implements Json:
+    what: str
+    status: int = 404
+
+
+record Locked implements Json:
+    reason: str
+    status: int = 409
+
+
+def make(id: int) -> Note:
+    return Note(id=id, title=f"note {id}", pinned=id == 2)
+
+
+def get_note(id: int) -> Note raises NotFound:
+    if id > 3:
+        raise NotFound(what=f"note {id}")
+    return make(id)
+
+
+def out(note: Note) -> NoteOut:
+    return NoteOut(id=note.id, title=note.title)
+
+
+group notes(path="/notes", load=get_note)
+
+
+detail notes(note) -> NoteOut:
+    return out(note)
+
+
+listing notes() -> list[NoteOut]:
+    return [out(make(i)) for i in range(1, 4)]
+
+
+action notes.create(input: NewNote) -> NoteOut:
+    return NoteOut(id=4, title=input.title)
+
+
+action notes.pin(note, available=not note.pinned, disabled="locked" if note.id == 3 else None) -> None | Locked:
+    print(f"pinned {note.id}")
+    return None
+
+
+def show(router: Router, method: str, path: str, body: str) -> None:
+    r = handle(router, Request(method=method, path=path, body=body))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[notes])
+    show(router, "GET", "/notes/1", "")
+    show(router, "GET", "/notes/9", "")
+    show(router, "POST", "/notes/query", '{"limit": 2}')
+    show(router, "POST", "/notes/actions/create", '{"title": "new"}')
+    show(router, "POST", "/notes/1/actions/pin", "")
+    show(router, "POST", "/notes/2/actions/pin", "")
+    show(router, "POST", "/notes/3/actions/pin", "")
+```
+
+```output
+200 {"id": 1, "title": "note 1"}
+404 {"what": "note 9", "status": 404}
+200 {"items": [{"id": 1, "title": "note 1"}, {"id": 2, "title": "note 2"}], "total": 3, "limit": 2, "offset": 0, "has_more": true}
+200 {"id": 4, "title": "new"}
+pinned 1
+204 
+403 {"status": 403}
+409 {"reason": "locked", "status": 409}
+```
+
+- A `group` names a path and a `load` function. `load` takes one id (an `int`, a `str`, or a record wrapping one) and may raise errors. An id that doesn't decode is a 422.
+- A `detail` is `GET <path>/<id>` and gets the loaded object. A `listing` is `POST <path>/query`; its body returns a `list`, and the form pages it: `limit` (1 to 200, default 25) and `offset`, with `total` and `has_more` in the reply.
+- An `action` is `POST <path>/<id>/actions/<name>`, or `<path>/actions/<name>` when it takes only an input record. One input record decodes from the request body.
+- The `available` setting makes the action a 403 when false. `disabled` takes a reason string, or `None` when the action is allowed, and gives a 409 carrying the reason when it is a string. Both can read the loaded object.
+- Errors go in `raises` or in a `| Error` return type. Either way the error's `status` field (default 400) becomes the response status. A body that doesn't decode is a 422 `ValidationError`, and a route that doesn't match is a 404.
+
+Filters, sorting, search, dependencies, guards and `serve()` aren't built yet. See `docs/web-forms.md`.
+
 ### `Date`
 
 `Date` is a built-in calendar date. `Date.of(year, month, day)` returns

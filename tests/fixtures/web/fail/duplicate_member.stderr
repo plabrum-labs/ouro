@@ -1,0 +1,11 @@
+error: `posts` already has a member named `delete`
+   --> tests/fixtures/web/fail/duplicate_member.ouro:34:8
+    |
+ 34 | action posts.delete(post) -> None:
+    |        ^^^^^^^^^^^^
+    |
+ 31 | action posts.delete(post) -> None:
+    |        ------------ first declared here
+    |
+    = note: member names are unique within a group
+

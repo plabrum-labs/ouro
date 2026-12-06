@@ -1,0 +1,8 @@
+error: the error `NoStatus` has no `status` default
+   --> tests/fixtures/web/fail/raised_error_no_status.ouro:31:42
+    |
+ 31 | action posts.delete(post) -> None raises NoStatus:
+    |                                          ^^^^^^^^ no status to send it with
+    |
+    = note: add a field to `NoStatus`: `status: int = 400`
+

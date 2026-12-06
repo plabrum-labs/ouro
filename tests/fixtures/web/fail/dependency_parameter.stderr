@@ -1,0 +1,8 @@
+error: `Plain` doesn't implement `Json`
+   --> tests/fixtures/web/fail/dependency_parameter.ouro:31:36
+    |
+ 31 | action posts.delete(post, session: Plain) -> None:
+    |                                    ^^^^^ not decoded from the request
+    |
+    = note: a parameter that isn't `Json` is a dependency; dependencies come with `serve` (docs/serve.md), which isn't built yet
+

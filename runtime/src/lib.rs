@@ -18,6 +18,7 @@ mod lists;
 mod regex;
 mod show;
 mod strings;
+pub mod web;
 
 pub use arith::*;
 pub use dates::*;

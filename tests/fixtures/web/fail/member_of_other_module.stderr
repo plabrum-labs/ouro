@@ -1,0 +1,8 @@
+error: `posts` is not a group declared in this module
+  --> tests/fixtures/web/fail/member_of_other_module/main.ouro:5:8
+   |
+ 5 | action posts.delete(post) -> None:
+   |        ^^^^^
+   |
+   = note: a group's members are declared in the module that declares the group
+

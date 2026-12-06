@@ -1,0 +1,68 @@
+from json import Json, Names
+from web import Request, Router, group, detail, action, handle
+
+
+record Note:
+    slug: str
+    like_count: int
+
+
+record NoteOut implements Json:
+    note_slug: str
+    like_count: int
+
+
+record Rename implements Json:
+    new_slug: str
+
+
+record Extra implements Json:
+    bonus_points: int
+
+
+def get_note(slug: str) -> Note:
+    return Note(slug=slug, like_count=3)
+
+
+group notes(path="/notes", load=get_note)
+
+
+detail notes(note) -> NoteOut:
+    return NoteOut(note_slug=note.slug, like_count=note.like_count)
+
+
+action notes.rename(note, rename: Rename, extra: Extra) -> NoteOut:
+    return NoteOut(
+        note_slug=rename.new_slug,
+        like_count=note.like_count + extra.bonus_points,
+    )
+
+
+def show(router: Router, method: str, path: str, body: str) -> None:
+    r = handle(router, Request(method=method, path=path, body=body))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    camel = Router(groups=[notes], names=Names.Camel)
+    plain = Router(groups=[notes])
+    show(camel, "GET", "/notes/first", "")
+    show(plain, "GET", "/notes/first", "")
+    show(
+        camel,
+        "POST",
+        "/notes/first/actions/rename",
+        '{"rename": {"newSlug": "second"}, "extra": {"bonusPoints": 4}}',
+    )
+    show(
+        plain,
+        "POST",
+        "/notes/first/actions/rename",
+        '{"rename": {"newSlug": "second"}, "extra": {"bonusPoints": 4}}',
+    )
+    show(
+        camel,
+        "POST",
+        "/notes/first/actions/rename",
+        '{"rename": {"new_slug": "second"}}',
+    )

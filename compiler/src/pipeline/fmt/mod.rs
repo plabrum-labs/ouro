@@ -132,6 +132,7 @@ enum Top {
 fn one_line(d: &Decl) -> bool {
     matches!(d.head, DeclHead::Type | DeclHead::Value)
         || (d.head == DeclHead::Record && d.value.is_some() && d.members.is_empty())
+        || (d.head == DeclHead::Form && d.body.is_none())
 }
 
 /// A top-level item: imports and declarations interleave in source order.
@@ -377,6 +378,7 @@ impl<'a> Formatter<'a> {
             DeclHead::Record | DeclHead::Enum => true,
             DeclHead::Contract | DeclHead::Module => true,
             DeclHead::Posting => d.value.is_some(),
+            DeclHead::Form => true,
         };
         if d.header_error || !has_body {
             // Unreachable for a file that parsed; keep it as written.
@@ -422,6 +424,7 @@ impl<'a> Formatter<'a> {
                 self.stmt_eol(d.span.end, &mut out);
                 return Doc::Concat(out);
             }
+            DeclHead::Form => return self.form(d, limit),
             DeclHead::Def | DeclHead::Property => {}
         }
         let mut out = vec![text(d.head.as_str()), text(" "), text(&d.name.name)];

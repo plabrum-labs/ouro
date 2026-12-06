@@ -1,0 +1,11 @@
+from web import group, action
+
+
+group posts(path="/posts")
+
+action pots.delete(post) -> None:
+    return None
+
+
+def main() -> None:
+    print("hi")

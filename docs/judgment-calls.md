@@ -1683,3 +1683,24 @@ checks library and fixtures use them. Low for the regex scope.
 - Both wire names are worked out at compile time. Generated functions take a `__camel: bool` and pick between two string literals, so the runtime does no renaming.
 
 **Cost of reversing.** Low for the camel rule and messages. Medium for the clash check at declaration, which would need to move to the call if it proves too strict.
+
+## JC-031: Web forms (OURO-9)
+
+**Question.** How much of docs/web-forms.md is built now, and how do library-defined forms work before Ouro has macros?
+
+**Decision.** Made in the run, unreviewed. Plan: `docs/plans/web-forms.md`.
+
+- Forms (`group`, `detail`, `listing`, `action`) are compiler-known and gated on an import from the shipped `web` module, like `posting` and `Json`. Libraries can't define new forms in Ouro yet; the parser shape is generic so `model` and `dependency` can reuse it.
+- No HTTP server. Endpoints are reached through `handle(Router, Request) -> Response`. `serve()`, guards and the test client come with OURO-11.
+- A typed parameter that isn't `Json` (a dependency) is a compile error saying dependencies come with serve.md.
+- `load` takes one id parameter: `int`, `str`, or a record wrapping one of them. A path segment that doesn't decode gives a 422 `ValidationError` with path `id`.
+- A listing body returns an in-memory `list[T]` and the form pages it (`limit` 1–200, default 25; `offset` ≥ 0). `filters`, `sort` and `search` wait for OURO-10, because they name model columns.
+- Members must be declared in their group's module. An unmatched route is a 404 with an empty body.
+- Returned and raised errors differ only in which list declares them. Rollback waits for the ORM and serve tickets.
+- Wire names come from `Router.names` and apply to every decode and encode in `handle`.
+- Routes follow web-forms.md: `GET <path>/<id>`, `POST <path>/<id>/actions/<name>`, `POST <path>/actions/<name>`. A wrong method on a known path is a 404, not a 405.
+- One input parameter decodes from the whole request body. With two or more, the body is an object keyed by parameter name, under the router's names.
+- A group is a `Group` value holding its path and a route number. `handle` dispatches on that number, because an Ouro record can't hold a function.
+- `Router.names` is `Names | None`, with `None` meaning as written, because a field default can't be an enum case yet.
+
+**Cost of reversing.** Low for the status codes and paging limits. Medium for the compiler-known forms, which a later macro system would replace.

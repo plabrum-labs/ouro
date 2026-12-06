@@ -1,0 +1,8 @@
+error: an action needs a name
+   --> tests/fixtures/web/fail/action_without_name.ouro:31:8
+    |
+ 31 | action posts(post) -> None:
+    |        ^^^^^
+    |
+    = note: the name is the action's key: write `action posts.<name>`
+

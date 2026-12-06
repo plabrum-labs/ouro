@@ -1,0 +1,55 @@
+from json import Json, Names
+from web import Request, Router, group, listing, handle
+
+
+record Item implements Json:
+    item_id: int
+    label: str
+
+
+record Filter implements Json:
+    min_id: int
+
+
+def noop(id: int) -> int:
+    return id
+
+
+group items(path="/items", load=noop)
+
+
+listing items() -> list[Item]:
+    return [Item(item_id=i, label=f"item {i}") for i in range(1, 6)]
+
+
+listing items.big(floor: Filter) -> list[Item]:
+    return [Item(item_id=i, label="big") for i in range(floor.min_id, 12)]
+
+
+listing items.none() -> list[Item]:
+    return []
+
+
+def show(router: Router, path: str, body: str) -> None:
+    r = handle(router, Request(method="POST", path=path, body=body))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    plain = Router(groups=[items])
+    show(plain, "/items/query", "")
+    show(plain, "/items/query", "{}")
+    show(plain, "/items/query", '{"limit": 2}')
+    show(plain, "/items/query", '{"limit": 2, "offset": 4}')
+    show(plain, "/items/query", '{"limit": 10, "offset": 9}')
+    show(plain, "/items/none/query", "")
+    show(plain, "/items/big/query", '{"floor": {"min_id": 9}}')
+    show(plain, "/items/big/query", '{"floor": {"min_id": 9}, "limit": 1}')
+    show(plain, "/items/big/query", "{}")
+    show(plain, "/items/query", '{"limit": 0}')
+    show(plain, "/items/query", '{"limit": 201}')
+    show(plain, "/items/query", '{"offset": -1}')
+    show(plain, "/items/query", '{"limit": "x", "offset": 1.5}')
+    show(plain, "/items/query", '{"filters": []}')
+    show(plain, "/items/other/query", "")
+    show(Router(groups=[items], names=Names.Camel), "/items/query", '{"limit": 1}')

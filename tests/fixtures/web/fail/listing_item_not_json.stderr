@@ -1,0 +1,8 @@
+error: the list item `Plain` doesn't implement `Json`
+   --> tests/fixtures/web/fail/listing_item_not_json.ouro:31:20
+    |
+ 31 | listing posts() -> list[Plain]:
+    |                    ^^^^^^^^^^^ not `Json`
+    |
+    = note: an input, output or error of an endpoint is a record that `implements Json`
+

@@ -224,24 +224,35 @@ pub fn analyze_project(
             }
             if read(&file).is_ok() {
                 queue.push_back(file);
-            } else if let Some(src) = driver::source::library::source(&dotted) {
-                if !loaded_library.insert(dotted.clone()) {
-                    continue;
+            } else if driver::source::library::source(&dotted).is_some() {
+                // Not a project file: an embedded library module, and the
+                // library modules it imports.
+                let mut todo = vec![dotted];
+                while let Some(name) = todo.pop() {
+                    let Some(src) = driver::source::library::source(&name) else {
+                        continue;
+                    };
+                    if !loaded_library.insert(name.clone()) {
+                        continue;
+                    }
+                    let lib_id = map.add(
+                        driver::source::library::path(&name).display().to_string(),
+                        src,
+                    );
+                    let lib = pipeline::parser::parse(lib_id, map.text(lib_id));
+                    syntax_errors.extend(lib.diagnostics.iter().map(|d| d.span));
+                    diagnostics.extend(lib.diagnostics);
+                    for imp in &lib.module.imports {
+                        let (ImportKind::Module(p) | ImportKind::From { path: p, .. }) = &imp.kind;
+                        todo.push(p.dotted());
+                    }
+                    parsed.push(driver::source::ParsedFile {
+                        file: lib_id,
+                        name,
+                        ast: lib.module,
+                        library: true,
+                    });
                 }
-                // Not a project file: an embedded library module.
-                let lib_id = map.add(
-                    driver::source::library::path(&dotted).display().to_string(),
-                    src,
-                );
-                let lib = pipeline::parser::parse(lib_id, map.text(lib_id));
-                syntax_errors.extend(lib.diagnostics.iter().map(|d| d.span));
-                diagnostics.extend(lib.diagnostics);
-                parsed.push(driver::source::ParsedFile {
-                    file: lib_id,
-                    name: dotted,
-                    ast: lib.module,
-                    library: true,
-                });
             }
         }
         parsed.push(driver::source::ParsedFile {

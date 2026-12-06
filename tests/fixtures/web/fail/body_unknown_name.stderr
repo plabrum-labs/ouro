@@ -1,0 +1,6 @@
+error: unknown name `missing`
+   --> tests/fixtures/web/fail/body_unknown_name.ouro:32:19
+    |
+ 32 |     return Out(id=missing)
+    |                   ^^^^^^^
+

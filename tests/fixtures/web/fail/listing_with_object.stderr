@@ -1,0 +1,8 @@
+error: a listing has no object parameter
+   --> tests/fixtures/web/fail/listing_with_object.ouro:31:15
+    |
+ 31 | listing posts(post) -> list[Out]:
+    |               ^^^^
+    |
+    = note: it lists many objects; give the parameter a type
+

@@ -1,0 +1,9 @@
+error: expected `Out`, found `int`
+   --> tests/fixtures/web/fail/body_type_error.ouro:32:12
+    |
+ 32 |     return 5
+    |            ^ `posts` returns `Out`
+    |
+ 31 | detail posts(post) -> Out:
+    |                       --- return type declared here
+

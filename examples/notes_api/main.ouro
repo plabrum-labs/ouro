@@ -1,0 +1,84 @@
+from json import Json
+from web import Request, Router, group, detail, listing, action, handle
+
+
+record NoteId(int)
+
+
+record Note:
+    id: int
+    title: str
+    pinned: bool
+
+
+record NoteOut implements Json:
+    id: int
+    title: str
+    pinned: bool
+
+
+record NewNote implements Json:
+    title: str
+
+
+record NotFound implements Json:
+    what: str
+    status: int = 404
+
+
+record Conflict implements Json:
+    reason: str
+    status: int = 409
+
+
+def get_note(id: NoteId) -> Note raises NotFound:
+    if id.value > 5:
+        raise NotFound(what=f"note {id.value}")
+    return make(id.value)
+
+
+def make(i: int) -> Note:
+    return Note(id=i, title=f"note {i}", pinned=i == 2)
+
+
+def out(note: Note) -> NoteOut:
+    return NoteOut(id=note.id, title=note.title, pinned=note.pinned)
+
+
+group notes(path="/notes", load=get_note)
+
+
+detail notes(note) -> NoteOut:
+    return out(note)
+
+
+listing notes() -> list[NoteOut]:
+    return [out(make(i)) for i in range(1, 6)]
+
+
+action notes.create(input: NewNote) -> NoteOut:
+    return NoteOut(id=6, title=input.title, pinned=False)
+
+
+action notes.pin(note, available=not note.pinned) -> None | Conflict:
+    if note.id == 4:
+        return Conflict(reason="note 4 is locked")
+    print(f"pinned {note.id}")
+    return None
+
+
+def show(router: Router, method: str, path: str, body: str) -> None:
+    r = handle(router, Request(method=method, path=path, body=body))
+    print(f"{method} {path} -> {r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[notes])
+    show(router, "GET", "/notes/1", "")
+    show(router, "GET", "/notes/9", "")
+    show(router, "POST", "/notes/query", '{"limit": 2, "offset": 1}')
+    show(router, "POST", "/notes/actions/create", '{"title": "buy milk"}')
+    show(router, "POST", "/notes/actions/create", '{"title": 3}')
+    show(router, "POST", "/notes/1/actions/pin", "")
+    show(router, "POST", "/notes/2/actions/pin", "")
+    show(router, "POST", "/notes/4/actions/pin", "")

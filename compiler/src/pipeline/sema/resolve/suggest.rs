@@ -13,6 +13,7 @@ pub fn type_kind(head: DeclHead) -> &'static str {
         DeclHead::Type => "type alias",
         DeclHead::Def | DeclHead::Property => "function",
         DeclHead::Value => "value",
+        DeclHead::Form => "form",
     }
 }
 

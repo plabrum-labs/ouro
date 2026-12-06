@@ -35,6 +35,10 @@
     "cascades": 1,
     "max_diagnostics": 3
   },
+  "notes_api/main.ouro": {
+    "cascades": 0,
+    "max_diagnostics": 2
+  },
   "orders/main.ouro": {
     "cascades": 0,
     "max_diagnostics": 5

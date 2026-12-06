@@ -1,0 +1,9 @@
+error: a detail needs `posts` to have a `load`
+   --> tests/fixtures/web/fail/detail_without_load.ouro:31:8
+    |
+ 31 | detail posts() -> Out:
+    |        ^^^^^
+    |
+ 29 | group posts(path="/posts")
+    |       ----- add `load=...` to this group
+

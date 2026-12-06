@@ -1,0 +1,53 @@
+use crate::pipeline::ast::*;
+use crate::pipeline::fmt::column;
+use crate::pipeline::fmt::doc::{text, Doc};
+use crate::pipeline::fmt::Formatter;
+
+impl Formatter<'_> {
+    /// `action posts.delete(post, available=...) -> None:` and its body, if
+    /// it has one.
+    pub(crate) fn form(&mut self, d: &Decl, limit: usize) -> Doc {
+        let word = d
+            .form
+            .as_ref()
+            .map_or(d.head.as_str(), |f| f.word.name.as_str());
+        let mut out = vec![text(word), text(" "), text(&d.name.name)];
+        self.last_end = d.name.span.end;
+        let params = d.params.as_deref().unwrap_or(&[]);
+        let after_params = params.last().map_or(d.name.span.end, |p| p.span.end);
+        let close = self.find(after_params, d.span.end, ")");
+        out.push(self.list(
+            "(",
+            ")",
+            params,
+            close,
+            close + 1,
+            true,
+            |p| p.span,
+            |f, p| f.param(p),
+        ));
+        if let Some(ret) = &d.ret {
+            out.push(text(" -> "));
+            out.push(self.type_expr(ret));
+            self.last_end = ret.span.end;
+        }
+        if let Some(raises) = &d.raises {
+            out.push(text(" raises "));
+            for (i, t) in raises.types.iter().enumerate() {
+                if i > 0 {
+                    out.push(text(" | "));
+                }
+                out.push(self.type_expr(t));
+            }
+            self.last_end = raises.span.end;
+        }
+        let Some(body) = d.body.as_ref() else {
+            self.last_end = d.span.end;
+            self.stmt_eol(d.span.end, &mut out);
+            return Doc::Concat(out);
+        };
+        out.push(text(":"));
+        self.body(body, column(self.src, d.span.start), limit, &mut out);
+        Doc::Concat(out)
+    }
+}

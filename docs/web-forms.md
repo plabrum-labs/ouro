@@ -1,6 +1,10 @@
 # Web Forms: a Library-Defined API
 
-Status: design sketch. Nothing here is built. Syntax is provisional.
+Status: partly built (OURO-9). Syntax beyond what is built is provisional.
+
+- Built: `group`, `detail`, `listing` and `action` with their checks (`load`, `available`, `disabled`, returned and raised errors), `handle`, `Router`, `Request` and `Response`, camelCase wire names, and listing paging (`limit`, `offset`, `total`, `has_more`). See the "Web forms" section of `decisions.md`, the guide, and `examples/notes_api`.
+- Moved to OURO-10: filters, sort and search, columns, and `Query`.
+- Moved to OURO-11: dependencies, guards, transactions and rollback, `serve()`, and the test client.
 
 This is the showcase for library-defined declarations (`design.md`, "Library-defined declarations"; `v1.md`, later candidates). A `web` library introduces four declaration keywords, `group`, `detail`, `listing` and `action`. Schemas aren't a form: they're records that implement `Json` (see `json.md`). The forms let a JSON API be written the way Phil writes Python backends, with checks that Python can only run at import time or not at all.
 

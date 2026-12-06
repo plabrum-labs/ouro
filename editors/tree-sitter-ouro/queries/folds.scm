@@ -2,6 +2,7 @@
 ; multi-line brackets.
 [
   (function_definition)
+  (form_declaration)
   (record_definition)
   (enum_definition)
   (contract_definition)
@@ -17,6 +18,7 @@
   (elif_clause)
   (else_clause)
   (parameters)
+  (form_parameters)
   (argument_list)
   (import_from_statement)
   (list)

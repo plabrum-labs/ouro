@@ -135,3 +135,55 @@ def b() -> None:
     (none)
     (block
       (pass_statement))))
+
+================================================================================
+Form declarations
+================================================================================
+
+group posts(path="/posts", load=load_post)
+
+detail posts(post) -> PostOut:
+    return post
+
+action posts.delete(post, input: In) -> None raises NotFound
+
+--------------------------------------------------------------------------------
+
+(module
+  (form_declaration
+    (identifier)
+    (form_name
+      (identifier))
+    (form_parameters
+      (form_parameter
+        (identifier)
+        (string
+          (string_content)))
+      (form_parameter
+        (identifier)
+        (identifier))))
+  (form_declaration
+    (identifier)
+    (form_name
+      (identifier))
+    (form_parameters
+      (form_parameter
+        (identifier)))
+    (type_identifier)
+    (block
+      (return_statement
+        (identifier))))
+  (form_declaration
+    (identifier)
+    (form_name
+      (identifier)
+      (identifier))
+    (form_parameters
+      (form_parameter
+        (identifier))
+      (form_parameter
+        (identifier)
+        (type_identifier)))
+    (none)
+    (raises_clause
+      (type_identifier))))

@@ -1,6 +1,7 @@
 //! Import resolution.
 
 use super::*;
+use crate::constructs::web::check::is_form_word;
 
 impl<'a> Resolver<'a> {
     /// Bring in the names of module `m`'s imports.
@@ -55,6 +56,19 @@ impl<'a> Resolver<'a> {
                                 self.res.scopes[m].posting = Some(contract);
                                 continue;
                             }
+                        }
+                        // `from web import group`: a form word, only from
+                        // the shipped `web` module.
+                        if is_form_word(&name.name) && self.is_library_web(target) {
+                            if self.check_import_name(m, name, None) {
+                                self.res.scopes[m].forms.insert(name.name.clone());
+                                if let Some(&Item::Type(g)) =
+                                    self.res.scopes[target].own.get("Group")
+                                {
+                                    self.res.scopes[m].web_group = Some(g);
+                                }
+                            }
+                            continue;
                         }
                         // `from checks import Checked`: the built-in contract,
                         // only from the shipped `checks` module.
@@ -164,6 +178,12 @@ impl<'a> Resolver<'a> {
     fn is_library_checks(&self, m: usize) -> bool {
         let module = &self.program.modules[m];
         module.library && module.name == "checks"
+    }
+
+    /// Whether module `m` is the shipped `web` library module.
+    fn is_library_web(&self, m: usize) -> bool {
+        let module = &self.program.modules[m];
+        module.library && module.name == "web"
     }
 
     /// Whether module `m` is the shipped `json` library module.

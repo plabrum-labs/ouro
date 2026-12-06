@@ -1,0 +1,239 @@
+//! Hover and go-to-definition on form declarations: the head word, the group
+//! and member names, and the settings.
+
+use crate::driver::span::Span;
+use crate::lsp::nav::Found;
+use crate::pipeline::ast::*;
+use crate::pipeline::sema::resolve::FuncId;
+use crate::Analysis;
+
+use super::check::is_group;
+
+/// A valid form declaration (its word is imported from `web`).
+fn forms(a: &Analysis) -> impl Iterator<Item = (FuncId, &Decl, &FormHead)> {
+    let res = &a.typed.res;
+    (0..res.func_locs.len()).filter_map(move |i| {
+        let f = FuncId(i as u32);
+        let decl = res.func_decl(&a.module, f);
+        let form = decl.form.as_ref()?;
+        let known = res.scopes[res.func_module(f)]
+            .forms
+            .contains(&form.word.name);
+        known.then_some((f, decl, form))
+    })
+}
+
+/// The spans this module can describe: head words, group and member names,
+/// and settings.
+pub fn names(a: &Analysis) -> Vec<Span> {
+    let mut out = Vec::new();
+    for (_, decl, form) in forms(a) {
+        out.push(form.word.span);
+        out.extend(form.path.parts.iter().map(|p| p.span));
+        out.extend(
+            decl.params
+                .iter()
+                .flatten()
+                .filter(|p| p.default.is_some())
+                .map(|p| p.name.span),
+        );
+    }
+    out
+}
+
+/// What the form name or word at `span` is, if it is one.
+pub fn describe(a: &Analysis, span: Span) -> Option<Found> {
+    let res = &a.typed.res;
+    for (f, decl, form) in forms(a) {
+        let word = form.word.name.as_str();
+        let found = |hover: String, definition: Option<Span>| {
+            Some(Found {
+                span,
+                hover: Some(hover),
+                definition,
+            })
+        };
+        if span == form.word.span {
+            let web = res.modules.iter().find(|m| m.library && m.name == "web");
+            return found(
+                format!("form {word} (from web)\n\n{}", word_doc(word)),
+                web.map(|m| Span::point(m.file, 0)),
+            );
+        }
+        if let Some(p) = decl
+            .params
+            .iter()
+            .flatten()
+            .find(|p| p.default.is_some() && p.name.span == span)
+        {
+            return found(setting_hover(a, f, decl, word, &p.name.name)?, Some(span));
+        }
+        let parts = &form.path.parts;
+        let group = group_of(a, f, decl);
+        let group_decl = group.map(|g| res.func_decl(&a.module, g));
+        if is_group(decl) {
+            if span == parts[0].span {
+                let path = group_path(a, f);
+                return found(
+                    format!(
+                        "group {}(path=..., load=...)\n\nThe URL prefix of its endpoints is {path}.",
+                        decl.name.name
+                    ),
+                    Some(span),
+                );
+            }
+            continue;
+        }
+        let member = parts.get(1).map_or(parts[0].span, |p| p.span);
+        if span == member {
+            let name = parts.get(1).map(|p| p.name.as_str());
+            return found(
+                member_hover(a, f, decl, word, name, group),
+                group_decl.map(|d| d.name.span),
+            );
+        }
+        if span == parts[0].span {
+            let path = group.map_or_else(|| "its group".to_string(), |g| group_path(a, g));
+            return found(
+                format!(
+                    "group {}\n\nThe URL prefix of its endpoints is {path}.",
+                    parts[0].name
+                ),
+                group_decl.map(|d| d.name.span),
+            );
+        }
+    }
+    None
+}
+
+fn word_doc(word: &str) -> &'static str {
+    match word {
+        "group" => "A URL prefix, and how to load the object its members work on.",
+        "detail" => "Shows one object: `GET <path>/<id>`.",
+        "listing" => "Lists many objects, one page at a time: `POST <path>/query`.",
+        "action" => {
+            "Does something to an object, or to the group: `POST <path>/<id>/actions/<name>`."
+        }
+        _ => "",
+    }
+}
+
+/// The group declaration that `decl` belongs to, in the same module.
+fn group_of(a: &Analysis, f: FuncId, decl: &Decl) -> Option<FuncId> {
+    let res = &a.typed.res;
+    let name = &decl.form.as_ref()?.path.parts[0].name;
+    forms(a)
+        .find(|(g, d, _)| {
+            is_group(d) && d.name.name == *name && res.func_module(*g) == res.func_module(f)
+        })
+        .map(|(g, _, _)| g)
+}
+
+/// The group's path as written, quoted, or a placeholder.
+fn group_path(a: &Analysis, g: FuncId) -> String {
+    match a.typed.groups.get(&g).and_then(|i| i.path.as_ref()) {
+        Some(p) => format!("`\"{p}\"`"),
+        None => "its `path`".to_string(),
+    }
+}
+
+/// The path of the group, for an endpoint line (`/posts`, or `<path>`).
+fn endpoint_prefix(a: &Analysis, group: Option<FuncId>) -> String {
+    group
+        .and_then(|g| a.typed.groups.get(&g))
+        .and_then(|i| i.path.clone())
+        .unwrap_or_else(|| "<path>".to_string())
+}
+
+/// Kind, endpoint and signature of a detail, listing or action.
+fn member_hover(
+    a: &Analysis,
+    f: FuncId,
+    decl: &Decl,
+    word: &str,
+    name: Option<&str>,
+    group: Option<FuncId>,
+) -> String {
+    let prefix = endpoint_prefix(a, group);
+    let object = decl
+        .params
+        .iter()
+        .flatten()
+        .next()
+        .is_some_and(|p| p.ty.is_none() && p.default.is_none());
+    // The same routes as codegen's group dispatch.
+    let (method, route) = match (name, object, word) {
+        (None, _, "listing") => ("POST", "/query".to_string()),
+        (Some(n), _, "listing") => ("POST", format!("/{n}/query")),
+        (None, _, _) => ("GET", "/<id>".to_string()),
+        (Some(n), true, _) => ("POST", format!("/<id>/actions/{n}")),
+        (Some(n), false, _) => ("POST", format!("/actions/{n}")),
+    };
+    let sig = a.typed.sigs[f.0 as usize].as_ref();
+    let params: Vec<String> = decl
+        .params
+        .iter()
+        .flatten()
+        .map(|p| {
+            if p.default.is_some() {
+                return format!("{}=...", p.name.name);
+            }
+            match sig.and_then(|s| s.params.iter().find(|q| q.name == p.name.name)) {
+                Some(q) if !q.ty.is_error() => format!("{}: {}", p.name.name, q.ty),
+                _ => p.name.name.clone(),
+            }
+        })
+        .collect();
+    let mut head = format!(
+        "{word} {}({})",
+        decl.form
+            .as_ref()
+            .map_or(String::new(), |f| f.path.dotted()),
+        params.join(", ")
+    );
+    if let Some(s) = sig {
+        head.push_str(&format!(" -> {}", s.ret));
+        if !s.raises.is_empty() {
+            let names: Vec<String> = s.raises.iter().map(|t| t.to_string()).collect();
+            head.push_str(&format!(" raises {}", names.join(" | ")));
+        }
+    }
+    format!("{head}\n\n{word} endpoint: {method} {prefix}{route}")
+}
+
+/// What a setting does, and its type.
+fn setting_hover(a: &Analysis, f: FuncId, decl: &Decl, word: &str, name: &str) -> Option<String> {
+    if is_group(decl) {
+        return match name {
+            "path" => Some("path: str\n\nThe URL prefix of the group's endpoints.".into()),
+            "load" => {
+                let ty = a
+                    .typed
+                    .groups
+                    .get(&f)
+                    .and_then(|i| i.load.as_ref())
+                    .map_or_else(
+                        || "fn(id) -> object".to_string(),
+                        |(id, obj)| format!("fn({id}) -> {obj}"),
+                    );
+                Some(format!(
+                    "load: {ty}\n\nFinds the object from the id in the path. Its return type is the group's object."
+                ))
+            }
+            _ => None,
+        };
+    }
+    match (word, name) {
+        ("action", "available") => Some(
+            "available: bool\n\nWhen false the action answers 403 `ActionUnavailable`.".into(),
+        ),
+        ("action", "disabled") => Some(
+            "disabled: str | None\n\nA reason the action can't be done now: it answers 409 `ActionDisabled`. `None` allows it."
+                .into(),
+        ),
+        ("listing", "filters" | "sort" | "search") => Some(format!(
+            "{name}: columns\n\nNamed columns come with the ORM; not checked yet."
+        )),
+        _ => None,
+    }
+}

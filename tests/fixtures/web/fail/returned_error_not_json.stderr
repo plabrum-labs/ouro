@@ -1,0 +1,8 @@
+error: the returned error `Plain` doesn't implement `Json`
+   --> tests/fixtures/web/fail/returned_error_not_json.ouro:31:31
+    |
+ 31 | action posts.publish(post) -> None | Plain:
+    |                               ^^^^^^^^^^^^ not `Json`
+    |
+    = note: an input, output or error of an endpoint is a record that `implements Json`
+

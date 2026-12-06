@@ -1,0 +1,6 @@
+error: `available=` must be a `bool`, but this is `int`
+   --> tests/fixtures/web/fail/available_not_bool.ouro:31:37
+    |
+ 31 | action posts.delete(post, available=post.id) -> None:
+    |                                     ^^^^^^^ `int`
+

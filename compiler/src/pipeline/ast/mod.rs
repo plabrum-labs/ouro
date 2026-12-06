@@ -79,6 +79,10 @@ pub enum DeclHead {
     /// `posting X(Source):` + constants and hooks. The source type is in
     /// `value`; hook signatures may be left out.
     Posting,
+    /// `<word> a.b(params) -> T raises E:` + optional block: a form from a
+    /// library (`group`, `detail`, `listing`, `action`). Whether the word is
+    /// a real form is decided later; the word and path are in `form`.
+    Form,
 }
 
 impl DeclHead {
@@ -93,6 +97,7 @@ impl DeclHead {
             DeclHead::Contract => "contract",
             DeclHead::Module => "module",
             DeclHead::Posting => "posting",
+            DeclHead::Form => "form",
         }
     }
 }
@@ -148,7 +153,19 @@ pub struct Decl {
     /// Whether a syntax error was reported in the header. Signature parts
     /// that could not be parsed are `TypeExprKind::Error` or missing.
     pub header_error: bool,
+    /// The head word and dotted name of a [`DeclHead::Form`]. `name` is
+    /// the whole path joined with dots, spanning all of it.
+    pub form: Option<FormHead>,
     pub span: Span,
+}
+
+/// The head of a form: `action posts.delete(...)`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FormHead {
+    /// `action`
+    pub word: Ident,
+    /// `posts.delete`
+    pub path: ModPath,
 }
 
 /// `raises E1 | E2`: the error types a function can raise.
@@ -240,6 +257,8 @@ pub struct Param {
     /// `None` only for a method's or property's `self`, which is written
     /// without a type.
     pub ty: Option<TypeExpr>,
+    /// `x=expr`: only a form's parameters have one (a setting).
+    pub default: Option<Expr>,
     pub span: Span,
 }
 

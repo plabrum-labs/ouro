@@ -1,0 +1,8 @@
+error: a listing returns a list, not `Out`
+   --> tests/fixtures/web/fail/listing_not_list.ouro:31:20
+    |
+ 31 | listing posts() -> Out:
+    |                    ^^^
+    |
+    = note: write `-> list[Item]`; the endpoint returns one page of it
+

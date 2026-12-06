@@ -1,0 +1,8 @@
+error: `load` must be a function, not `int`
+   --> tests/fixtures/web/fail/load_not_a_function.ouro:29:33
+    |
+ 29 | group posts(path="/posts", load=5)
+    |                                 ^
+    |
+    = note: for example `load=dao.get_post`
+

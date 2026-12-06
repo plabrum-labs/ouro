@@ -1,0 +1,10 @@
+from web import action
+from posts import posts
+
+
+action posts.delete(post) -> None:
+    return None
+
+
+def main() -> None:
+    print("hi")

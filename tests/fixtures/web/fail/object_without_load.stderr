@@ -1,0 +1,9 @@
+error: `post` is loaded by `posts`, which has no `load`
+   --> tests/fixtures/web/fail/object_without_load.ouro:31:21
+    |
+ 31 | action posts.delete(post) -> None:
+    |                     ^^^^
+    |
+ 29 | group posts(path="/posts")
+    |       ----- add `load=...` to this group
+

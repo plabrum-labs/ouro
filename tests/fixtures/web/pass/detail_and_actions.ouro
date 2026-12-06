@@ -1,0 +1,98 @@
+from json import Json
+from web import Request, Response, Router, group, detail, action, handle
+
+
+record PostId(int)
+
+
+record Post:
+    id: int
+    text: str
+    author: str
+
+
+record PostOut implements Json:
+    id: int
+    text: str
+
+
+record NewPost implements Json:
+    text: str
+
+
+record NotFound implements Json:
+    what: str
+    status: int = 404
+
+
+record Conflict implements Json:
+    reason: str
+    status: int = 409
+
+
+record Gone implements Json:
+    message: str
+    status: int = 410
+
+
+def get_post(id: PostId) -> Post raises NotFound:
+    if id.value > 100:
+        raise NotFound(what=f"post {id.value}")
+    return Post(id=id.value, text="hello", author="ann" if id.value == 1 else "bob")
+
+
+group posts(path="/posts", load=get_post)
+
+
+detail posts(post) -> PostOut:
+    return PostOut(id=post.id, text=post.text)
+
+
+action posts.create(input: NewPost) -> PostOut:
+    return PostOut(id=7, text=input.text)
+
+
+action posts.delete(post, available=post.author == "bob") -> None:
+    print(f"deleted {post.id}")
+
+
+action posts.pin(post, disabled="already pinned" if post.id == 3 else None) -> None:
+    print(f"pinned {post.id}")
+
+
+action posts.touch(post) -> None raises Gone:
+    if post.id == 5:
+        raise Gone(message="touched too late")
+    print("touched")
+
+
+action posts.publish(post) -> None | Conflict:
+    if post.id == 6:
+        return Conflict(reason="stale")
+    return None
+
+
+def show(router: Router, method: str, path: str, body: str) -> None:
+    r = handle(router, Request(method=method, path=path, body=body))
+    print(f"{method} {path} -> {r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[posts])
+    show(router, "GET", "/posts/1", "")
+    show(router, "GET", "/posts/101", "")
+    show(router, "GET", "/posts/abc", "")
+    show(router, "POST", "/posts/actions/create", '{"text": "new"}')
+    show(router, "POST", "/posts/actions/create", '{"text": 1}')
+    show(router, "POST", "/posts/actions/create", "nope")
+    show(router, "POST", "/posts/2/actions/delete", "")
+    show(router, "POST", "/posts/1/actions/delete", "")
+    show(router, "POST", "/posts/3/actions/pin", "")
+    show(router, "POST", "/posts/4/actions/pin", "")
+    show(router, "POST", "/posts/5/actions/touch", "")
+    show(router, "POST", "/posts/4/actions/touch", "")
+    show(router, "POST", "/posts/6/actions/publish", "")
+    show(router, "POST", "/posts/7/actions/publish", "")
+    show(router, "GET", "/nothing", "")
+    show(router, "GET", "/posts/1/extra/more", "")
+    show(router, "DELETE", "/posts/1", "")

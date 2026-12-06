@@ -9,7 +9,7 @@ use crate::pipeline::sema::types::{DefId, Type};
 
 impl Gen<'_> {
     /// An `Option<t>` expression decoding `v` (a `&Value` expression).
-    fn dec(&mut self, t: &Type, v: &str, depth: usize) -> String {
+    pub(crate) fn dec(&mut self, t: &Type, v: &str, depth: usize) -> String {
         match t {
             Type::Int => format!("j::decode_int({v}, __p)"),
             Type::Float => format!("j::decode_float({v}, __p)"),

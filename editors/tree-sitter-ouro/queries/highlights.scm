@@ -11,6 +11,10 @@
 (function_definition
   name: (identifier) @function)
 
+(form_declaration
+  head: (identifier) @keyword
+  name: (form_name (identifier) @function))
+
 (call
   function: (identifier) @function.call)
 

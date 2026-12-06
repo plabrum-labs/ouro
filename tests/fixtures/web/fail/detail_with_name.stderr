@@ -1,0 +1,8 @@
+error: a detail has no name of its own
+   --> tests/fixtures/web/fail/detail_with_name.ouro:31:8
+    |
+ 31 | detail posts.show(post) -> Out:
+    |        ^^^^^^^^^^
+    |
+    = note: a group has one detail, at `GET <path>/{id}`: write `detail posts`
+

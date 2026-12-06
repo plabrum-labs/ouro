@@ -1,0 +1,62 @@
+# Web forms: the `group`, `detail`, `listing` and `action` declarations.
+#
+# The form words are exported from this module by the compiler, and so is
+# `handle`, which routes a `Request` to the endpoints of a `Router`'s groups.
+# A `group` declaration is a value of type `Group`.
+
+from json import Json, Names
+
+
+record Request:
+    """A call to an endpoint: no server, so the caller says it all."""
+    method: str
+    path: str
+    body: str = ""
+
+
+record Response:
+    """The answer: an HTTP status and the JSON text of the body."""
+    status: int
+    body: str
+
+
+record Group:
+    """What a `group` declaration makes: a path prefix, and the number the
+    compiler gives its endpoints (`route` is not for programs to set)."""
+    path: str
+    route: int
+
+
+record Router:
+    """The groups `handle` routes to, and how field names are written
+    (`None` is `Names.AsWritten`: a field default can't be an enum variant yet)."""
+    groups: list[Group]
+    names: Names | None = None
+
+
+record Page[T] implements Json:
+    """One page of a listing."""
+    items: list[T]
+    total: int
+    limit: int
+    offset: int
+    has_more: bool
+
+
+record ActionUnavailable implements Json:
+    """The caller may not do this action."""
+    status: int = 403
+
+
+record ActionDisabled implements Json:
+    """The action can't be done now, and why."""
+    reason: str
+    status: int = 409
+
+
+# Sends `request` to the endpoint it names. A path no endpoint serves is a 404
+# with an empty body.
+def handle(router: Router, request: Request) -> Response:
+    # The compiler writes this body: it finds the group whose path starts the
+    # request's, and sends the request to that group's endpoints.
+    return Response(status=404, body="")

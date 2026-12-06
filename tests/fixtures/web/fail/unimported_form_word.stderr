@@ -1,0 +1,8 @@
+error: `group` is a form, but it is not imported
+  --> tests/fixtures/web/fail/unimported_form_word.ouro:1:1
+   |
+ 1 | group posts(path="/posts")
+   | ^^^^^
+   |
+   = note: add `from web import group`
+

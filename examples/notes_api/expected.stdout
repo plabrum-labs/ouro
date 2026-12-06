@@ -1,0 +1,9 @@
+GET /notes/1 -> 200 {"id": 1, "title": "note 1", "pinned": false}
+GET /notes/9 -> 404 {"what": "note 9", "status": 404}
+POST /notes/query -> 200 {"items": [{"id": 2, "title": "note 2", "pinned": true}, {"id": 3, "title": "note 3", "pinned": false}], "total": 5, "limit": 2, "offset": 1, "has_more": true}
+POST /notes/actions/create -> 200 {"id": 6, "title": "buy milk", "pinned": false}
+POST /notes/actions/create -> 422 {"problems": [{"path": "title", "message": "expected a string, got a number"}], "status": 422}
+pinned 1
+POST /notes/1/actions/pin -> 204 
+POST /notes/2/actions/pin -> 403 {"status": 403}
+POST /notes/4/actions/pin -> 409 {"reason": "note 4 is locked", "status": 409}

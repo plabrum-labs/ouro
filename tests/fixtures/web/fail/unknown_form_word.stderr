@@ -1,0 +1,8 @@
+error: `detial` is not a form; forms come from `web`
+  --> tests/fixtures/web/fail/unknown_form_word.ouro:6:1
+   |
+ 6 | detial posts.show(post) -> str:
+   | ^^^^^^
+   |
+   = note: did you mean `detail`?
+

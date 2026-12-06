@@ -1,0 +1,8 @@
+error: `load` takes one id parameter, but this takes 2
+   --> tests/fixtures/web/fail/load_two_parameters.ouro:32:33
+    |
+ 32 | group posts(path="/posts", load=get_two)
+    |                                 ^^^^^^^
+    |
+    = note: `load` gets the id from the path and returns the group's object
+

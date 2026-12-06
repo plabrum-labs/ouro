@@ -1,0 +1,8 @@
+error: the output `Plain` doesn't implement `Json`
+   --> tests/fixtures/web/fail/output_not_json.ouro:31:23
+    |
+ 31 | detail posts(post) -> Plain:
+    |                       ^^^^^ not `Json`
+    |
+    = note: an input, output or error of an endpoint is a record that `implements Json`
+
