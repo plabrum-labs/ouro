@@ -1522,3 +1522,25 @@ See
 
 **Cost of reversing.** Very low. Additive: a program using it would go back
 to a conditional expression.
+
+## JC-023: Library modules are test-only for now (OURO-14)
+
+**Question.** Library modules need a real module to ship. Which one?
+
+**Decision.** None yet. The loader is built and tested with `ouro_testlib`,
+which exists only under `cfg!(test)` or when `OURO_TEST_LIBRARY` is set, so
+users never see it. The planned modules, `checks` and `json`, belong to
+OURO-16 and OURO-19; the first of them replaces the test module.
+
+**Cost of reversing.** Very low. Adding a real module is one table entry.
+
+## JC-024: Library files are extracted to a temp dir (OURO-14)
+
+**Question.** How does go-to-definition open a library module that is not on
+disk? Options: a virtual URI scheme, or a real file.
+
+**Decision.** Extract the file to a temp dir and return its `file://` URI.
+Every editor opens it with no client support, while a virtual scheme needs
+one per editor. Cost: a stray temp file, and edits to it are lost.
+
+**Cost of reversing.** Low. Only the URI mapping in `lsp/project.rs` changes.

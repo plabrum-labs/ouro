@@ -154,3 +154,30 @@ fn ledger_example_has_no_diagnostics_and_navigates_across_files() {
 fn a_file_outside_any_project_is_not_a_project() {
     assert!(check(&HashMap::new(), "untitled:Untitled-1").is_none());
 }
+
+#[test]
+fn imports_of_a_library_module_jump_to_the_extracted_file() {
+    let main =
+        "from ouro_testlib import greet\n\ndef main() -> None:\n    print(greet(\"x\").text)\n";
+    let dir = std::env::temp_dir().join(format!("ouro-lsp-libmod-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("main.ouro"), "").unwrap();
+    let main_uri = path_to_uri(&dir.join("main.ouro"));
+    let docs = HashMap::from([(main_uri.clone(), main.to_string())]);
+    let c = check(&docs, &main_uri).unwrap();
+    let lib = library::source("ouro_testlib").unwrap();
+    let extracted = extract("ouro_testlib").unwrap();
+    assert_eq!(std::fs::read_to_string(&extracted).unwrap(), lib);
+    let want_line = pos(lib, "def greet", 0)["line"].clone();
+    for n in [0, 1] {
+        let d = c.definition(&main_uri, &pos(main, "greet", n));
+        assert_eq!(d["uri"], json!(path_to_uri(&extracted)), "{d}");
+        assert_eq!(d["range"]["start"]["line"], want_line, "{d}");
+    }
+    let h = c.hover(&main_uri, &pos(main, "greet(", 0));
+    let text = h["contents"]["value"].as_str().unwrap();
+    assert!(text.contains("def greet(name: str) -> Greeting"), "{h}");
+    assert!(c.diagnostics().values().all(Vec::is_empty));
+    assert!(!c.diagnostics().contains_key(&path_to_uri(&extracted)));
+    std::fs::remove_dir_all(dir).ok();
+}

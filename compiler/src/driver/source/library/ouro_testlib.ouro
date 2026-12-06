@@ -1,0 +1,12 @@
+# A tiny library module used only by the compiler's own tests.
+
+record Greeting:
+    text: str
+
+
+private def decorate(name: str) -> str:
+    return f"hello, {name}"
+
+
+def greet(name: str) -> Greeting:
+    return Greeting(text=decorate(name))

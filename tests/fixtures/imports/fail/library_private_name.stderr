@@ -1,0 +1,12 @@
+error: `decorate` is private to module `ouro_testlib`
+  --> tests/fixtures/imports/fail/library_private_name.ouro:1:26
+   |
+ 1 | from ouro_testlib import decorate, greet
+   |                          ^^^^^^^^
+  ::: <ouro>/ouro_testlib.ouro:7:1
+   |
+ 7 | private def decorate(name: str) -> str:
+   | ------- `decorate` is declared `private` here
+   |
+   = note: a `private` name can only be used in the file that declares it
+

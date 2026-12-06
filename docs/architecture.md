@@ -225,6 +225,13 @@ names happens later.
   - capitalized pattern names must resolve to a constructor of the
     scrutinee's type. That check is finished in `check`, because it needs the
     scrutinee's type.
+- Library modules are Ouro files embedded in the compiler
+  (`driver/source/library/`). `analyze_project` falls back to them when an
+  import names no project file, so a project file of the same name wins. Their
+  source-map path is `<ouro>/name.ouro`. The only one so far, `ouro_testlib`, is
+  test-only: it exists when `cfg!(test)` or `OURO_TEST_LIBRARY` is set. For
+  navigation, the language server writes the library file to a temp dir and
+  uses that file's URI.
 - Built-in names (`print`, `len`, `sum`, `replace`, `None`,
   `Eq`, `Ord`, `Hash`, `list`, `tuple`, `Date`) live in an implicit prelude
   module.

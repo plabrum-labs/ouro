@@ -9,3 +9,6 @@
 
 pub(crate) mod fmt;
 mod parse;
+
+#[cfg(test)]
+mod tests;

@@ -197,6 +197,7 @@ pub fn analyze_project(
     let mut parsed: Vec<driver::source::ParsedFile> = Vec::new();
     let mut by_path: HashMap<PathBuf, FileId> = HashMap::new();
     let mut syntax_errors: Vec<driver::span::Span> = Vec::new();
+    let mut loaded_library: std::collections::HashSet<String> = std::collections::HashSet::new();
     let mut queue: std::collections::VecDeque<PathBuf> = spec.files.iter().cloned().collect();
     while let Some(path) = queue.pop_front() {
         if by_path.contains_key(&path) {
@@ -216,9 +217,30 @@ pub fn analyze_project(
         diagnostics.extend(out.diagnostics);
         for imp in &out.module.imports {
             let (ImportKind::Module(p) | ImportKind::From { path: p, .. }) = &imp.kind;
-            let file = spec.module_file(&p.dotted());
-            if !by_path.contains_key(&file) && read(&file).is_ok() {
+            let dotted = p.dotted();
+            let file = spec.module_file(&dotted);
+            if by_path.contains_key(&file) {
+                continue;
+            }
+            if read(&file).is_ok() {
                 queue.push_back(file);
+            } else if let Some(src) = driver::source::library::source(&dotted) {
+                if !loaded_library.insert(dotted.clone()) {
+                    continue;
+                }
+                // Not a project file: an embedded library module.
+                let lib_id = map.add(
+                    driver::source::library::path(&dotted).display().to_string(),
+                    src,
+                );
+                let lib = pipeline::parser::parse(lib_id, map.text(lib_id));
+                syntax_errors.extend(lib.diagnostics.iter().map(|d| d.span));
+                diagnostics.extend(lib.diagnostics);
+                parsed.push(driver::source::ParsedFile {
+                    file: lib_id,
+                    name: dotted,
+                    ast: lib.module,
+                });
             }
         }
         parsed.push(driver::source::ParsedFile {

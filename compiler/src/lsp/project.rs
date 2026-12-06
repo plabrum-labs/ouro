@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 
 use super::analysis::LineIndex;
 use crate::driver::diag::{Diagnostic, Severity};
+use crate::driver::source::library;
 use crate::driver::span::{FileId, SourceMap, Span};
 use crate::{Analysis, ProjectSpec};
 
@@ -130,6 +131,15 @@ pub fn check(docs: &HashMap<String, String>, uri: &str) -> Option<Checked> {
     for i in 0..map.len() {
         let id = FileId(i as u32);
         let p = PathBuf::from(&map.file(id).path);
+        if let Some(name) = library::name_of(&p) {
+            // A library file has no place on disk: jump to a copy. When the
+            // copy cannot be written the file is left out, so jumps into it
+            // are skipped.
+            if let Some(real) = extract(name) {
+                uris.insert(id, path_to_uri(&real));
+            }
+            continue;
+        }
         let u = open
             .get(&p)
             .map_or_else(|| path_to_uri(&p), |(u, _)| (*u).clone());
@@ -142,14 +152,34 @@ pub fn check(docs: &HashMap<String, String>, uri: &str) -> Option<Checked> {
     })
 }
 
+/// Write the embedded library module `name` to a temp file (only when missing
+/// or different) so the editor can open it. `None` if that fails.
+pub fn extract(name: &str) -> Option<PathBuf> {
+    let source = library::source(name)?;
+    let dir = std::env::temp_dir().join(concat!("ouro-lib-", env!("CARGO_PKG_VERSION")));
+    let file = dir.join(format!("{name}.ouro"));
+    if std::fs::read_to_string(&file).is_ok_and(|t| t == source) {
+        return Some(file);
+    }
+    std::fs::create_dir_all(&dir).ok()?;
+    std::fs::write(&file, source).ok()?;
+    Some(file)
+}
+
 impl Checked {
+    /// Whether `file` is an embedded library module.
+    fn is_library(&self, file: FileId) -> bool {
+        library::name_of(Path::new(&self.map.file(file).path)).is_some()
+    }
+
     /// LSP diagnostics of every loaded file, by URI. Files without
     /// diagnostics are present with an empty list.
     pub fn diagnostics(&self) -> HashMap<String, Vec<Value>> {
         let mut out: HashMap<String, Vec<Value>> = self
             .uris
-            .values()
-            .map(|u| (u.clone(), Vec::new()))
+            .iter()
+            .filter(|(f, _)| !self.is_library(**f))
+            .map(|(_, u)| (u.clone(), Vec::new()))
             .collect();
         let indexes: HashMap<FileId, LineIndex> = self
             .uris
@@ -157,6 +187,9 @@ impl Checked {
             .map(|&f| (f, LineIndex::new(self.map.text(f))))
             .collect();
         for d in &self.analysis.diagnostics {
+            if self.is_library(d.span.file) {
+                continue;
+            }
             let Some(uri) = self.uris.get(&d.span.file) else {
                 continue;
             };

@@ -10,6 +10,11 @@ use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
 use crate::pipeline::ast::*;
 
+pub(crate) mod library;
+
+#[cfg(test)]
+mod tests;
+
 /// The file id of the prelude's source (it is not in any source map).
 pub const PRELUDE_FILE: FileId = FileId(u32::MAX);
 

@@ -1,0 +1,5 @@
+from ouro_testlib import greet
+
+
+def main() -> None:
+    print(greet(41))

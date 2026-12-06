@@ -1,0 +1,61 @@
+//! Modules written in Ouro and embedded in the compiler, so that
+//! `from <name> import ...` can find them without a file on disk. They live in
+//! the source map under the path `<ouro>/<name>.ouro`.
+//!
+//! The only module so far, `ouro_testlib`, is test-only: it is available when
+//! `cfg!(test)` is true or the environment variable `OURO_TEST_LIBRARY` is set
+//! and non-empty. Real library modules come later.
+
+use std::path::{Path, PathBuf};
+
+/// Every embedded module as `(name, source)`.
+const MODULES: &[(&str, &str)] = &[("ouro_testlib", include_str!("library/ouro_testlib.ouro"))];
+
+/// Whether the test-only modules can be imported.
+fn test_modules_enabled() -> bool {
+    cfg!(test) || std::env::var_os("OURO_TEST_LIBRARY").is_some_and(|v| !v.is_empty())
+}
+
+/// Whether `name` is a test-only module.
+fn is_test_only(name: &str) -> bool {
+    name == "ouro_testlib"
+}
+
+fn available(name: &str) -> bool {
+    !is_test_only(name) || test_modules_enabled()
+}
+
+/// The source of the library module `name`, if there is one.
+pub(crate) fn source(name: &str) -> Option<&'static str> {
+    MODULES
+        .iter()
+        .find(|(n, _)| *n == name && available(n))
+        .map(|(_, src)| *src)
+}
+
+/// The source-map path of the library module `name`.
+pub(crate) fn path(name: &str) -> PathBuf {
+    PathBuf::from(format!("<ouro>/{name}.ouro"))
+}
+
+/// The inverse of [`path`]: the name of the library module at `path`, if it is
+/// one of the available library modules.
+pub(crate) fn name_of(path: &Path) -> Option<&'static str> {
+    let file = path.strip_prefix("<ouro>").ok()?.to_str()?;
+    let name = file.strip_suffix(".ouro")?;
+    MODULES
+        .iter()
+        .find(|(n, _)| *n == name && available(n))
+        .map(|(n, _)| *n)
+}
+
+/// The names of the available library modules.
+// used by the tests and the language server in a later step
+#[allow(dead_code)]
+pub(crate) fn names() -> Vec<&'static str> {
+    MODULES
+        .iter()
+        .map(|(n, _)| *n)
+        .filter(|n| available(n))
+        .collect()
+}

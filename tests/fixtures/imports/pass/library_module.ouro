@@ -1,0 +1,7 @@
+import ouro_testlib
+from ouro_testlib import greet
+
+
+def main() -> None:
+    print(greet("ada").text)
+    print(ouro_testlib.greet("bob").text)

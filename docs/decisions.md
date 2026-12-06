@@ -793,17 +793,21 @@ rules = PostingCatalog(descriptors=[InvoiceRecognition.descriptor, InvoiceTax.de
 - Visibility uses the `private` keyword, and names are public by default (see
   Records).
 
-**Proposed**
-
-- A file is a module and a directory is a package. There are no `__init__`
-  files and no module declarations.
-- Imports are `from x import a, b` and `import x`. There is no `import *`.
 - Built-in modules exist alongside project files, and their names are not in
   scope until imported, as in Python (`from math import exp, log`), so a file
   using them still runs unchanged in Python. `math` is the first (`exp` and
   `log`, `float -> float`, IEEE edge cases like float `/` and `**`); it is the
   home for `sqrt`, `pi` and similar later. The prelude stays empty. A project
   file named `math.ouro` takes precedence over the built-in module.
+- Library modules may also be written in Ouro and shipped inside the compiler.
+  They are found the same way (`from <name> import`), and a project file of
+  the same name still wins.
+
+**Proposed**
+
+- A file is a module and a directory is a package. There are no `__init__`
+  files and no module declarations.
+- Imports are `from x import a, b` and `import x`. There is no `import *`.
 - Import cycles are not allowed.
 - An inline `module` exists only as a contract implementation for now, not as
   a general namespace.

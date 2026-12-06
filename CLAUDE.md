@@ -5,7 +5,7 @@ A toy language with Python-like syntax. The compiler is in Rust and generates Ru
 ## Layout
 
 - `compiler/src/main.rs`: CLI entry only. `lib.rs`: crate map.
-- `compiler/src/driver/`: runs the pipeline and holds what every stage shares: `cli.rs`, `build/` (generated Cargo project, rustc), `source/` (files, module graph), `diag/`, `span.rs`, `stack.rs`.
+- `compiler/src/driver/`: runs the pipeline and holds what every stage shares: `cli.rs`, `build/` (generated Cargo project, rustc), `source/` (files, module graph, `source/library/` embedded Ouro library modules), `diag/`, `span.rs`, `stack.rs`.
 - `compiler/src/pipeline/`: the stages, machinery and dispatch only: `lexer/`, `ast/`, `parser/`, `sema/` (types, info, typed, infer, resolve, checker, flow, exhaust, unused, `prelude.ouro`), `codegen/`, `fmt/`.
 - `compiler/src/constructs/<name>/`: one folder per language construct: aliases, contracts, control, dates, enums, errors, functions, imports, lambdas, lists, matching, operators, records, strings.
 - `compiler/src/lsp/`: language server (`analysis`, `builtins`, `project`, `rpc`, `nav/{describe,hover,kwargs}`).

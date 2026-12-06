@@ -32,6 +32,7 @@ impl Client {
     fn start() -> Client {
         let mut child = Command::new(env!("CARGO_BIN_EXE_ouro"))
             .arg("lsp")
+            .env("OURO_TEST_LIBRARY", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -1592,6 +1593,32 @@ fn math_module_hover_and_definition() {
         let r = c.request("textDocument/definition", at(uri, line, character));
         assert!(r.get("error").is_none(), "{r}");
     }
+}
+
+/// A name imported from an embedded library module jumps to the extracted
+/// copy of its source.
+#[test]
+fn library_module_definition() {
+    let mut c = Client::start();
+    c.initialize();
+    let dir = std::env::temp_dir().join(format!("ouro-lsp-library-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let text =
+        "from ouro_testlib import greet\n\ndef main() -> None:\n    print(greet(\"x\").text)\n";
+    let path = dir.join("main.ouro");
+    std::fs::write(&path, text).unwrap();
+    let uri = file_uri(&path);
+    c.open(&uri, text);
+    assert!(c.diagnostics(&uri).is_empty());
+    let (file, line, _, _) = def_at(&mut c, &uri, text, "greet(", 0);
+    assert_eq!(file, "ouro_testlib.ouro");
+    assert_eq!(line, 10); // `def greet` in ouro_testlib.ouro
+    let hover = hover_at(&mut c, &uri, text, "greet(", 0);
+    assert!(
+        hover.contains("def greet(name: str) -> Greeting"),
+        "{hover}"
+    );
+    std::fs::remove_dir_all(dir).ok();
 }
 
 /// Calls that can raise: a semantic token on the callee name and a hover

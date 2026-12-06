@@ -108,6 +108,7 @@ fn ouro(args: &[&str]) -> Output {
         .args(args)
         .current_dir(repo_root())
         .env("OURO_TARGET_DIR", target_dir())
+        .env("OURO_TEST_LIBRARY", "1")
         .output()
         .expect("failed to run ouro")
 }
