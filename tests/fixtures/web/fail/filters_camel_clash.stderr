@@ -1,0 +1,9 @@
+error: two filter columns are named `viewCount` in a request
+   --> tests/fixtures/web/fail/filters_camel_clash.ouro:36:59
+    |
+ 36 | listing items(session: Session, filters=[Item.view_count, Item.viewCount]) -> list[ItemOut]:
+    |                                                           ^^^^^^^^^^^^^^
+    |                                          --------------- the first one is here
+    |
+    = note: a request names a filter column by its dotted path, in snake case or camelCase; drop one of them
+

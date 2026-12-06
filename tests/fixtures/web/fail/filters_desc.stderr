@@ -1,0 +1,8 @@
+error: `filters=` columns have no direction
+   --> tests/fixtures/web/fail/filters_desc.ouro:34:42
+    |
+ 34 | listing items(session: Session, filters=[Item.name.desc]) -> list[ItemOut]:
+    |                                          ^^^^^^^^^^^^^^
+    |
+    = note: drop the `.desc`; a request's `sort` sets the direction
+

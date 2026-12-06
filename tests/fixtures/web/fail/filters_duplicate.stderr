@@ -1,0 +1,6 @@
+error: this column is already in `filters=`
+   --> tests/fixtures/web/fail/filters_duplicate.ouro:34:73
+    |
+ 34 | listing items(session: Session, filters=[Item.name, Item.author.handle, Item.name]) -> list[ItemOut]:
+    |                                                                         ^^^^^^^^^
+

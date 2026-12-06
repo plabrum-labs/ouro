@@ -1,0 +1,8 @@
+error: this listing filters `Item` rows, not `Other`
+   --> tests/fixtures/web/fail/filters_wrong_model.ouro:34:42
+    |
+ 34 | listing items(session: Session, filters=[Other.name]) -> list[ItemOut]:
+    |                                          ^^^^^^^^^^
+    |
+    = note: write columns of `Item`, or reach `Other` through a relationship
+

@@ -1,0 +1,8 @@
+error: `filters=` must be a list of columns
+   --> tests/fixtures/web/fail/filters_not_list.ouro:34:41
+    |
+ 34 | listing items(session: Session, filters=Item.name) -> list[ItemOut]:
+    |                                         ^^^^^^^^^
+    |
+    = note: write the columns of the listed model, as in `filters=[Post.posted_at, Post.author.handle]`
+

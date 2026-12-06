@@ -1,0 +1,44 @@
+-- none
+{} -> 200 {"items": [{"id": 1, "title": "Alpha"}, {"id": 2, "title": "beta"}, {"id": 3, "title": "Gamma"}, {"id": 4, "title": "alphabet"}, {"id": 5, "title": "Delta"}], "total": 5, "limit": 25, "offset": 0, "has_more": false}
+{"filters": null} -> 200 {"items": [{"id": 1, "title": "Alpha"}, {"id": 2, "title": "beta"}, {"id": 3, "title": "Gamma"}, {"id": 4, "title": "alphabet"}, {"id": 5, "title": "Delta"}], "total": 5, "limit": 25, "offset": 0, "has_more": false}
+{"filters": []} -> 200 {"items": [{"id": 1, "title": "Alpha"}, {"id": 2, "title": "beta"}, {"id": 3, "title": "Gamma"}, {"id": 4, "title": "alphabet"}, {"id": 5, "title": "Delta"}], "total": 5, "limit": 25, "offset": 0, "has_more": false}
+-- text
+{"filters": [{"type": "text", "column": "title", "operation": "contains", "value": "ALPHA"}]} -> 200 {"items": [{"id": 1, "title": "Alpha"}, {"id": 4, "title": "alphabet"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "text", "column": "title", "operation": "starts_with", "value": "al"}]} -> 200 {"items": [{"id": 1, "title": "Alpha"}, {"id": 4, "title": "alphabet"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "text", "column": "title", "operation": "equals", "value": "beta"}]} -> 200 {"items": [{"id": 2, "title": "beta"}], "total": 1, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "text", "column": "title", "operation": "equals", "value": "Beta"}]} -> 200 {"items": [], "total": 0, "limit": 25, "offset": 0, "has_more": false}
+-- enum on str, enum column
+{"filters": [{"type": "enum", "column": "title", "values": ["Alpha", "Delta"]}]} -> 200 {"items": [{"id": 1, "title": "Alpha"}, {"id": 5, "title": "Delta"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "enum", "column": "status", "values": ["Draft", "Live"]}]} -> 200 {"items": [{"id": 1, "title": "Alpha"}, {"id": 2, "title": "beta"}, {"id": 3, "title": "Gamma"}, {"id": 5, "title": "Delta"}], "total": 4, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "enum", "column": "status", "values": []}]} -> 200 {"items": [], "total": 0, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "enum", "column": "status", "values": ["Bogus"]}]} -> 422 {"problems": [{"path": "filters[0].values[0]", "message": "unknown case \"Bogus\", expected one of Draft, Live, Archived"}], "status": 422}
+-- range
+{"filters": [{"type": "range", "column": "rank", "start": 2, "finish": 4}]} -> 200 {"items": [{"id": 2, "title": "beta"}, {"id": 3, "title": "Gamma"}, {"id": 4, "title": "alphabet"}], "total": 3, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "range", "column": "rank", "start": 4}]} -> 200 {"items": [{"id": 4, "title": "alphabet"}, {"id": 5, "title": "Delta"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+-- date
+{"filters": [{"type": "date", "column": "born", "start": "2024-02-01", "finish": "2024-04-25"}]} -> 200 {"items": [{"id": 2, "title": "beta"}, {"id": 3, "title": "Gamma"}, {"id": 4, "title": "alphabet"}], "total": 3, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "date", "column": "made", "start": "2024-03-02", "finish": "2024-03-02"}]} -> 200 {"items": [{"id": 2, "title": "beta"}, {"id": 3, "title": "Gamma"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+-- boolean and null
+{"filters": [{"type": "boolean", "column": "live", "value": true}]} -> 200 {"items": [{"id": 1, "title": "Alpha"}, {"id": 3, "title": "Gamma"}, {"id": 5, "title": "Delta"}], "total": 3, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "null", "column": "note", "is_null": true}]} -> 200 {"items": [{"id": 1, "title": "Alpha"}, {"id": 4, "title": "alphabet"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "null", "column": "note", "is_null": false}]} -> 200 {"items": [{"id": 2, "title": "beta"}, {"id": 3, "title": "Gamma"}, {"id": 5, "title": "Delta"}], "total": 3, "limit": 25, "offset": 0, "has_more": false}
+-- ids and relationship
+{"filters": [{"type": "enum", "column": "author_id", "values": [2]}]} -> 200 {"items": [{"id": 2, "title": "beta"}, {"id": 4, "title": "alphabet"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "enum", "column": "id", "values": ["2", 3]}]} -> 200 {"items": [{"id": 2, "title": "beta"}, {"id": 3, "title": "Gamma"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "text", "column": "author.handle", "operation": "equals", "value": "Bobby"}]} -> 200 {"items": [{"id": 2, "title": "beta"}, {"id": 4, "title": "alphabet"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "null", "column": "reply_to", "is_null": true}]} -> 200 {"items": [{"id": 1, "title": "Alpha"}, {"id": 3, "title": "Gamma"}, {"id": 5, "title": "Delta"}], "total": 3, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "null", "column": "reply_to", "is_null": false}]} -> 200 {"items": [{"id": 2, "title": "beta"}, {"id": 4, "title": "alphabet"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "enum", "column": "reply_to", "values": [1]}]} -> 200 {"items": [{"id": 2, "title": "beta"}, {"id": 4, "title": "alphabet"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+-- total and has_more
+{"filters": [{"type": "boolean", "column": "live", "value": true}], "limit": 2} -> 200 {"items": [{"id": 1, "title": "Alpha"}, {"id": 3, "title": "Gamma"}], "total": 3, "limit": 2, "offset": 0, "has_more": true}
+{"filters": [{"type": "boolean", "column": "live", "value": true}], "limit": 2, "offset": 2} -> 200 {"items": [{"id": 5, "title": "Delta"}], "total": 3, "limit": 2, "offset": 2, "has_more": false}
+-- several filters, search, sort
+{"filters": [{"type": "range", "column": "rank", "start": 2}, {"type": "range", "column": "rank", "finish": 4}, {"type": "boolean", "column": "live", "value": false}]} -> 200 {"items": [{"id": 2, "title": "beta"}, {"id": 4, "title": "alphabet"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "range", "column": "rank", "start": 2}], "search": "alpha"} -> 200 {"items": [{"id": 4, "title": "alphabet"}], "total": 1, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "boolean", "column": "live", "value": true}], "sorts": [{"column": "born", "direction": "desc"}]} -> 200 {"items": [{"id": 5, "title": "Delta"}, {"id": 3, "title": "Gamma"}, {"id": 1, "title": "Alpha"}], "total": 3, "limit": 25, "offset": 0, "has_more": false}
+{"filters": [{"type": "range", "column": "rank", "start": 2}], "sorts": [{"column": "title"}]} -> 200 {"items": [{"id": 5, "title": "Delta"}, {"id": 3, "title": "Gamma"}, {"id": 4, "title": "alphabet"}, {"id": 2, "title": "beta"}], "total": 4, "limit": 25, "offset": 0, "has_more": false}
+{"sorts": [{"column": "author.handle"}, {"column": "rank", "direction": "desc"}]} -> 200 {"items": [{"id": 4, "title": "alphabet"}, {"id": 2, "title": "beta"}, {"id": 5, "title": "Delta"}, {"id": 3, "title": "Gamma"}, {"id": 1, "title": "Alpha"}], "total": 5, "limit": 25, "offset": 0, "has_more": false}
+{"sorts": [{"column": "live"}]} -> 422 {"problems": [{"path": "sorts[0].column", "message": "unknown column \"live\", expected one of rank, title, born, made, note, id, author_id, reply_to, author.handle"}], "status": 422}
+-- problems
+{"filters": [{"type": "enum", "column": "status", "values": ["Bogus"]}, {"type": "range", "column": "title", "start": 1}, {"type": "text", "column": "nope", "operation": "equals", "value": "a"}, {"type": "range", "column": "rank", "start": 5, "finish": 1}], "limit": 0, "search": 5} -> 422 {"problems": [{"path": "limit", "message": "must be between 1 and 200"}, {"path": "search", "message": "expected a string or null, got a number"}, {"path": "filters[0].values[0]", "message": "unknown case \"Bogus\", expected one of Draft, Live, Archived"}, {"path": "filters[1].type", "message": "column \"title\" does not accept a \"range\" filter, expected one of text, enum"}, {"path": "filters[2].column", "message": "unknown or not a filter column \"nope\", expected one of title, rank, born, made, live, note, id, author_id, reply_to, author.handle, status"}, {"path": "filters[3].start", "message": "start is after finish"}], "status": 422}
+{"filters": {}} -> 422 {"problems": [{"path": "filters", "message": "expected an array, got an object"}], "status": 422}

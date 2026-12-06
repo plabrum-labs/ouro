@@ -194,6 +194,7 @@ impl Checker<'_> {
         self.decl_inner(id, decl);
         self.listing_sort(id, decl);
         self.listing_search(id, decl);
+        self.listing_filters(id, decl);
         self.tparams.truncate(mark);
     }
 

@@ -2,8 +2,8 @@
 
 Status: partly built (OURO-9; sessions in forms, OURO-28: a `Session` parameter, `Router(database=...)`, one transaction per request, `load=(session, id)`). Syntax beyond what is built is provisional.
 
-- Built: `group`, `detail`, `listing` and `action` with their checks (`load`, `available`, `disabled`, returned and raised errors), `handle`, `Router`, `Request` and `Response`, camelCase wire names, and listing paging (`limit`, `offset`, `total`, `has_more`), listings over a query (`session.query(M).map(f)`, paged with a SQL count and `LIMIT/OFFSET`), `sort=` with the request's `sorts` (OURO-29), and `search=` with the request's `search` (OURO-30). See the "Web forms" section of `decisions.md`, the guide, and `examples/notes_api`.
-- Not built yet: filters (OURO-31).
+- Built: `group`, `detail`, `listing` and `action` with their checks (`load`, `available`, `disabled`, returned and raised errors), `handle`, `Router`, `Request` and `Response`, camelCase wire names, and listing paging (`limit`, `offset`, `total`, `has_more`), listings over a query (`session.query(M).map(f)`, paged with a SQL count and `LIMIT/OFFSET`), `sort=` with the request's `sorts` (OURO-29), `search=` with the request's `search` (OURO-30), and `filters=` with the request's `filters` (OURO-31). See the "Web forms" section of `decisions.md`, the guide, and `examples/notes_api`.
+- Filters are built (OURO-31).
 - Moved to OURO-11: dependencies, guards, transactions and rollback, `serve()`, and the test client.
 
 This is the showcase for library-defined declarations (`design.md`, "Library-defined declarations"; `v1.md`, later candidates). A `web` library introduces four declaration keywords, `group`, `detail`, `listing` and `action`. Schemas aren't a form: they're records that implement `Json` (see `json.md`). The forms let a JSON API be written the way Phil writes Python backends, with checks that Python can only run at import time or not at all.
@@ -129,6 +129,7 @@ listing posts(
 
 - `query` is the list's input schema, present only when the listing takes one, under its parameter name.
 - Every other field is optional. `limit` is 1 to 200, default 25. `offset` is 0 or more, default 0.
+- Filter keys follow the listing's naming (`isNull` with camelCase names). Unknown keys are problems. Filters are ANDed, and a column may appear twice. `"filters": null` means none. A non-null `filters` on a listing with no filter columns is a 422.
 - A column is named by its field name on the model (`author_id`, `text`). A column through a relationship is named by its path (`author.handle`).
 
 Which filters a column accepts follows from its type:
@@ -579,8 +580,8 @@ Each of these is reported on the declaration that causes it:
 - **Two members with the same name in one group,** or a second unnamed `detail`.
 - **Bad `sort=` columns (built):** a column that isn't on the listing's model, a relationship field, a column listed twice, a `sort=` that isn't a list, or `sort=` on a listing that returns a plain list.
 - **Bad `search=` columns (built):** the `sort=` problems, plus a column that isn't `str` or `str | None`, a `.desc`, or `search=` on a listing that returns a plain list.
-- **Bad `filters` columns (not built):** a column that doesn't exist, or a `filters` column whose type has no filters (such as a list).
-- **Two filter columns with the same request name.**
+- **Bad `filters` columns (built):** the `sort=` problems, plus a `.desc`, `filters=` on a listing that returns a plain list, or a column whose type has no filters (such as a list or a payload enum). The "has no filters" error can't trigger today, because every column type that can be stored has filters.
+- **Two filter columns with the same request name (built):** equal in snake case or camelCase. The error points at the second and labels the first.
 - **An `available=` that isn't a `bool`, or a `disabled=` that isn't a `str | None`.**
 - **A returned error record** that isn't `Json`.
 - **An error without a status:** a raised error record with no `status`.

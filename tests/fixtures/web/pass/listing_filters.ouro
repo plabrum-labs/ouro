@@ -1,0 +1,307 @@
+from json import Json
+from orm import Session, connect, create_tables, model, transaction
+from web import Request, Router, group, listing, handle
+
+
+enum Status:
+    Draft
+    Live
+    Archived
+
+
+model Author(table="authors"):
+    id: AuthorId
+    handle: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: Author
+    title: str
+    rank: int
+    born: Date
+    made: DateTime
+    live: bool
+    note: str | None
+    status: Status
+    reply_to: PostId | None
+
+
+record PostOut implements Json:
+    id: int
+    title: str
+
+
+def to_out(p: Post) -> PostOut:
+    return PostOut(id=p.id.value, title=p.title)
+
+
+group posts(path="/posts")
+
+
+listing posts(
+    session: Session,
+    sort=[Post.rank],
+    search=[Post.title],
+    filters=[
+        Post.title,
+        Post.rank,
+        Post.born,
+        Post.made,
+        Post.live,
+        Post.note,
+        Post.id,
+        Post.author_id,
+        Post.reply_to,
+        Post.author.handle,
+        Post.status,
+    ],
+) -> list[PostOut]:
+    return session.query(Post).map(to_out)
+
+
+def show(router: Router, path: str, body: str) -> None:
+    r = handle(router, Request(method="POST", path=path, body=body))
+    print(f"{body} -> {r.status} {r.body}")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    t1 = DateTime.of(2024, 3, 1, 23, 30, 0, 0) except:
+        return
+    t2 = DateTime.of(2024, 3, 2, 0, 15, 0, 0) except:
+        return
+    t3 = DateTime.of(2024, 3, 2, 12, 0, 0, 0) except:
+        return
+    t4 = DateTime.of(2024, 3, 4, 8, 0, 0, 0) except:
+        return
+    t5 = DateTime.of(2024, 3, 5, 10, 0, 0, 0) except:
+        return
+    d1 = Date.of(2024, 1, 10) except:
+        return
+    d2 = Date.of(2024, 2, 15) except:
+        return
+    d3 = Date.of(2024, 3, 20) except:
+        return
+    d4 = Date.of(2024, 4, 25) except:
+        return
+    d5 = Date.of(2024, 5, 30) except:
+        return
+    with transaction(db) as session:
+        ann = session.add(Author, handle="ann")
+        bob = session.add(Author, handle="Bobby")
+        first = session.add(
+            Post,
+            author_id=ann.id,
+            title="Alpha",
+            rank=1,
+            born=d1,
+            made=t1,
+            live=True,
+            note=None,
+            status=Status.Draft,
+            reply_to=None,
+        )
+        _ = session.add(
+            Post,
+            author_id=bob.id,
+            title="beta",
+            rank=2,
+            born=d2,
+            made=t2,
+            live=False,
+            note="x",
+            status=Status.Live,
+            reply_to=first.id,
+        )
+        _ = session.add(
+            Post,
+            author_id=ann.id,
+            title="Gamma",
+            rank=3,
+            born=d3,
+            made=t3,
+            live=True,
+            note="y",
+            status=Status.Live,
+            reply_to=None,
+        )
+        _ = session.add(
+            Post,
+            author_id=bob.id,
+            title="alphabet",
+            rank=4,
+            born=d4,
+            made=t4,
+            live=False,
+            note=None,
+            status=Status.Archived,
+            reply_to=first.id,
+        )
+        _ = session.add(
+            Post,
+            author_id=ann.id,
+            title="Delta",
+            rank=5,
+            born=d5,
+            made=t5,
+            live=True,
+            note="x",
+            status=Status.Draft,
+            reply_to=None,
+        )
+    router = Router(groups=[posts], database=db)
+    q = "/posts/query"
+    print("-- none")
+    show(router, q, "{}")
+    show(router, q, '{"filters": null}')
+    show(router, q, '{"filters": []}')
+    print("-- text")
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "text", "column": "title", "operation": "contains", "value": "ALPHA"}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "text", "column": "title", "operation": "starts_with", "value": "al"}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "text", "column": "title", "operation": "equals", "value": "beta"}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "text", "column": "title", "operation": "equals", "value": "Beta"}]}',
+    )
+    print("-- enum on str, enum column")
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "enum", "column": "title", "values": ["Alpha", "Delta"]}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "enum", "column": "status", "values": ["Draft", "Live"]}]}',
+    )
+    show(router, q, '{"filters": [{"type": "enum", "column": "status", "values": []}]}')
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "enum", "column": "status", "values": ["Bogus"]}]}',
+    )
+    print("-- range")
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "range", "column": "rank", "start": 2, "finish": 4}]}',
+    )
+    show(router, q, '{"filters": [{"type": "range", "column": "rank", "start": 4}]}')
+    print("-- date")
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "date", "column": "born", "start": "2024-02-01", "finish": "2024-04-25"}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "date", "column": "made", "start": "2024-03-02", "finish": "2024-03-02"}]}',
+    )
+    print("-- boolean and null")
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "boolean", "column": "live", "value": true}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "null", "column": "note", "is_null": true}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "null", "column": "note", "is_null": false}]}',
+    )
+    print("-- ids and relationship")
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "enum", "column": "author_id", "values": [2]}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "enum", "column": "id", "values": ["2", 3]}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "text", "column": "author.handle", "operation": "equals", "value": "Bobby"}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "null", "column": "reply_to", "is_null": true}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "null", "column": "reply_to", "is_null": false}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "enum", "column": "reply_to", "values": [1]}]}',
+    )
+    print("-- total and has_more")
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "boolean", "column": "live", "value": true}], "limit": 2}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "boolean", "column": "live", "value": true}], "limit": 2, "offset": 2}',
+    )
+    print("-- several filters, search, sort")
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "range", "column": "rank", "start": 2}, {"type": "range", "column": "rank", "finish": 4}, {"type": "boolean", "column": "live", "value": false}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "range", "column": "rank", "start": 2}], "search": "alpha"}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "boolean", "column": "live", "value": true}], "sorts": [{"column": "born", "direction": "desc"}]}',
+    )
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "range", "column": "rank", "start": 2}], "sorts": [{"column": "title"}]}',
+    )
+    show(
+        router,
+        q,
+        '{"sorts": [{"column": "author.handle"}, {"column": "rank", "direction": "desc"}]}',
+    )
+    show(router, q, '{"sorts": [{"column": "live"}]}')
+    print("-- problems")
+    show(
+        router,
+        q,
+        '{"filters": [{"type": "enum", "column": "status", "values": ["Bogus"]}, {"type": "range", "column": "title", "start": 1}, {"type": "text", "column": "nope", "operation": "equals", "value": "a"}, {"type": "range", "column": "rank", "start": 5, "finish": 1}], "limit": 0, "search": 5}',
+    )
+    show(router, q, '{"filters": {}}')

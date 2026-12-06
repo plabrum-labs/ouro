@@ -9,6 +9,16 @@ use crate::pipeline::sema::checker::{Checker, Ctx};
 use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::types::{DefId, Type};
 
+/// One column of a `sort=`, `search=` or `filters=` list that passed the
+/// shared checks.
+pub(super) struct PickedColumn {
+    pub(super) col: ColumnRef,
+    /// The column's type, without `.desc`.
+    pub(super) ty: Type,
+    /// The column as written in the list.
+    pub(super) span: Span,
+}
+
 /// Where a listing gets its rows when its body returns a query.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ListingSource {
@@ -171,6 +181,7 @@ impl Checker<'_> {
     /// model it sorts is known. The columns go to `Typed::listing_sorts`.
     pub(crate) fn listing_sort(&mut self, id: FuncId, decl: &Decl) {
         if let Some(cols) = self.listing_columns(id, decl, "sort") {
+            let cols = cols.into_iter().map(|p| p.col).collect();
             self.typed.listing_sorts.insert(id, cols);
         }
     }
@@ -179,19 +190,22 @@ impl Checker<'_> {
     /// The columns go to `Typed::listing_searches`.
     pub(crate) fn listing_search(&mut self, id: FuncId, decl: &Decl) {
         if let Some(cols) = self.listing_columns(id, decl, "search") {
+            let cols = cols.into_iter().map(|p| p.col).collect();
             self.typed.listing_searches.insert(id, cols);
         }
     }
 
-    /// The column list of the `sort=` or `search=` setting (`setting`) of
-    /// listing `id`, or `None` when there is none or it is not usable.
-    fn listing_columns(
+    /// The column list of the `sort=`, `search=` or `filters=` setting
+    /// (`setting`) of listing `id`, or `None` when there is none or it is not
+    /// usable.
+    pub(super) fn listing_columns(
         &mut self,
         id: FuncId,
         decl: &Decl,
         setting: &str,
-    ) -> Option<Vec<ColumnRef>> {
+    ) -> Option<Vec<PickedColumn>> {
         let search = setting == "search";
+        let filters = setting == "filters";
         let state = self.listing_ret.as_ref().filter(|l| l.func == id)?;
         let returned = state.first.is_some();
         let list = decl
@@ -205,6 +219,8 @@ impl Checker<'_> {
                 Diagnostic::error(list.span, format!("`{setting}=` must be a list of columns"))
                     .with_note(if search {
                         "write the string columns of the listed model, as in `search=[Post.title, Post.author.handle]`"
+                    } else if filters {
+                        "write the columns of the listed model, as in `filters=[Post.posted_at, Post.author.handle]`"
                     } else {
                         "write the columns of the listed model, as in `sort=[Post.posted_at.desc, Post.author.handle]`"
                     }),
@@ -216,13 +232,13 @@ impl Checker<'_> {
                 self.err(
                     Diagnostic::error(list.span, format!("`{setting}=` needs a listing that returns a query"))
                         .with_primary_label("this listing returns a plain list")
-                        .with_note(format!("return `session.query(...)` (maybe with `.map(...)`), so the {} runs in SQL", if search { "search" } else { "sort" })),
+                        .with_note(format!("return `session.query(...)` (maybe with `.map(...)`), so the {} runs in SQL", if search { "search" } else if filters { "filter" } else { "sort" })),
                 );
             }
             return None;
         };
         let mut seen: Vec<ColumnRef> = Vec::new();
-        let mut cols: Vec<ColumnRef> = Vec::new();
+        let mut cols: Vec<PickedColumn> = Vec::new();
         self.query_models.push(source.model);
         self.in_query += 1;
         for item in items {
@@ -243,7 +259,7 @@ impl Checker<'_> {
                 self.err(
                     Diagnostic::error(
                         item.span,
-                        format!("this listing {} `{model_name}` rows, not `{other}`", if search { "searches" } else { "sorts" }),
+                        format!("this listing {} `{model_name}` rows, not `{other}`", if search { "searches" } else if filters { "filters" } else { "sorts" }),
                     )
                     .with_note(format!("write columns of `{model_name}`, or reach `{other}` through a relationship")),
                 );
@@ -255,7 +271,14 @@ impl Checker<'_> {
                 }
                 _ => t.clone(),
             };
-            if self.relation_target(&inner).is_some() {
+            // An id column (`Post.id`, `Post.author_id`) is a column to filter
+            // by; only the relationship itself (`Post.author`) is not.
+            let is_relation = if filters {
+                self.ends_on_relation(&col)
+            } else {
+                self.relation_target(&inner).is_some()
+            };
+            if is_relation {
                 self.err(
                     Diagnostic::error(
                         item.span,
@@ -263,32 +286,37 @@ impl Checker<'_> {
                     )
                     .with_note(if search {
                         "search a column of the related model, as in `Post.author.handle`"
+                    } else if filters {
+                        "filter by a column of the related model, as in `Post.author.handle`"
                     } else {
                         "sort by a column of the related model, as in `Post.author.handle`"
                     }),
                 );
                 continue;
             }
-            if search {
-                if matches!(&t, Type::Named(id, _, _) if self.is_orm_type(*id, "Desc")) {
-                    self.err(
-                        Diagnostic::error(item.span, "`search=` columns have no direction")
-                            .with_note(
-                                "drop the `.desc`; matches are ranked by how many columns match",
-                            ),
-                    );
-                    continue;
-                }
-                if !matches!(&inner, Type::Str)
-                    && !matches!(&inner, Type::Optional(b) if **b == Type::Str)
-                {
-                    self.err(
-                        Diagnostic::error(item.span, "`search=` needs a `str` column")
-                            .with_primary_label(format!("this column is `{inner}`"))
-                            .with_note("search `str` or `str | None` columns"),
-                    );
-                    continue;
-                }
+            if (search || filters)
+                && matches!(&t, Type::Named(id, _, _) if self.is_orm_type(*id, "Desc"))
+            {
+                self.err(
+                    Diagnostic::error(item.span, format!("`{setting}=` columns have no direction"))
+                        .with_note(if search {
+                            "drop the `.desc`; matches are ranked by how many columns match"
+                        } else {
+                            "drop the `.desc`; a request's `sort` sets the direction"
+                        }),
+                );
+                continue;
+            }
+            if search
+                && !matches!(&inner, Type::Str)
+                && !matches!(&inner, Type::Optional(b) if **b == Type::Str)
+            {
+                self.err(
+                    Diagnostic::error(item.span, "`search=` needs a `str` column")
+                        .with_primary_label(format!("this column is `{inner}`"))
+                        .with_note("search `str` or `str | None` columns"),
+                );
+                continue;
             }
             let same = |c: &ColumnRef| c.path == col.path && c.field == col.field;
             if seen.iter().any(same) {
@@ -299,10 +327,37 @@ impl Checker<'_> {
                 continue;
             }
             seen.push(col.clone());
-            cols.push(col);
+            cols.push(PickedColumn {
+                col,
+                ty: inner,
+                span: item.span,
+            });
         }
         self.in_query -= 1;
         self.query_models.pop();
         Some(cols)
+    }
+}
+
+impl Checker<'_> {
+    /// Whether the last field of `col` is a relationship of its model.
+    fn ends_on_relation(&self, col: &ColumnRef) -> bool {
+        let mut cur = col.model;
+        for f in &col.path {
+            let stored = format!("{f}_id");
+            let next = self
+                .typed
+                .record(cur)
+                .and_then(|r| r.fields.iter().find(|x| x.name == stored))
+                .and_then(|x| self.relation_target(&x.ty));
+            match next {
+                Some(m) => cur = m,
+                None => return false,
+            }
+        }
+        self.typed
+            .models
+            .get(&cur)
+            .is_some_and(|m| m.relations.contains(&col.field))
     }
 }

@@ -2410,3 +2410,62 @@ fn listing_search_hover_and_definition() {
     let (file, line, _, _) = def_at(&mut c, uri, LISTING_SEARCH, "title,", 0);
     assert_eq!((file.as_str(), line), ("listing_search_nav.ouro", 12));
 }
+
+const LISTING_FILTERS: &str = "\
+from json import Json
+from orm import Session, model
+from web import group, listing
+
+model Author(table=\"authors\"):
+    id: AuthorId
+    handle: str
+
+
+model Post(table=\"posts\"):
+    id: PostId
+    author: Author
+    text: str
+    posted_at: DateTime | None
+
+
+record Out implements Json:
+    text: str
+
+
+def to_out(p: Post) -> Out:
+    return Out(text=p.text)
+
+
+group posts(path=\"/posts\")
+
+
+listing posts(session: Session, filters=[Post.text, Post.posted_at, Post.author.handle]) -> list[Out]:
+    return session.query(Post).map(to_out)
+";
+
+/// Hover on a listing's `filters=` setting and its columns, and go-to-definition.
+#[test]
+fn listing_filters_hover_and_definition() {
+    let mut c = Client::start();
+    c.initialize();
+    let uri = "file:///tmp/listing_filters_nav.ouro";
+    c.open(uri, LISTING_FILTERS);
+    assert!(c.diagnostics(uri).is_empty());
+    let mut hover = |needle: &str, nth: usize| hover_at(&mut c, uri, LISTING_FILTERS, needle, nth);
+    let h = hover("filters=", 0);
+    assert!(
+        h.contains("- `text`: `text`, `enum`")
+            && h.contains("- `posted_at`: `date`, `null`")
+            && h.contains("- `author.handle`: `text`, `enum`")
+            && h.contains("ANDed")
+            && h.contains("`filters`")
+            && h.contains("422"),
+        "{h}"
+    );
+    let h = hover("text,", 0);
+    assert!(h.contains("posts.text: str"), "{h}");
+    let h = hover("handle]", 0);
+    assert!(h.contains("handle: str"), "{h}");
+    let (file, line, _, _) = def_at(&mut c, uri, LISTING_FILTERS, "text,", 0);
+    assert_eq!((file.as_str(), line), ("listing_filters_nav.ouro", 12));
+}

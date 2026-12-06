@@ -469,6 +469,7 @@ impl Gen<'_> {
             known.push("\"limit\"".to_string());
             known.push("\"offset\"".to_string());
             known.push("\"search\"".to_string());
+            known.push("\"filters\"".to_string());
             if sorts.is_some() {
                 known.push("\"sorts\"".to_string());
             }
@@ -512,6 +513,11 @@ impl Gen<'_> {
             } else {
                 self.line("        if let ::std::option::Option::Some(__fv) = j::field(__f, \"search\") { if !matches!(__fv, j::Value::Null) { __p.push_field(\"search\"); __p.add(\"this listing has no search columns\"); __p.pop(); } }");
             }
+            if self.web_has_filters() {
+                self.line("        if let ::std::option::Option::Some(__fv) = j::field(__f, \"filters\") { if !matches!(__fv, j::Value::Null) { __p.push_field(\"filters\"); if let ::std::option::Option::Some(__x) = ::ouro_rt::web::decode_filters(__fv, __fcols, __camel, __p) { __filters = __x; } __p.pop(); } }");
+            } else {
+                self.line("        if let ::std::option::Option::Some(__fv) = j::field(__f, \"filters\") { if !matches!(__fv, j::Value::Null) { __p.push_field(\"filters\"); __p.add(\"this listing has no filter columns\"); __p.pop(); } }");
+            }
             self.line("        __limits = (__limit, __offset);");
         }
         self.line("    }");
@@ -524,6 +530,9 @@ impl Gen<'_> {
         self.line("let mut __limits: (::std::option::Option<i64>, ::std::option::Option<i64>) = (::std::option::Option::None, ::std::option::Option::None);");
         self.line("let mut __sorts: ::std::vec::Vec<(usize, bool)> = ::std::vec::Vec::new();");
         self.line("let mut __search: ::std::option::Option<::std::string::String> = ::std::option::Option::None;");
+        self.line("let mut __filters: ::std::vec::Vec<(usize, ::ouro_rt::web::Filter)> = ::std::vec::Vec::new();");
+        let table = self.web_filter_table();
+        self.line(&table);
         self.web_inputs(inputs, true);
         self.line("if !__p.is_empty() { return crate::__web::invalid(__pp, __camel); }");
         self.line("let (__limit, __offset) = (__limits.0.unwrap(), __limits.1.unwrap());");

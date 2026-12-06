@@ -1,0 +1,35 @@
+from json import Json
+from orm import Session, model
+from web import group, listing
+
+
+model Author(table="authors"):
+    id: AuthorId
+    handle: str
+
+
+model Item(table="items"):
+    id: ItemId
+    name: str
+    author: Author
+
+
+model Other(table="others"):
+    id: OtherId
+    name: str
+
+
+record ItemOut implements Json:
+    id: int
+    name: str
+
+
+group items(path="/items")
+
+
+def to_out(i: Item) -> ItemOut:
+    return ItemOut(id=i.id.value, name=i.name)
+
+
+listing items(session: Session, filters=[Item.name]) -> list[ItemOut]:
+    return session.query(Item).all().map(to_out)

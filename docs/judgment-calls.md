@@ -1879,3 +1879,24 @@ checks library and fixtures use them. Low for the regex scope.
 - Internal: `Typed` gains `listing_searches`. `listing_sort` and the search check share one column-list helper. The parser, formatter and tree-sitter grammar need no change: `search=` is already a keyword setting, like `sort=`.
 
 **Cost of reversing.** Medium. The checks are in `constructs/web/listing.rs`, the lowering in `listing_codegen.rs`, and the runtime in `runtime/src/orm_query.rs` and `web.rs`. Changing the matching rule (for example to `LIKE` or full-text search) is a runtime change in `Query::search`.
+
+## JC-041: Listing filters= (OURO-31)
+
+**Question.** Which details does `filters=` on a query listing leave open? Plan: `docs/plans/listing-filters.md`. Design: `docs/web-forms.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `filters=` is checked like `sort=`: a list literal of columns of the listing's model; a relationship field, `.desc`, or `filters=` on a listing returning a plain list is an error. `filters=[]` means no filter columns.
+- Column type decides the kind: `str` is text and enum, `int`/`float` is range, `Date` is date, `DateTime` is date by whole UTC days (compared with `julianday()`), `bool` is boolean, a payload-free enum is enum, and `T | None` adds null.
+- An id column is any column typed as a model id, including self-references like `Post.reply_to: PostId | None`; only actual relationship fields are rejected. Int ids accept a JSON int or a numeric string; string ids accept only strings. Other newtypes, lists, records and payload enums have no filters, and the message lists the supported types.
+- The request name is the dotted path (`author.handle`). Two columns clash if equal in snake case or camelCase. The error points at the second and labels the first.
+- Wire shapes: text `{operation, value}` (`contains`/`starts_with`/`ends_with` lower both sides; `equals` is exact), enum `{values}` (empty matches nothing), range and date `{start?, finish?}` (inclusive, null is open), boolean `{value}`, null `{is_null}`. Keys follow the listing's naming. Unknown keys are problems.
+- `start > finish` is reported at `[i].start`.
+- Enum values are case names as stored; a wrong value is reported with the cases. An int range rejects non-integers.
+- Filters are ANDed; a column may appear twice.
+- `"filters": null` is treated as absent. A non-null `filters` on a listing with no filter columns is a 422.
+- A request may also sort by orderable filter columns (str, int, float, Date, DateTime, ids, optionally `| None`).
+- The "has no filters" check is kept but unreachable today, since every storable column type has filters.
+- Internal: `Typed.listing_filters: HashMap<FuncId, Vec<(ColumnRef, FilterSpec)>>`; checker code in `constructs/web/listing_filters.rs`. No parser, formatter or tree-sitter change: `filters=` already parses as a setting.
+
+**Cost of reversing.** Medium. The checks are in `constructs/web/listing_filters.rs`, the lowering in `listing_codegen.rs`, and the runtime in `runtime/src/web.rs` (`decode_filters`) and `orm_query.rs` (`Frag::filter`). Changing a wire shape touches the decoder, the fixtures and the guide.

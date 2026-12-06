@@ -26,6 +26,8 @@
 
 use crate::orm::{or_trap, try_exec, try_query_values, Hop, Loads, Row, Value};
 use crate::show::Show;
+use crate::web::{Filter, TextOp};
+use crate::Date;
 use crate::{Func, Loc};
 use std::fmt;
 use std::marker::PhantomData;
@@ -91,6 +93,73 @@ impl Frag {
             "COALESCE(instr(lower({0}), lower({1})) > 0, 0)",
             &[col, Frag::value(Value::Text(text.to_string()))],
         )
+    }
+
+    /// A request filter on `col` as a condition. Values are bound, never
+    /// interpolated. Text `contains`, `starts_with` and `ends_with` lower
+    /// both sides (ASCII case folded, `%` and `_` literal); `equals` is
+    /// exact. An empty id or enum list matches nothing. Date bounds are
+    /// inclusive; for a `DateTime` column they cover whole UTC days.
+    pub fn filter(col: Frag, f: &Filter) -> Frag {
+        let text = |s: &str| Frag::value(Value::Text(s.to_string()));
+        let lower = |x: Frag| Frag::fill("lower({0})", &[x]);
+        let bounds = |lo: Option<Frag>, hi: Option<Frag>| -> Frag {
+            let parts: Vec<Frag> = lo.into_iter().chain(hi).collect();
+            if parts.is_empty() {
+                Frag::new("1")
+            } else {
+                Frag::fill("({0})", &[Frag::join(" AND ", parts)])
+            }
+        };
+        let cmp = |op: &str, v: Frag| Frag::fill(&format!("({{0}} {op} {{1}})"), &[col.clone(), v]);
+        match f {
+            Filter::Text(TextOp::Equals, s) => cmp("=", text(s)),
+            Filter::Text(TextOp::Contains, s) => Frag::contains(lower(col), lower(text(s))),
+            Filter::Text(TextOp::StartsWith, s) => Frag::starts_with(lower(col), lower(text(s))),
+            Filter::Text(TextOp::EndsWith, s) => Frag::ends_with(lower(col), lower(text(s))),
+            Filter::Strings(vs) => Frag::in_list(
+                col.clone(),
+                vs.iter().map(|v| Value::Text(v.clone())).collect(),
+                false,
+            ),
+            Filter::Ints(vs) => Frag::in_list(
+                col.clone(),
+                vs.iter().map(|v| Value::Int(*v)).collect(),
+                false,
+            ),
+            Filter::IntRange(lo, hi) => bounds(
+                lo.map(|v| cmp(">=", Frag::value(Value::Int(v)))),
+                hi.map(|v| cmp("<=", Frag::value(Value::Int(v)))),
+            ),
+            Filter::FloatRange(lo, hi) => bounds(
+                lo.map(|v| cmp(">=", Frag::value(Value::Float(v)))),
+                hi.map(|v| cmp("<=", Frag::value(Value::Float(v)))),
+            ),
+            Filter::Date(lo, hi) => bounds(
+                lo.map(|d| cmp(">=", text(&crate::orm::date_text(&d)))),
+                hi.map(|d| cmp("<=", text(&crate::orm::date_text(&d)))),
+            ),
+            Filter::DateTime(lo, hi) => {
+                let day = |d: &Date| text(&crate::orm::date_text(d));
+                bounds(
+                    lo.map(|d| {
+                        Frag::fill(
+                            "(julianday({0}) >= julianday({1}))",
+                            &[col.clone(), day(&d)],
+                        )
+                    }),
+                    hi.map(|d| {
+                        Frag::fill(
+                            "(julianday({0}) < julianday({1}) + 1)",
+                            &[col.clone(), day(&d)],
+                        )
+                    }),
+                )
+            }
+            Filter::Boolean(b) => cmp("=", Frag::value(Value::Int(i64::from(*b)))),
+            Filter::IsNull(true) => Frag::fill("({0} IS NULL)", std::slice::from_ref(&col)),
+            Filter::IsNull(false) => Frag::fill("({0} IS NOT NULL)", std::slice::from_ref(&col)),
+        }
     }
 
     fn suffix(mut frag: Frag, text: &str) -> Frag {

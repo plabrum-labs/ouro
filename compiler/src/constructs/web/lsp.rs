@@ -8,6 +8,7 @@ use crate::pipeline::sema::resolve::FuncId;
 use crate::Analysis;
 
 use super::check::is_group;
+use super::listing_filters::FilterSpecKind;
 use crate::constructs::orm::session::is_session_type;
 
 /// A valid form declaration (its word is imported from `web`).
@@ -259,9 +260,7 @@ fn setting_hover(a: &Analysis, f: FuncId, decl: &Decl, word: &str, name: &str) -
         ),
         ("listing", "sort") => Some(sort_hover(a, f)),
         ("listing", "search") => Some(search_hover(a, f)),
-        ("listing", "filters") => Some(
-            "filters: columns\n\nNamed columns come with the ORM; not checked yet.".into(),
-        ),
+        ("listing", "filters") => Some(filters_hover(a, f)),
         _ => None,
     }
 }
@@ -317,5 +316,42 @@ fn search_hover(a: &Analysis, f: FuncId) -> String {
     };
     format!(
         "{head}\n\nA row matches a column when the column contains the text, ignoring case (ASCII letters only). A NULL column doesn't match. Rows matching more columns come first, ahead of any sort order.\n\nThe request key is `search`: a string or null, and empty means no search. A listing with no search columns answers 422 to a `search`."
+    )
+}
+
+/// What a listing's `filters=` does: each column with the filters it accepts,
+/// the request key, and how problems are reported.
+fn filters_hover(a: &Analysis, f: FuncId) -> String {
+    let cols = a.typed.listing_filters.get(&f).filter(|c| !c.is_empty());
+    let head = match cols {
+        None => "filters: list of columns\n\nThe columns a request may filter by.".to_string(),
+        Some(cols) => {
+            let lines: Vec<String> = cols
+                .iter()
+                .map(|(c, spec)| {
+                    let mut name = c.path.clone();
+                    name.push(c.field.clone());
+                    let mut kinds: Vec<&str> = match spec.kind {
+                        FilterSpecKind::Text => vec!["text", "enum"],
+                        FilterSpecKind::Enum(_) | FilterSpecKind::Ids { .. } => vec!["enum"],
+                        FilterSpecKind::Range { .. } => vec!["range"],
+                        FilterSpecKind::Date | FilterSpecKind::DateTime => vec!["date"],
+                        FilterSpecKind::Boolean => vec!["boolean"],
+                    };
+                    if spec.nullable {
+                        kinds.push("null");
+                    }
+                    let kinds: Vec<String> = kinds.iter().map(|k| format!("`{k}`")).collect();
+                    format!("- `{}`: {}", name.join("."), kinds.join(", "))
+                })
+                .collect();
+            format!(
+                "filters: list of columns\n\nA request may filter by:\n{}",
+                lines.join("\n")
+            )
+        }
+    };
+    format!(
+        "{head}\n\nThe request key is `filters`, a list of objects such as `{{\"type\": \"text\", \"column\": \"text\", \"operation\": \"contains\", \"value\": \"ouro\"}}`, where `column` is the dotted path (such as `author.handle`). Filters on several columns are ANDed. Every problem in a request goes into one 422, and the messages say what would have been accepted."
     )
 }

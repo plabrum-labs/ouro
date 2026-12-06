@@ -415,3 +415,148 @@ mod search {
         }
     }
 }
+
+mod filters {
+    use crate::json::{parse, Problems};
+    use crate::web::{decode_filters, Filter, FilterCol, FilterKind, TextOp};
+
+    const COLS: [FilterCol; 7] = [
+        FilterCol {
+            name: "title",
+            kind: FilterKind::Text,
+            nullable: false,
+        },
+        FilterCol {
+            name: "like_count",
+            kind: FilterKind::Range { int: true },
+            nullable: false,
+        },
+        FilterCol {
+            name: "posted_at",
+            kind: FilterKind::DateTime,
+            nullable: true,
+        },
+        FilterCol {
+            name: "kind",
+            kind: FilterKind::Enum(&["news", "memo"]),
+            nullable: false,
+        },
+        FilterCol {
+            name: "author_id",
+            kind: FilterKind::Ids { int: true },
+            nullable: false,
+        },
+        FilterCol {
+            name: "pinned",
+            kind: FilterKind::Boolean,
+            nullable: false,
+        },
+        FilterCol {
+            name: "score",
+            kind: FilterKind::Range { int: false },
+            nullable: false,
+        },
+    ];
+
+    type Found = Vec<(String, String)>;
+
+    fn run(text: &str, camel: bool) -> (Option<Vec<(usize, Filter)>>, Found) {
+        let mut p = Problems::new();
+        let r = decode_filters(&parse(text).unwrap(), &COLS, camel, &mut p);
+        (r, p.into_vec())
+    }
+
+    #[test]
+    fn filter_decode_success() {
+        let (r, p) = run(
+            r#"[
+              {"type": "text", "column": "title", "operation": "contains", "value": "x"},
+              {"type": "enum", "column": "title", "values": ["a"]},
+              {"type": "range", "column": "likeCount", "start": 1, "finish": null},
+              {"type": "date", "column": "postedAt", "start": "2026-12-01"},
+              {"type": "null", "column": "postedAt", "isNull": true},
+              {"type": "enum", "column": "kind", "values": ["news"]},
+              {"type": "enum", "column": "authorId", "values": [1, "2"]},
+              {"type": "boolean", "column": "pinned", "value": false},
+              {"type": "range", "column": "score", "start": 0.5}
+            ]"#,
+            true,
+        );
+        assert!(p.is_empty(), "{p:?}");
+        let r = r.unwrap();
+        assert_eq!(r[0], (0, Filter::Text(TextOp::Contains, "x".into())));
+        assert_eq!(r[1], (0, Filter::Strings(vec!["a".into()])));
+        assert_eq!(r[2], (1, Filter::IntRange(Some(1), None)));
+        assert_eq!(r[4], (2, Filter::IsNull(true)));
+        assert_eq!(r[6], (4, Filter::Ints(vec![1, 2])));
+        assert_eq!(r[7], (5, Filter::Boolean(false)));
+        assert_eq!(r[8], (6, Filter::FloatRange(Some(0.5), None)));
+        assert_eq!(run("[]", false).0, Some(vec![]));
+    }
+
+    #[test]
+    fn filter_decode_snake_names_and_is_null() {
+        let (r, _) = run(
+            r#"[{"type": "null", "column": "posted_at", "is_null": false}]"#,
+            false,
+        );
+        assert_eq!(r, Some(vec![(2, Filter::IsNull(false))]));
+        assert!(run(
+            r#"[{"type": "null", "column": "posted_at", "isNull": true}]"#,
+            false
+        )
+        .0
+        .is_none());
+    }
+
+    #[test]
+    fn filter_decode_reports_every_problem() {
+        let (r, p) = run(
+            r#"[
+              {"type": "text", "column": "nope", "operation": "contains", "value": "x"},
+              {"type": "range", "column": "title", "start": 1},
+              {"type": "text", "column": "title", "operation": "like", "value": "x"},
+              {"type": "enum", "column": "kind", "values": ["news", "bogus"]},
+              {"type": "enum", "column": "author_id", "values": ["abc", 1.5]},
+              {"type": "date", "column": "posted_at", "start": "2026-12-05", "finish": "2026-12-01"},
+              {"type": "date", "column": "posted_at", "start": "soon"},
+              {"type": "range", "column": "like_count", "start": 1.5},
+              {"type": "boolean", "column": "pinned", "value": true, "extra": 1},
+              {"type": "null", "column": "title", "is_null": true}
+            ]"#,
+            false,
+        );
+        assert!(r.is_none());
+        let at = |path: &str| {
+            p.iter()
+                .filter(|(k, _)| k == path)
+                .map(|(_, m)| m.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert!(at("[0].column")[0].contains("title, like_count, posted_at, kind"));
+        assert!(at("[1].type")[0].contains("text, enum"));
+        assert!(at("[2].operation")[0].contains("equals, contains, starts_with, ends_with"));
+        assert!(at("[3].values[1]")[0].contains("news, memo"));
+        assert!(at("[4].values[0]")[0].contains("malformed id"));
+        assert_eq!(at("[4].values[1]").len(), 1);
+        assert!(at("[5].start")[0].contains("after finish"));
+        assert_eq!(at("[6].start").len(), 1);
+        assert!(at("[7].start")[0].contains("integer"));
+        assert!(!at("[8].extra").is_empty());
+        assert!(at("[9].type")[0].contains("text, enum"));
+    }
+
+    #[test]
+    fn filter_decode_shape_errors() {
+        for text in [
+            "{}",
+            "[1]",
+            r#"[{"column": "title"}]"#,
+            r#"[{"type": "text"}]"#,
+            r#"[{"type": "zip", "column": "title"}]"#,
+        ] {
+            let (r, p) = run(text, false);
+            assert!(r.is_none() && !p.is_empty(), "{text}");
+        }
+    }
+}

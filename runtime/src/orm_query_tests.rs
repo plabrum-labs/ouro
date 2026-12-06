@@ -539,3 +539,158 @@ fn search_without_columns_changes_nothing() {
         ["a1", "a2", "b1", "orphan"]
     );
 }
+
+// ----- request filters -------------------------------------------------------
+
+use crate::web::{Filter, TextOp};
+
+fn filter_titles(f: Filter) -> Vec<String> {
+    let s = setup();
+    let q = posts(s).where_(Frag::filter(col("post.title"), &f));
+    titles(
+        q.listing_order(vec![Frag::new("post.id")])
+            .try_all(decode)
+            .unwrap(),
+    )
+}
+
+fn day(text: &str) -> crate::Date {
+    crate::json::parse_date(text).unwrap()
+}
+
+#[test]
+fn filter_text_sql_binds_value() {
+    let f = Frag::filter(
+        col("post.title"),
+        &Filter::Text(TextOp::Contains, "A'b".into()),
+    );
+    assert_eq!(f.sql, "(instr(lower(post.title), lower(?)) > 0)");
+    assert_eq!(f.params, vec![Value::Text("A'b".into())]);
+}
+
+#[test]
+fn filter_text_operations_fold_case() {
+    assert_eq!(
+        filter_titles(Filter::Text(TextOp::Contains, "ORPH".into())),
+        ["orphan"]
+    );
+    assert_eq!(
+        filter_titles(Filter::Text(TextOp::StartsWith, "A".into())),
+        ["a1", "a2"]
+    );
+    assert_eq!(
+        filter_titles(Filter::Text(TextOp::EndsWith, "1".into())),
+        ["a1", "b1"]
+    );
+    assert_eq!(
+        filter_titles(Filter::Text(TextOp::Equals, "a1".into())),
+        ["a1"]
+    );
+    assert!(filter_titles(Filter::Text(TextOp::Equals, "A1".into())).is_empty());
+}
+
+#[test]
+fn filter_text_percent_and_underscore_are_literal() {
+    assert!(filter_titles(Filter::Text(TextOp::Contains, "%".into())).is_empty());
+    assert!(filter_titles(Filter::Text(TextOp::StartsWith, "_1".into())).is_empty());
+}
+
+#[test]
+fn filter_enum_in_list_and_empty_matches_nothing() {
+    let f = Frag::filter(
+        col("post.title"),
+        &Filter::Strings(vec!["a1".into(), "b1".into()]),
+    );
+    assert_eq!(f.sql, "(post.title IN (?, ?))");
+    assert_eq!(
+        filter_titles(Filter::Strings(vec!["a1".into(), "b1".into()])),
+        ["a1", "b1"]
+    );
+    let none = Frag::filter(col("post.id"), &Filter::Ints(vec![]));
+    assert_eq!(none.sql, "0");
+    assert!(filter_titles(Filter::Strings(vec![])).is_empty());
+}
+
+#[test]
+fn filter_int_ids_and_ranges() {
+    let s = setup();
+    let ids = |f: Filter, c: &str| -> Vec<String> {
+        let q = posts(s).where_(Frag::filter(col(c), &f));
+        titles(
+            q.listing_order(vec![Frag::new("post.id")])
+                .try_all(decode)
+                .unwrap(),
+        )
+    };
+    assert_eq!(ids(Filter::Ints(vec![1, 3]), "post.id"), ["a1", "b1"]);
+    assert_eq!(
+        ids(Filter::IntRange(Some(2), Some(3)), "post.id"),
+        ["a2", "b1"]
+    );
+    assert_eq!(
+        ids(Filter::IntRange(Some(3), None), "post.id"),
+        ["b1", "orphan"]
+    );
+    assert_eq!(ids(Filter::IntRange(None, None), "post.id").len(), 4);
+    assert_eq!(
+        ids(Filter::FloatRange(Some(1.5), Some(2.5)), "post.id"),
+        ["a2"]
+    );
+}
+
+#[test]
+fn filter_null_and_boolean() {
+    let s = setup();
+    let run = |f: Filter, c: &str| -> Vec<String> {
+        let q = posts(s).where_(Frag::filter(col(c), &f));
+        titles(
+            q.listing_order(vec![Frag::new("post.id")])
+                .try_all(decode)
+                .unwrap(),
+        )
+    };
+    assert_eq!(run(Filter::IsNull(true), "post.author_id"), ["orphan"]);
+    assert_eq!(run(Filter::IsNull(false), "post.author_id").len(), 3);
+    assert_eq!(run(Filter::Boolean(true), "(post.likes = 0)").len(), 4);
+    assert!(run(Filter::Boolean(false), "(post.likes = 0)").is_empty());
+}
+
+#[test]
+fn filter_date_and_datetime_by_utc_day() {
+    let db = try_connect(":memory:").unwrap();
+    for ddl in [
+        "CREATE TABLE ev (id INTEGER PRIMARY KEY, title TEXT NOT NULL, at TEXT NOT NULL)",
+        "INSERT INTO ev (title, at) VALUES ('early', '2026-12-01T00:30:00+01:00'), \
+         ('late', '2026-12-01T23:30:00Z'), ('next', '2026-12-02T00:00:00Z')",
+    ] {
+        try_exec_db(db, ddl, &[]).unwrap();
+    }
+    let s = try_begin(db).unwrap();
+    let run = |f: Filter| -> Vec<String> {
+        let q: Query<Post> = Query::new(s, "ev", &["id", "title", "at"]);
+        let q = q.where_(Frag::filter(col("ev.at"), &f));
+        q.listing_order(vec![Frag::new("ev.id")])
+            .try_all(|row: &mut Row, _: &Loads| {
+                let _ = row.take();
+                let t = text(row.take());
+                let _ = row.take();
+                (0, t, None)
+            })
+            .unwrap()
+            .into_iter()
+            .map(|p| p.1)
+            .collect()
+    };
+    // 00:30+01:00 is 23:30Z on the 30th.
+    let d = |a: Option<&str>, b: Option<&str>| (a.map(day), b.map(day));
+    let (a, b) = d(Some("2026-12-01"), Some("2026-12-01"));
+    assert_eq!(run(Filter::DateTime(a, b)), ["late"]);
+    let (a, b) = d(None, Some("2026-12-01"));
+    assert_eq!(run(Filter::DateTime(a, b)), ["early", "late"]);
+    let (a, b) = d(Some("2026-12-02"), None);
+    assert_eq!(run(Filter::DateTime(a, b)), ["next"]);
+    // Plain dates compare as text.
+    let f = Frag::filter(col("ev.at"), &Filter::Date(Some(day("2026-12-01")), None));
+    assert_eq!(f.sql, "((ev.at >= ?))");
+    assert_eq!(f.params, vec![Value::Text("2026-12-01".into())]);
+}

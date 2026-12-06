@@ -192,6 +192,14 @@ pub struct Typed {
     /// Each `listing` whose body returns a query: where its rows come from.
     /// Each `listing`'s `sort=` columns, in order, when it returns a query.
     pub listing_sorts: HashMap<FuncId, Vec<crate::constructs::orm::columns::ColumnRef>>,
+    /// Each `listing`'s `filters=` columns with their filter kinds, in order.
+    pub listing_filters: HashMap<
+        FuncId,
+        Vec<(
+            crate::constructs::orm::columns::ColumnRef,
+            crate::constructs::web::listing_filters::FilterSpec,
+        )>,
+    >,
     pub listing_searches: HashMap<FuncId, Vec<crate::constructs::orm::columns::ColumnRef>>,
     pub listing_sources: HashMap<FuncId, crate::constructs::web::ListingSource>,
     /// Each `model` declaration's table, id type and relationships, by the

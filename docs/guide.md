@@ -1621,7 +1621,64 @@ def main() -> None:
 422 {"problems": [{"path": "search", "message": "this listing has no search columns"}], "status": 422}
 ```
 
-Filters, dependencies, guards and `serve()` aren't built yet. See `docs/web-forms.md`.
+#### Filtering a listing
+
+`filters=` lists the columns a request may filter on, of the model or through a relationship. The column's type decides the filter: `text` for `str`, `range` for `int` and `float`, `date` for `Date` and `DateTime` (whole UTC days), `boolean` for `bool`, and `enum` for enums and ids. A `T | None` column also takes a `null` filter. A request's `filters` are all applied (AND), before search and paging, so `total` counts only the matches. Every bad filter is reported in one 422 that says what would have been accepted.
+
+```ouro
+from json import Json
+from orm import Session, connect, create_tables, model, transaction
+from web import Request, Router, group, listing, handle
+
+
+model Post(table="posts"):
+    id: PostId
+    title: str
+    rank: int
+    note: str | None
+
+
+record PostOut implements Json:
+    id: int
+    title: str
+
+
+def to_out(p: Post) -> PostOut:
+    return PostOut(id=p.id.value, title=p.title)
+
+
+group posts(path="/posts")
+
+
+listing posts(session: Session, filters=[Post.title, Post.rank, Post.note]) -> list[PostOut]:
+    return session.query(Post).map(to_out)
+
+
+def show(router: Router, body: str) -> None:
+    r = handle(router, Request(method="POST", path="/posts/query", body=body))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        _ = session.add(Post, title="Alpha", rank=1, note=None)
+        _ = session.add(Post, title="beta", rank=2, note="x")
+        _ = session.add(Post, title="Gamma", rank=3, note="y")
+    router = Router(groups=[posts], database=db)
+    show(router, '{"filters": [{"type": "range", "column": "rank", "start": 2}]}')
+    show(router, '{"filters": [{"type": "null", "column": "note", "is_null": true}]}')
+    show(router, '{"filters": [{"type": "range", "column": "title", "start": 2}]}')
+```
+
+```output
+200 {"items": [{"id": 2, "title": "beta"}, {"id": 3, "title": "Gamma"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+200 {"items": [{"id": 1, "title": "Alpha"}], "total": 1, "limit": 25, "offset": 0, "has_more": false}
+422 {"problems": [{"path": "filters[0].type", "message": "column \"title\" does not accept a \"range\" filter, expected one of text, enum"}], "status": 422}
+```
+
+Dependencies, guards and `serve()` aren't built yet. See `docs/web-forms.md`.
 
 ### `Date`
 
