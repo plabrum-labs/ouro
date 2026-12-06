@@ -1,7 +1,7 @@
 error: `sort=` must be a list of columns
-   --> tests/fixtures/web/fail/sort_not_list.ouro:34:38
+   --> tests/fixtures/web/fail/sort_not_list.ouro:36:38
     |
- 34 | listing items(session: Session, sort=Item.name) -> list[ItemOut]:
+ 36 | listing items(session: Session, sort=Item.name) -> list[ItemOut]:
     |                                      ^^^^^^^^^
     |
     = note: write the columns of the listed model, as in `sort=[Post.posted_at.desc, Post.author.handle]`

@@ -1,0 +1,8 @@
+error: `load`'s id parameter is `Session`
+   --> tests/fixtures/web/fail/load_id_not_last.ouro:13:33
+    |
+ 13 | group posts(path="/posts", load=get_post)
+    |                                 ^^^^^^^^ not an id
+    |
+    = note: the id comes last, and is an `int`, a `str`, or a record wrapping one; the parameters before it are dependencies
+

@@ -1,0 +1,18 @@
+from deps import dependency, Scope
+from json import Json
+
+
+record Pool:
+    n: int
+
+
+record Busy implements Json:
+    reason: str
+
+
+dependency pool() -> Pool raises Busy:
+    raise Busy(reason="full")
+
+
+def main() -> None:
+    print("hi")

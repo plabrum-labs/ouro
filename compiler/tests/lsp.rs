@@ -1907,9 +1907,14 @@ fn web_forms_session_hover() {
     let dir = std::env::temp_dir().join(format!("ouro-lsp-web-session-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let text = "\
+import orm
+from deps import dependency, Scope
 from json import Json
-from orm import Session, model
+from orm import DatabaseUrl, Session, model
 from web import group, detail, action
+
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(\":memory:\")
 
 model Item(table=\"items\"):
     id: ItemId
@@ -1921,7 +1926,7 @@ record ItemOut implements Json:
 def get_item(session: Session, id: ItemId) -> Item:
     return session.query(Item).where(Item.id == id).first().unwrap()
 
-group items(path=\"/items\", load=get_item)
+group items(path=\"/items\", load=get_item, dependencies=[db_url, orm.database, orm.session])
 
 detail items(item, session: Session) -> ItemOut:
     return ItemOut(name=item.name)
@@ -1939,11 +1944,72 @@ action items.touch(item) -> None:
     let h = hover(&mut c, "items(item, session", 0);
     assert!(
         h.contains("session: Session")
-            && h.contains("`session` is the request's session, not decoded from the request."),
+            && h.contains("`session` comes from the dependency `orm.session`."),
         "{h}"
     );
     let h = hover(&mut c, "touch", 0);
-    assert!(!h.contains("request's session"), "{h}");
+    assert!(!h.contains("comes from the dependency"), "{h}");
+    std::fs::remove_dir_all(dir).ok();
+}
+
+/// `dependency` declarations: hover on the word, the name and `scope=`, and
+/// go-to-definition from names in a `dependencies=` list, qualified or not.
+#[test]
+fn dependency_hover_and_definition() {
+    let mut c = Client::start();
+    c.initialize();
+    let dir = std::env::temp_dir().join(format!("ouro-lsp-deps-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = "\
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl
+from web import Router
+
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    \"\"\"Where the data lives.\"\"\"
+    return DatabaseUrl(\":memory:\")
+
+def main() -> None:
+    _app = Router(groups=[], dependencies=[db_url, orm.database, orm.session])
+";
+    let path = dir.join("main.ouro");
+    std::fs::write(&path, text).unwrap();
+    let uri = file_uri(&path);
+    c.open(&uri, text);
+    assert_eq!(c.diagnostics(&uri), Vec::<Value>::new());
+    let hover = |c: &mut Client, needle: &str, nth: usize| hover_at(c, &uri, text, needle, nth);
+    let h = hover(&mut c, "dependency db_url", 0);
+    assert!(
+        h.contains("form dependency (from deps)") && h.contains("dependencies=[...]"),
+        "{h}"
+    );
+    let (file, _, _, _) = def_at(&mut c, &uri, text, "dependency db_url", 0);
+    assert_eq!(file, "deps.ouro");
+    let h = hover(&mut c, "db_url(", 0);
+    assert!(
+        h.contains("dependency db_url() -> DatabaseUrl")
+            && h.contains("app scope")
+            && h.contains("Where the data lives."),
+        "{h}"
+    );
+    let h = hover(&mut c, "scope=", 0);
+    assert!(h.contains("scope: Scope") && h.contains("Scope.App"), "{h}");
+    // A use in the list hovers like the declaration and jumps to it.
+    let h = hover(&mut c, "db_url,", 0);
+    assert!(h.contains("app scope"), "{h}");
+    let d = def_at(&mut c, &uri, text, "db_url,", 0);
+    assert_eq!((d.0.as_str(), d.1, d.2, d.3), ("main.ouro", 5, 11, 17));
+    // Qualified names go to the other module's declaration.
+    let h = hover(&mut c, "session]", 0);
+    assert!(
+        h.contains("dependency session(") && h.contains("lends"),
+        "{h}"
+    );
+    let (file, _, _, _) = def_at(&mut c, &uri, text, "session]", 0);
+    assert_eq!(file, "orm.ouro");
+    let (file, _, _, _) = def_at(&mut c, &uri, text, "database,", 0);
+    assert_eq!(file, "orm.ouro");
     std::fs::remove_dir_all(dir).ok();
 }
 
@@ -2294,7 +2360,9 @@ fn orm_load_hover_and_definition() {
 
 const LISTING_QUERY: &str = "\
 from json import Json
-from orm import Session, model
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, model
 from web import group, listing
 
 model Author(table=\"authors\"):
@@ -2316,11 +2384,15 @@ def to_out(p: Post) -> Out:
     return Out(title=p.title)
 
 
-group posts(path=\"/posts\")
+group posts(path=\"/posts\", dependencies=[db_url, orm.database, orm.session])
 
 
 listing posts(session: Session, sort=[Post.title.desc, Post.author.handle]) -> list[Out]:
     return session.query(Post).map(to_out)
+
+
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(\":memory:\")
 ";
 
 /// Hover on a listing's `sort=` setting, its columns, and `.map`.
@@ -2350,12 +2422,14 @@ fn listing_query_hover_and_definition() {
         "{h}"
     );
     let (file, line, _, _) = def_at(&mut c, uri, LISTING_QUERY, "title.desc", 0);
-    assert_eq!((file.as_str(), line), ("listing_query_nav.ouro", 12));
+    assert_eq!((file.as_str(), line), ("listing_query_nav.ouro", 14));
 }
 
 const LISTING_SEARCH: &str = "\
 from json import Json
-from orm import Session, model
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, model
 from web import group, listing
 
 model Author(table=\"authors\"):
@@ -2377,11 +2451,15 @@ def to_out(p: Post) -> Out:
     return Out(title=p.title)
 
 
-group posts(path=\"/posts\")
+group posts(path=\"/posts\", dependencies=[db_url, orm.database, orm.session])
 
 
 listing posts(session: Session, search=[Post.title, Post.author.handle]) -> list[Out]:
     return session.query(Post).map(to_out)
+
+
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(\":memory:\")
 ";
 
 /// Hover on a listing's `search=` setting and its columns, and go-to-definition.
@@ -2408,12 +2486,14 @@ fn listing_search_hover_and_definition() {
     let h = hover("handle]", 0);
     assert!(h.contains("handle: str"), "{h}");
     let (file, line, _, _) = def_at(&mut c, uri, LISTING_SEARCH, "title,", 0);
-    assert_eq!((file.as_str(), line), ("listing_search_nav.ouro", 12));
+    assert_eq!((file.as_str(), line), ("listing_search_nav.ouro", 14));
 }
 
 const LISTING_FILTERS: &str = "\
 from json import Json
-from orm import Session, model
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, model
 from web import group, listing
 
 model Author(table=\"authors\"):
@@ -2436,11 +2516,15 @@ def to_out(p: Post) -> Out:
     return Out(text=p.text)
 
 
-group posts(path=\"/posts\")
+group posts(path=\"/posts\", dependencies=[db_url, orm.database, orm.session])
 
 
 listing posts(session: Session, filters=[Post.text, Post.posted_at, Post.author.handle]) -> list[Out]:
     return session.query(Post).map(to_out)
+
+
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(\":memory:\")
 ";
 
 /// Hover on a listing's `filters=` setting and its columns, and go-to-definition.
@@ -2467,5 +2551,5 @@ fn listing_filters_hover_and_definition() {
     let h = hover("handle]", 0);
     assert!(h.contains("handle: str"), "{h}");
     let (file, line, _, _) = def_at(&mut c, uri, LISTING_FILTERS, "text,", 0);
-    assert_eq!((file.as_str(), line), ("listing_filters_nav.ouro", 12));
+    assert_eq!((file.as_str(), line), ("listing_filters_nav.ouro", 14));
 }

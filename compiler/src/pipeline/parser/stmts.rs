@@ -74,7 +74,7 @@ impl Parser<'_> {
 
     /// Parse statements until the `Dedent` closing the current block, and
     /// consume it.
-    pub(super) fn stmts_until_dedent(&mut self, stmts: &mut Vec<Stmt>) {
+    pub(crate) fn stmts_until_dedent(&mut self, stmts: &mut Vec<Stmt>) {
         loop {
             match self.peek() {
                 T::Dedent => {

@@ -1,0 +1,36 @@
+# An app-scoped dependency is created once and shared by every request.
+from deps import dependency, Scope
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Config:
+    name: str
+
+
+record Out implements Json:
+    name: str
+
+
+dependency config(scope=Scope.App) -> Config:
+    print("creating config")
+    return Config(name="prod")
+
+
+group things(path="/things", dependencies=[config])
+
+
+action things.show(c: Config) -> Out:
+    return Out(name=c.name)
+
+
+def show(router: Router) -> None:
+    r = handle(router, Request(method="POST", path="/things/actions/show", body=""))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[things])
+    print("start")
+    show(router)
+    show(router)

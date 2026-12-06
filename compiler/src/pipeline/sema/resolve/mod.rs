@@ -270,6 +270,9 @@ pub struct ModScope {
     /// Alongside `forms`: the `Group` record of the `web` module, the type
     /// of a `group` declaration.
     pub web_group: Option<DefId>,
+    /// Brought in by `from deps import dependency`: the `Dependency` record
+    /// of the `deps` module, the type of a `dependency` declaration's name.
+    pub dependency_type: Option<DefId>,
     /// Names of built-in modules brought in by `from math import exp`.
     pub builtin_imported: HashMap<String, Builtin>,
     /// Built-in modules brought in by `import math`.

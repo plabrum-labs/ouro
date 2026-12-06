@@ -20,7 +20,18 @@ impl Formatter<'_> {
             return Doc::Concat(out);
         };
         out.push(text(":"));
+        // A `dependency` body may start with a docstring.
+        let mut doc_items = Vec::new();
+        if let Some(doc) = &d.doc {
+            self.eol_before(doc.span.start, &mut out);
+            doc_items.push(Doc::HardLine);
+            doc_items.push(self.docstring(doc));
+            self.stmt_eol(doc.span.end, &mut doc_items);
+        }
         self.body(body, column(self.src, d.span.start), limit, &mut out);
+        if let Some(Doc::Indent(items)) = out.last_mut() {
+            items.splice(0..0, doc_items);
+        }
         Doc::Concat(out)
     }
 
@@ -49,6 +60,10 @@ impl Formatter<'_> {
             out.push(text(" -> "));
             out.push(self.type_expr(ret));
             self.last_end = ret.span.end;
+        }
+        if let Some(lends) = d.lends {
+            out.push(text(" lends"));
+            self.last_end = lends.end;
         }
         if let Some(raises) = &d.raises {
             out.push(text(" raises "));

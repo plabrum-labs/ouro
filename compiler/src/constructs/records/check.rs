@@ -60,7 +60,7 @@ impl Checker<'_> {
                 Member::Field(f) => {
                     let ty = self.lower(&f.ty, false);
                     if let Some(default) = &f.default {
-                        if is_constant(default) {
+                        if is_constant(default) || is_empty_list(default) {
                             self.check(default, &ty, &Ctx::Annotation(f.ty.span));
                         } else if !matches!(default.kind, ExprKind::Error) {
                             self.err(
@@ -555,4 +555,9 @@ impl Checker<'_> {
             }
         }
     }
+}
+
+/// `[]`: an empty list is a constant default, since each record gets its own.
+fn is_empty_list(e: &Expr) -> bool {
+    matches!(&e.kind, ExprKind::List(items) if items.is_empty())
 }

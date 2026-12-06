@@ -2,7 +2,7 @@
 //! `from <name> import ...` can find them without a file on disk. They live in
 //! the source map under the path `<ouro>/<name>.ouro`.
 //!
-//! `checks`, `json`, `orm` and `web` are real library modules. The `ouro_testlib*` modules are
+//! `checks`, `deps`, `json`, `orm` and `web` are real library modules. The `ouro_testlib*` modules are
 //! test-only: they are available when `cfg!(test)` is true or the environment
 //! variable `OURO_TEST_LIBRARY` is set and non-empty.
 
@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 const MODULES: &[(&str, &str)] = &[
     ("checks", include_str!("library/checks.ouro")),
     ("json", include_str!("library/json.ouro")),
+    ("deps", include_str!("library/deps.ouro")),
     ("web", include_str!("library/web.ouro")),
     ("orm", include_str!("library/orm.ouro")),
     ("ouro_testlib", include_str!("library/ouro_testlib.ouro")),

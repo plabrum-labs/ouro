@@ -9,6 +9,8 @@ pub mod contracts;
 pub mod control;
 /// Dates: the built-in `Date` and `DateTime` types, `Date.of`, `DateTime.of` and date parts.
 pub mod dates;
+/// Dependencies: the `dependency` form from the `deps` library.
+pub mod deps;
 /// Enums: declarations with payload cases, and constructing a case.
 pub mod enums;
 /// Errors: `raises`, `raise`, `try`/`except` and one-line `except`.

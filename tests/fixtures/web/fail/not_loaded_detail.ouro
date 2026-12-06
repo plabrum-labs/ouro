@@ -1,5 +1,7 @@
 from json import Json
-from orm import Database, Session, connect, create_tables, model, transaction
+import orm
+from deps import dependency, Scope
+from orm import Database, DatabaseUrl, Session, connect, create_tables, model, transaction
 from web import Request, Router, group, detail, action, handle
 
 
@@ -37,8 +39,12 @@ def get_post(session: Session, id: PostId) -> Post raises NotFound:
     return found
 
 
-group posts(path="/posts", load=get_post)
+group posts(path="/posts", load=get_post, dependencies=[db_url, orm.database, orm.session])
 
 
 detail posts(post, session: Session) -> PostOut:
     return PostOut(title=post.title, author=post.author.name)
+
+
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")

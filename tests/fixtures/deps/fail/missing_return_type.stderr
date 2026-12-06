@@ -1,0 +1,8 @@
+error: a dependency needs a return type
+  --> tests/fixtures/deps/fail/missing_return_type.ouro:9:12
+   |
+ 9 | dependency pool():
+   |            ^^^^
+   |
+   = note: the return type is what it provides: `dependency db(...) -> Database:`
+

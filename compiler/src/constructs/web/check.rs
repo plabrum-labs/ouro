@@ -46,6 +46,9 @@ pub fn form_diagnostics(decls: &[Decl], scope: &ModScope) -> Vec<Diagnostic> {
         if is_model(decl) {
             continue;
         }
+        if crate::constructs::deps::is_dependency(decl) {
+            continue;
+        }
         let parts = &form.path.parts;
         let mut member: Option<String> = None;
         match (word.name.as_str(), parts.len()) {

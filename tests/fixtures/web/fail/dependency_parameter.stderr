@@ -1,8 +1,8 @@
-error: `Plain` doesn't implement `Json`
-   --> tests/fixtures/web/fail/dependency_parameter.ouro:31:36
+error: nothing provides `Plain`
+   --> tests/fixtures/web/fail/dependency_parameter.ouro:31:27
     |
  31 | action posts.delete(post, session: Plain) -> None:
-    |                                    ^^^^^ not decoded from the request
+    |                           ^^^^^^^ `posts.delete` needs a `Plain`
     |
-    = note: a parameter typed `Session` is the request's session and isn't decoded; any other parameter that isn't `Json` is a dependency, which comes with `serve` (docs/serve.md) and isn't built yet
+    = note: a parameter whose type isn't `Json` is a dependency; list one that returns `Plain` in `dependencies=` of the Router, the group or `posts.delete`
 

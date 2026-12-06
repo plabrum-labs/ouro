@@ -4,5 +4,5 @@ error: a detail has no setting named `available`
  31 | detail posts(post, available=True) -> Out:
     |                    ^^^^^^^^^
     |
-    = note: a detail has no settings
+    = note: the settings are dependencies
 

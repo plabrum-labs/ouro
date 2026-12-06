@@ -1,5 +1,15 @@
 from json import Json
-from orm import Database, Session, connect, create_tables, model, transaction
+import orm
+from deps import dependency, Scope
+from orm import (
+    Database,
+    DatabaseUrl,
+    Session,
+    connect,
+    create_tables,
+    model,
+    transaction,
+)
 from web import Request, Router, group, detail, action, handle
 
 
@@ -48,6 +58,10 @@ action posts.rename(post, available=post.author.name == "ann") -> None:
     pass
 
 
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")
+
+
 def main() -> None:
     db = connect(":memory:")
     create_tables(db)
@@ -55,6 +69,6 @@ def main() -> None:
         team = session.add(Team, name="core")
         ann = session.add(User, name="ann", team_id=team.id)
         _ = session.add(Post, author_id=ann.id, title="hello")
-    router = Router(groups=[posts], database=db)
+    router = Router(groups=[posts], dependencies=[db_url, orm.database, orm.session])
     r = handle(router, Request(method="GET", path="/posts/1", body=""))
     print(f"{r.status} {r.body}")

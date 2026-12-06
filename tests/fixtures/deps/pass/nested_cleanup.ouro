@@ -1,0 +1,83 @@
+# Lending dependencies nest: cleanup runs in reverse, and sees the Outcome.
+from deps import dependency
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Outer:
+    n: int
+
+
+record Inner:
+    n: int
+
+
+record Flaky:
+    n: int
+
+
+record Broken implements Json:
+    status: int = 500
+
+
+record Stale implements Json:
+    status: int = 409
+
+
+def label(outcome: Outcome) -> str:
+    match outcome:
+        case Ok:
+            return "ok"
+        case Failed:
+            return "failed"
+
+
+dependency outer() -> Outer lends:
+    print("open outer")
+    outcome = yield Outer(n=1)
+    print("close outer " + label(outcome))
+
+
+dependency inner(o: Outer) -> Inner lends:
+    print("open inner")
+    outcome = yield Inner(n=o.n + 1)
+    print("close inner " + label(outcome))
+
+
+dependency flaky(o: Outer) -> Flaky raises Broken:
+    print(f"flaky after outer {o.n}")
+    raise Broken()
+
+
+group jobs(path="/jobs", dependencies=[outer, inner])
+
+group bad(path="/bad", dependencies=[outer, flaky])
+
+
+action jobs.run(i: Inner) -> None:
+    print(f"run {i.n}")
+
+
+action jobs.crash(i: Inner) -> None raises Broken:
+    raise Broken()
+
+
+action jobs.refuse(i: Inner) -> None | Stale:
+    return Stale()
+
+
+action bad.run(f: Flaky) -> None:
+    print("never runs")
+
+
+def show(router: Router, path: str, body: str) -> None:
+    r = handle(router, Request(method="POST", path=path, body=body))
+    print(f"{path} -> {r.status}")
+
+
+def main() -> None:
+    router = Router(groups=[jobs, bad])
+    show(router, "/jobs/actions/run", "")
+    show(router, "/jobs/actions/crash", "")
+    show(router, "/jobs/actions/refuse", "")
+    show(router, "/bad/actions/run", "")

@@ -1,0 +1,9 @@
+error: `conn` needs itself through a loop
+   --> tests/fixtures/deps/fail/loop.ouro:22:12
+    |
+ 22 | dependency conn(p: Pool) -> Conn:
+    |            ^^^^ this closes the loop through `pool`
+    |                 - asks for `Pool`, which `pool` provides
+    |
+    = note: the chain is pool -> conn -> pool
+

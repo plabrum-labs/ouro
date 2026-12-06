@@ -1,7 +1,7 @@
 error: this listing sorts `Item` rows, not `Other`
-   --> tests/fixtures/web/fail/sort_wrong_model.ouro:34:39
+   --> tests/fixtures/web/fail/sort_wrong_model.ouro:36:39
     |
- 34 | listing items(session: Session, sort=[Other.name]) -> list[ItemOut]:
+ 36 | listing items(session: Session, sort=[Other.name]) -> list[ItemOut]:
     |                                       ^^^^^^^^^^
     |
     = note: write columns of `Item`, or reach `Other` through a relationship

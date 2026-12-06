@@ -9,7 +9,6 @@ use crate::Analysis;
 
 use super::check::is_group;
 use super::listing_filters::FilterSpecKind;
-use crate::constructs::orm::session::is_session_type;
 
 /// A valid form declaration (its word is imported from `web`).
 fn forms(a: &Analysis) -> impl Iterator<Item = (FuncId, &Decl, &FormHead)> {
@@ -20,7 +19,8 @@ fn forms(a: &Analysis) -> impl Iterator<Item = (FuncId, &Decl, &FormHead)> {
         let form = decl.form.as_ref()?;
         let known = res.scopes[res.func_module(f)]
             .forms
-            .contains(&form.word.name);
+            .contains(&form.word.name)
+            && !crate::constructs::deps::is_dependency(decl);
         known.then_some((f, decl, form))
     })
 }
@@ -201,21 +201,8 @@ fn member_hover(
         }
     }
     let mut out = format!("{head}\n\n{word} endpoint: {method} {prefix}{route}");
-    let sessions: Vec<&str> = decl
-        .params
-        .iter()
-        .flatten()
-        .filter(|p| p.default.is_none())
-        .filter(|p| {
-            sig.and_then(|s| s.params.iter().find(|q| q.name == p.name.name))
-                .is_some_and(|q| is_session_type(&a.typed, &q.ty))
-        })
-        .map(|p| p.name.name.as_str())
-        .collect();
-    for name in sessions {
-        out.push_str(&format!(
-            "\n\n`{name}` is the request's session, not decoded from the request."
-        ));
+    for note in crate::constructs::deps::lsp::parameter_notes(a, f, decl) {
+        out.push_str(&format!("\n\n{note}"));
     }
     out
 }
@@ -227,21 +214,20 @@ fn setting_hover(a: &Analysis, f: FuncId, decl: &Decl, word: &str, name: &str) -
             "path" => Some("path: str\n\nThe URL prefix of the group's endpoints.".into()),
             "load" => {
                 let info = a.typed.groups.get(&f);
-                let session = info.is_some_and(|i| i.load_session);
+                let deps = info.map(|i| i.load_deps.clone()).unwrap_or_default();
                 let ty = info.and_then(|i| i.load.as_ref()).map_or_else(
                     || "fn(id) -> object".to_string(),
                     |(id, obj)| {
-                        if session {
-                            format!("fn(Session, {id}) -> {obj}")
-                        } else {
-                            format!("fn({id}) -> {obj}")
-                        }
+                        let mut params: Vec<String> =
+                            deps.iter().map(ToString::to_string).collect();
+                        params.push(id.to_string());
+                        format!("fn({}) -> {obj}", params.join(", "))
                     },
                 );
-                let note = if session {
-                    " Its session is the request's session."
-                } else {
+                let note = if deps.is_empty() {
                     ""
+                } else {
+                    " Its parameters before the id are dependencies."
                 };
                 Some(format!(
                     "load: {ty}\n\nFinds the object from the id in the path. Its return type is the group's object.{note}"

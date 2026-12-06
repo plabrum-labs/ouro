@@ -17,7 +17,10 @@ fn titles(ps: Vec<Post>) -> Vec<String> {
 }
 
 fn setup() -> i64 {
-    let db = try_connect(":memory:").unwrap();
+    // `connect` reuses an open path, so each setup names its own memory database.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let db = try_connect(&format!("file:setup{n}?mode=memory")).unwrap();
     for ddl in [
         "CREATE TABLE author (id INTEGER PRIMARY KEY, name TEXT NOT NULL)",
         "CREATE TABLE post (id INTEGER PRIMARY KEY, title TEXT NOT NULL, \

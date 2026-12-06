@@ -23,8 +23,8 @@ Relationship loading (OURO-26) differs from the sketch below in these ways:
 - `.load` takes one or more relationship paths. A plain column is an error, and `.load` after `select` is an error.
 - `session.add` and `session.update` return rows with nothing loaded; `update` does not keep the loads.
 - Values from record fields, dicts and globals count as having nothing loaded.
-- The group `load=` of web forms is built (OURO-28): it takes `(id)` or `(Session, id)` and counts toward the not-loaded check of details and actions.
-- Web forms take the request's `Session` matched by type, not through the `orm.session` dependency of `serve.md`, which stays with OURO-11.
+- The group `load=` of web forms is built (OURO-28): it takes dependency parameters, then the id last (OURO-32; it was `(Session, id)`), and counts toward the not-loaded check of details and actions.
+- Web forms get their `Session` from the ordinary `orm.session` dependency (OURO-32, JC-042 onward), listed as `dependencies=[db_url, orm.database, orm.session]`. This replaced the built-in by-type rule and `Router(database=...)` (JC-038). `orm.database` doesn't lend yet.
 - When a call needs both `post.author` and `post.author.team`, only the first missing step is reported.
 - The error reads "`post.author` isn't loaded" (it names the expression, with backticks), with labels for the read and for the query the value came from; see `tests/fixtures/orm/fail/load_across_modules.stderr`.
 - Loaded relationships live in hidden slots; equality and printing ignore them.

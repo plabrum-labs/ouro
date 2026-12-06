@@ -77,6 +77,7 @@ impl Parser<'_> {
         decl.params = Some(params);
         if self.eat(&T::Arrow) {
             decl.ret = Some(self.type_expr()?);
+            decl.lends = self.lends_kw();
             if self.at(&T::Raises) {
                 decl.raises = Some(self.raises_clause()?);
             }
@@ -91,7 +92,11 @@ impl Parser<'_> {
         let context = "after the form header";
         if self.at(&T::Colon) || (self.at(&T::Newline) && self.peek_nth(1) == &T::Indent) {
             if self.colon_or_missing(context)? {
-                decl.body = Some(self.block(context));
+                if crate::constructs::deps::is_dependency(decl) {
+                    decl.body = Some(self.dependency_body(decl, context));
+                } else {
+                    decl.body = Some(self.block(context));
+                }
             }
         } else if !matches!(self.peek(), T::Newline | T::Eof | T::Dedent) {
             return Err(self.expected("`:` or the end of the line after the form header"));

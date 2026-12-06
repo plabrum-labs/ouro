@@ -1,7 +1,7 @@
 error: this listing returns `list[ItemOut]`, but the map gives `str`
-   --> tests/fixtures/web/fail/listing_map_wrong_item.ouro:20:12
+   --> tests/fixtures/web/fail/listing_map_wrong_item.ouro:22:12
     |
- 20 |     return session.query(Item).map(fn(i) => i.name)
+ 22 |     return session.query(Item).map(fn(i) => i.name)
     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is `MappedQuery[Item, str]`
     |
     = note: make the function return `ItemOut`

@@ -1,0 +1,53 @@
+# The closest layer wins: a member's list beats its group's, which beats the Router's.
+from deps import dependency
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Level:
+    name: str
+
+
+record Out implements Json:
+    level: str
+
+
+dependency from_router() -> Level:
+    return Level(name="router")
+
+
+dependency from_group() -> Level:
+    return Level(name="group")
+
+
+dependency from_member() -> Level:
+    return Level(name="member")
+
+
+group a(path="/a")
+
+group b(path="/b", dependencies=[from_group])
+
+
+action a.show(level: Level) -> Out:
+    return Out(level=level.name)
+
+
+action b.show(level: Level) -> Out:
+    return Out(level=level.name)
+
+
+action b.own(level: Level, dependencies=[from_member]) -> Out:
+    return Out(level=level.name)
+
+
+def show(router: Router, path: str) -> None:
+    r = handle(router, Request(method="POST", path=path, body=""))
+    print(f"{path} -> {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[a, b], dependencies=[from_router])
+    show(router, "/a/actions/show")
+    show(router, "/b/actions/show")
+    show(router, "/b/actions/own")

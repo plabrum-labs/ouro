@@ -66,6 +66,7 @@ pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
     let res = &a.typed.res;
     // Form names first: a member's declaration name spans its group part too.
     names.extend(crate::constructs::orm::lsp::names(a));
+    names.extend(crate::constructs::deps::lsp::names(a));
     names.extend(crate::constructs::web::lsp::names(a));
     names.extend(res.uses.keys());
     names.extend(res.bindings.keys());

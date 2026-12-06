@@ -4,5 +4,5 @@ error: `load`'s id parameter is `float`
  32 | group posts(path="/posts", load=get_float)
     |                                 ^^^^^^^^^ not an id
     |
-    = note: an id is an `int`, a `str`, or a record wrapping one
+    = note: the id comes last, and is an `int`, a `str`, or a record wrapping one; the parameters before it are dependencies
 

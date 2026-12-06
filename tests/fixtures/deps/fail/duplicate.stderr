@@ -1,0 +1,9 @@
+error: two dependencies in this list provide `Pool`
+   --> tests/fixtures/deps/fail/duplicate.ouro:33:53
+    |
+ 33 | APP = Router(groups=[things], dependencies=[pool_a, pool_b])
+    |                                                     ^^^^^^ `pool_b` is the second
+    |                                             ------ the first
+    |
+    = note: keep one; a group or a member may list another to replace it for its own endpoints
+

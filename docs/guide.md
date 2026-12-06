@@ -1429,13 +1429,97 @@ pinned 1
 - The `available` setting makes the action a 403 when false. `disabled` takes a reason string, or `None` when the action is allowed, and gives a 409 carrying the reason when it is a string. Both can read the loaded object.
 - Errors go in `raises` or in a `| Error` return type. Either way the error's `status` field (default 400) becomes the response status. A body that doesn't decode is a 422 `ValidationError`, and a route that doesn't match is a 404.
 
+#### Dependencies
+
+A `dependency` (from `deps`) is a form that makes a value for the endpoints that ask for it. Its parameters are its own dependencies, and its return type is what it provides. A form parameter whose type implements `Json` is decoded from the request; any other typed parameter is a dependency, matched by type. Dependencies are listed with `dependencies=[...]` on `Router(...)`, a `group` or a single form, and the closest list wins.
+
+A dependency that needs cleanup lends its value (`-> T lends`). The code after `yield` runs when the request ends, in reverse order of creation, and receives an `Outcome`: `Failed` if something raised, `Ok` otherwise (a returned error record is `Ok`). Dependencies are created only after the request has decoded, so a 404 or 422 creates nothing.
+
+```ouro
+from deps import dependency
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Outer:
+    n: int
+
+
+record Inner:
+    n: int
+
+
+record Broken implements Json:
+    status: int = 500
+
+
+def label(outcome: Outcome) -> str:
+    match outcome:
+        case Ok:
+            return "ok"
+        case Failed:
+            return "failed"
+
+
+dependency outer() -> Outer lends:
+    print("open outer")
+    outcome = yield Outer(n=1)
+    print("close outer " + label(outcome))
+
+
+dependency inner(o: Outer) -> Inner lends:
+    print("open inner")
+    outcome = yield Inner(n=o.n + 1)
+    print("close inner " + label(outcome))
+
+
+group jobs(path="/jobs", dependencies=[outer, inner])
+
+
+action jobs.run(i: Inner) -> None:
+    print(f"run {i.n}")
+
+
+action jobs.crash(i: Inner) -> None raises Broken:
+    raise Broken()
+
+
+def show(router: Router, path: str) -> None:
+    r = handle(router, Request(method="POST", path=path, body=""))
+    print(f"{path} -> {r.status}")
+
+
+def main() -> None:
+    router = Router(groups=[jobs])
+    show(router, "/jobs/actions/run")
+    show(router, "/jobs/actions/crash")
+```
+
+```output
+open outer
+open inner
+run 2
+close inner ok
+close outer ok
+/jobs/actions/run -> 204
+open outer
+open inner
+close inner failed
+close outer failed
+/jobs/actions/crash -> 500
+```
+
+`scope=Scope.App` makes a dependency that is created on the first request that needs it and kept for the life of the process. For now an app-scoped dependency can't lend and can't need a request-scoped one. A missing dependency, a duplicate in one list and a loop are compile errors.
+
 #### Sessions in forms
 
-A form parameter typed `Session` is the request's session; it isn't decoded from the body. `Router(database=...)` supplies the database. A request that uses a session runs in one transaction: it commits when the status is below 400 and rolls back otherwise. A group's `load` may take `(session, id)`.
+A form parameter typed `Session` isn't decoded from the body; it is a dependency, which the Router lists: `Router(..., dependencies=[db_url, orm.database, orm.session])`, where `db_url` is an app-scoped `dependency` that returns the `DatabaseUrl`. A request that uses a session runs in one transaction: it commits when the request succeeds (a returned error record counts) and rolls back when something raises. A group's `load` takes its dependencies first, then the id.
 
 ```ouro
 from json import Json
-from orm import Session, connect, create_tables, model
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, connect, create_tables, model
 from web import Request, Router, group, detail, action, handle
 
 
@@ -1481,6 +1565,10 @@ action notes.fail(note, session: Session) -> None raises Missing:
     raise Missing()
 
 
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")
+
+
 def show(router: Router, method: str, path: str, body: str) -> None:
     r = handle(router, Request(method=method, path=path, body=body))
     print(f"{r.status} {r.body}")
@@ -1489,7 +1577,7 @@ def show(router: Router, method: str, path: str, body: str) -> None:
 def main() -> None:
     db = connect(":memory:")
     create_tables(db)
-    router = Router(groups=[notes], database=db)
+    router = Router(groups=[notes], dependencies=[db_url, orm.database, orm.session])
     show(router, "POST", "/notes/actions/create", '{"text": "hi"}')
     show(router, "POST", "/notes/1/actions/fail", "")
     show(router, "GET", "/notes/1", "")
@@ -1509,7 +1597,9 @@ A listing body may return a query instead of a list. Write `session.query(Post).
 
 ```ouro
 from json import Json
-from orm import Session, connect, create_tables, model, transaction
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
 from web import Request, Router, group, listing, handle
 
 
@@ -1535,6 +1625,10 @@ listing posts(session: Session, sort=[Post.title]) -> list[PostOut]:
     return session.query(Post).map(to_out)
 
 
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")
+
+
 def show(router: Router, body: str) -> None:
     r = handle(router, Request(method="POST", path="/posts/query", body=body))
     print(f"{r.status} {r.body}")
@@ -1547,7 +1641,7 @@ def main() -> None:
         _ = session.add(Post, title="b", rank=None)
         _ = session.add(Post, title="a", rank=2)
         _ = session.add(Post, title="c", rank=1)
-    router = Router(groups=[posts], database=db)
+    router = Router(groups=[posts], dependencies=[db_url, orm.database, orm.session])
     show(router, '{"limit": 2}')
     show(router, '{"sorts": [{"column": "title", "direction": "desc"}], "limit": 1}')
     show(router, '{"sorts": [{"column": "rank"}]}')
@@ -1567,7 +1661,9 @@ A request can only sort by a column listed in `sort=`, and a bad one is a 422 th
 
 ```ouro
 from json import Json
-from orm import Session, connect, create_tables, model, transaction
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
 from web import Request, Router, group, listing, handle
 
 
@@ -1597,6 +1693,10 @@ listing posts.plain(session: Session) -> list[PostOut]:
     return session.query(Post).map(to_out)
 
 
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")
+
+
 def show(router: Router, path: str, body: str) -> None:
     r = handle(router, Request(method="POST", path=path, body=body))
     print(f"{r.status} {r.body}")
@@ -1609,7 +1709,7 @@ def main() -> None:
         _ = session.add(Post, title="Hello world", body=None)
         _ = session.add(Post, title="other", body="none")
         _ = session.add(Post, title="say hello", body="HELLO")
-    router = Router(groups=[posts], database=db)
+    router = Router(groups=[posts], dependencies=[db_url, orm.database, orm.session])
     show(router, "/posts/query", '{"search": "hello"}')
     show(router, "/posts/query", '{"search": ""}')
     show(router, "/posts/plain/query", '{"search": "hello"}')
@@ -1627,7 +1727,9 @@ def main() -> None:
 
 ```ouro
 from json import Json
-from orm import Session, connect, create_tables, model, transaction
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
 from web import Request, Router, group, listing, handle
 
 
@@ -1650,8 +1752,15 @@ def to_out(p: Post) -> PostOut:
 group posts(path="/posts")
 
 
-listing posts(session: Session, filters=[Post.title, Post.rank, Post.note]) -> list[PostOut]:
+listing posts(
+    session: Session,
+    filters=[Post.title, Post.rank, Post.note],
+) -> list[PostOut]:
     return session.query(Post).map(to_out)
+
+
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")
 
 
 def show(router: Router, body: str) -> None:
@@ -1666,7 +1775,7 @@ def main() -> None:
         _ = session.add(Post, title="Alpha", rank=1, note=None)
         _ = session.add(Post, title="beta", rank=2, note="x")
         _ = session.add(Post, title="Gamma", rank=3, note="y")
-    router = Router(groups=[posts], database=db)
+    router = Router(groups=[posts], dependencies=[db_url, orm.database, orm.session])
     show(router, '{"filters": [{"type": "range", "column": "rank", "start": 2}]}')
     show(router, '{"filters": [{"type": "null", "column": "note", "is_null": true}]}')
     show(router, '{"filters": [{"type": "range", "column": "title", "start": 2}]}')

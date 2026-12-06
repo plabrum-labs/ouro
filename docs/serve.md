@@ -1,6 +1,6 @@
 # Serve: Dependencies, Guards and the Request Lifecycle
 
-Status: design sketch. Nothing here is built. Syntax is provisional.
+Status: partly built (OURO-32). Built: the `dependency` form, `Scope.App` and `Scope.Request`, `dependencies=` on `Router`, `group` and forms with the closest layer winning, lazy per-request creation with reverse cleanup and `Outcome`, the compile errors for missing, duplicate and looping dependencies, and `orm.database` and `orm.session`. Not built yet: guards (OURO-33); app-scope startup and shutdown and app-scoped `lends`, `Request.header`, `serve` (OURO-34); `TestClient` (OURO-35). The rest is a design sketch and the syntax is provisional.
 
 This is the last part of the web demo. `web-forms.md` defines the routes, `orm.md` the database and `json.md` the wire format. This document covers what runs them: where `Session` and `Me` come from, who may call an endpoint, what happens to a request between the socket and the handler, and how the app starts, stops and is tested.
 

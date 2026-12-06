@@ -120,7 +120,7 @@ impl Formatter<'_> {
 
     /// A docstring exactly as written, quotes included, and the comment
     /// cursor moved past it.
-    fn docstring(&mut self, doc: &DocString) -> Doc {
+    pub(crate) fn docstring(&mut self, doc: &DocString) -> Doc {
         self.last_end = doc.span.end;
         Doc::Verbatim(self.src[doc.span.start..doc.span.end].to_string())
     }

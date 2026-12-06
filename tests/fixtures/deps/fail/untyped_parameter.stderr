@@ -1,0 +1,8 @@
+error: the parameter `p` has no type
+  --> tests/fixtures/deps/fail/untyped_parameter.ouro:9:17
+   |
+ 9 | dependency conn(p) -> Pool:
+   |                 ^
+   |
+   = note: a dependency's parameters are the dependencies it needs, by type: `name: Type`
+

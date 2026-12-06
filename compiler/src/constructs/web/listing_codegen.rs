@@ -217,7 +217,7 @@ impl Gen<'_> {
         self.line("let __more = __offset + (__rows.len() as i64) < __total;");
         if map {
             self.line("let mut __page = ::std::vec::Vec::new();");
-            self.line("for __r in __rows { match (*__qr.f.0)(__r) { ::std::result::Result::Ok(__v) => __page.push(__v), ::std::result::Result::Err(__e) => return crate::__web::raised(&__e, __camel) } }");
+            self.line("for __r in __rows { match (*__qr.f.0)(__r) { ::std::result::Result::Ok(__v) => __page.push(__v), ::std::result::Result::Err(__e) => { __fail = ::std::option::Option::Some(__e); return (0, ::std::string::String::new()) } } }");
         } else {
             self.line("let __page = __rows;");
         }

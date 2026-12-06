@@ -1,0 +1,17 @@
+# Dependencies: the `dependency` form, `Scope` and `Dependency`.
+#
+# The form word `dependency` is exported from this module by the compiler. A
+# `dependency` declaration is a value of type `Dependency`. `web` and `orm`
+# both import this module, so `orm` doesn't depend on `web`.
+
+
+# How long a dependency's value lives.
+enum Scope:
+    App
+    Request
+
+
+record Dependency:
+    """What a `dependency` declaration makes: the number the compiler gives it
+    (`_id` is not for programs to set)."""
+    _id: int

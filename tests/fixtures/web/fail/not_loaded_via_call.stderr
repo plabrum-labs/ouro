@@ -1,13 +1,13 @@
 error: `post.author.team` isn't loaded
-   --> tests/fixtures/web/fail/not_loaded_via_call.ouro:48:45
+   --> tests/fixtures/web/fail/not_loaded_via_call.ouro:50:45
     |
- 48 |     return PostOut(title=post.title, author=team_name(post))
+ 50 |     return PostOut(title=post.title, author=team_name(post))
     |                                             ^^^^^^^^^^^^^^^ `posts` reads `post.author.team`
     |
- 40 | group posts(path="/posts", load=get_post)
+ 42 | group posts(path="/posts", load=get_post, dependencies=[db_url, orm.database, orm.session])
     |                                 -------- these `Post` rows come from `get_post`
     |
- 34 |     found = session.query(Post).where(Post.id == id).load(Post.author).first()
+ 36 |     found = session.query(Post).where(Post.id == id).load(Post.author).first()
     |             ------------------- this `Post` comes from this query
     |
     = note: help: add `.load(Post.author.team)` to that query

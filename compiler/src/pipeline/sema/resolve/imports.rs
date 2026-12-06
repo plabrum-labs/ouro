@@ -1,6 +1,7 @@
 //! Import resolution.
 
 use super::*;
+use crate::constructs::deps::DEPENDENCY_WORD;
 use crate::constructs::orm::MODEL_WORD;
 use crate::constructs::web::check::is_form_word;
 
@@ -65,6 +66,18 @@ impl<'a> Resolver<'a> {
                         if name.name == MODEL_WORD && self.is_library(target, "orm") {
                             if self.check_import_name(m, name, None) {
                                 self.res.scopes[m].forms.insert(name.name.clone());
+                            }
+                            continue;
+                        }
+                        // `from deps import dependency`: only from `deps`.
+                        if name.name == DEPENDENCY_WORD && self.is_library(target, "deps") {
+                            if self.check_import_name(m, name, None) {
+                                self.res.scopes[m].forms.insert(name.name.clone());
+                                if let Some(&Item::Type(d)) =
+                                    self.res.scopes[target].own.get("Dependency")
+                                {
+                                    self.res.scopes[m].dependency_type = Some(d);
+                                }
                             }
                             continue;
                         }

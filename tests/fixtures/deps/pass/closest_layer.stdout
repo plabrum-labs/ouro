@@ -1,0 +1,3 @@
+/a/actions/show -> {"level": "router"}
+/b/actions/show -> {"level": "group"}
+/b/actions/own -> {"level": "member"}

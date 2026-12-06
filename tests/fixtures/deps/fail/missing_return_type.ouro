@@ -1,0 +1,14 @@
+from deps import dependency, Scope
+from json import Json
+
+
+record Pool:
+    n: int
+
+
+dependency pool():
+    return Pool(n=1)
+
+
+def main() -> None:
+    print("hi")

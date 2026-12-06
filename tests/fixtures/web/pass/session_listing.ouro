@@ -1,5 +1,7 @@
 from json import Json
-from orm import Session, connect, create_tables, model, transaction
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
 from web import Request, Router, group, listing, handle
 
 
@@ -29,6 +31,10 @@ listing items.named(session: Session, prefix: str) -> list[ItemOut]:
     )
 
 
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")
+
+
 def show(router: Router, path: str, body: str) -> None:
     r = handle(router, Request(method="POST", path=path, body=body))
     print(f"{path} -> {r.status} {r.body}")
@@ -41,7 +47,7 @@ def main() -> None:
         _ = session.add(Item, name="apple")
         _ = session.add(Item, name="avocado")
         _ = session.add(Item, name="plum")
-    router = Router(groups=[items], database=db)
+    router = Router(groups=[items], dependencies=[db_url, orm.database, orm.session])
     show(router, "/items/query", "")
     show(router, "/items/query", '{"limit": 1}')
     show(router, "/items/named/query", '{"prefix": "a"}')

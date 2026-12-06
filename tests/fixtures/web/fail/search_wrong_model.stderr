@@ -1,7 +1,7 @@
 error: this listing searches `Item` rows, not `Other`
-   --> tests/fixtures/web/fail/search_wrong_model.ouro:34:41
+   --> tests/fixtures/web/fail/search_wrong_model.ouro:36:41
     |
- 34 | listing items(session: Session, search=[Other.name]) -> list[ItemOut]:
+ 36 | listing items(session: Session, search=[Other.name]) -> list[ItemOut]:
     |                                         ^^^^^^^^^^
     |
     = note: write columns of `Item`, or reach `Other` through a relationship

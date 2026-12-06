@@ -30,6 +30,17 @@ impl Gen<'_> {
             ExprKind::Bool(b) => b.to_string(),
             ExprKind::None => "()".into(),
             ExprKind::FStr(parts) => self.fstring(parts),
+            ExprKind::Name(_) | ExprKind::Field { .. }
+                if matches!(
+                    self.typed.res.uses.get(&e.span),
+                    Some(&(Res::Value(f) | Res::Func(f))) if self.is_dependency_func(f)
+                ) =>
+            {
+                match self.typed.res.uses.get(&e.span) {
+                    Some(&(Res::Value(f) | Res::Func(f))) => self.dependency_ref(f),
+                    _ => unreachable!(),
+                }
+            }
             ExprKind::Name(name) => match self.typed.res.uses.get(&e.span) {
                 Some(&Res::Value(f)) => self.value_ref(f),
                 Some(&Res::Type(id)) => self.contract_value(id),
@@ -446,8 +457,14 @@ impl Gen<'_> {
                 }
                 for (f, given) in info.fields.iter().zip(given) {
                     if !given {
-                        let default = f.default.as_ref().expect("a missing field has a default");
-                        let v = self.expr(default);
+                        let v = match self.router_site_number(id, span, &f.name) {
+                            Some(n) => format!("({n}i64)"),
+                            None => {
+                                let default =
+                                    f.default.as_ref().expect("a missing field has a default");
+                                self.expr(default)
+                            }
+                        };
                         parts.push(format!("{}: {v}", mangle("v", &f.name)));
                     }
                 }

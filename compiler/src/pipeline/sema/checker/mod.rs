@@ -103,6 +103,7 @@ pub fn check<'a>(
         let decl = c.typed.res.func_decl(module, f);
         c.decl(f, decl);
     }
+    c.resolve_dependencies();
     c.member_value_cycles(module);
     c.nested_optionals();
     c.finish_errors();

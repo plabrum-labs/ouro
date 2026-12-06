@@ -1,7 +1,7 @@
 error: `search=` needs a `str` column
-   --> tests/fixtures/web/fail/search_not_str.ouro:35:41
+   --> tests/fixtures/web/fail/search_not_str.ouro:37:41
     |
- 35 | listing items(session: Session, search=[Item.rank]) -> list[ItemOut]:
+ 37 | listing items(session: Session, search=[Item.rank]) -> list[ItemOut]:
     |                                         ^^^^^^^^^ this column is `int`
     |
     = note: search `str` or `str | None` columns

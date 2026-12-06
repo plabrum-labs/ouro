@@ -1,0 +1,64 @@
+# `orm.session`: a request that succeeds commits, a raise rolls back, and a
+# returned error record still commits.
+import orm
+from deps import dependency, Scope
+from json import Json
+from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
+from web import Request, Router, group, action, listing, handle
+
+
+model Item(table="items"):
+    id: ItemId
+    name: str
+
+
+record ItemOut implements Json:
+    name: str
+
+
+record Fail implements Json:
+    status: int = 500
+
+
+record Refused implements Json:
+    status: int = 409
+
+
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")
+
+
+group items(path="/items", dependencies=[db_url, orm.database, orm.session])
+
+
+action items.add(session: Session) -> None:
+    _ = session.add(Item, name="kept")
+
+
+action items.add_then_raise(session: Session) -> None raises Fail:
+    _ = session.add(Item, name="rolled back")
+    raise Fail()
+
+
+action items.add_then_refuse(session: Session) -> None | Refused:
+    _ = session.add(Item, name="refused but kept")
+    return Refused()
+
+
+listing items.all(session: Session) -> list[ItemOut]:
+    return session.query(Item).all().map(fn(i) => ItemOut(name=i.name))
+
+
+def show(router: Router, path: str) -> None:
+    r = handle(router, Request(method="POST", path=path, body=""))
+    print(f"{path} -> {r.status} {r.body}")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    router = Router(groups=[items], dependencies=[db_url, orm.database, orm.session])
+    show(router, "/items/actions/add")
+    show(router, "/items/actions/add_then_raise")
+    show(router, "/items/actions/add_then_refuse")
+    show(router, "/items/all/query")

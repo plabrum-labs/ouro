@@ -1,6 +1,6 @@
 error: this column is already in `search=`
-   --> tests/fixtures/web/fail/search_duplicate.ouro:34:72
+   --> tests/fixtures/web/fail/search_duplicate.ouro:36:72
     |
- 34 | listing items(session: Session, search=[Item.name, Item.author.handle, Item.name]) -> list[ItemOut]:
+ 36 | listing items(session: Session, search=[Item.name, Item.author.handle, Item.name]) -> list[ItemOut]:
     |                                                                        ^^^^^^^^^
 

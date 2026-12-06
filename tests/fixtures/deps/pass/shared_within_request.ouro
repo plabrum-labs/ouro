@@ -1,0 +1,31 @@
+# Two parameters of the same type get the same value within a request.
+from deps import dependency
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Counter:
+    id: int
+
+
+record Out implements Json:
+    same: bool
+    id: int
+
+
+dependency counter() -> Counter:
+    print("making a counter")
+    return Counter(id=7)
+
+
+group things(path="/things", dependencies=[counter])
+
+
+action things.compare(a: Counter, b: Counter) -> Out:
+    return Out(same=a.id == b.id, id=a.id)
+
+
+def main() -> None:
+    router = Router(groups=[things])
+    r = handle(router, Request(method="POST", path="/things/actions/compare", body=""))
+    print(f"{r.status} {r.body}")

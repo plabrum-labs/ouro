@@ -1,0 +1,14 @@
+from deps import dependency, Scope
+from json import Json
+
+
+record Pool:
+    n: int
+
+
+dependency conn(p: Pool, scope=Scope.App) -> Pool lends:
+    yield p
+
+
+def main() -> None:
+    print("hi")

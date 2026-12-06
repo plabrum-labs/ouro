@@ -6,10 +6,11 @@
 //! optional return type and `raises` list, and an optional body. The parser
 //! doesn't decide whether the word is a real form; resolve does.
 //!
-//! A form parameter typed `orm.Session` is the request's session (not decoded);
-//! `Router(database=...)` supplies the database, and a request that uses a
-//! session runs in one transaction (commit below status 400, else roll back).
-//! A group's `load=` may take `(session, id)`.
+//! A form parameter whose type doesn't implement `Json` is a dependency, not
+//! decoded: `constructs/deps/` resolves it from the `dependencies=` lists of the
+//! Router, group and member, and codegen creates it per request with reverse
+//! cleanup. A request using `orm.session` runs in one transaction. A group's
+//! `load=` takes dependency parameters, then the id last.
 //!
 //! A listing may return a query (`session.query(M).map(f)`). `listing.rs`
 //! checks the return shapes and `sort=` and `search=` against the model, and

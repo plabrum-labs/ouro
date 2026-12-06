@@ -6,22 +6,29 @@ use crate::driver::span::Span;
 use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::Checker;
 use crate::pipeline::sema::info::{FuncSig, ParamSig};
-use crate::pipeline::sema::resolve::{did_you_mean, FuncId};
+use crate::pipeline::sema::resolve::{did_you_mean, FuncId, Res};
 use crate::pipeline::sema::types::{is_subtype, optional, Type};
 
 use super::check::is_group;
-use crate::constructs::orm::session::is_session_type;
+use crate::constructs::deps::is_dependency;
 
 /// What the checker knows about a `group`.
 #[derive(Clone, Debug, Default)]
 pub struct GroupInfo {
     /// The id parameter's type and the object type of `load=`, if it has one.
     pub load: Option<(Type, Type)>,
-    /// Whether `load=` takes the request's `Session` first: `(session, id)`.
-    pub load_session: bool,
+    /// The dependency parameters of `load=`, in order: its parameters before
+    /// the id, which is last.
+    pub load_deps: Vec<Type>,
+    /// Where each of `load_deps` is written (the `load` expression if the
+    /// function's own parameters can't be found).
+    pub load_dep_spans: Vec<Span>,
     /// The `path=` setting when it is a string literal.
     pub path: Option<String>,
 }
+
+/// What `load=` gives: the id and object types, and the dependency parameters.
+type LoadParts = (Option<(Type, Type)>, Vec<(Type, Span)>);
 
 /// "a detail", "an action".
 fn with_article(word: &str) -> String {
@@ -34,9 +41,6 @@ fn with_article(word: &str) -> String {
 }
 
 use crate::constructs::orm::resolve::is_model;
-
-const DEPENDENCY_NOTE: &str =
-    "a parameter typed `Session` is the request's session and isn't decoded; any other parameter that isn't `Json` is a dependency, which comes with `serve` (docs/serve.md) and isn't built yet";
 
 impl Checker<'_> {
     /// The signature of every form but a `group`. They wait until every
@@ -53,7 +57,7 @@ impl Checker<'_> {
 
     /// The `group` declaration that `decl`'s name starts with, if this
     /// module declares one.
-    fn group_of(&self, decl: &Decl) -> Option<FuncId> {
+    pub(crate) fn group_of(&self, decl: &Decl) -> Option<FuncId> {
         let form = decl.form.as_ref()?;
         let name = &form.path.parts[0].name;
         let module = self.typed.res.func_module(self.func_of(decl)?);
@@ -89,7 +93,7 @@ impl Checker<'_> {
                 self.err(
                     Diagnostic::error(p.name.span, "a group takes settings, not parameters")
                         .with_note(format!(
-                            "write `{}=...`; the settings are `path` and `load`",
+                            "write `{}=...`; the settings are `path`, `load` and `dependencies`",
                             p.name.name
                         )),
                 );
@@ -104,11 +108,17 @@ impl Checker<'_> {
                     }
                 }
                 "load" => {
-                    let (load, session) = self.load_info(default);
+                    let (load, deps) = self.load_info(default);
                     info.load = load;
-                    info.load_session = session;
+                    info.load_deps = deps.iter().map(|d| d.0.clone()).collect();
+                    info.load_dep_spans = deps.iter().map(|d| d.1).collect();
                 }
-                _ => self.unknown_setting(p, "group", &["path", "load"]),
+                "dependencies" => {
+                    if let Some(list) = self.dependency_list(default, true) {
+                        self.typed.deps.groups.insert(g, list);
+                    }
+                }
+                _ => self.unknown_setting(p, "group", &["path", "load", "dependencies"]),
             }
         }
         if !has_path && !decl.header_error {
@@ -126,45 +136,37 @@ impl Checker<'_> {
     }
 
     /// `load=f`: a function from an id (`int`, `str` or a record wrapping
-    /// one) to the group's object, optionally taking the request's `Session`
-    /// first. The flag says whether it does.
-    fn load_info(&mut self, e: &Expr) -> (Option<(Type, Type)>, bool) {
+    /// one) to the group's object. Its parameters before the id are
+    /// dependencies, each with where it is written.
+    fn load_info(&mut self, e: &Expr) -> LoadParts {
         let t = self.synth(e);
-        let failed = (Some((Type::Error, Type::Error)), false);
+        let failed = (Some((Type::Error, Type::Error)), Vec::new());
         match &t {
             Type::Error => failed,
-            Type::Fn { params, ret, .. }
-                if params.len() == 1
-                    || (params.len() == 2 && is_session_type(&self.typed, &params[0])) =>
-            {
-                let session = params.len() == 2;
+            Type::Fn { params, ret, .. } if !params.is_empty() => {
                 let id = params[params.len() - 1].clone();
                 if !matches!(self.typed.erase(&id), Type::Int | Type::Str | Type::Error) {
                     self.err(
                         Diagnostic::error(e.span, format!("`load`'s id parameter is `{id}`"))
                             .with_primary_label("not an id")
-                            .with_note("an id is an `int`, a `str`, or a record wrapping one"),
+                            .with_note(
+                                "the id comes last, and is an `int`, a `str`, or a record wrapping one; the parameters before it are dependencies",
+                            ),
                     );
                     return failed;
                 }
-                (Some((id, (**ret).clone())), session)
+                let spans = self.load_param_spans(e, params.len() - 1);
+                let deps = params[..params.len() - 1]
+                    .iter()
+                    .cloned()
+                    .zip(spans)
+                    .collect();
+                (Some((id, (**ret).clone())), deps)
             }
-            Type::Fn { params, .. } => {
-                let note = if params.len() == 2 && is_session_type(&self.typed, &params[1]) {
-                    "the session comes first: `(session, id)`".to_string()
-                } else {
-                    "`load` gets the id from the path and returns the group's object".to_string()
-                };
+            Type::Fn { .. } => {
                 self.err(
-                    Diagnostic::error(
-                        e.span,
-                        format!(
-                            "`load` takes `(id)` or `(session, id)`, but this takes {} parameter{}",
-                            params.len(),
-                            if params.len() == 1 { "" } else { "s" }
-                        ),
-                    )
-                    .with_note(note),
+                    Diagnostic::error(e.span, "`load` takes no parameters")
+                        .with_note("`load` gets the id from the path, as its last parameter; the parameters before it are dependencies"),
                 );
                 failed
             }
@@ -178,8 +180,33 @@ impl Checker<'_> {
         }
     }
 
+    /// Where the first `n` parameters of the function that `load=e` names
+    /// are written; `e` itself if it isn't a named function.
+    fn load_param_spans(&self, e: &Expr, n: usize) -> Vec<Span> {
+        let named = match self.typed.res.uses.get(&e.span).copied() {
+            Some(Res::Func(f)) => Some(f),
+            _ => None,
+        };
+        let spans: Vec<Span> = named
+            .map(|f| {
+                self.typed
+                    .res
+                    .func_decl(self.module, f)
+                    .params
+                    .iter()
+                    .flatten()
+                    .filter(|p| p.default.is_none())
+                    .map(|p| p.name.span)
+                    .collect()
+            })
+            .unwrap_or_default();
+        (0..n)
+            .map(|i| spans.get(i).copied().unwrap_or(e.span))
+            .collect()
+    }
+
     /// Check that the setting `e` has type `expected` (described as `what`).
-    fn setting(&mut self, e: &Expr, expected: &Type, name: &str, what: &str) {
+    pub(crate) fn setting(&mut self, e: &Expr, expected: &Type, name: &str, what: &str) {
         let t = self.synth(e);
         if !is_subtype(&t, expected) {
             self.err(
@@ -192,7 +219,7 @@ impl Checker<'_> {
         }
     }
 
-    fn unknown_setting(&mut self, p: &Param, form: &str, allowed: &[&str]) {
+    pub(crate) fn unknown_setting(&mut self, p: &Param, form: &str, allowed: &[&str]) {
         let mut d = Diagnostic::error(
             p.name.span,
             format!(
@@ -222,6 +249,10 @@ impl Checker<'_> {
         {
             return;
         }
+        if is_dependency(decl) {
+            self.dependency_signature(f, decl);
+            return;
+        }
         let group = self.group_of(decl);
         let info = group.map(|g| self.group_info(g)).unwrap_or_default();
         let group_name = form.path.parts[0].name.clone();
@@ -229,7 +260,6 @@ impl Checker<'_> {
         let mut params: Vec<ParamSig> = Vec::new();
         let mut bound: Vec<&Param> = Vec::new();
         let mut object = false;
-        let mut session = false;
         for (j, p) in decl.params.iter().flatten().enumerate() {
             if p.default.is_some() {
                 continue;
@@ -275,25 +305,8 @@ impl Checker<'_> {
                 }
                 Some(t) => {
                     let ty = self.lower(t, false);
-                    if is_session_type(&self.typed, &ty) {
-                        if session {
-                            self.err(
-                                Diagnostic::error(
-                                    t.span,
-                                    "a form takes at most one `Session` parameter",
-                                )
-                                .with_primary_label("a second session")
-                                .with_note("the request has one session; use it for everything"),
-                            );
-                        }
-                        session = true;
-                    } else if !self.typed.is_json(&ty) {
-                        self.err(
-                            Diagnostic::error(t.span, format!("`{ty}` doesn't implement `Json`"))
-                                .with_primary_label("not decoded from the request")
-                                .with_note(DEPENDENCY_NOTE),
-                        );
-                    }
+                    // Any other type that isn't `Json` is a dependency: found
+                    // in `resolve_dependencies`.
                     ty
                 }
             };
@@ -385,7 +398,7 @@ impl Checker<'_> {
     }
 
     /// A raised error is `Json` and says what status it is sent with.
-    fn check_raised(&mut self, t: &Type, span: Span) {
+    pub(crate) fn check_raised(&mut self, t: &Type, span: Span) {
         if t.is_error() {
             return;
         }
@@ -429,14 +442,18 @@ impl Checker<'_> {
             self.group_info(id);
             return;
         }
+        if is_dependency(decl) {
+            self.dependency_settings(decl);
+            return;
+        }
         self.func = None;
         self.narrow.clear();
         let word = form.word.name.as_str();
         self.listing_ret = (word == "listing").then(|| super::listing::ListingRet::new(id));
         let allowed: &[&str] = match word {
-            "listing" => &["filters", "sort", "search"],
-            "action" => &["available", "disabled"],
-            _ => &[],
+            "listing" => &["filters", "sort", "search", "dependencies"],
+            "action" => &["available", "disabled", "dependencies"],
+            _ => &["dependencies"],
         };
         for p in decl.params.iter().flatten() {
             let Some(default) = &p.default else { continue };
@@ -446,6 +463,11 @@ impl Checker<'_> {
                 }
                 "disabled" if word == "action" => {
                     self.setting(default, &optional(Type::Str), "disabled", "a `str | None`");
+                }
+                "dependencies" => {
+                    if let Some(list) = self.dependency_list(default, true) {
+                        self.typed.deps.members.insert(id, list);
+                    }
                 }
                 // `sort=` is checked after the body, in `listing_sort`.
                 "sort" if word == "listing" => {}

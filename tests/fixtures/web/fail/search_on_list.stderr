@@ -1,7 +1,7 @@
 error: `search=` needs a listing that returns a query
-   --> tests/fixtures/web/fail/search_on_list.ouro:34:40
+   --> tests/fixtures/web/fail/search_on_list.ouro:36:40
     |
- 34 | listing items(session: Session, search=[Item.name]) -> list[ItemOut]:
+ 36 | listing items(session: Session, search=[Item.name]) -> list[ItemOut]:
     |                                        ^^^^^^^^^^^ this listing returns a plain list
     |
     = note: return `session.query(...)` (maybe with `.map(...)`), so the search runs in SQL

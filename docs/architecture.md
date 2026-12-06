@@ -517,6 +517,10 @@ Inside the closure, `Gen` saves `targets`, `caught` and `tail` and sets
 `{ __retN = Some(v); return Ok(()); }`, and tail calls are off while it is
 non-empty. Code: `compiler/src/constructs/lending/`.
 
+### Dependencies
+
+`dependency` forms lower to plain functions, with lending ones going through `lending_decl`. Resolution (`constructs/deps/resolve.rs`) gives every (Router call site, member) a plan: the dependencies it needs in first-need order (`load`'s, then the handler's, depth-first). Each `Router(...)` call gets a number that the checker and codegen match by the call's start position, and codegen stores it in the compiler-filled field `_site`. Handlers are generated per (site, member) and `handle` dispatches on `_site`. A handler decodes the request, then nests the dependency calls and lending closures in plan order, so each closure holds the next and cleanup runs in reverse. The response is kept in an outer `Option`, and the borrower returns `Err` when something raised, so cleanup gets `Failed`. App-scoped values are cached in a generated `thread_local!` and created on first use. Code: `compiler/src/constructs/deps/`, `constructs/web/codegen.rs`.
+
 ### Arithmetic and traps
 
 - `+`, `-`, `*`, and `**` on `int` call `ouro_rt` helpers that use Rust's

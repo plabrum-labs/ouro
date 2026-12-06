@@ -126,12 +126,20 @@ module.exports = grammar({
       field('head', $.identifier),
       field('name', $.form_name),
       field('parameters', $.form_parameters),
-      optional(seq('->', field('return_type', $._type))),
+      optional(seq('->', field('return_type', $._type), optional('lends'))),
       optional(field('raises', $.raises_clause)),
       choice(
         $._newline,
-        seq(':', field('body', $.block)),
+        seq(':', field('body', alias($.form_block, $.block))),
       ),
+    ),
+
+    /** A form body; a `dependency` may start it with a docstring. */
+    form_block: $ => seq(
+      $._indent,
+      optional(seq(field('doc', $.docstring), $._newline)),
+      repeat1($._statement),
+      $._dedent,
     ),
 
     /**

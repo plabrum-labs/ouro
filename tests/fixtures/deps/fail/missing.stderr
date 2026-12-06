@@ -1,0 +1,14 @@
+error: nothing provides `Pool`
+   --> tests/fixtures/deps/fail/missing.ouro:18:17
+    |
+ 18 | dependency conn(p: Pool) -> Conn:
+    |                 ^ `conn` needs a `Pool`
+    |
+ 25 | action things.make(c: Conn) -> Out:
+    |                    - `conn` provides `Conn` here
+    |
+ 29 | APP = Router(groups=[things], dependencies=[conn])
+    |       ------ no `dependencies=` of this Router, its group or the member provides it
+    |
+    = note: a parameter whose type isn't `Json` is a dependency; list one that returns `Pool` in `dependencies=` of the Router, the group or `things.make`
+

@@ -1,7 +1,7 @@
 error: `p.author` isn't loaded
-   --> tests/fixtures/web/fail/not_loaded_listing_map.ouro:26:77
+   --> tests/fixtures/web/fail/not_loaded_listing_map.ouro:28:77
     |
- 26 |     return session.query(Post).map(fn(p) => PostOut(title=p.title, author=p.author.handle))
+ 28 |     return session.query(Post).map(fn(p) => PostOut(title=p.title, author=p.author.handle))
     |                                                                             ^^^^^^
     |            ------------------- this `Post` comes from this query
     |

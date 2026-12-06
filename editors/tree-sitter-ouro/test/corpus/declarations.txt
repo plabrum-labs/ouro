@@ -222,3 +222,71 @@ model User(table="users"):
         (union_type
           (type_identifier)
           (none))))))
+
+================================================================================
+Dependency declarations
+================================================================================
+
+dependency pool(scope=Scope.App) -> Pool:
+    """The shared pool."""
+    return Pool(n=4)
+
+dependency conn(p: Pool) -> Pool lends raises Busy:
+    _ = yield p
+
+app = Router(groups=[posts], dependencies=[pool, orm.session])
+
+--------------------------------------------------------------------------------
+
+(module
+  (form_declaration
+    (identifier)
+    (form_name
+      (identifier))
+    (form_parameters
+      (form_parameter
+        (identifier)
+        (attribute
+          (identifier)
+          (identifier))))
+    (type_identifier)
+    (block
+      (docstring)
+      (return_statement
+        (call
+          (identifier)
+          (argument_list
+            (keyword_argument
+              (identifier)
+              (integer)))))))
+  (form_declaration
+    (identifier)
+    (form_name
+      (identifier))
+    (form_parameters
+      (form_parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (raises_clause
+      (type_identifier))
+    (block
+      (yield_statement
+        (identifier)
+        (identifier))))
+  (constant_definition
+    (identifier)
+    (call
+      (identifier)
+      (argument_list
+        (keyword_argument
+          (identifier)
+          (list
+            (identifier)))
+        (keyword_argument
+          (identifier)
+          (list
+            (identifier)
+            (attribute
+              (identifier)
+              (identifier))))))))

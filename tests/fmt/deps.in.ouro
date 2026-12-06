@@ -1,0 +1,19 @@
+from deps import dependency,Scope
+from web import Router
+import orm
+
+dependency   pool( scope = Scope.App )->Pool:
+    """The shared pool."""
+    return Pool(n=4)
+
+dependency conn(p:Pool)->Conn   lends   raises Busy:
+    """One connection per request."""
+    c = Conn(p)
+    r  =  yield   c
+
+dependency   clock()->Clock:
+    return Clock()
+
+app = Router(groups=[posts],dependencies=[pool,orm.session,conn])
+
+big = Router(groups=[posts,comments,users],dependencies=[pool,orm.session,orm.database,conn,clock,current_user])

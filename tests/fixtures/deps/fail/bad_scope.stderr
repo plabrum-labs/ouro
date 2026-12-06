@@ -1,0 +1,8 @@
+error: `scope=` must be `Scope.App` or `Scope.Request`
+  --> tests/fixtures/deps/fail/bad_scope.ouro:9:23
+   |
+ 9 | dependency pool(scope="request") -> Pool:
+   |                       ^^^^^^^^^
+   |
+   = note: write `scope=Scope.App` or `scope=Scope.Request`
+

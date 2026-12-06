@@ -1,5 +1,7 @@
 from json import Json
-from orm import Session, connect, create_tables, model, transaction
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
 from web import Request, Router, group, listing, handle
 
 
@@ -58,6 +60,10 @@ listing posts(
     ],
 ) -> list[PostOut]:
     return session.query(Post).map(to_out)
+
+
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")
 
 
 def show(router: Router, path: str, body: str) -> None:
@@ -151,7 +157,7 @@ def main() -> None:
             status=Status.Draft,
             reply_to=None,
         )
-    router = Router(groups=[posts], database=db)
+    router = Router(groups=[posts], dependencies=[db_url, orm.database, orm.session])
     q = "/posts/query"
     print("-- none")
     show(router, q, "{}")

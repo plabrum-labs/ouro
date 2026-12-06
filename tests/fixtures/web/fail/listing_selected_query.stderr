@@ -1,7 +1,7 @@
 error: a listing can't return a query after `select`
-   --> tests/fixtures/web/fail/listing_selected_query.ouro:20:12
+   --> tests/fixtures/web/fail/listing_selected_query.ouro:22:12
     |
- 20 |     return session.query(Item).select(Item.name)
+ 22 |     return session.query(Item).select(Item.name)
     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is `Query[str]`
     |
     = note: a listing needs whole rows of a model, so it can sort them; drop the `select`

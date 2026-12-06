@@ -1,5 +1,7 @@
 from json import Json
-from orm import Session, connect, create_tables, model, transaction
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
 from web import Request, Router, group, listing, handle
 
 
@@ -48,6 +50,10 @@ listing posts.sorted(session: Session, sort=[Post.title]) -> list[PostOut]:
     return session.query(Post).map(to_out)
 
 
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")
+
+
 def show(router: Router, path: str, body: str) -> None:
     r = handle(router, Request(method="POST", path=path, body=body))
     print(f"{path} {body} -> {r.status} {r.body}")
@@ -70,7 +76,7 @@ def main() -> None:
         _ = session.add(Post, author_id=ann.id, title="say hello", body="HELLO", rank=2)
         _ = session.add(Post, author_id=bob.id, title="100% sure", body="a_b", rank=4)
         _ = session.add(Post, author_id=ann.id, title="other", body="none", rank=5)
-    router = Router(groups=[posts], database=db)
+    router = Router(groups=[posts], dependencies=[db_url, orm.database, orm.session])
     show(router, "/posts/query", '{"search": "hello"}')
     show(router, "/posts/query", '{"search": "  WORLD "}')
     show(router, "/posts/query", '{"search": "hello", "limit": 1}')

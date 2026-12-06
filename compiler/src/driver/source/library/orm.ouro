@@ -27,14 +27,14 @@ def begin(db: Database) -> Session:
     return Session(handle=0)
 
 
-# Makes the changes of `session` permanent.
-def commit(session: Session) -> None:
+# Makes the changes of `tx` permanent.
+def commit(tx: Session) -> None:
     # The compiler writes this body: it sends COMMIT.
     return
 
 
-# Undoes the changes of `session`.
-def rollback(session: Session) -> None:
+# Undoes the changes of `tx`.
+def rollback(tx: Session) -> None:
     # The compiler writes this body: it sends ROLLBACK.
     return
 
@@ -48,13 +48,13 @@ def create_tables(db: Database) -> None:
 # Lends a session: it commits when the `with` block finishes and rolls back when
 # it fails.
 def transaction(db: Database) -> Session lends:
-    session = begin(db)
-    outcome = yield session
+    tx = begin(db)
+    outcome = yield tx
     match outcome:
         case Ok:
-            commit(session)
+            commit(tx)
         case Failed:
-            rollback(session)
+            rollback(tx)
 
 
 record Query[T]:
@@ -71,3 +71,20 @@ record MappedQuery[T, U]:
 record Desc[T]:
     """A column in descending order (`Post.posted_at.desc`): only `order_by` takes one."""
     _column: T
+
+
+from deps import dependency, Scope
+
+
+record DatabaseUrl(str)
+
+
+dependency database(url: DatabaseUrl, scope=Scope.App) -> Database:
+    """The app's database: opened from its url the first time a request needs it."""
+    return connect(url.value)
+
+
+dependency session(db: Database) -> Session lends:
+    """A transaction on the request's database: committed when the request
+    succeeds, rolled back when it fails."""
+    return transaction(db)

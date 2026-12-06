@@ -1842,6 +1842,8 @@ checks library and fixtures use them. Low for the regex scope.
 
 **Cost of reversing.** Medium. Codegen wraps each session handler in a closure with `request_begin` and `request_end`; the checker rules are in `constructs/web/forms.rs`, the load analysis in `loads.rs` and `loads_summary.rs`. Moving to the `orm.session` dependency means replacing the by-type match.
 
+**Superseded.** By JC-042 to JC-056 (OURO-32): the Session-by-type rule and the one-`Session` limit, "commit below 400" (now `Outcome`: raised rolls back, a returned error commits), `Router.database`, and `load=(session, id)` (now dependency parameters, then the id).
+
 ## JC-039: Listings over a query (OURO-29)
 
 **Question.** Which details does a listing over an ORM query leave open? Plan: `docs/plans/listing-query.md`. Design: `docs/web-forms.md`, `docs/orm.md`.
@@ -1900,3 +1902,178 @@ checks library and fixtures use them. Low for the regex scope.
 - Internal: `Typed.listing_filters: HashMap<FuncId, Vec<(ColumnRef, FilterSpec)>>`; checker code in `constructs/web/listing_filters.rs`. No parser, formatter or tree-sitter change: `filters=` already parses as a setting.
 
 **Cost of reversing.** Medium. The checks are in `constructs/web/listing_filters.rs`, the lowering in `listing_codegen.rs`, and the runtime in `runtime/src/web.rs` (`decode_filters`) and `orm_query.rs` (`Frag::filter`). Changing a wire shape touches the decoder, the fixtures and the guide.
+
+## JC-042: Where the Router's dependency layer comes from (OURO-32)
+
+**Question.** Does the Router's `dependencies=` list come from the source or from a runtime value? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- From the source. `Router(...)` takes `dependencies=` only as a literal list of dependency names; a list that isn't a literal is an error.
+- The compiler numbers each `Router(...)` call and stores the number in a field it fills itself, `_site: int`. Handlers are generated once per (call site, member), and `handle` dispatches on `_site`.
+
+**Cost of reversing.** Medium. Per-site handlers are in `constructs/web/codegen.rs` and `constructs/deps/codegen.rs`; reading the list at runtime would mean a runtime registry and give up the compile-time checks.
+
+## JC-043: Type of a dependency name (OURO-32)
+
+**Question.** What type does a dependency's name have when used as a value, as in `dependencies=[db_url, orm.session]`? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `deps.Dependency`, a record with a compiler-set `_id`, so the lists type-check as `list[Dependency]`.
+
+**Cost of reversing.** Low. The record is in `library/deps.ouro`; the compiler fills `_id`.
+
+## JC-044: Which form parameters are dependencies (OURO-32)
+
+**Question.** How does a form parameter decide between being decoded from the request and being a dependency? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- A parameter whose type implements `Json` is decoded. Any other typed parameter is a dependency, matched by type. Two parameters of one type get the same value.
+- The JC-038 rule "at most one `Session` parameter" is gone.
+- A non-Json parameter that nothing provides reports "nothing provides `T`". This replaces the old "doesn't implement Json" error.
+
+**Cost of reversing.** Medium. The sorting is in `constructs/web/forms.rs` and `constructs/deps/layers.rs`; an explicit marker on dependency parameters would touch every form and fixture.
+
+## JC-045: When dependencies are created (OURO-32)
+
+**Question.** When and in what order are a request's dependencies created? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- The compiler works out each member's set ahead of time. They are created after decoding, so a 404 or 422 creates nothing.
+- Order is first-need: `load`'s needs, then the handler's, depth-first. Each lending dependency's closure holds the next one, so cleanup runs in reverse.
+
+**Cost of reversing.** Medium. The plan is built in `constructs/deps/resolve.rs` and stored in `Typed` next to `typed.groups`; the nesting is in `constructs/deps/codegen.rs`.
+
+## JC-046: Which Outcome cleanup gets (OURO-32)
+
+**Question.** What `Outcome` does a lending dependency's cleanup see, and when does a request commit? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `Failed` if a dependency, `load` or the handler raised; `Ok` for a returned error record. This replaces JC-038's "roll back at 400 and above".
+- So a returned error record commits. `tests/fixtures/web/pass/session_detail_action.stdout` changed because of it.
+- A commit that fails stays a runtime trap.
+
+**Cost of reversing.** Low to medium. The handler keeps its response in an outer `Option` and the borrower returns `Err` when something raised; changing the rule changes that one place and the fixtures that print commits.
+
+## JC-047: App scope before OURO-34 (OURO-32)
+
+**Question.** How do app-scoped dependencies work before startup and shutdown exist? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Created on the first request that needs it and cached in a generated `thread_local!` for the life of the process. If it raises while being created, the program traps.
+- An app-scoped dependency that lends is an error until OURO-34 adds shutdown.
+- An app-scoped dependency that needs a request-scoped one is an error, since the cached value would keep the first request's.
+
+**Cost of reversing.** Low. Moving creation to startup (OURO-34) changes the cache in `constructs/deps/codegen.rs`; the two errors would be lifted for lending.
+
+## JC-048: orm.database doesn't lend (OURO-32)
+
+**Question.** Does `orm.database` open and close its connection? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- For now it doesn't lend: `return connect(url.value)`. The runtime's `connect` returns the already-open connection for a path, so `main`'s `connect(":memory:")` and `create_tables` share a database with the app.
+- `orm.ouro` adds `record DatabaseUrl(str)`; `orm.session` does `return transaction(db)`.
+
+**Cost of reversing.** Low. Disconnecting belongs to OURO-34; `connect` is in `runtime/src/orm.rs`.
+
+## JC-049: load= takes dependency parameters (OURO-32)
+
+**Question.** What parameters may a group's `load=` function take? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Dependency parameters, then the id last. This replaces `(session, id)`.
+- `GroupInfo.load_session` became `load_deps: Vec<Type>`. Fixture `web/fail/load_session_not_first` became `load_id_not_last`.
+
+**Cost of reversing.** Low. The check is in `constructs/web/forms.rs` and `constructs/orm/loads.rs`.
+
+## JC-050: Where dependency errors are reported (OURO-32)
+
+**Question.** On which span are missing, duplicate and looping dependencies reported? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Missing: on the parameter that asks for it (in the member, `load` or a dependency), with labels along the chain and a label on the Router call.
+- Duplicate: on the second list entry. Loop: on the dependency that closes it, with the chain in a note.
+- Each Router call is checked against the groups in its `groups=` list if that is a literal, otherwise against every group.
+
+**Cost of reversing.** Low. Messages are in `constructs/deps/resolve.rs`; the `.stderr` fixtures in `tests/fixtures/deps/fail/` change.
+
+## JC-051: Errors a request-scoped dependency raises (OURO-32)
+
+**Question.** What must an error raised by a request-scoped dependency look like? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- It must implement `Json` and have a `status`, using the same check as form `raises`, because it becomes the response.
+
+**Cost of reversing.** Low. One shared check in `constructs/deps/check.rs`.
+
+## JC-052: The deps construct folder and scope= (OURO-32)
+
+**Question.** Where does the code live and how is `scope=` written? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- New folder `compiler/src/constructs/deps/` with fixtures in `tests/fixtures/deps/`.
+- `scope=` defaults to `Scope.Request` and has to be written as `Scope.App` or `Scope.Request`; anything else is an error.
+
+**Cost of reversing.** Low.
+
+## JC-053: Record field default `[]` (OURO-32)
+
+**Question.** May a record field default be an empty list? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Yes. It was needed for `Router.dependencies: list[Dependency] = []`.
+
+**Cost of reversing.** Low. A small relaxation in the record field check.
+
+## JC-054: orm parameters renamed to tx (OURO-32)
+
+**Question.** How do programs name a `session` parameter when `orm.session` is also a name? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Names can't be shadowed, so the `orm` library's own parameters named `session` were renamed to `tx`.
+- Programs use `import orm` and write `orm.session` and `orm.database` in lists, so their own parameters can stay `session`.
+
+**Cost of reversing.** Low. `library/orm.ouro` and the examples change.
+
+## JC-055: Fixtures removed with the old rule (OURO-32)
+
+**Question.** Which fixtures went away with JC-038's built-in Session rule? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Removed: `web/fail/session_twice`, `web/fail/load_two_parameters`, `web/trap/no_database`.
+- `web/fail/load_session_not_first` became `load_id_not_last`.
+
+**Cost of reversing.** None; they tested rules that no longer exist.
+
+## JC-056: Formatter and blank lines after a dependency docstring (OURO-32)
+
+**Question.** Does the formatter keep a blank line between a dependency's docstring and its first statement? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- No. It drops it. Not fixed in this run.
+
+**Cost of reversing.** Low. A formatter case in `constructs/web/fmt.rs`; `tests/fmt/deps.*` would change.
+
+## JC-057: Router site numbers (OURO-32)
+
+**Question.** How do the checker and codegen agree on a `Router(...)` call's number? Plan: `docs/plans/deps.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- By the call's start position, since both see the same source.
+
+**Cost of reversing.** Low. A different key (such as an id from the parser) would touch `constructs/deps/layers.rs` and codegen.

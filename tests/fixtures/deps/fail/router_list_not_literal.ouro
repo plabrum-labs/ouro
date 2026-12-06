@@ -1,0 +1,34 @@
+from deps import dependency, Scope
+from json import Json
+from web import group, action, Router
+
+
+record Pool:
+    n: int
+
+
+record Conn:
+    n: int
+
+
+record Out implements Json:
+    id: int
+
+
+dependency pool() -> Pool:
+    return Pool(n=1)
+
+
+group things(path="/things")
+
+
+action things.make(p: Pool) -> Out:
+    return Out(id=p.n)
+
+
+SHARED = [pool]
+APP = Router(groups=[things], dependencies=SHARED)
+
+
+def main() -> None:
+    print("never")

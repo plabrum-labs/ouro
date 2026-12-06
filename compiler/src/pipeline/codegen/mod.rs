@@ -375,6 +375,16 @@ impl Gen<'_> {
                     if crate::constructs::orm::resolve::is_model(decl) {
                         self.orm_model(i);
                     }
+                    if crate::constructs::deps::is_dependency(decl)
+                        && res.scopes[m].forms.contains("dependency")
+                    {
+                        let f = (0..res.func_locs.len())
+                            .map(|f| FuncId(f as u32))
+                            .find(|&f| res.func_locs[f.0 as usize].decl == i && res.is_top_level(f))
+                            .expect("every dependency has an id");
+                        self.line("");
+                        self.dependency_decl(decl, f);
+                    }
                     if crate::constructs::web::check::is_group(decl)
                         && res.scopes[m].forms.contains("group")
                     {

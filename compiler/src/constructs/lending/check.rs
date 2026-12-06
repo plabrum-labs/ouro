@@ -27,7 +27,7 @@ impl Checker<'_> {
             });
         }
         match decl.head {
-            DeclHead::Form => Some("a form"),
+            DeclHead::Form if !crate::constructs::deps::is_dependency(decl) => Some("a form"),
             _ if self.typed.res.main_func() == Some(id) => Some("`main`"),
             _ if !decl.type_params.is_empty() => Some("a generic function"),
             _ => None,

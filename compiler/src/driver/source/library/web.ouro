@@ -4,8 +4,8 @@
 # `handle`, which routes a `Request` to the endpoints of a `Router`'s groups.
 # A `group` declaration is a value of type `Group`.
 
+from deps import Dependency
 from json import Json, Names
-from orm import Database, Session
 
 
 record Request:
@@ -33,7 +33,8 @@ record Router:
     (`None` is `Names.AsWritten`: a field default can't be an enum variant yet)."""
     groups: list[Group]
     names: Names | None = None
-    database: Database | None = None
+    dependencies: list[Dependency] = []
+    _site: int = 0
 
 
 record Page[T] implements Json:

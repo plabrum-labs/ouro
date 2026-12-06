@@ -1,6 +1,7 @@
 //! Declaration collection: numbering functions and types, module tables.
 
 use super::*;
+use crate::constructs::deps::is_dependency;
 use crate::constructs::orm::resolve::{is_model, model_id_type};
 use crate::constructs::web::check::{form_diagnostics, is_group};
 
@@ -45,7 +46,8 @@ impl<'a> Resolver<'a> {
         let decl = &module.decls[i];
         let name = &decl.name;
         // A member's name (`detail posts`) is its group's, not a new one.
-        let binds = decl.head != DeclHead::Form || is_group(decl) || is_model(decl);
+        let binds =
+            decl.head != DeclHead::Form || is_group(decl) || is_model(decl) || is_dependency(decl);
         let first = self.res.scopes[m]
             .own
             .get(&name.name)
@@ -75,7 +77,7 @@ impl<'a> Resolver<'a> {
             // A `group` binds a top-level value (typed `Group` by the
             // checker); other forms bind no name. Their heads are checked
             // once the imports are in (`check_forms`).
-            DeclHead::Form if is_group(decl) => {
+            DeclHead::Form if is_group(decl) || is_dependency(decl) => {
                 let id = FuncId(self.res.func_locs.len() as u32);
                 self.res.func_locs.push(FuncLoc {
                     decl: i,

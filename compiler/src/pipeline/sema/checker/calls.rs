@@ -27,7 +27,11 @@ impl Checker<'_> {
         match target {
             Some(Res::Type(id)) => {
                 self.typed.expr_types.insert(func.span, Type::Error);
-                self.type_call(call, id, args, hint)
+                let t = self.type_call(call, id, args, hint);
+                if self.is_web_router(id) {
+                    self.router_site(func, args);
+                }
+                t
             }
             Some(Res::Ctor(id, i)) => {
                 self.typed.expr_types.insert(func.span, Type::Error);

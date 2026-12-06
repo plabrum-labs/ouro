@@ -1,5 +1,7 @@
 from json import Json
-from orm import Session, model
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, model
 from web import group, listing
 
 
@@ -19,8 +21,12 @@ record PostOut implements Json:
     author: str
 
 
-group posts(path="/posts")
+group posts(path="/posts", dependencies=[db_url, orm.database, orm.session])
 
 
 listing posts(session: Session, sort=[Post.title]) -> list[PostOut]:
     return session.query(Post).map(fn(p) => PostOut(title=p.title, author=p.author.handle))
+
+
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")

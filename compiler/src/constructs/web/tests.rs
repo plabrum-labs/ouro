@@ -180,24 +180,32 @@ fn members_are_unique() {
     assert_eq!(bad, vec!["`posts` already has a member named `a`"]);
 }
 
-const SESSION_PRELUDE: &str = "from json import Json\nfrom orm import Session\nfrom web import group, detail, listing, action\n\n\nrecord Out implements Json:\n    id: int\n\n\ndef get(session: Session, id: int) -> Out:\n    return Out(id=id)\n\n\ngroup posts(path=\"/posts\", load=get)\n\n";
+const SESSION_PRELUDE: &str = "import orm\nfrom deps import dependency, Scope\nfrom json import Json\nfrom orm import DatabaseUrl, Session\nfrom web import Router, group, detail, listing, action\n\n\nrecord Out implements Json:\n    id: int\n\n\ndependency url(scope=Scope.App) -> DatabaseUrl:\n    return DatabaseUrl(\":memory:\")\n\n\ndef get(session: Session, id: int) -> Out:\n    return Out(id=id)\n\n\ngroup posts(path=\"/posts\", load=get)\n\n";
+
+const SESSION_MAIN: &str = "\n\ndef main() -> None:\n    router = Router(groups=[posts], dependencies=[url, orm.database, orm.session])\n    print(router.names is None)\n";
 
 #[test]
-fn session_parameter_and_load_with_session_check() {
+fn session_is_a_dependency_of_forms_and_load() {
     let src = format!(
-        "{SESSION_PRELUDE}detail posts(post, session: Session) -> Out:\n    return post\n\nlisting posts.all(session: Session) -> list[Out]:\n    return []\n{MAIN}"
+        "{SESSION_PRELUDE}detail posts(post, session: Session) -> Out:\n    return post\n\nlisting posts.all(session: Session) -> list[Out]:\n    return []\n{SESSION_MAIN}"
     );
     let diags = check(&src);
     assert!(diags.is_empty(), "{:?}", messages(&diags));
 }
 
 #[test]
-fn second_session_parameter_is_an_error() {
+fn two_session_parameters_share_one_dependency() {
     let src = format!(
-        "{SESSION_PRELUDE}action posts.a(post, a: Session, b: Session) -> None:\n    print(post.id)\n{MAIN}"
+        "{SESSION_PRELUDE}action posts.a(post, a: Session, b: Session) -> None:\n    print(post.id)\n{SESSION_MAIN}"
     );
-    assert_eq!(
-        messages(&check(&src)),
-        vec!["a form takes at most one `Session` parameter"]
-    );
+    let diags = check(&src);
+    assert!(diags.is_empty(), "{:?}", messages(&diags));
+}
+
+#[test]
+fn session_without_a_provider_is_missing() {
+    let src = format!("{SESSION_PRELUDE}detail posts(post) -> Out:\n    return post\n{MAIN}")
+        .replace("print(\"hi\")", "print(posts.path)");
+    let diags = check(&src);
+    assert_eq!(messages(&diags), vec!["nothing provides `Session`"]);
 }

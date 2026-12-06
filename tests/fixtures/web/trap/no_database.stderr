@@ -1,1 +1,0 @@
-runtime error: this endpoint uses a session, but the Router has no database at tests/fixtures/web/trap/no_database.ouro:30:1

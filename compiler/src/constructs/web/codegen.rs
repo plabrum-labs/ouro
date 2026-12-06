@@ -5,11 +5,12 @@
 //! body, the response) around the member's own function. `handle` finds the
 //! group by prefix (`ouro_rt::web::find`) and calls `crate::__web::dispatch`.
 //!
-//! Every handler returns `(status, body text)` and takes `__db`, the handle of
-//! `Router.database`. A handler that uses a session (a `Session` parameter,
-//! never decoded, or a `load` that takes one) starts a transaction first and
-//! runs the rest in a closure, so `request_end` commits below status 400 and
-//! rolls back otherwise, whichever way the handler returned.
+//! Every handler returns `(status, body text)`. A handler is made for each
+//! (`Router(...)` call, member) pair: it decodes the request first (a 404 or
+//! 422 creates nothing), then creates the member's dependencies in plan order
+//! (`constructs/deps/codegen.rs`) and runs `load`, the settings and the body
+//! inside them. `route__*` and `dispatch` pick the handler by the Router's
+//! site number.
 
 use crate::constructs::json::names::camel;
 use crate::pipeline::ast::*;
@@ -18,13 +19,16 @@ use crate::pipeline::sema::info::FuncSig;
 use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::types::{DefId, Type};
 
-use crate::constructs::orm::session::is_session_type;
+use crate::constructs::deps::codegen::dep_var;
 
 use super::check::is_group;
 
 /// What a handler is called with, and what it returns.
-const HANDLER_PARAMS: &str =
-    "__seg: &str, __body: &str, __camel: bool, __db: ::std::option::Option<i64>";
+const HANDLER_PARAMS: &str = "__seg: &str, __body: &str, __camel: bool";
+/// What a handler does when a raised error `__e` ends it: keep it for the
+/// code that decides the `Outcome`, and stop.
+const FAIL: &str =
+    "{ __fail = ::std::option::Option::Some(__e); return (0, ::std::string::String::new()) }";
 const RESPONSE: &str = "(i64, ::std::string::String)";
 pub(super) const LOC: &str = "&::ouro_rt::Loc { file: __FILE, line: 0, col: 0 }";
 
@@ -220,7 +224,7 @@ impl Gen<'_> {
         let mut arms: Vec<String> = Vec::new();
         for m in &members {
             self.line("");
-            let handler = self.web_member(decl, g, m);
+            let (handler, sites) = self.web_member(decl, g, m);
             let object = Self::has_object(self.typed.res.func_decl(self.module, m.f));
             let (method, pattern) = match (&m.name, object) {
                 (None, _) if m.word == "listing" => ("POST", "[\"query\"]".to_string()),
@@ -236,14 +240,24 @@ impl Gen<'_> {
             } else {
                 "\"\""
             };
+            let mut by_site: Vec<String> = sites
+                .iter()
+                .map(|n| {
+                    format!(
+                        "{n} => ::std::option::Option::Some({handler}__s{n}({seg}, __body, __camel)),"
+                    )
+                })
+                .collect();
+            by_site.push("_ => ::std::option::Option::None,".to_string());
             arms.push(format!(
-                "(\"{method}\", {pattern}) => ::std::option::Option::Some({handler}({seg}, __body, __camel, __db)),"
+                "(\"{method}\", {pattern}) => match __site {{ {} }},",
+                by_site.join(" ")
             ));
         }
         self.line("");
         let route_fn = mangle("w", &format!("route__{name}"));
         self.line(&format!(
-            "pub(crate) fn {route_fn}(__method: &str, __rest: &[&str], __body: &str, __camel: bool, __db: ::std::option::Option<i64>) -> ::std::option::Option<{RESPONSE}> {{"
+            "pub(crate) fn {route_fn}(__method: &str, __rest: &[&str], __body: &str, __camel: bool, __site: i64) -> ::std::option::Option<{RESPONSE}> {{"
         ));
         self.line("    match (__method, __rest) {");
         for a in arms {
@@ -254,8 +268,15 @@ impl Gen<'_> {
         self.line("}");
     }
 
-    /// The body function and the handler of one member; the handler's name.
-    fn web_member(&mut self, group: &Decl, g: FuncId, m: &Member) -> String {
+    /// How many `Router(...)` calls the program has, at least one (the
+    /// members of a program with none are planned under site 0).
+    fn web_site_count(&self) -> usize {
+        self.typed.deps.sites.len().max(1)
+    }
+
+    /// The body function of one member, and a handler for each site that
+    /// serves it. Returns the handler's name without the site, and the sites.
+    fn web_member(&mut self, group: &Decl, g: FuncId, m: &Member) -> (String, Vec<usize>) {
         let module: &Module = self.module;
         let decl = self.typed.res.func_decl(module, m.f);
         let sig = self.typed.sigs[m.f.0 as usize]
@@ -266,61 +287,117 @@ impl Gen<'_> {
         let handler = self.web_fn_name("", &gname, m);
         self.func = m.f;
         self.decl_named(decl, body_fn.clone(), None);
-        self.line("");
+        let mut sites = Vec::new();
+        for site in 0..self.web_site_count() {
+            let Some(plan) = self.typed.deps.plans.get(&(site, m.f)).cloned() else {
+                continue;
+            };
+            self.line("");
+            self.func = m.f;
+            let name = format!("{handler}__s{site}");
+            self.web_handler(decl, g, m, &sig, &body_fn, &name, &plan);
+            sites.push(site);
+        }
+        (handler, sites)
+    }
 
+    /// The handler of member `m` for one Router call, whose dependencies
+    /// are `plan`.
+    #[allow(clippy::too_many_arguments)]
+    fn web_handler(
+        &mut self,
+        decl: &Decl,
+        g: FuncId,
+        m: &Member,
+        sig: &FuncSig,
+        body_fn: &str,
+        name: &str,
+        plan: &[FuncId],
+    ) {
         let object = Self::has_object(decl);
+        let skip = usize::from(object);
         let inputs: Vec<(String, Type)> = sig
             .params
             .iter()
-            .skip(usize::from(object))
-            .filter(|p| !is_session_type(self.typed, &p.ty))
+            .skip(skip)
+            .filter(|p| self.typed.is_json(&p.ty))
             .map(|p| (p.name.clone(), p.ty.clone()))
             .collect();
-        let at = self.loc(decl.span);
-        let load_session = self.typed.groups.get(&g).is_some_and(|i| i.load_session);
-        let uses_session = load_session
-            || sig
-                .params
-                .iter()
-                .any(|p| is_session_type(self.typed, &p.ty));
+        let deps: Vec<(String, Type)> = sig
+            .params
+            .iter()
+            .skip(skip)
+            .filter(|p| !self.typed.is_json(&p.ty))
+            .map(|p| (p.name.clone(), p.ty.clone()))
+            .collect();
         self.line(&format!(
-            "pub(crate) fn {handler}({HANDLER_PARAMS}) -> {RESPONSE} {{"
+            "pub(crate) fn {name}({HANDLER_PARAMS}) -> {RESPONSE} {{"
         ));
         self.indent += 1;
         self.line("use ::ouro_rt::json as j;");
-        if uses_session {
-            self.web_session_open(&at);
-        }
         self.line("let mut __pp = j::Problems::new();");
         self.line("let __p = &mut __pp;");
-        if m.word == "listing" {
-            self.web_listing(&body_fn, &sig, &inputs);
-            self.web_session_close(uses_session, &at);
-            self.indent -= 1;
-            self.line("}");
-            return handler;
-        }
-        // The id.
         let load = self.typed.groups.get(&g).and_then(|i| i.load.clone());
-        if object {
-            let (id_ty, _) = load.clone().expect("a checked object has a load");
-            let int = self.typed.erase(&id_ty) == Type::Int;
-            self.line(&format!(
-                "let __idv = ::ouro_rt::web::id_value({int}, __seg);"
-            ));
-            self.line("__p.push_field(\"id\");");
-            let dec = self.dec(&id_ty, "(&__idv)", 0);
-            self.line(&format!("let __id = {dec};"));
-            self.line("__p.pop();");
+        if m.word == "listing" {
+            self.web_listing_decode(&inputs);
+        } else {
+            // The id.
+            if object {
+                let (id_ty, _) = load.clone().expect("a checked object has a load");
+                let int = self.typed.erase(&id_ty) == Type::Int;
+                self.line(&format!(
+                    "let __idv = ::ouro_rt::web::id_value({int}, __seg);"
+                ));
+                self.line("__p.push_field(\"id\");");
+                let dec = self.dec(&id_ty, "(&__idv)", 0);
+                self.line(&format!("let __id = {dec};"));
+                self.line("__p.pop();");
+            }
+            self.web_inputs(&inputs, false);
+            self.line("if !__p.is_empty() { return crate::__web::invalid(__pp, __camel); }");
+            for (i, (name, _)) in inputs.iter().enumerate() {
+                let v = mangle("v", name);
+                self.line(&format!("let {v} = __in{i}.unwrap();"));
+            }
         }
-        self.web_inputs(&inputs, false);
-        self.line("if !__p.is_empty() { return crate::__web::invalid(__pp, __camel); }");
-        for (i, (name, _)) in inputs.iter().enumerate() {
-            let v = mangle("v", name);
-            self.line(&format!("let {v} = __in{i}.unwrap();"));
-        }
+        let plan = plan.to_vec();
+        self.web_dependencies(&plan, &mut |this: &mut Self| {
+            // The dependency parameters.
+            for (pname, ty) in &deps {
+                let from = this
+                    .provider_of(&plan, ty)
+                    .expect("a resolved parameter has a provider");
+                this.line(&format!(
+                    "let {} = {}.clone();",
+                    mangle("v", pname),
+                    dep_var(from)
+                ));
+            }
+            if m.word == "listing" {
+                this.web_listing_run(body_fn, sig);
+            } else {
+                this.web_run(decl, g, m, sig, body_fn, &plan);
+            }
+        });
+        self.line("__resp");
+        self.indent -= 1;
+        self.line("}");
+    }
+
+    /// The part of a detail's or action's handler that runs inside its
+    /// dependencies: `load`, the settings, the body and the response.
+    fn web_run(
+        &mut self,
+        decl: &Decl,
+        g: FuncId,
+        _m: &Member,
+        sig: &FuncSig,
+        body_fn: &str,
+        plan: &[FuncId],
+    ) {
+        let module: &Module = self.module;
         // Load.
-        if object {
+        if Self::has_object(decl) {
             let name = &sig.params[0].name;
             let load_expr = self
                 .typed
@@ -332,15 +409,32 @@ impl Gen<'_> {
                 .find(|p| p.name.name == "load")
                 .and_then(|p| p.default.as_ref())
                 .expect("a checked group has a load");
+            let load_deps: Vec<Type> = self
+                .typed
+                .groups
+                .get(&g)
+                .map(|i| i.load_deps.clone())
+                .unwrap_or_default();
+            let mut args: Vec<String> = load_deps
+                .iter()
+                .map(|t| {
+                    let from = self
+                        .provider_of(plan, t)
+                        .expect("a resolved load has its dependencies");
+                    format!("{}.clone()", dep_var(from))
+                })
+                .collect();
+            args.push("__id.clone().unwrap()".to_string());
+            let func = self.func;
             self.func = g;
             self.targets.clear();
             let f = self.expr(load_expr);
-            self.func = m.f;
+            self.func = func;
             self.line(&format!("let __load = {f};"));
             self.line(&format!(
-                "let {} = match (__load.0)({}__id.unwrap()) {{ ::std::result::Result::Ok(__o) => __o, ::std::result::Result::Err(__e) => return crate::__web::raised(&__e, __camel) }};",
+                "let {} = match (__load.0)({}) {{ ::std::result::Result::Ok(__o) => __o, ::std::result::Result::Err(__e) => {{ __fail = ::std::option::Option::Some(__e); return (0, ::std::string::String::new()) }} }};",
                 mangle("v", name),
-                if load_session { "__session.clone(), " } else { "" }
+                args.join(", ")
             ));
         }
         // Settings.
@@ -360,76 +454,34 @@ impl Gen<'_> {
             if setting == "available" {
                 let refusal = self.web_refusal("ActionUnavailable", 403, &[]);
                 self.line(&format!(
-                    "match __available {{ ::std::result::Result::Ok(true) => {{}} ::std::result::Result::Ok(false) => return {refusal}, ::std::result::Result::Err(__e) => return crate::__web::raised(&__e, __camel) }}"
+                    "match __available {{ ::std::result::Result::Ok(true) => {{}} ::std::result::Result::Ok(false) => return {refusal}, ::std::result::Result::Err(__e) => {FAIL} }}"
                 ));
             } else {
                 let refusal =
                     self.web_refusal("ActionDisabled", 409, &["v_reason: __reason".to_string()]);
                 self.line(&format!(
-                    "match __disabled {{ ::std::result::Result::Ok(::std::option::Option::None) => {{}} ::std::result::Result::Ok(::std::option::Option::Some(__reason)) => return {refusal}, ::std::result::Result::Err(__e) => return crate::__web::raised(&__e, __camel) }}"
+                    "match __disabled {{ ::std::result::Result::Ok(::std::option::Option::None) => {{}} ::std::result::Result::Ok(::std::option::Option::Some(__reason)) => return {refusal}, ::std::result::Result::Err(__e) => {FAIL} }}"
                 ));
             }
         }
         // The body.
-        let args: Vec<String> = sig.params.iter().map(|p| self.web_arg(p)).collect();
+        let args: Vec<String> = sig.params.iter().map(Self::web_arg).collect();
         let call = format!("{body_fn}({})", args.join(", "));
         let result = if sig.raises.is_empty() {
             call
         } else {
             format!(
-                "match {call} {{ ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => return crate::__web::raised(&__e, __camel) }}"
+                "match {call} {{ ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => {FAIL} }}"
             )
         };
         let respond = self.web_respond(&sig.ret, &format!("({result})"));
         self.line(&respond);
-        self.web_session_close(uses_session, &at);
-        self.indent -= 1;
-        self.line("}");
-        handler
     }
 
-    /// What the body function is called with for parameter `p`: the request's
-    /// session for a `Session`, else the decoded value.
-    fn web_arg(&self, p: &crate::pipeline::sema::info::ParamSig) -> String {
-        if is_session_type(self.typed, &p.ty) {
-            "__session.clone()".to_string()
-        } else {
-            mangle("v", &p.name)
-        }
-    }
-
-    /// Start the request's transaction and open the closure that holds the
-    /// rest of the handler, so every early `return` still reaches
-    /// `web_session_close`.
-    fn web_session_open(&mut self, at: &str) {
-        let sid = self
-            .typed
-            .types
-            .iter()
-            .enumerate()
-            .map(|(i, _)| DefId(i as u32))
-            .find(|&d| is_session_type(self.typed, &Type::Named(d, "Session".into(), Vec::new())))
-            .expect("a program with a session has the orm module");
-        let build = self.build(sid, &["v_handle: __sid".to_string()], &[]);
-        self.line(&format!(
-            "let __sid = ::ouro_rt::orm::request_begin(__db, {at});"
-        ));
-        self.line(&format!("let __session = {build};"));
-        self.line(&format!("let __resp: {RESPONSE} = (|| -> {RESPONSE} {{"));
-        self.indent += 1;
-    }
-
-    /// Close the closure and end the transaction by the response's status.
-    fn web_session_close(&mut self, open: bool, at: &str) {
-        if !open {
-            return;
-        }
-        self.indent -= 1;
-        self.line("})();");
-        self.line(&format!(
-            "::ouro_rt::orm::request_end(__sid, __resp.0, {at});"
-        ));
-        self.line("__resp");
+    /// What the body function is called with for parameter `p`: a clone of
+    /// the local that holds it (decoded, loaded, or a dependency's value).
+    fn web_arg(p: &crate::pipeline::sema::info::ParamSig) -> String {
+        format!("{}.clone()", mangle("v", &p.name))
     }
 
     /// Statements that decode the request body into `__in0`, `__in1`, ...
@@ -524,9 +576,9 @@ impl Gen<'_> {
         self.line("}");
     }
 
-    /// A listing's handler body after the parameters: decode `limit`,
-    /// `offset` and the inputs, run the body, and answer with one `Page`.
-    fn web_listing(&mut self, body_fn: &str, sig: &FuncSig, inputs: &[(String, Type)]) {
+    /// A listing's handler up to the dependencies: decode `limit`, `offset`
+    /// and the inputs.
+    fn web_listing_decode(&mut self, inputs: &[(String, Type)]) {
         self.line("let mut __limits: (::std::option::Option<i64>, ::std::option::Option<i64>) = (::std::option::Option::None, ::std::option::Option::None);");
         self.line("let mut __sorts: ::std::vec::Vec<(usize, bool)> = ::std::vec::Vec::new();");
         self.line("let mut __search: ::std::option::Option<::std::string::String> = ::std::option::Option::None;");
@@ -539,13 +591,18 @@ impl Gen<'_> {
         for (i, (name, _)) in inputs.iter().enumerate() {
             self.line(&format!("let {} = __in{i}.unwrap();", mangle("v", name)));
         }
-        let args: Vec<String> = sig.params.iter().map(|p| self.web_arg(p)).collect();
+    }
+
+    /// A listing's handler inside its dependencies: run the body and answer
+    /// with one `Page`.
+    fn web_listing_run(&mut self, body_fn: &str, sig: &FuncSig) {
+        let args: Vec<String> = sig.params.iter().map(Self::web_arg).collect();
         let call = format!("{body_fn}({})", args.join(", "));
         let result = if sig.raises.is_empty() {
             call
         } else {
             format!(
-                "match {call} {{ ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => return crate::__web::raised(&__e, __camel) }}"
+                "match {call} {{ ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => {FAIL} }}"
             )
         };
         if let Some(source) = self.typed.listing_sources.get(&self.func).cloned() {
@@ -604,14 +661,14 @@ impl Gen<'_> {
         ));
         let lines = [
             format!("let __camel: bool = match ({router}.0.v_names).clone() {{ ::std::option::Option::Some(__n) => {camel}, ::std::option::Option::None => false }};"),
-            format!("let __db: ::std::option::Option<i64> = ({router}.0.v_database).as_ref().map(|__d| __d.0.v_handle);"),
+            format!("let __site: i64 = {router}.0.{};", mangle("v", "_site")),
             format!("let __method = {request}.0.v_method.to_ascii_uppercase();"),
             format!("let __groups = ::ouro_rt::List::as_slice(&{router}.0.v_groups);"),
             "let __prefixes: ::std::vec::Vec<&str> = __groups.iter().map(|g| &*g.0.v_path).collect();".to_string(),
             format!("let (__status, __text): (i64, ::std::string::String) = match ::ouro_rt::web::find(&__prefixes, &{request}.0.v_path) {{"),
             "    ::std::option::Option::Some((__i, __segs)) => {".to_string(),
             "        let __rest: ::std::vec::Vec<&str> = __segs.iter().map(|s| s.as_str()).collect();".to_string(),
-            format!("        match crate::__web::dispatch(__groups[__i].0.v_route, &__method, &__rest, &{request}.0.v_body, __camel, __db) {{ ::std::option::Option::Some(__r) => __r, ::std::option::Option::None => (404, ::std::string::String::new()) }}"),
+            format!("        match crate::__web::dispatch(__groups[__i].0.v_route, &__method, &__rest, &{request}.0.v_body, __camel, __site) {{ ::std::option::Option::Some(__r) => __r, ::std::option::Option::None => (404, ::std::string::String::new()) }}"),
             "    }".to_string(),
             "    ::std::option::Option::None => (404, ::std::string::String::new()),".to_string(),
             "};".to_string(),
@@ -638,7 +695,7 @@ impl Gen<'_> {
         self.indent += 1;
         self.line("pub(crate) const __FILE: &str = \"web\";");
         self.line(&format!(
-            "pub(crate) fn dispatch(__route: i64, __method: &str, __rest: &[&str], __body: &str, __camel: bool, __db: ::std::option::Option<i64>) -> ::std::option::Option<{RESPONSE}> {{"
+            "pub(crate) fn dispatch(__route: i64, __method: &str, __rest: &[&str], __body: &str, __camel: bool, __site: i64) -> ::std::option::Option<{RESPONSE}> {{"
         ));
         self.line("    match __route {");
         for (i, &g) in groups.iter().enumerate() {
@@ -649,7 +706,7 @@ impl Gen<'_> {
                 &mangle("w", &format!("route__{name}")),
             );
             self.line(&format!(
-                "        {i} => {f}(__method, __rest, __body, __camel, __db),"
+                "        {i} => {f}(__method, __rest, __body, __camel, __site),"
             ));
         }
         self.line("        _ => ::std::option::Option::None,");

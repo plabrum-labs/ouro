@@ -1,5 +1,7 @@
 from json import Json
-from orm import Session, model
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, model
 from web import group, listing
 
 
@@ -13,8 +15,12 @@ record ItemOut implements Json:
     name: str
 
 
-group items(path="/items")
+group items(path="/items", dependencies=[db_url, orm.database, orm.session])
 
 
 listing items(session: Session) -> list[ItemOut]:
     return session.query(Item).map(fn(i) => i.name)
+
+
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")

@@ -47,6 +47,8 @@ impl ToSql for Value {
 
 struct Db {
     conn: Connection,
+    /// The path it was opened with, so a second `connect` finds it.
+    path: String,
     /// The open session on this db, if any.
     session: Option<i64>,
 }
@@ -89,14 +91,20 @@ pub(crate) fn or_trap<T>(r: Result<T, String>, loc: &Loc) -> T {
 }
 
 /// Open the database at `path` (`":memory:"` for a private in-memory one)
-/// with foreign keys enforced. Returns its handle.
+/// with foreign keys enforced. Returns its handle. A path opened before gives
+/// back the same connection, so two `connect(":memory:")` share one database.
 pub fn try_connect(path: &str) -> Result<i64, String> {
+    let known = run(|reg| Ok(reg.dbs.iter().position(|d| d.path == path)))?;
+    if let Some(i) = known {
+        return Ok(i64::try_from(i).unwrap_or(i64::MAX));
+    }
     let conn = Connection::open(path).map_err(|e| format!("can't open `{path}`: {e}"))?;
     conn.execute_batch("PRAGMA foreign_keys = ON")
         .map_err(|e| err(&e))?;
     run(|reg| {
         reg.dbs.push(Db {
             conn,
+            path: path.to_string(),
             session: None,
         });
         Ok(i64::try_from(reg.dbs.len() - 1).unwrap_or(i64::MAX))
@@ -164,34 +172,6 @@ pub fn try_rollback(session: i64) -> Result<(), String> {
 /// See [`try_rollback`].
 pub fn rollback(session: i64, loc: &Loc) {
     or_trap(try_rollback(session), loc);
-}
-
-/// Begin the request's session on the Router's database; an endpoint that
-/// uses a session needs `db` to be set.
-pub fn try_request_begin(db: Option<i64>) -> Result<i64, String> {
-    match db {
-        Some(db) => try_begin(db),
-        None => Err("this endpoint uses a session, but the Router has no database".to_string()),
-    }
-}
-
-/// See [`try_request_begin`].
-pub fn request_begin(db: Option<i64>, loc: &Loc) -> i64 {
-    or_trap(try_request_begin(db), loc)
-}
-
-/// End the request's session: commit below status 400, roll back otherwise.
-pub fn try_request_end(session: i64, status: i64) -> Result<(), String> {
-    if status < 400 {
-        try_commit(session)
-    } else {
-        try_rollback(session)
-    }
-}
-
-/// See [`try_request_end`].
-pub fn request_end(session: i64, status: i64, loc: &Loc) {
-    or_trap(try_request_end(session, status), loc);
 }
 
 fn exec_on(reg: &Registry, i: usize, sql: &str, params: &[Value]) -> Result<i64, String> {

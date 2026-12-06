@@ -387,7 +387,18 @@
   {
     "type": "block",
     "named": true,
-    "fields": {},
+    "fields": {
+      "doc": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "docstring",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
       "required": false,

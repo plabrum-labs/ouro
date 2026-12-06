@@ -1,0 +1,11 @@
+# A field default can be an empty list; each record gets its own.
+record Basket:
+    name: str
+    items: list[int] = []
+
+
+def main() -> None:
+    a = Basket(name="a")
+    b = Basket(name="b", items=[1, 2])
+    print(len(a.items))
+    print(len(b.items))

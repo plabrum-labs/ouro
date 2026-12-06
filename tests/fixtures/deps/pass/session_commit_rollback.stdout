@@ -1,0 +1,4 @@
+/items/actions/add -> 204 
+/items/actions/add_then_raise -> 500 {"status": 500}
+/items/actions/add_then_refuse -> 409 {"status": 409}
+/items/all/query -> 200 {"items": [{"name": "kept"}, {"name": "refused but kept"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}

@@ -26,6 +26,9 @@ impl Checker<'_> {
     /// The type of top-level value `f`, inferring it from its initializer
     /// the first time it is needed.
     pub(crate) fn value_type(&mut self, f: FuncId) -> Type {
+        if let Some(t) = self.dependency_value(f) {
+            return t;
+        }
         if let Some(sig) = &self.typed.sigs[f.0 as usize] {
             return sig.ret.clone();
         }

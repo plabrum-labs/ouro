@@ -1,0 +1,20 @@
+open outer
+open inner
+run 2
+close inner ok
+close outer ok
+/jobs/actions/run -> 204
+open outer
+open inner
+close inner failed
+close outer failed
+/jobs/actions/crash -> 500
+open outer
+open inner
+close inner ok
+close outer ok
+/jobs/actions/refuse -> 409
+open outer
+flaky after outer 1
+close outer failed
+/bad/actions/run -> 500

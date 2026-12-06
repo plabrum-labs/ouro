@@ -1,8 +1,0 @@
-error: `load` takes `(id)` or `(session, id)`, but this takes 2 parameters
-   --> tests/fixtures/web/fail/load_session_not_first.ouro:13:33
-    |
- 13 | group posts(path="/posts", load=get_post)
-    |                                 ^^^^^^^^
-    |
-    = note: the session comes first: `(session, id)`
-

@@ -1,0 +1,8 @@
+error: the error `Busy` has no `status` default
+   --> tests/fixtures/deps/fail/raise_without_status.ouro:13:34
+    |
+ 13 | dependency pool() -> Pool raises Busy:
+    |                                  ^^^^ no status to send it with
+    |
+    = note: add a field to `Busy`: `status: int = 400`
+

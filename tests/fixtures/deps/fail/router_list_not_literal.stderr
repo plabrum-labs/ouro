@@ -1,0 +1,9 @@
+error: `dependencies=` must be a literal list
+   --> tests/fixtures/deps/fail/router_list_not_literal.ouro:30:44
+    |
+ 30 | APP = Router(groups=[things], dependencies=SHARED)
+    |                                            ^^^^^^ not a list written out here
+    |
+    = note: the compiler reads the names to work out what each endpoint needs; no variable, call or `+`
+    = note: write the dependencies' names in square brackets: `dependencies=[config.url, database]`
+

@@ -918,6 +918,17 @@ Built in OURO-26; the calls were made unreviewed, see JC-037 in `docs/judgment-c
 - Hover and go-to-definition work on `.load`, its path steps and `post.author`.
 - A group's `load=` takes `(id)` or `(Session, id)`, and what it loads counts toward the not-loaded check of every detail and action of the group, including `available=` and `disabled=` (OURO-28, JC-038).
 
+## Dependencies
+
+Built in OURO-32; the calls were made unreviewed, see JC-042 to JC-056 in `docs/judgment-calls.md`. Design: `docs/serve.md`.
+
+- `from deps import dependency, Scope, Dependency`. `dependency name(params) -> T` is a form: its parameters are its own dependencies and `T` is what it provides. `scope=Scope.App` or `Scope.Request` (the default); `lends` (request scope only) and `raises` work as on a function, and request-scoped errors must implement `Json` and have a `status`.
+- A form parameter whose type implements `Json` is decoded from the request; any other typed parameter is a dependency, matched by type. Two parameters of one type get one value.
+- `dependencies=[...]` goes on `Router(...)`, `group` and members. The closest layer wins; a duplicate in one list, a missing dependency and a loop are compile errors.
+- Dependencies are created lazily after decoding, in first-need order, and cleaned up in reverse with an `Outcome`: `Failed` if a dependency, `load` or the handler raised, `Ok` otherwise (a returned error record is `Ok`).
+- App-scoped dependencies are created on first use and cached for the process. They can't lend or need request-scoped ones until startup and shutdown exist (OURO-34).
+- `orm.database` and `orm.session` are ordinary dependencies. A group's `load=` takes dependency parameters, then the id last.
+
 ## Modules and files
 
 **Decided**
