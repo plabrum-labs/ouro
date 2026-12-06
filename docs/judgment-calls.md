@@ -1690,6 +1690,8 @@ checks library and fixtures use them. Low for the regex scope.
 
 **Decision.** Made in the run, unreviewed. Plan: `docs/plans/web-forms.md`.
 
+**Superseded (2026-12-06).** Phil rejected compiler-known forms: they become library macros. See "A small compiler; the rest is Ouro" in decisions.md.
+
 - Forms (`group`, `detail`, `listing`, `action`) are compiler-known and gated on an import from the shipped `web` module, like `posting` and `Json`. Libraries can't define new forms in Ouro yet; the parser shape is generic so `model` and `dependency` can reuse it.
 - No HTTP server. Endpoints are reached through `handle(Router, Request) -> Response`. `serve()`, guards and the test client come with OURO-11.
 - A typed parameter that isn't `Json` (a dependency) is a compile error saying dependencies come with serve.md.

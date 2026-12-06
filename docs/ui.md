@@ -12,7 +12,7 @@ The model is modern single-page apps (Leptos, Dioxus, React with Suspense), cut 
 - **Data is never "maybe loading".** Every query suspends; component code always has its data.
 - **No flashing back.** Once a section has shown data, refetches keep the old content up until the new data arrives.
 - **Plain Ouro.** Components are functions. `if`, `match` and comprehensions work as usual; there are no special control-flow components.
-- **The backend says what data is; the frontend decides how it looks.** No labels, icons or widgets on the server.
+- **The backend says what data is; the frontend decides how it looks.** No labels, icons or widgets on the server, except an action's display settings (`label`, `icon`, `confirm`, `priority`), which come from Phil's Python framework (`web-forms.md`, 2026-12-06).
 - **Checked at compile time:** links, form layouts, action targets, styles, and what client code may import.
 
 ## Layout

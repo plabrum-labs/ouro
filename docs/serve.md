@@ -1,5 +1,7 @@
 # Serve: Dependencies, Guards and the Request Lifecycle
 
+**Changed 2026-12-06:** dependencies are matched by parameter name, Litestar style, checked at compile time (`decisions.md`, "A small compiler; the rest is Ouro"). The by-type rules below are the old design.
+
 Status: partly built (OURO-32, OURO-33). Built: the `dependency` form, `Scope.App` and `Scope.Request`, `dependencies=` on `Router`, `group` and forms with the closest layer winning, lazy per-request creation with reverse cleanup and `Outcome`, the compile errors for missing, duplicate and looping dependencies, and `orm.database` and `orm.session`. Also built (OURO-33): layered `guards=` on `Router`, `group` and members, `Request` as a built-in dependency with `header()` and `bearer()`, and per-endpoint error lists shown on hover. Built (OURO-34): `serve(APP, port=)` with app-scope startup and shutdown, app-scoped `lends`, and a hand-written HTTP/1.1 server in `ouro_rt`. Built (OURO-37): the chirp example in `examples/chirp`, tested in-process with `handle`. `TestClient` is skipped and not planned. Not built yet: creating missing tables at startup (needs a dev/prod mode). The rest is a design sketch and the syntax is provisional.
 
 This is the last part of the web demo. `web-forms.md` defines the routes, `orm.md` the database and `json.md` the wire format. This document covers what runs them: where `Session` and `Me` come from, who may call an endpoint, what happens to a request between the socket and the handler, and how the app starts, stops and is tested.

@@ -29,6 +29,148 @@ open to revisiting later".
   failures are integer overflow, stack exhaustion, running out of memory, and,
   for now, integer division by zero.
 
+## A small compiler; the rest is Ouro
+
+Agreed 2026-12-06. This replaces the compiler-known forms of JC-031 and the
+sections built on it (`posting`, web forms, ORM, dependencies, guards), which
+are now migration targets rather than the design. Sources looked at: Mojo's
+stdlib (`Bool`, `Writable`, `Equatable`), Nim, Elixir and Ecto, Racket and
+Clojure, Rust proc macros, serde, axum.
+
+**Decided**
+
+- **A feature belongs in an Ouro library unless there is a strong reason it
+  can't be written in Ouro.** The model is Mojo, where `Bool`, `Int` and
+  `String` are library structs over low-level primitives, and Haskell and
+  Racket, where most of the language is library code.
+- **Declaration keywords are macros**, defined in Ouro libraries and imported
+  like anything else. "Form" is retired as a term. `posting`, `action`,
+  `router`, `model`, `dependency` and the rest become library macros. `group`
+  is retired (see Actions and routers below). `handle` and `serve` become
+  plain Ouro.
+- **A macro takes syntax and returns syntax** (Nim, Elixir, Rust, Lisp). It
+  runs at compile time and receives whatever the fixed grammar parsed after
+  its name. The compiler has no declaration shapes and no type questions for
+  macros. A macro accepts shapes by matching on quoted patterns with the
+  ordinary `match` (Racket's `syntax-parse`, Elixir), and rejects others with
+  `error(node, "...")`, which points at the user's code. It builds code with
+  `quote:` and `{...}` holes (`{..xs}` splices a list). Quotes are hygienic: a
+  name a quote introduces never clashes with the user's. Helpers like `.params`
+  and `.fields` are Ouro library code over the syntax tree, like Rust's `syn`.
+- **Type questions go to the type checker on the generated code** (serde,
+  axum). A macro doesn't check that a field is `Json`; the generated call fails
+  to type-check and the error maps back to the field.
+- **A macro can read the code of another named declaration** (Nim's
+  `getImpl`), for example the guard functions in `guards=[auth.signed_in]` or
+  the providers in `dependencies=[...]`.
+- **Dependencies keep their layers, and are matched by name, Litestar style**
+  (2026-12-06). A parameter gets the dependency with the same name:
+  `dependency user(...) -> User` fills `user: User`. The router macro looks up
+  names closest layer first, and reports a missing name, or a parameter whose
+  type isn't the provider's return type, at compile time. That compile-time
+  check answers the reason `serve.md` gave for rejecting Litestar's string
+  keys. It replaces matching by type (OURO-32), so the users router can take
+  both `target: User` (the object) and `user: User` (the signed-in user).
+- **Deriving is not a macro** (Mojo, Zig, Nim's `fieldPairs`, Haskell's
+  `Generic`). A contract's default hooks loop over the type's fields at
+  compile time: `for f in fields(Self):` is unrolled once per field. So
+  `record X implements Json` stays as it is, and writing a hook by hand
+  overrides the default. `Json`, `Eq`, `Hash` and `Show` all work this way.
+  Default hooks are expanded per implementing type; mutually recursive types
+  may need one hand-written hook (Mojo has the same limit).
+- **Primitive types are library records over Rust, Mojo style.** For example,
+  `record bool(rust.bool)` and `record int(rust.i64)`, with operator methods
+  whose bodies call the runtime crate. A one-field record compiles to the bare
+  Rust value. Not Haskell style: `bool` is not an `enum`.
+- **What stays in the compiler**, each with its reason:
+  - lexer, parser and the fixed grammar;
+  - the type system: records, enums, contracts, generics, unions and `None`,
+    functions and lambdas, `raises`, `lends`;
+  - control flow (`if`, `while`, `for`, `match`, `try`, `return`), tied to
+    library contracts: `for` uses `Iterable`, and `if` needs `bool`;
+  - syntax tied to contracts: operators, indexing, literals, f-strings;
+  - a short list of known names (`bool`, `int`, `str`, `list`, `Iterable`, ...)
+    so the compiler knows which library type a literal or a condition has, but
+    not how it works;
+  - compile-time evaluation: macros, `quote`, reading another declaration's
+    code, compile-time lists, and `fields(T)` for default hooks;
+  - the Rust escape hatch;
+  - generating Rust, the build driver, diagnostics and the language server.
+- **Compile-time lists** (Nim's compile-time variables). A macro can append
+  to a list that a value declares, and code that reads the list sees its final
+  contents for the program, so declaration order doesn't matter. `action ...
+  on post_actions` uses this to add itself to its group.
+- **Actions and routers** (agreed 2026-12-06; full design in `web-forms.md`):
+  - An action is a declaration with a body of settings and hooks, as designed
+    on 2026-12-02 from Phil's Python framework:
+    `action delete on post_actions:` with `label`, `icon`, `confirm`,
+    `priority` and `tool`, and the hooks `available`, `disabled` and `run`.
+    Every hook takes the object and what else it needs as parameters.
+  - `run` returns `ActionExecutionResponse` (message, `created_id`,
+    `invalidate`), as in Phil's Python.
+  - The header says what is being added and to what: `action <name> on
+    <group>:`. It has no parentheses, so it doesn't read as a function.
+  - An action names its group, not the model type, so every link can be
+    followed by name (action, group, router), and a model can have several
+    groups (public and internal, as in Phil's Python).
+  - `post_actions = ActionGroup(model=Post, load=dao.get_post)` is a plain
+    value. It has no path.
+  - A router is plain HTTP. It knows paths, routes, guards and dependencies,
+    and nothing about actions. It takes `routes: list[Route]`, and the group
+    hands over its routes explicitly:
+    `router posts(path="/posts", routes=[get_post, *post_actions.routes], ...)`.
+    A router exposes its own `.routes`, already prefixed, so nesting is
+    `router app(routes=[*posts.routes, *users.routes])`.
+  - `*xs` inside a list literal is new syntax (today `*rest` is only a
+    pattern).
+  - `detail <name>:` and `listing <name>:` have the same shape as actions: a
+    body of settings and a `run` hook. They are plain routes for the router's
+    `routes=[...]`, at `GET /{id}` and `POST /lists/<name>`. Both take
+    `actions = post_actions` to report each action's state for the object or
+    row. `group` and its single unnamed detail and list are gone.
+- **`and`, `or` and `elif` are macros** in the prelude (Racket). `a and b`
+  expands to `b if a else False`, `a or b` to `True if a else b`, and `elif`
+  to a nested `if`. The parser still knows them as keywords with their
+  precedence. `x if c else y` stays core, because `and` and `or` expand to it.
+  Errors name the macro (`and` needs a `bool`), and narrowing works through
+  the expansion.
+- **Macros run as compiled programs; the shipped ones are prebuilt**
+  (2026-12-06). A macro library is compiled to Rust and run like any program,
+  as Rust, Swift, Scala 3 and Elixir do, and as the compiler already does for
+  its `Checked` probe (`driver/build/probe.rs`). Macros shipped with Ouro
+  (`action`, `router`, `model`, `dependency`, `and`, `or`, ...) are compiled
+  once when the compiler is built and linked into it, so ordinary programs pay
+  no build step. Consequences:
+  - Macros run the same generated Rust as programs, `rust_call` included, so
+    there's no second implementation of Ouro. An interpreter (Zig, Nim) was
+    rejected: it couldn't run `rust_call` without copying the runtime, and
+    Phil called it "hard" on 2026-12-05.
+  - A macro can't be used in the module that defines it (Rust, Scala and
+    Elixir have the same rule).
+  - Changing a user macro library rebuilds it (about a second; unchanged
+    builds are cached). The language server runs the built macros, as
+    rust-analyzer does.
+  - A macro that runs too long is stopped with a time limit, as the probe is.
+- **ORM query translation is a library too.** A macro called like a function
+  gets its arguments as syntax, so `where(Post.x == v)` can turn the
+  expression into SQL (like C#'s LINQ).
+- **Order of work.**
+  1. The base: running macros (compiled, std ones prebuilt), `quote`,
+     compile-time lists, `fields(T)`, and the escape hatch.
+  2. `Json` and the other derives, then the web, ORM and dependency macros.
+  3. `posting`.
+  4. The primitive types (`bool`, `int`, `float`, `str`, `list`, dates, regex)
+     move into std Ouro. This is the largest move.
+
+**Proposed**
+
+- **The Rust escape hatch is only `rust.T` types and `rust_call("path", ...)`**
+  into the runtime crate. There is no inline Rust text, and only shipped std
+  libraries may use it for now. The runtime crate becomes the Rust half of std.
+- **`tuple` may stay compiler-known** until generics can take any number of
+  type parameters.
+
+
 ## Identity
 
 **Decided**

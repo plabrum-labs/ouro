@@ -7,9 +7,11 @@ Status: partly built (OURO-9; sessions in forms, OURO-28, then dependencies, OUR
 - The chirp example is built as `examples/chirp` (OURO-37).
 - Built since: dependencies (OURO-32) and layered `guards=` with `Request.header()`/`bearer()` and per-endpoint error lists (OURO-33). Still to come: `serve()` and the test client (OURO-34, OURO-35).
 
+**Redesign, 2026-12-06.** Web declarations become library macros (`decisions.md`, "A small compiler; the rest is Ouro"). Actions go back to the shape designed on 2026-12-02, `group` is replaced by `ActionGroup` plus a plain-HTTP `router`, and the [`ActionGroup` and `router`](#actiongroup-and-router), [`detail`](#detail), [`listing`](#listing) and [`action`](#action) sections below describe the new design. Dependencies are matched by parameter name (`serve.md`). The chirp example, the built compiler code and `examples/chirp` all use the old shape.
+
 This is the showcase for library-defined declarations (`design.md`, "Library-defined declarations"; `v1.md`, later candidates). A `web` library introduces four declaration keywords, `group`, `detail`, `listing` and `action`. Schemas aren't a form: they're records that implement `Json` (see `json.md`). The forms let a JSON API be written the way Phil writes Python backends, with checks that Python can only run at import time or not at all.
 
-The scope is the API only. There is no frontend yet, so nothing here describes how a client should display an endpoint (labels, icons, confirmations, cache invalidation), and API docs and agent tools are deferred.
+The scope is the API. Actions carry their display settings (`label`, `icon`, `confirm`, `priority`) and `tool`, as in Phil's Python, because the UI is next. Cache invalidation, API docs and agent tools are still deferred.
 
 ## The backend pattern
 
@@ -28,6 +30,8 @@ return transformers.post_schema(dao.get_post(session, query.id))
 The forms don't merge these parts. DAOs and transformers are ordinary functions and schemas are ordinary records. The route forms take over what every route repeats: paths, guards, dependency wiring, decoding, loading the object, and sort, search and paging.
 
 ## Shape of a form
+
+This section describes the old shape, kept for the built code. `action`, `detail` and `listing` now have a body of settings and hooks (see each section).
 
 A form looks like a function definition with the library's keyword in place of `def`. The first word is the kind, the next is the name, and the parentheses list what it takes:
 
@@ -52,13 +56,39 @@ Settings are always parameters with defaults. No form has a class-like body of `
 
 ## The forms
 
-### `group`
+### `ActionGroup` and `router`
+
+An action group is the set of actions on one model. It's a plain value:
 
 ```python
-group posts(path="/posts", load=dao.get_post)
+post_actions = ActionGroup(model=Post, load=dao.get_post)
 ```
 
-A group is one model's hub. It sets the URL prefix and how to load one object. Member names are unique within the group. `load` is required only if the group has a detail or an object action. A model that only has lists gets a group with just `path`. Who may call a group's members is set by `guards=` on the group, a member or the Router (built, OURO-33; see `serve.md` and the "Guards" section of `decisions.md`).
+- **`model`** is the type the group's object actions act on. Every hook that takes the object is checked against it.
+- **`load`** fetches one object from the id in the URL. It takes dependency parameters, then the id. It's required only if the group has an object action.
+- **No path.** Paths are the router's decision.
+- **`post_actions.routes`** is the group's endpoints as a `list[Route]`, with paths relative to the router: `/{id}/actions/<name>` for an object action, `/actions/<name>` for a top-level one.
+- **A model can have several groups,** for example public and internal actions mounted on different routers, as `organization_actions` and `internal_organization_actions` are in Phil's Python.
+
+A router is plain HTTP and knows nothing about actions:
+
+```python
+router posts(
+    path="/posts",
+    routes=[get_post, list_posts, *post_actions.routes],
+    guards=[auth.signed_in],
+    dependencies=[config.database_url, orm.database, orm.session, auth.user],
+)
+
+router app(routes=[*posts.routes, *users.routes], names=Names.Camel)
+```
+
+- **`get_post` and `list_posts` are a [`detail`](#detail) and a [`listing`](#listing).** Each is one route.
+- **`routes` is a `list[Route]`.** The group's routes are spread in explicitly, so every endpoint can be traced from the app by following names: app, router, group, action.
+- **A router exposes its own `.routes`,** already prefixed with its `path`. That's how routers nest, as in Litestar.
+- **Guards and dependencies layer** as before (`serve.md`): the app's, then each router's on the way in. Dependencies are matched by parameter name, Litestar style, and the router macro checks every route's parameters against its dependency layers at compile time: an unknown name, or a type that isn't the provider's, is an error.
+- **Two routes with the same method and path** are a compile error.
+- **`*xs` in a list literal** is new syntax. Today `*rest` is only a pattern.
 
 ### Schemas
 
@@ -83,35 +113,52 @@ What the web forms add:
 ### `detail`
 
 ```python
-detail posts(post, session: Session, me: Me) -> PostSchema:
-    return transformers.post_schema(post, dao.has_liked(session, me.id, post.id))
+detail get_post:
+    load = dao.get_post
+    actions = post_actions
+
+    def run(post: Post, user: User, session: Session) -> PostSchema:
+        return transformers.post_schema(post, dao.has_liked(session, user.id, post.id))
 ```
 
-There's one detail per group, at `GET <path>/{id}`. The group's `load` fetches the object.
+- **`detail <name>:`** is one route, `GET /{id}`, relative to the router.
+- **`load`** fetches the object from the id, as on an `ActionGroup`. `run`'s parameter of `load`'s return type is the object.
+- **`actions`** (optional) names an action group. The response then carries each of its object actions that is available for this object, with its display settings and `disabled` reason, so the UI can show them. Unavailable ones are left out.
+- **`run`** turns the object into the response.
 
 ### `listing`
 
 ```python
-listing posts(
-    session: Session,
-    filters=[Post.author_id, Post.text, Post.posted_at, Post.reply_to],
-    sort=[Post.posted_at.desc],
-    search=[Post.text, Post.author.handle],
-) -> list[PostItemSchema]:
-    return dao.posts(session).map(transformers.post_item)
+listing browse:
+    actions = post_actions
+    sort = [Post.posted_at.desc]
+    filters = [Post.author_id, Post.text, Post.posted_at, Post.reply_to]
+    search = [Post.text, Post.author.handle]
+
+    def run(session: Session) -> Query[PostItemSchema]:
+        return dao.posts(session).map(transformers.post_item)
+
+
+listing timeline:
+    sort = [Post.id.desc]
+
+    def run(user: User, session: Session) -> Query[PostItemSchema]:
+        return dao.timeline(session, user.id).map(transformers.post_item)
 ```
 
-- **One unnamed list per group,** plus named ones (`listing posts.timeline`).
-- **The DAO returns an unexecuted `Query[T]`** (see `orm.md`). The listing applies the request's filters, sort, search and paging to it in SQL, runs it, then maps the transformer over each row. The function is written as returning a whole list; the endpoint returns one page.
-- **`filters`, `sort` and `search` name database columns,** not output fields. A column reached through a relationship (`Post.author.handle`) adds a `JOIN`.
+- **`listing <name>:`** is one route, `POST /lists/<name>`, relative to the router. That parallels `/actions/<name>`, and a router can have as many lists as it needs.
+- **`run` returns a `Query[T]`** (see `orm.md`), usually `dao.x(session).map(transformer)`. The listing applies the request's filters, sort, search and paging to it in SQL, runs it, then maps the transformer over each row. A `run` that returns a plain `list[T]` is paged in memory and can't have `sort`, `filters` or `search`.
+- **Settings name database columns,** not output fields. A column reached through a relationship (`Post.author.handle`) adds a `JOIN`.
   - `filters` lists the columns a request may filter on. Which filters a column accepts follows from its type (see below).
   - `sort` is the default order, and also the columns a request may sort by. A request can sort by any column in `sort` or `filters` whose type is orderable.
   - `search` lists the string columns that plain-text search looks in.
-- **An input schema holds only the list's own parameters,** the ones that aren't column filters, such as which post's replies to list (`RepliesQuery.post`) or a subquery (`UserListQuery.followers_of`).
+  - `actions` (optional) adds each row's available actions, as on `detail`.
+- **Settings are a body, not header parameters.** On 2026-12-02 listings moved their settings into the header so they wouldn't sit among column declarations. There are no column declarations now (the columns are the model's), and a special construct shouldn't read as a function, so listings take the same shape as actions.
+- **A `Json` parameter of `run` is the list's own input,** the parameters that aren't column filters, such as which post's replies to list (`query: RepliesQuery`). It sits in the request body under its parameter name.
 
 #### The list request
 
-`POST <path>/query` (or `<path>/<name>/query`) takes:
+`POST <router path>/lists/<name>` takes:
 
 ```json
 {
@@ -166,35 +213,67 @@ Nulls sort last in both directions. Search matches a row when any `search` colum
 
 ### `action`
 
+The shape designed on 2026-12-02, from Phil's Python action framework. The header says what is being added and to what. The body holds the settings and the hooks:
+
 ```python
-action posts.delete(
-    post,
-    session: Session,
-    me: Me,
-    available=post.author.id == me.id,
-) -> None:
+action delete on post_actions:
     """Delete one of your own posts."""
-    dao.delete_post(session, post)
+    label = "Delete"
+    icon = Icon.Trash
+    confirm = "Delete this post?"
+
+    def available(post: Post, user: User) -> bool:
+        return post.author.id == user.id
+
+    def disabled(post: Post, user: User) -> str | None:
+        if post.reply_count > 0:
+            return "Posts with replies can't be deleted"
+        return None
+
+    def run(post: Post, user: User, session: Session) -> ActionExecutionResponse:
+        dao.delete_post(session, post)
+        return ActionExecutionResponse(message="Post deleted")
+
+
+action create on post_actions:
+    label = "Post"
+    icon = Icon.Add
+
+    def run(user: User, session: Session, input: NewPost) -> ActionExecutionResponse:
+        post = dao.create_post(session, user.id, input.text.value, None)
+        return ActionExecutionResponse(message="Posted", created_id=post.id.value)
 ```
 
-- **The name is the action's key.** There's no separate key enum.
-- **The object parameter decides the kind.** With one, it's an object action at `POST <path>/{id}/actions/<name>`. Without one, it's a top-level action at `POST <path>/actions/<name>`. An action with no `input` takes an empty body.
-- **`available=` says whether the action applies at all** (a `bool`). When it's false, the call is refused with `ActionUnavailable` (403). Example: `like` on a post you already liked.
-- **`disabled=` says the action applies but can't run right now, and why** (a `str | None`). When it's a string, the call is refused with `ActionDisabled` (409) carrying that reason. Example: `delete` on a post that already has replies. The UI will show disabled actions with their reason and hide unavailable ones.
-- **The order of checks** is: decode the request (422), guards (`serve.md`), load the object (its `load` error, such as 404), `available=` (403), `disabled=` (409), then the body. A refused call never reaches the body, and the attempt is logged with the group, action and user.
-- **An action returns a `Json` record or `None`.** A record is sent with 200, `None` as 204 with no body.
+- **`action <name> on <group>:`** adds the action `<name>` to the group. There are no parentheses, so it doesn't read as a function. The name is the action's key; there's no separate key enum. Names are unique within a group.
+- **Settings:** `label`, `icon`, `confirm`, `priority` and `tool` (exposes the action as an agent tool). Only `label` is required.
+- **Hooks:** `run` is required. `available` (a `bool`, default true) and `disabled` (a `str | None` reason, default `None`) are optional.
+- **Every hook takes what it needs as parameters,** including the object and the signed-in user. A parameter named like a dependency gets that dependency (`user: User` from `dependency user`). Otherwise a parameter of the group's `model` type is the object, loaded by the group's `load`, and a `Json` record is the request body. On the users group, `run(target: User, user: User)` gets the followed user and the signed-in one.
+- **The kind comes from `run`.** If `run` takes the object, it's an object action. Otherwise it's a top-level action, and its `available` and `disabled` can't take the object either.
+- **`available` false** refuses the call with `ActionUnavailable` (403). Example: `like` on a post you already liked. **`disabled` returning a reason** refuses it with `ActionDisabled` (409) carrying that reason. Example: `delete` on a post that already has replies. The UI shows disabled actions with their reason and hides unavailable ones.
+- **The order of checks** is: decode the request (422), guards (`serve.md`), load the object (its `load` error, such as 404), `available` (403), `disabled` (409), then `run`. A refused call never reaches `run`.
+- **`run` returns `ActionExecutionResponse`,** sent with 200, as in Phil's Python:
+  ```python
+  record ActionExecutionResponse implements Json:
+      message: str | None = None
+      created_id: int | None = None
+      invalidate: list[str] = []
+  ```
+  `invalidate` lists paths whose lists the client should refetch: lists are sorted in the database, so any change can reorder them. Python's `action_result` (copy to clipboard, redirect) waits for the UI.
 
 #### Errors that keep the action's writes
 
 Raising an error rolls the request's transaction back (`serve.md`). Sometimes an action needs to report a problem *and* keep what it wrote, for example recording a failed attempt before refusing. For that, an action returns an error record as a value instead of raising it:
 
 ```python
-action posts.publish_draft(post, session: Session, me: Me) -> None | DraftConflict:
-    dao.record_attempt(session, post, me.id)
-    if dao.has_newer_version(session, post):
-        return DraftConflict(code=ConflictCode.Stale, message="A newer version exists")
-    dao.publish(session, post)
-    return None
+action publish_draft on post_actions:
+    label = "Publish"
+
+    def run(post: Post, user: User, session: Session) -> ActionExecutionResponse | DraftConflict:
+        dao.record_attempt(session, post, user.id)
+        if dao.has_newer_version(session, post):
+            return DraftConflict(code=ConflictCode.Stale, message="A newer version exists")
+        dao.publish(session, post)
+        return ActionExecutionResponse(message="Published")
 ```
 
 - **Returned errors commit; raised errors roll back.** That is the whole rule.
@@ -202,6 +281,8 @@ action posts.publish_draft(post, session: Session, me: Me) -> None | DraftConfli
 - The compiler knows both lists for each action, returned and raised, so both appear in the action's declared responses.
 
 ## Full example: chirp
+
+This example predates the 2026-12-06 redesign: its actions, `group` and `Router` use the old shape.
 
 A small Twitter-like API with users, posts, follows, likes and replies.
 
