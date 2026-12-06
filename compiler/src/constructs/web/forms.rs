@@ -432,6 +432,7 @@ impl Checker<'_> {
         self.func = None;
         self.narrow.clear();
         let word = form.word.name.as_str();
+        self.listing_ret = (word == "listing").then(|| super::listing::ListingRet::new(id));
         let allowed: &[&str] = match word {
             "listing" => &["filters", "sort", "search"],
             "action" => &["available", "disabled"],
@@ -446,8 +447,10 @@ impl Checker<'_> {
                 "disabled" if word == "action" => {
                     self.setting(default, &optional(Type::Str), "disabled", "a `str | None`");
                 }
-                // Columns come with the ORM.
-                "filters" | "sort" | "search" if word == "listing" => {}
+                // `sort=` is checked after the body, in `listing_sort`.
+                "sort" if word == "listing" => {}
+                // Columns of filters and search aren't built yet.
+                "filters" | "search" if word == "listing" => {}
                 _ => self.unknown_setting(p, word, allowed),
             }
         }

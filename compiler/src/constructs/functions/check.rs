@@ -192,6 +192,7 @@ impl Checker<'_> {
             self.push_tparams(&tps);
         }
         self.decl_inner(id, decl);
+        self.listing_sort(id, decl);
         self.tparams.truncate(mark);
     }
 

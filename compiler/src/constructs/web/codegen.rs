@@ -26,7 +26,7 @@ use super::check::is_group;
 const HANDLER_PARAMS: &str =
     "__seg: &str, __body: &str, __camel: bool, __db: ::std::option::Option<i64>";
 const RESPONSE: &str = "(i64, ::std::string::String)";
-const LOC: &str = "&::ouro_rt::Loc { file: __FILE, line: 0, col: 0 }";
+pub(super) const LOC: &str = "&::ouro_rt::Loc { file: __FILE, line: 0, col: 0 }";
 
 /// A member of a group: a `detail` or an `action`.
 struct Member {
@@ -43,7 +43,7 @@ impl Gen<'_> {
     }
 
     /// A type declared in the `web` module.
-    fn web_type(&self, name: &str) -> DefId {
+    pub(super) fn web_type(&self, name: &str) -> DefId {
         let wm = self.web_module().expect("the web module is loaded");
         (0..self.typed.types.len())
             .map(|i| DefId(i as u32))
@@ -115,7 +115,7 @@ impl Gen<'_> {
 
     /// The Rust of `value`, a Rust expression, as `(status, text)`. `status`
     /// is the Rust of the status, `t` the (`Json`) type.
-    fn web_encode(&mut self, t: &Type, value: &str, status: &str) -> String {
+    pub(super) fn web_encode(&mut self, t: &Type, value: &str, status: &str) -> String {
         let stmts = self.enc(t, "(&__x)", 0);
         format!(
             "{{ let __x = {value}; let mut __o = ::std::string::String::new(); {{ let __out = &mut __o; let __loc = {LOC}; {stmts} }} ({status}, __o) }}"
@@ -464,9 +464,13 @@ impl Gen<'_> {
         self.line("if let ::std::option::Option::Some(__bv0) = &__bv {");
         self.line("    if let ::std::option::Option::Some(__f) = j::expect_object(__bv0, __p) {");
         let mut known: Vec<String> = inputs.iter().map(|(n, _)| wire(n)).collect();
+        let sorts = if listing { self.web_sort_names() } else { None };
         if listing {
             known.push("\"limit\"".to_string());
             known.push("\"offset\"".to_string());
+            if sorts.is_some() {
+                known.push("\"sorts\"".to_string());
+            }
         }
         self.line(&format!(
             "        j::reject_unknown(__f, &[{}], __p);",
@@ -495,6 +499,13 @@ impl Gen<'_> {
                     "        if let ::std::option::Option::Some(__fv) = j::field(__f, \"{name}\") {{ __p.push_field(\"{name}\"); __{name} = j::decode_int(__fv, __p); if let ::std::option::Option::Some(__n) = __{name} {{ if !({lo}..={hi}).contains(&__n) {{ __p.add(\"{msg}\"); __{name} = ::std::option::Option::None; }} }} __p.pop(); }}"
                 ));
             }
+            if let Some(names) = &sorts {
+                let allowed: Vec<String> = names.iter().map(|n| str_lit(n)).collect();
+                self.line(&format!(
+                    "        if let ::std::option::Option::Some(__fv) = j::field(__f, \"sorts\") {{ __p.push_field(\"sorts\"); if let ::std::option::Option::Some(__s) = ::ouro_rt::web::decode_sorts(__fv, &[{}], __camel, __p) {{ __sorts = __s; }} __p.pop(); }}",
+                    allowed.join(", ")
+                ));
+            }
             self.line("        __limits = (__limit, __offset);");
         }
         self.line("    }");
@@ -505,6 +516,7 @@ impl Gen<'_> {
     /// `offset` and the inputs, run the body, and answer with one `Page`.
     fn web_listing(&mut self, body_fn: &str, sig: &FuncSig, inputs: &[(String, Type)]) {
         self.line("let mut __limits: (::std::option::Option<i64>, ::std::option::Option<i64>) = (::std::option::Option::None, ::std::option::Option::None);");
+        self.line("let mut __sorts: ::std::vec::Vec<(usize, bool)> = ::std::vec::Vec::new();");
         self.web_inputs(inputs, true);
         self.line("if !__p.is_empty() { return crate::__web::invalid(__pp, __camel); }");
         self.line("let (__limit, __offset) = (__limits.0.unwrap(), __limits.1.unwrap());");
@@ -520,6 +532,10 @@ impl Gen<'_> {
                 "match {call} {{ ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => return crate::__web::raised(&__e, __camel) }}"
             )
         };
+        if let Some(source) = self.typed.listing_sources.get(&self.func).cloned() {
+            self.web_listing_query(&result, &source);
+            return;
+        }
         self.line(&format!("let __all = {result};"));
         self.line("let __all = ::ouro_rt::List::as_slice(&__all);");
         self.line("let __total = __all.len();");
@@ -530,21 +546,12 @@ impl Gen<'_> {
         let Type::List(item) = &sig.ret else {
             panic!("a listing returns a list")
         };
-        let page = self.web_type("Page");
-        let build = self.build(
-            page,
-            &[
-                "v_items: ::ouro_rt::List::from_vec(__page)".to_string(),
-                "v_total: __total as i64".to_string(),
-                "v_limit: __limit".to_string(),
-                "v_offset: __offset".to_string(),
-                "v_has_more: __more".to_string(),
-            ],
-            std::slice::from_ref(item),
+        self.web_page_response(
+            item,
+            "::ouro_rt::List::from_vec(__page)",
+            "__total as i64",
+            "__more",
         );
-        let t = Type::Named(page, "Page".into(), vec![(**item).clone()]);
-        let out = self.web_encode(&t, &build, "200");
-        self.line(&out);
     }
 
     // ----- handle --------------------------------------------------------------

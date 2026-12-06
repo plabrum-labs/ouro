@@ -13,6 +13,9 @@
 //! `query_codegen` lowers queries to Rust, and `lsp_query` holds the hover and
 //! go-to-definition cases.
 //!
+//! `q.map(f)` gives a hidden `MappedQuery[T, U]` with no methods; only a web
+//! listing uses it (see `constructs/web/listing.rs`).
+//!
 //! Relationship loading: `.load(Post.author)` joins the related table and
 //! fills `post.author`. `loads` is the analysis that reports reading a
 //! relationship that isn't loaded within one function, `load_state` holds its

@@ -1,0 +1,103 @@
+from json import Json, Names
+from orm import Session, connect, create_tables, model, transaction
+from web import Request, Router, group, listing, handle
+
+
+model Author(table="authors"):
+    id: AuthorId
+    handle: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: Author
+    title: str
+    rank: int | None
+
+
+record PostOut implements Json:
+    id: int
+    title: str
+    rank: int | None
+    author_id: int
+
+
+record HandleOut implements Json:
+    title: str
+    handle: str
+
+
+def to_out(p: Post) -> PostOut:
+    return PostOut(
+        id=p.id.value,
+        title=p.title,
+        rank=p.rank,
+        author_id=p.author_id.value,
+    )
+
+
+group posts(path="/posts")
+
+
+listing posts(session: Session, sort=[Post.title]) -> list[PostOut]:
+    return session.query(Post).map(to_out)
+
+
+listing posts.ranked(
+    session: Session,
+    sort=[Post.rank.desc, Post.author.handle],
+) -> list[PostOut]:
+    return session.query(Post).map(to_out)
+
+
+listing posts.own(session: Session, sort=[Post.title]) -> list[PostOut]:
+    return session.query(Post).order_by(Post.id.desc).limit(1).map(to_out)
+
+
+listing posts.named(
+    session: Session,
+    sort=[Post.author.handle, Post.title],
+) -> list[HandleOut]:
+    return session.query(Post).load(Post.author).map(
+        fn(p) => HandleOut(title=p.title, handle=p.author.handle),
+    )
+
+
+def show(router: Router, path: str, body: str) -> None:
+    r = handle(router, Request(method="POST", path=path, body=body))
+    print(f"{path} {body} -> {r.status} {r.body}")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        ann = session.add(Author, handle="ann")
+        bob = session.add(Author, handle="bob")
+        _ = session.add(Post, author_id=bob.id, title="b", rank=None)
+        _ = session.add(Post, author_id=ann.id, title="a", rank=2)
+        _ = session.add(Post, author_id=bob.id, title="a", rank=1)
+        _ = session.add(Post, author_id=ann.id, title="c", rank=2)
+        _ = session.add(Post, author_id=ann.id, title="d", rank=None)
+    router = Router(groups=[posts], database=db)
+    show(router, "/posts/query", "")
+    show(
+        router,
+        "/posts/query",
+        '{"sorts": [{"column": "title", "direction": "desc"}]}',
+    )
+    show(router, "/posts/query", '{"limit": 2, "offset": 2}')
+    show(router, "/posts/ranked/query", "")
+    show(
+        router,
+        "/posts/ranked/query",
+        '{"sorts": [{"column": "author.handle", "direction": "desc"}]}',
+    )
+    show(router, "/posts/own/query", '{"limit": 3}')
+    show(router, "/posts/query", '{"sorts": [{"column": "nope"}]}')
+    show(router, "/posts/query", '{"sorts": [{"column": "title", "direction": "up"}]}')
+    show(
+        router,
+        "/posts/named/query",
+        '{"limit": 3, "sorts": [{"column": "title", "direction": "desc"}]}',
+    )

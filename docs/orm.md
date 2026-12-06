@@ -1,6 +1,6 @@
 # ORM: a SQLAlchemy-Style Query Layer
 
-Status: design sketch. Models, Sessions and Writes were built in OURO-24 (see "ORM models and writes" in `decisions.md` and JC-035) and queries in OURO-25 (see "ORM queries" and JC-036); relationship loading in OURO-26 (see "ORM relationship loading" in `decisions.md` and JC-037); sessions in web forms in OURO-28 (JC-038). Syntax elsewhere is provisional.
+Status: design sketch. Models, Sessions and Writes were built in OURO-24 (see "ORM models and writes" in `decisions.md` and JC-035) and queries in OURO-25 (see "ORM queries" and JC-036); relationship loading in OURO-26 (see "ORM relationship loading" in `decisions.md` and JC-037); sessions in web forms in OURO-28 (JC-038); `.map` for web listings in OURO-29 (JC-039). Syntax elsewhere is provisional.
 
 Built differs from the sketch below in these ways:
 
@@ -129,6 +129,7 @@ LIMIT 20
 | `.limit(n)`, `.offset(n)` | Paging. |
 | `.load(Post.author)` | Loads a relationship with a `JOIN`. See below. |
 | `.select(Follow.followee_id)` | Returns one column instead of the model: a `Query[UserId]`. |
+| `.map(f)` | Returns a hidden `MappedQuery[T, U]` with no methods. Only a web listing can use it: it pages the query in SQL, then applies `f` to each row. |
 
 ### Running a query
 

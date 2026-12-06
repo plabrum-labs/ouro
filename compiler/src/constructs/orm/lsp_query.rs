@@ -118,6 +118,10 @@ fn method_text(op: QueryOp, m: &str) -> (String, &'static str) {
             format!("{q}.delete() -> int"),
             "DELETE ... WHERE id IN (SELECT ...): removes the matching rows and returns how many.",
         ),
+        QueryOp::Map => (
+            format!("{q}.map(f) -> MappedQuery"),
+            "Transforms each row with `f`. The result is not run here: only a listing can return it, and the listing runs the query, paging and sorting in SQL.",
+        ),
     }
 }
 
@@ -267,7 +271,7 @@ fn column_hover(a: &Analysis, c: &ColumnRef, span: Span) -> Option<Found> {
         return Some(Found {
             span,
             hover: Some(
-                "desc\n\nDescending order: `ORDER BY <column> DESC`. Only `order_by` takes it."
+                "desc\n\nDescending order: `ORDER BY <column> DESC`. `order_by` and a listing's `sort=` take it."
                     .to_string(),
             ),
             definition: None,

@@ -2,8 +2,8 @@
 
 Status: partly built (OURO-9; sessions in forms, OURO-28: a `Session` parameter, `Router(database=...)`, one transaction per request, `load=(session, id)`). Syntax beyond what is built is provisional.
 
-- Built: `group`, `detail`, `listing` and `action` with their checks (`load`, `available`, `disabled`, returned and raised errors), `handle`, `Router`, `Request` and `Response`, camelCase wire names, and listing paging (`limit`, `offset`, `total`, `has_more`). See the "Web forms" section of `decisions.md`, the guide, and `examples/notes_api`.
-- Moved to OURO-10: filters, sort and search, columns, and `Query`.
+- Built: `group`, `detail`, `listing` and `action` with their checks (`load`, `available`, `disabled`, returned and raised errors), `handle`, `Router`, `Request` and `Response`, camelCase wire names, and listing paging (`limit`, `offset`, `total`, `has_more`), listings over a query (`session.query(M).map(f)`, paged with a SQL count and `LIMIT/OFFSET`), and `sort=` with the request's `sorts` (OURO-29). See the "Web forms" section of `decisions.md`, the guide, and `examples/notes_api`.
+- Moved to OURO-10: filters and search.
 - Moved to OURO-11: dependencies, guards, transactions and rollback, `serve()`, and the test client.
 
 This is the showcase for library-defined declarations (`design.md`, "Library-defined declarations"; `v1.md`, later candidates). A `web` library introduces four declaration keywords, `group`, `detail`, `listing` and `action`. Schemas aren't a form: they're records that implement `Json` (see `json.md`). The forms let a JSON API be written the way Phil writes Python backends, with checks that Python can only run at import time or not at all.
@@ -577,7 +577,8 @@ Each of these is reported on the declaration that causes it:
 - **An object parameter with nothing to load it:** an object action or detail in a group with no `load`.
 - **More than one untyped parameter,** or an untyped parameter that isn't first.
 - **Two members with the same name in one group,** or a second unnamed `detail`.
-- **Bad `filters`, `sort` or `search` columns:** a column that doesn't exist, a `filters` column whose type has no filters (such as a list), a `sort` column that isn't orderable, or a `search` column that isn't a string.
+- **Bad `sort=` columns (built):** a column that isn't on the listing's model, a relationship field, a column listed twice, a `sort=` that isn't a list, or `sort=` on a listing that returns a plain list.
+- **Bad `filters` or `search` columns (not built):** a column that doesn't exist, a `filters` column whose type has no filters (such as a list), or a `search` column that isn't a string.
 - **Two filter columns with the same request name.**
 - **An `available=` that isn't a `bool`, or a `disabled=` that isn't a `str | None`.**
 - **A returned error record** that isn't `Json`.

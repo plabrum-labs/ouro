@@ -84,6 +84,7 @@ pub fn check<'a>(
         error_set: Default::default(),
         in_types: false,
         cur_fn: None,
+        listing_ret: None,
         fn_errs: HashMap::new(),
         errors_ready: false,
         pending_error_args: Vec::new(),
@@ -226,7 +227,7 @@ pub(crate) struct Checker<'a> {
     pub(crate) tparams: Vec<(String, Type)>,
     /// The expected type of the expression `synth` is about to check, set
     /// by `check` for constructor calls to infer their type arguments from.
-    hint: Option<Type>,
+    pub(crate) hint: Option<Type>,
     /// `hint` as seen by the expression being synthesized.
     pub(crate) cur_hint: Option<Type>,
     /// Error sites collected by the enclosing `try` bodies and one-line
@@ -245,6 +246,8 @@ pub(crate) struct Checker<'a> {
     pub(crate) in_types: bool,
     /// The function whose body is being checked.
     pub(crate) cur_fn: Option<FuncId>,
+    /// The listing being checked, and the returns seen in it.
+    pub(crate) listing_ret: Option<crate::constructs::web::listing::ListingRet>,
     /// The error types and generic calls of each function body, for
     /// [`Checker::finish_errors`].
     pub(crate) fn_errs: HashMap<FuncId, FnErrs>,

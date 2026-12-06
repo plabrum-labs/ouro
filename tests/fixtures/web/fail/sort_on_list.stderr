@@ -1,0 +1,8 @@
+error: `sort=` needs a listing that returns a query
+   --> tests/fixtures/web/fail/sort_on_list.ouro:34:38
+    |
+ 34 | listing items(session: Session, sort=[Item.name]) -> list[ItemOut]:
+    |                                      ^^^^^^^^^^^ this listing returns a plain list
+    |
+    = note: return `session.query(...)` (maybe with `.map(...)`), so the sort runs in SQL
+

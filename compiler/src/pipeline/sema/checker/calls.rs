@@ -355,6 +355,9 @@ impl Checker<'_> {
                     Type::Named(id, ..) if self.is_orm_type(*id, "Query") => {
                         return self.query_call(call, &bt, name, args);
                     }
+                    Type::Named(id, ..) if self.is_orm_type(*id, "MappedQuery") => {
+                        return self.mapped_query_call(&bt, name, args);
+                    }
                     Type::Named(id, _, targs) if self.typed.contract(*id).is_some() => {
                         let (id, targs) = (*id, targs.clone());
                         return self.hook_call(call, base, name, args, id, &targs);

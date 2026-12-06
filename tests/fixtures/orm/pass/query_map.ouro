@@ -1,0 +1,19 @@
+from orm import connect, create_tables, transaction, model
+
+
+model Post(table="posts"):
+    id: PostId
+    title: str
+
+
+def title_of(p: Post) -> str:
+    return p.title
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        _a = session.query(Post).map(fn(p) => p.title)
+        _b = session.query(Post).where(Post.title == "x").map(title_of)
+        print("ok")

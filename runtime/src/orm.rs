@@ -23,7 +23,7 @@ use std::cell::RefCell;
 
 // Generated code names these as `ouro_rt::orm::...`, which also tells the
 // build to turn the `orm` feature on.
-pub use crate::orm_query::{Frag, Query};
+pub use crate::orm_query::{Frag, Mapped, Query};
 
 /// A SQL parameter or column. `bool` is stored as `Int` 0/1.
 #[derive(Debug, Clone, PartialEq)]

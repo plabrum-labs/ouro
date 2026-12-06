@@ -62,6 +62,12 @@ record Query[T]:
     _rows: list[T]
 
 
+record MappedQuery[T, U]:
+    """A query with a function mapped over its rows (`q.map(f)`). It has no methods; only a `listing` can return one."""
+    _rows: list[T]
+    _mapped: list[U]
+
+
 record Desc[T]:
     """A column in descending order (`Post.posted_at.desc`): only `order_by` takes one."""
     _column: T

@@ -1503,7 +1503,65 @@ def main() -> None:
 
 The failed action's write was rolled back, so the note keeps its text. What `load` loads also counts for the not-loaded check of each detail and action.
 
-Filters, sorting, search, dependencies, guards and `serve()` aren't built yet. See `docs/web-forms.md`.
+#### Listings over a query
+
+A listing body may return a query instead of a list. Write `session.query(Post).map(to_out)`: the form counts the rows in SQL, pages the query with `LIMIT` and `OFFSET`, and applies `to_out` to each row of the page. `sort=` names the columns of the model that set the default order and that a request may sort by. The request's `sorts` come first, then `sort=`, then the query's own `order_by`, then the id. Nulls sort last. A column in `sort=` is checked against the model when the program compiles. `sort=` on a listing that returns a plain list is an error.
+
+```ouro
+from json import Json
+from orm import Session, connect, create_tables, model, transaction
+from web import Request, Router, group, listing, handle
+
+
+model Post(table="posts"):
+    id: PostId
+    title: str
+    rank: int | None
+
+
+record PostOut implements Json:
+    id: int
+    title: str
+
+
+def to_out(p: Post) -> PostOut:
+    return PostOut(id=p.id.value, title=p.title)
+
+
+group posts(path="/posts")
+
+
+listing posts(session: Session, sort=[Post.title]) -> list[PostOut]:
+    return session.query(Post).map(to_out)
+
+
+def show(router: Router, body: str) -> None:
+    r = handle(router, Request(method="POST", path="/posts/query", body=body))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        _ = session.add(Post, title="b", rank=None)
+        _ = session.add(Post, title="a", rank=2)
+        _ = session.add(Post, title="c", rank=1)
+    router = Router(groups=[posts], database=db)
+    show(router, '{"limit": 2}')
+    show(router, '{"sorts": [{"column": "title", "direction": "desc"}], "limit": 1}')
+    show(router, '{"sorts": [{"column": "rank"}]}')
+```
+
+```output
+200 {"items": [{"id": 2, "title": "a"}, {"id": 1, "title": "b"}], "total": 3, "limit": 2, "offset": 0, "has_more": true}
+200 {"items": [{"id": 3, "title": "c"}], "total": 3, "limit": 1, "offset": 0, "has_more": true}
+422 {"problems": [{"path": "sorts[0].column", "message": "unknown column \"rank\", expected one of title"}], "status": 422}
+```
+
+A request can only sort by a column listed in `sort=`, and a bad one is a 422 that lists the allowed columns.
+
+Filters, search, dependencies, guards and `serve()` aren't built yet. See `docs/web-forms.md`.
 
 ### `Date`
 

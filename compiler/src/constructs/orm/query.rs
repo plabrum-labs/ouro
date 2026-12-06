@@ -34,9 +34,10 @@ pub enum QueryOp {
     Exists,
     Update,
     Delete,
+    Map,
 }
 
-const NAMES: [(&str, QueryOp); 12] = [
+const NAMES: [(&str, QueryOp); 13] = [
     ("where", QueryOp::Where),
     ("load", QueryOp::Load),
     ("order_by", QueryOp::OrderBy),
@@ -49,6 +50,7 @@ const NAMES: [(&str, QueryOp); 12] = [
     ("exists", QueryOp::Exists),
     ("update", QueryOp::Update),
     ("delete", QueryOp::Delete),
+    ("map", QueryOp::Map),
 ];
 
 impl QueryOp {
@@ -101,6 +103,9 @@ impl Checker<'_> {
             return Type::Error;
         };
         let verb = op.name();
+        if op == QueryOp::Map {
+            return self.query_map(call, &row, model, args);
+        }
         if model.is_none() && !op.after_select() {
             self.synth_query_args(args);
             self.err(
@@ -167,6 +172,50 @@ impl Checker<'_> {
             QueryOp::Update => Type::Int,
             _ => result,
         }
+    }
+
+    /// `query.map(f)`: a `MappedQuery[Row, U]`, which has no methods.
+    fn query_map(&mut self, call: &Expr, row: &Type, model: Option<DefId>, args: &[Arg]) -> Type {
+        if args.len() != 1 || args[0].name.is_some() {
+            self.synth_query_args(args);
+            self.err(Diagnostic::error(call.span, "`map` takes one function"));
+            return Type::Error;
+        }
+        let arg = &args[0].value;
+        let Some((u, raises)) = self.callback("map", arg, vec![row.clone()], None, None) else {
+            return Type::Error;
+        };
+        if !raises.iter().all(Type::is_error) {
+            self.err(
+                Diagnostic::error(arg.span, "`map` needs a function that doesn't raise").with_note(
+                    "a mapped query runs the function on every row; handle the error inside it",
+                ),
+            );
+            return Type::Error;
+        }
+        self.typed
+            .calls
+            .insert(call.span, CallKind::Query(QueryOp::Map, model));
+        let Some(id) = (0..self.typed.types.len())
+            .map(|i| DefId(i as u32))
+            .find(|&id| self.is_orm_type(id, "MappedQuery"))
+        else {
+            return Type::Error;
+        };
+        Type::Named(id, "MappedQuery".into(), vec![row.clone(), u])
+    }
+
+    /// A method called on a `MappedQuery`: there are none.
+    pub(crate) fn mapped_query_call(&mut self, query: &Type, name: &Ident, args: &[Arg]) -> Type {
+        self.synth_query_args(args);
+        self.err(
+            Diagnostic::error(
+                name.span,
+                format!("{} has no method `{}`", article(query), name.name),
+            )
+            .with_note("a mapped query can only be returned from a `listing`"),
+        );
+        Type::Error
     }
 
     /// Check the arguments of a method on a query of `model`. For `select`,

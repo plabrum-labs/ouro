@@ -1,0 +1,20 @@
+from json import Json
+from orm import Session, model
+from web import group, listing
+
+
+model Item(table="items"):
+    id: ItemId
+    name: str
+
+
+record ItemOut implements Json:
+    id: int
+    name: str
+
+
+group items(path="/items")
+
+
+listing items(session: Session) -> list[ItemOut]:
+    return session.query(Item).select(Item.name)

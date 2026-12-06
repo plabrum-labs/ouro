@@ -328,3 +328,58 @@ fn now_is_utc_and_recent() {
     // 2026-01-01T00:00:00Z
     assert!(n.secs > 1_767_225_600);
 }
+
+mod sorts {
+    use crate::json::{parse, Problems};
+    use crate::web::decode_sorts;
+
+    const ALLOWED: [&str; 3] = ["title", "like_count", "author.handle"];
+
+    type Sorts = Option<Vec<(usize, bool)>>;
+    type Found = Vec<(String, String)>;
+
+    fn run(text: &str, camel: bool) -> (Sorts, Found) {
+        let mut p = Problems::new();
+        let r = decode_sorts(&parse(text).unwrap(), &ALLOWED, camel, &mut p);
+        (r, p.into_vec())
+    }
+
+    #[test]
+    fn happy_path_and_default_direction() {
+        let (r, p) = run(
+            r#"[{"column": "title", "direction": "desc"}, {"column": "like_count"}]"#,
+            false,
+        );
+        assert_eq!(r, Some(vec![(0, true), (1, false)]));
+        assert!(p.is_empty());
+        assert_eq!(run("[]", false).0, Some(vec![]));
+    }
+
+    #[test]
+    fn camel_names_per_segment() {
+        let (r, _) = run(
+            r#"[{"column": "likeCount"}, {"column": "author.handle"}]"#,
+            true,
+        );
+        assert_eq!(r, Some(vec![(1, false), (2, false)]));
+        assert_eq!(run(r#"[{"column": "like_count"}]"#, true).0, None);
+    }
+
+    #[test]
+    fn bad_column_lists_allowed() {
+        let (r, p) = run(r#"[{"column": "nope"}]"#, true);
+        assert_eq!(r, None);
+        assert_eq!(p[0].0, "[0].column");
+        assert!(p[0].1.contains("nope") && p[0].1.contains("likeCount, author.handle"));
+    }
+
+    #[test]
+    fn bad_direction_and_shape() {
+        let (r, p) = run(r#"[{"column": "title", "direction": "up"}]"#, false);
+        assert_eq!(r, None);
+        assert_eq!(p[0].0, "[0].direction");
+        assert!(run(r#"{"column": "title"}"#, false).0.is_none());
+        assert!(run(r#"["title"]"#, false).0.is_none());
+        assert!(run(r#"[{"direction": "asc"}]"#, false).0.is_none());
+    }
+}

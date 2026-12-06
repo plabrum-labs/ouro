@@ -44,7 +44,9 @@ impl Checker<'_> {
 
     /// `Query` and `Desc`: records nobody builds or reads directly.
     pub(crate) fn is_orm_hidden(&self, id: DefId) -> bool {
-        self.is_orm_type(id, "Query") || self.is_orm_type(id, "Desc")
+        self.is_orm_type(id, "Query")
+            || self.is_orm_type(id, "MappedQuery")
+            || self.is_orm_type(id, "Desc")
     }
 
     /// The `orm` record `name` applied to `arg`.

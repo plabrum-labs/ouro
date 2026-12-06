@@ -1,5 +1,6 @@
 use super::orm::*;
 use super::orm_query::*;
+use crate::Func;
 
 /// Rows as `(id, title, author_id)` after decoding.
 type Post = (i64, String, Option<i64>);
@@ -364,4 +365,66 @@ fn inner_join_for_required_load() {
 #[should_panic(expected = "not loaded")]
 fn get_on_empty_slot_panics() {
     Loaded::<i64>::empty().get();
+}
+
+#[test]
+fn order_term_sql() {
+    assert_eq!(
+        Frag::order_term(col("post.title"), false).sql,
+        "post.title ASC NULLS LAST"
+    );
+    assert_eq!(
+        Frag::order_term(col("post.title"), true).sql,
+        "post.title DESC NULLS LAST"
+    );
+}
+
+#[test]
+fn listing_order_with_and_without_own_orders() {
+    let s = setup();
+    let first = vec![Frag::order_term(col("post.author_id"), true)];
+    let q = posts(s).listing_order(first.clone());
+    // Descending with NULLs last, ties by id.
+    assert_eq!(
+        titles(q.try_all(decode).unwrap()),
+        ["b1", "a1", "a2", "orphan"]
+    );
+    assert!(format!("{q:?}").contains("ORDER BY post.author_id DESC NULLS LAST, post.id ASC"));
+    let own = posts(s)
+        .order_by(vec![Frag::new("post.title DESC")])
+        .listing_order(first);
+    assert!(format!("{own:?}")
+        .contains("ORDER BY post.author_id DESC NULLS LAST, post.title DESC, post.id ASC"));
+    assert_eq!(
+        titles(own.try_all(decode).unwrap()),
+        ["b1", "a2", "a1", "orphan"]
+    );
+}
+
+#[test]
+fn page_overrides_and_total_ignores_paging() {
+    let s = setup();
+    let q = posts(s)
+        .try_limit(1)
+        .unwrap()
+        .try_offset(3)
+        .unwrap()
+        .order_by(vec![Frag::new("post.title")]);
+    assert_eq!(q.try_total().unwrap(), 4);
+    let paged = q.listing_order(vec![]).page(2, 1);
+    assert_eq!(titles(paged.try_all(decode).unwrap()), ["a2", "b1"]);
+    assert_eq!(paged.try_total().unwrap(), 4);
+    assert_eq!(paged.try_count().unwrap(), 2);
+}
+
+#[test]
+fn mapped_clone_eq_show() {
+    let s = setup();
+    let f: Func<dyn Fn(i64) -> i64> = Func(std::rc::Rc::new(|x| x));
+    let m = Mapped { query: posts(s), f };
+    assert!(m == m.clone());
+    let mut out = String::new();
+    crate::show::Show::show(&m, &mut out);
+    assert_eq!(out, "<query>");
+    assert_eq!(format!("{m:?}"), "<query>");
 }

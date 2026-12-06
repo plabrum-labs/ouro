@@ -26,7 +26,7 @@
 
 use crate::orm::{or_trap, try_exec, try_query_values, Hop, Loads, Row, Value};
 use crate::show::Show;
-use crate::Loc;
+use crate::{Func, Loc};
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -74,6 +74,18 @@ impl Frag {
         }
         out.sql.push_str(rest);
         out
+    }
+
+    /// An ORDER BY term for a listing: `col ASC NULLS LAST` or
+    /// `col DESC NULLS LAST`.
+    pub fn order_term(frag: Frag, desc: bool) -> Frag {
+        let dir = if desc { "DESC" } else { "ASC" };
+        Frag::suffix(frag, &format!(" {dir} NULLS LAST"))
+    }
+
+    fn suffix(mut frag: Frag, text: &str) -> Frag {
+        frag.sql.push_str(text);
+        frag
     }
 
     /// `subject.contains(arg)`: `instr(s, a) > 0`.
@@ -319,6 +331,37 @@ impl<T> Query<T> {
         self
     }
 
+    /// For a listing: the order becomes `first`, then the query's own order
+    /// terms, then `<table>.id` ascending as a tiebreak.
+    pub fn listing_order(mut self, first: Vec<Frag>) -> Query<T> {
+        let mut orders = first;
+        orders.append(&mut self.orders);
+        orders.push(Frag::new(&format!("{}.id ASC", self.table)));
+        self.orders = orders;
+        self
+    }
+
+    /// Set `LIMIT` and `OFFSET`, replacing any the query had.
+    pub fn page(mut self, limit: i64, offset: i64) -> Query<T> {
+        self.limit = Some(limit);
+        self.offset = Some(offset);
+        self
+    }
+
+    /// `SELECT COUNT(*)` over the query without its order, limit or offset.
+    pub fn try_total(&self) -> Result<i64, String> {
+        let mut q = self.clone();
+        q.orders.clear();
+        q.limit = None;
+        q.offset = None;
+        q.try_count()
+    }
+
+    /// See [`Query::try_total`]; traps on error.
+    pub fn total(&self, loc: &Loc) -> i64 {
+        or_trap(self.try_total(), loc)
+    }
+
     /// Set `LIMIT`; traps if negative.
     pub fn limit(self, n: i64, loc: &Loc) -> Query<T> {
         or_trap(self.try_limit(n), loc)
@@ -524,5 +567,40 @@ fn scalar(rows: &[Vec<Value>]) -> Result<i64, String> {
     match rows.first().and_then(|r| r.first()) {
         Some(Value::Int(i)) => Ok(*i),
         other => Err(format!("expected one integer, got {other:?}")),
+    }
+}
+
+/// A query with a function to map over its rows (`q.map(f)`), used by web
+/// listings. Never compared or shown for real.
+pub struct Mapped<T, F: ?Sized> {
+    pub query: Query<T>,
+    pub f: Func<F>,
+}
+
+impl<T, F: ?Sized> Clone for Mapped<T, F> {
+    fn clone(&self) -> Self {
+        Mapped {
+            query: self.query.clone(),
+            f: self.f.clone(),
+        }
+    }
+}
+
+/// Compares the queries only; the functions cannot be compared.
+impl<T, F: ?Sized> PartialEq for Mapped<T, F> {
+    fn eq(&self, other: &Self) -> bool {
+        self.query == other.query
+    }
+}
+
+impl<T, F: ?Sized> fmt::Debug for Mapped<T, F> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "<query>")
+    }
+}
+
+impl<T, F: ?Sized> Show for Mapped<T, F> {
+    fn show(&self, out: &mut String) {
+        out.push_str("<query>");
     }
 }

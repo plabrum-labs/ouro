@@ -1841,3 +1841,24 @@ checks library and fixtures use them. Low for the regex scope.
 - Deviation from the plan: the session note in hover appears on the form member hover, because parameter names aren't hover targets.
 
 **Cost of reversing.** Medium. Codegen wraps each session handler in a closure with `request_begin` and `request_end`; the checker rules are in `constructs/web/forms.rs`, the load analysis in `loads.rs` and `loads_summary.rs`. Moving to the `orm.session` dependency means replacing the by-type match.
+
+## JC-039: Listings over a query (OURO-29)
+
+**Question.** Which details does a listing over an ORM query leave open? Plan: `docs/plans/listing-query.md`. Design: `docs/web-forms.md`, `docs/orm.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `q.map(f)` (a lambda or named function, `fn(T) -> U`, no `raises`) returns a hidden `orm.MappedQuery[T, U]` with no methods. The listing needs `T` to check `sort=` and to decode rows.
+- A listing's `return` accepts `list[I]`, `Query[I]` or `MappedQuery[M, I]` against `-> list[I]`. Mixing list and query returns, or two models, is an error.
+- A query listing needs a model row type. A query after `select` is an error.
+- An unmapped `Query[M]` listing can't be written yet, because a model can't implement `Json`. In practice the body returns `q.map(f)`.
+- `sort=` is a list literal of columns of `M` (own or through relationships, which add joins), each optionally `.desc`. A relationship field is not a column, and a column listed twice is an error. Every storable scalar column is orderable.
+- `sort=` on a listing that returns a plain list is an error.
+- Order: the request's `sorts`, the declared `sort=`, the query's own `order_by`, then `M.id`. No dedupe.
+- Listing terms use `ASC/DESC NULLS LAST`. Plain `.order_by` is unchanged.
+- The listing's limit and offset replace the query's. `total` is `COUNT(*)` with no order, limit or offset.
+- Request `sorts` is `[{"column", "direction"?}]`. Direction is `"asc"` (default) or `"desc"`. The column must be in `sort=`. Names follow `Router.names` per path segment (`author.handle`). Problems go into the 422, which lists the allowed columns.
+- A `sorts` key on a plain-list listing stays an unknown-field 422.
+- Internal: the runtime has `orm::Mapped<T, F: ?Sized>{query, f}` with manual Clone, PartialEq, Debug and Show, and `types.rs` maps `MappedQuery` to it. `Typed` gains `listing_sources` and `listing_sorts`. The parser, formatter and tree-sitter grammar need no change: `sort=` is already a keyword setting and `.map` an ordinary method call.
+
+**Cost of reversing.** Medium. The checks are in `constructs/web/listing.rs`, the lowering in `listing_codegen.rs`, and the runtime in `runtime/src/orm_query.rs` and `web.rs`. Making `MappedQuery` public or allowing an unmapped `Query[M]` return touches the return rules in `listing.rs` and the type mapping.

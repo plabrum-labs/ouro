@@ -257,9 +257,40 @@ fn setting_hover(a: &Analysis, f: FuncId, decl: &Decl, word: &str, name: &str) -
             "disabled: str | None\n\nA reason the action can't be done now: it answers 409 `ActionDisabled`. `None` allows it."
                 .into(),
         ),
-        ("listing", "filters" | "sort" | "search") => Some(format!(
+        ("listing", "sort") => Some(sort_hover(a, f)),
+        ("listing", "filters" | "search") => Some(format!(
             "{name}: columns\n\nNamed columns come with the ORM; not checked yet."
         )),
         _ => None,
     }
+}
+
+/// What a listing's `sort=` does: the default order and the columns a request
+/// may sort by.
+fn sort_hover(a: &Analysis, f: FuncId) -> String {
+    let cols = a.typed.listing_sorts.get(&f).filter(|c| !c.is_empty());
+    let Some(cols) = cols else {
+        return "sort: list of columns\n\nThe default order of the listing and the columns a request may sort by. The listing must return a query."
+            .to_string();
+    };
+    let show = |c: &crate::constructs::orm::columns::ColumnRef, desc: bool| {
+        let mut name = c.path.clone();
+        name.push(c.field.clone());
+        let name = name.join(".");
+        if desc {
+            format!("{name} DESC")
+        } else {
+            name
+        }
+    };
+    let order: Vec<String> = cols.iter().map(|c| show(c, c.desc)).collect();
+    let allowed: Vec<String> = cols
+        .iter()
+        .map(|c| format!("`{}`", show(c, false)))
+        .collect();
+    format!(
+        "sort: list of columns\n\nDefault order: ORDER BY {}, then the id.\n\nA request may sort by {} in `sorts` (a leading `-` is descending). The sort, the page and the count run in SQL.",
+        order.join(", "),
+        allowed.join(", ")
+    )
 }

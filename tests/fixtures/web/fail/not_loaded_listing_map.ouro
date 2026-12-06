@@ -1,0 +1,26 @@
+from json import Json
+from orm import Session, model
+from web import group, listing
+
+
+model Author(table="authors"):
+    id: AuthorId
+    handle: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: Author
+    title: str
+
+
+record PostOut implements Json:
+    title: str
+    author: str
+
+
+group posts(path="/posts")
+
+
+listing posts(session: Session, sort=[Post.title]) -> list[PostOut]:
+    return session.query(Post).map(fn(p) => PostOut(title=p.title, author=p.author.handle))

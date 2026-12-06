@@ -534,6 +534,19 @@ impl Walker<'_> {
                     path: Vec::new(),
                 })
             }
+            Some(CallKind::Query(QueryOp::Map, _)) => {
+                // The function sees each row as a loaded-nothing model of
+                // the query's own state.
+                let elems = receiver.map_or(State::Unknown, |r| self.expr(r));
+                for a in args {
+                    if let ExprKind::Lambda(lam) = &a.value.kind {
+                        self.lambda(lam, std::slice::from_ref(&elems));
+                    } else {
+                        self.function_arg(ListMethod::Map, &a.value, &elems);
+                    }
+                }
+                State::Unknown
+            }
             Some(CallKind::Query(op, _)) => {
                 let s = receiver.map_or(State::Unknown, |r| self.expr(r));
                 self.args(args);

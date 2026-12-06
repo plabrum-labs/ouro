@@ -1,0 +1,22 @@
+error: a listing's returns must agree: these queries read different models
+   --> tests/fixtures/web/fail/listing_mixed_returns.ouro:36:16
+    |
+ 36 |         return session.query(Other).map(other_out)
+    |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+ 34 |         return session.query(Item).map(to_out)
+    |                ------------------------------- the first return is here
+    |
+    = note: return a list everywhere, or a query of one model everywhere
+
+error: a listing's returns must agree: one returns a list and another returns a query
+   --> tests/fixtures/web/fail/listing_mixed_returns.ouro:37:12
+    |
+ 37 |     return session.query(Item).all().map(to_out)
+    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+ 34 |         return session.query(Item).map(to_out)
+    |                ------------------------------- the first return is here
+    |
+    = note: return a list everywhere, or a query of one model everywhere
+

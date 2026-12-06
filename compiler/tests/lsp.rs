@@ -2291,3 +2291,64 @@ fn orm_load_hover_and_definition() {
         ("orm_load_nav.ouro".into(), 15, 4, 10)
     );
 }
+
+const LISTING_QUERY: &str = "\
+from json import Json
+from orm import Session, model
+from web import group, listing
+
+model Author(table=\"authors\"):
+    id: AuthorId
+    handle: str
+
+
+model Post(table=\"posts\"):
+    id: PostId
+    author: Author
+    title: str
+
+
+record Out implements Json:
+    title: str
+
+
+def to_out(p: Post) -> Out:
+    return Out(title=p.title)
+
+
+group posts(path=\"/posts\")
+
+
+listing posts(session: Session, sort=[Post.title.desc, Post.author.handle]) -> list[Out]:
+    return session.query(Post).map(to_out)
+";
+
+/// Hover on a listing's `sort=` setting, its columns, and `.map`.
+#[test]
+fn listing_query_hover_and_definition() {
+    let mut c = Client::start();
+    c.initialize();
+    let uri = "file:///tmp/listing_query_nav.ouro";
+    c.open(uri, LISTING_QUERY);
+    assert!(c.diagnostics(uri).is_empty());
+    let mut hover = |needle: &str, nth: usize| hover_at(&mut c, uri, LISTING_QUERY, needle, nth);
+    let h = hover("sort=", 0);
+    assert!(
+        h.contains("ORDER BY title DESC, author.handle, then the id")
+            && h.contains("`title`")
+            && h.contains("`author.handle`")
+            && h.contains("`sorts`"),
+        "{h}"
+    );
+    let h = hover("title.desc", 0);
+    assert!(h.contains("posts.title: str"), "{h}");
+    let h = hover("handle]", 0);
+    assert!(h.contains("handle: str"), "{h}");
+    let h = hover("map(to_out", 0);
+    assert!(
+        h.contains(".map(f) -> MappedQuery") && h.contains("listing"),
+        "{h}"
+    );
+    let (file, line, _, _) = def_at(&mut c, uri, LISTING_QUERY, "title.desc", 0);
+    assert_eq!((file.as_str(), line), ("listing_query_nav.ouro", 12));
+}

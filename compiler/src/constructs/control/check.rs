@@ -21,6 +21,7 @@ impl Checker<'_> {
                 Diagnostic::error(span, "this `return` needs a value")
                     .with_primary_label(format!("`{name}` returns `{ret}`")),
             ),
+            Some(e) if self.in_listing() => self.listing_return(e, &ret),
             Some(e) if ret == Type::None => {
                 let t = self.synth(e);
                 if !t.is_error() && t != Type::None {

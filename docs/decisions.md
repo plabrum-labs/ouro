@@ -870,7 +870,8 @@ Built in OURO-9; the calls were made unreviewed, see JC-031 in `docs/judgment-ca
 - There is no HTTP server. `handle(Router, Request) -> Response` runs a request. `serve()`, guards and the test client wait for OURO-11.
 - A group has a path and a `load` function taking one id (`int`, `str`, or a record wrapping one). An id that doesn't decode is a 422.
 - Routes: `GET <path>/<id>`, `POST <path>/<id>/actions/<name>`, `POST <path>/actions/<name>`, `POST <path>/query`. An unmatched route or a wrong method is a 404 with an empty body.
-- A listing returns an in-memory `list[T]` and the form pages it (`limit` 1 to 200, default 25; `offset` 0 or more). Filters, sort and search wait for OURO-10.
+- A listing returns an in-memory `list[T]` and the form pages it (`limit` 1 to 200, default 25; `offset` 0 or more). Filters and search wait for OURO-10 (OURO-31, OURO-30).
+- A listing may instead return a query, in practice `session.query(M).map(f)`, and then the form pages it in SQL: a `COUNT(*)` for `total`, then `LIMIT/OFFSET`. Order is the request's `sorts`, the declared `sort=`, the query's own `order_by`, then the id, with nulls last. `sort=` is a list of columns of `M`, checked at compile time, and is an error on a listing that returns a plain list. A request's `sorts` (`{"column", "direction"}`) may only name `sort=` columns. Built in OURO-29 (JC-039).
 - `available` gives a 403, `disabled` gives a 409 with the reason. Returned and raised errors differ only in which list declares them; each error's `status` becomes the response status.
 - Wire names come from `Router.names` and apply to every decode and encode in `handle`.
 - A form parameter typed `orm.Session` is the request's session, matched by type and not decoded. A form takes at most one; a second is an error. Listings may take one too.
@@ -898,6 +899,7 @@ Built in OURO-25; the calls were made unreviewed, see JC-036 in `docs/judgment-c
 - A query becomes one SQL statement with `?` placeholders. The SQL text is fixed at compile time; a part of a condition that uses no column is ordinary Ouro and is sent as a value.
 - Columns are only valid inside query methods. A column through a relationship adds a join (`LEFT JOIN` when any step is optional) and has an optional type then. Unknown columns and expressions with no SQL form are compile errors.
 - `select` takes one column, goes last, and its query can be used in `in`. `update` and `delete` return the number of rows changed.
+- `q.map(f)` returns a hidden `MappedQuery[T, U]` with no methods. It exists for web listings, which page the query in SQL and then apply `f` to each row (OURO-29, JC-039).
 - `.load` and the "not loaded" check are in "ORM relationship loading".
 
 ## ORM relationship loading

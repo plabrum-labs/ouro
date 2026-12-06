@@ -1,0 +1,6 @@
+error: this column is already in `sort=`
+   --> tests/fixtures/web/fail/sort_duplicate.ouro:34:70
+    |
+ 34 | listing items(session: Session, sort=[Item.name, Item.author.handle, Item.name.desc]) -> list[ItemOut]:
+    |                                                                      ^^^^^^^^^^^^^^
+

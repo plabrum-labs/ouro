@@ -1,0 +1,8 @@
+error: `map` takes a function, but this is `int`
+   --> tests/fixtures/orm/fail/query_map_not_function.ouro:13:38
+    |
+ 13 |         _q = session.query(Post).map(3)
+    |                                      ^
+    |
+    = note: write a lambda, as in `xs.map(fn(x) => ...)`
+

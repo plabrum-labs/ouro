@@ -105,6 +105,10 @@ impl Gen<'_> {
         };
         let loc = self.loc(span);
         let recv = self.expr(base);
+        if op == QueryOp::Map {
+            let f = self.expr(&args[0].value);
+            return format!("::ouro_rt::orm::Mapped {{ query: {recv}, f: {f} }}");
+        }
         let Some(model) = model else {
             // After `select`: one value per row.
             let Type::Named(_, _, targs) = self.ty(base).clone() else {
@@ -193,6 +197,7 @@ impl Gen<'_> {
             QueryOp::Count | QueryOp::Exists | QueryOp::Delete => {
                 self.query_run(op, &recv, "", &loc)
             }
+            QueryOp::Map => unreachable!("handled above"),
         }
     }
 
@@ -212,9 +217,14 @@ impl Gen<'_> {
         for t in trees {
             sql_columns(t, &mut cols);
         }
+        self.column_joins(&cols)
+    }
+
+    /// The `.join(...)` calls for every relationship `cols` pass through.
+    pub(crate) fn column_joins(&self, cols: &[&ColumnRef]) -> String {
         let mut seen: Vec<String> = Vec::new();
         let mut out = String::new();
-        for c in cols {
+        for &c in cols {
             for h in self.query_hops(c) {
                 if seen.contains(&h.alias) {
                     continue;
@@ -327,7 +337,7 @@ impl Gen<'_> {
         format!("{{ let {t}: {rt} = {v}; {FRAG}::value({value}) }}")
     }
 
-    fn query_column(&self, c: &ColumnRef) -> String {
+    pub(crate) fn query_column(&self, c: &ColumnRef) -> String {
         let relation = self.orm_relation_field(c);
         let col = if relation {
             format!("{}_id", c.field)

@@ -313,7 +313,7 @@ impl Checker<'_> {
     /// Check `arg` as `method`'s function, called with `params`. `ret` is
     /// the result it must have (`None`: any; then `ret_hint` guides a
     /// lambda's body only). Returns its result type and what it raises.
-    fn callback(
+    pub(crate) fn callback(
         &mut self,
         method: &str,
         arg: &Expr,

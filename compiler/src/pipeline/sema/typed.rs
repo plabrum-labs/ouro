@@ -189,6 +189,10 @@ pub struct Typed {
     pub tries: HashMap<Span, TryInfo>,
     /// Each `group` declaration's `load`.
     pub groups: HashMap<FuncId, crate::constructs::web::GroupInfo>,
+    /// Each `listing` whose body returns a query: where its rows come from.
+    /// Each `listing`'s `sort=` columns, in order, when it returns a query.
+    pub listing_sorts: HashMap<FuncId, Vec<crate::constructs::orm::columns::ColumnRef>>,
+    pub listing_sources: HashMap<FuncId, crate::constructs::web::ListingSource>,
     /// Each `model` declaration's table, id type and relationships, by the
     /// model's type.
     pub models: HashMap<DefId, crate::constructs::orm::model::ModelInfo>,

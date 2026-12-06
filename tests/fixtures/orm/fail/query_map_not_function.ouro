@@ -1,0 +1,13 @@
+from orm import connect, create_tables, transaction, model
+
+
+model Post(table="posts"):
+    id: PostId
+    title: str
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        _q = session.query(Post).map(3)

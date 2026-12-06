@@ -1,0 +1,8 @@
+error: a `MappedQuery[Post, str]` has no method `count`
+   --> tests/fixtures/orm/fail/query_map_method.ouro:14:17
+    |
+ 14 |         print(q.count())
+    |                 ^^^^^
+    |
+    = note: a mapped query can only be returned from a `listing`
+

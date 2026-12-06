@@ -1,0 +1,8 @@
+error: `map` needs a function that doesn't raise
+   --> tests/fixtures/orm/fail/query_map_raises.ouro:21:38
+    |
+ 21 |         _q = session.query(Post).map(title_of)
+    |                                      ^^^^^^^^
+    |
+    = note: a mapped query runs the function on every row; handle the error inside it
+

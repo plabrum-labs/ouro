@@ -1,0 +1,10 @@
+error: `p.author` isn't loaded
+   --> tests/fixtures/web/fail/not_loaded_listing_map.ouro:26:77
+    |
+ 26 |     return session.query(Post).map(fn(p) => PostOut(title=p.title, author=p.author.handle))
+    |                                                                             ^^^^^^
+    |            ------------------- this `Post` comes from this query
+    |
+    = note: help: add `.load(Post.author)` to that query
+    = note: the id is there: read `author_id`
+

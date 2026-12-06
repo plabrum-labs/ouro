@@ -11,6 +11,10 @@
 //! session runs in one transaction (commit below status 400, else roll back).
 //! A group's `load=` may take `(session, id)`.
 //!
+//! A listing may return a query (`session.query(M).map(f)`). `listing.rs`
+//! checks the return shapes and `sort=` against the model; `listing_codegen.rs`
+//! lowers it to a SQL count, ordering and `LIMIT/OFFSET`.
+//!
 //! Decisions: the "Web forms" section of `docs/decisions.md` (and JC-031 in
 //! `docs/judgment-calls.md`). Design: `docs/web-forms.md`, plan: `docs/plans/web-forms.md`.
 //! Fixtures: `tests/fixtures/web/`.
@@ -19,8 +23,11 @@ pub mod check;
 mod codegen;
 mod fmt;
 mod forms;
+pub(crate) mod listing;
+mod listing_codegen;
 pub mod lsp;
 pub use forms::GroupInfo;
+pub use listing::ListingSource;
 mod parse;
 #[cfg(test)]
 mod tests;

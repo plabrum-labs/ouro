@@ -1,0 +1,9 @@
+error: `Item` has no column `title`
+   --> tests/fixtures/web/fail/sort_unknown_column.ouro:34:44
+    |
+ 34 | listing items(session: Session, sort=[Item.title]) -> list[ItemOut]:
+    |                                            ^^^^^
+    |
+ 11 | model Item(table="items"):
+    |       ---- `Item` is declared here
+
