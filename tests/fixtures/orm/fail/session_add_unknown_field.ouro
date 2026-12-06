@@ -1,0 +1,22 @@
+from orm import Session, model
+
+
+model User(table="users"):
+    id: UserId
+    name: str
+    bio: str = ""
+
+
+model Post(table="posts"):
+    id: PostId
+    author: User
+    editor: User | None = None
+    text: str
+
+
+def main() -> None:
+    print("hi")
+
+
+def _f(s: Session) -> None:
+    _ = s.add(User, name="a", age=3)

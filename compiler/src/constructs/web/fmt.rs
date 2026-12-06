@@ -7,6 +7,25 @@ impl Formatter<'_> {
     /// `action posts.delete(post, available=...) -> None:` and its body, if
     /// it has one.
     pub(crate) fn form(&mut self, d: &Decl, limit: usize) -> Doc {
+        if d.form
+            .as_ref()
+            .is_some_and(|f| f.word.name == crate::constructs::orm::MODEL_WORD)
+        {
+            return self.model(d, limit);
+        }
+        let mut out = self.form_header_doc(d);
+        let Some(body) = d.body.as_ref() else {
+            self.last_end = d.span.end;
+            self.stmt_eol(d.span.end, &mut out);
+            return Doc::Concat(out);
+        };
+        out.push(text(":"));
+        self.body(body, column(self.src, d.span.start), limit, &mut out);
+        Doc::Concat(out)
+    }
+
+    /// The form's head word, name, settings, return type and `raises`.
+    pub(crate) fn form_header_doc(&mut self, d: &Decl) -> Vec<Doc> {
         let word = d
             .form
             .as_ref()
@@ -41,13 +60,6 @@ impl Formatter<'_> {
             }
             self.last_end = raises.span.end;
         }
-        let Some(body) = d.body.as_ref() else {
-            self.last_end = d.span.end;
-            self.stmt_eol(d.span.end, &mut out);
-            return Doc::Concat(out);
-        };
-        out.push(text(":"));
-        self.body(body, column(self.src, d.span.start), limit, &mut out);
-        Doc::Concat(out)
+        out
     }
 }

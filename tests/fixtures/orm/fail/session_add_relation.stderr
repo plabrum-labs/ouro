@@ -1,0 +1,8 @@
+error: `author` is a relationship and can't be set directly
+   --> tests/fixtures/orm/fail/session_add_relation.ouro:22:21
+    |
+ 22 |     _ = s.add(Post, author=u, text="hi")
+    |                     ^^^^^^
+    |
+    = note: set it by id: `author_id=`
+

@@ -1,0 +1,8 @@
+error: a model has no methods
+  --> tests/fixtures/orm/fail/model_method.ouro:6:9
+   |
+ 6 |     def shout(self) -> str:
+   |         ^^^^^
+   |
+   = note: write functions outside the model that take it
+

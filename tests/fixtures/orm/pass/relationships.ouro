@@ -1,0 +1,36 @@
+from orm import connect, create_tables, transaction, model
+
+
+model Author(table="authors"):
+    id: AuthorId
+    name: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: Author
+    editor: Author | None = None
+    title: str
+
+
+def show(id: AuthorId | None) -> str:
+    if id is None:
+        return "none"
+    return str(id.value)
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    create_tables(db)
+    with transaction(db) as session:
+        ann = session.add(Author, name="Ann")
+        bo = session.add(Author, name="Bo")
+        p = session.add(Post, author_id=ann.id, title="First")
+        print(p.id.value, p.author_id.value, show(p.editor_id), p.title)
+        q = session.update(p, editor_id=bo.id)
+        print(q.author_id.value, show(q.editor_id))
+        r = session.update(q, editor_id=None)
+        print(show(r.editor_id))
+        session.delete(r)
+        session.delete(bo)

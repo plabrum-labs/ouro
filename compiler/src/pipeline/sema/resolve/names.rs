@@ -1,6 +1,7 @@
 //! Declaration collection: numbering functions and types, module tables.
 
 use super::*;
+use crate::constructs::orm::resolve::{is_model, model_id_type};
 use crate::constructs::web::check::{form_diagnostics, is_group};
 
 impl<'a> Resolver<'a> {
@@ -44,7 +45,7 @@ impl<'a> Resolver<'a> {
         let decl = &module.decls[i];
         let name = &decl.name;
         // A member's name (`detail posts`) is its group's, not a new one.
-        let binds = decl.head != DeclHead::Form || is_group(decl);
+        let binds = decl.head != DeclHead::Form || is_group(decl) || is_model(decl);
         let first = self.res.scopes[m]
             .own
             .get(&name.name)
@@ -85,6 +86,43 @@ impl<'a> Resolver<'a> {
                     self.res.scopes[m]
                         .own
                         .insert(name.name.clone(), Item::Value(id));
+                }
+            }
+            // A `model` binds its own name and its id type, both types.
+            // They share the declaration until the checker lowers them.
+            DeclHead::Form if is_model(decl) => {
+                self.res.func_locs.push(FuncLoc {
+                    decl: i,
+                    member: None,
+                    owner: None,
+                });
+                let model = DefId(self.res.type_decls.len() as u32);
+                self.res.type_decls.push(i);
+                let id_type = model_id_type(decl).map(|id_name| {
+                    let id = DefId(self.res.type_decls.len() as u32);
+                    self.res.type_decls.push(i);
+                    self.res.model_types.insert(id, ModelRole::Id { model });
+                    (id, id_name)
+                });
+                self.res.model_types.insert(
+                    model,
+                    ModelRole::Model {
+                        id: id_type.as_ref().map(|(id, _)| *id),
+                    },
+                );
+                // The first declaration of a name keeps it; the checker
+                // reports a model whose id type lost.
+                if !duplicate {
+                    self.res.scopes[m]
+                        .own
+                        .insert(name.name.clone(), Item::Type(model));
+                }
+                if let Some((id, id_name)) = id_type {
+                    if !self.res.scopes[m].own.contains_key(&id_name.name) {
+                        self.res.scopes[m]
+                            .own
+                            .insert(id_name.name.clone(), Item::Type(id));
+                    }
                 }
             }
             // Any other form is a function nobody calls by name.

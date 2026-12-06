@@ -1,0 +1,24 @@
+from orm import connect, create_tables, transaction, model
+
+
+model User(table="users"):
+    id: UserId
+    name: str
+    bio: str = ""
+    score: float = 0.5
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        ann = session.add(User, name="Ann")
+        bo = session.add(User, name="Bo", bio="hi", score=2.0)
+        print(ann.id.value, ann.name, ann.bio, ann.score)
+        print(bo.id.value, bo.name, bo.bio, bo.score)
+        renamed = session.update(ann, name="Anna", bio="x")
+        print(renamed.id.value, renamed.name, renamed.bio)
+        print(ann.name)
+        session.delete(bo)
+        again = session.add(User, name="Cy")
+        print(again.id.value, again.name)

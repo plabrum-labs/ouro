@@ -30,6 +30,8 @@ fn with_article(word: &str) -> String {
     format!("{a} {word}")
 }
 
+use crate::constructs::orm::resolve::is_model;
+
 const DEPENDENCY_NOTE: &str =
     "a parameter that isn't `Json` is a dependency; dependencies come with `serve` (docs/serve.md), which isn't built yet";
 
@@ -40,7 +42,7 @@ impl Checker<'_> {
         for i in 0..self.typed.res.func_locs.len() {
             let f = FuncId(i as u32);
             let decl = self.typed.res.func_decl(self.module, f);
-            if decl.head == DeclHead::Form && !is_group(decl) {
+            if decl.head == DeclHead::Form && !is_group(decl) && !is_model(decl) {
                 self.form_signature(f, decl);
             }
         }

@@ -415,6 +415,11 @@ impl Checker<'_> {
                         Diagnostic::error(span, format!("`{name}` is a contract, not a value"))
                             .with_note("a contract's hooks are called on an implementation (`module` or `posting`) or on a value of the contract's type")
                     }
+                    TypeKind::Record(_) if self.is_model_type(id) => Diagnostic::error(
+                        span,
+                        format!("`{name}` is a model, not a value"),
+                    )
+                    .with_note("a model's name is only the first argument of `session.add`"),
                     TypeKind::Record(r) => {
                         let how = if r.base.is_some() {
                             format!("wrap a value with `{name}(...)`")

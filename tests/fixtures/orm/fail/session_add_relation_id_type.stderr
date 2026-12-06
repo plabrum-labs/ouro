@@ -1,0 +1,11 @@
+error: expected `UserId`, found `int`
+   --> tests/fixtures/orm/fail/session_add_relation_id_type.ouro:22:31
+    |
+ 22 |     _ = s.add(Post, author_id=3, text="hi")
+    |                               ^ field `author_id` of `Post` is `UserId`
+    |
+ 12 |     author: User
+    |     ------ field declared here
+    |
+    = note: `UserId` is a distinct type based on `int`; wrap the value with `UserId(3)`
+

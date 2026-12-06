@@ -1,0 +1,1 @@
+runtime error: database error: FOREIGN KEY constraint failed at tests/fixtures/orm/trap/foreign_key.ouro:20:13

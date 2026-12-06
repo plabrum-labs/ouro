@@ -1,0 +1,9 @@
+error: `User` has no field named `age`
+   --> tests/fixtures/orm/fail/session_add_unknown_field.ouro:22:31
+    |
+ 22 |     _ = s.add(User, name="a", age=3)
+    |                               ^^^
+    |
+  4 | model User(table="users"):
+    |       ---- `User` is declared here
+

@@ -1,0 +1,10 @@
+from orm import Database, Session, transaction
+
+
+def _run(db: Database) -> int:
+    with transaction(db) as session:
+        return session.handle
+
+
+def main() -> None:
+    print("ok")

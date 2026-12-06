@@ -12,6 +12,7 @@
 [
   (function_definition)
   (form_declaration)
+  (model_declaration)
   (record_definition)
   (enum_definition)
   (contract_definition)

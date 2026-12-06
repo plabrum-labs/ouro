@@ -1,0 +1,57 @@
+# ORM: the `model` declaration, `Database`, `Session` and `transaction`.
+#
+# The form word `model` is exported from this module by the compiler. A model
+# declaration is a record type plus an id type, with a table in SQLite.
+
+
+record Database:
+    """An open SQLite database: the number the runtime keeps its connection under."""
+    handle: int
+
+
+record Session:
+    """A transaction on a `Database`: the number the runtime keeps it under."""
+    handle: int
+
+
+# Opens the database at `path` (`":memory:"` for one that lives as long as the
+# program).
+def connect(path: str) -> Database:
+    # The compiler writes this body: it opens the connection.
+    return Database(handle=0)
+
+
+# Starts a transaction on `db`.
+def begin(db: Database) -> Session:
+    # The compiler writes this body: it sends BEGIN.
+    return Session(handle=0)
+
+
+# Makes the changes of `session` permanent.
+def commit(session: Session) -> None:
+    # The compiler writes this body: it sends COMMIT.
+    return
+
+
+# Undoes the changes of `session`.
+def rollback(session: Session) -> None:
+    # The compiler writes this body: it sends ROLLBACK.
+    return
+
+
+# Creates a table for every model in the program, unless it exists.
+def create_tables(db: Database) -> None:
+    # The compiler writes this body: it runs CREATE TABLE IF NOT EXISTS.
+    return
+
+
+# Lends a session: it commits when the `with` block finishes and rolls back when
+# it fails.
+def transaction(db: Database) -> Session lends:
+    session = begin(db)
+    outcome = yield session
+    match outcome:
+        case Ok:
+            commit(session)
+        case Failed:
+            rollback(session)

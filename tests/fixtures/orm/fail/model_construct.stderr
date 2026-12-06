@@ -1,0 +1,19 @@
+warning: function `make` is never called
+  --> tests/fixtures/orm/fail/model_construct.ouro:7:5
+   |
+ 7 | def make() -> User:
+   |     ^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+
+error: `User` is a model and can't be constructed
+  --> tests/fixtures/orm/fail/model_construct.ouro:8:12
+   |
+ 8 |     return User(id=UserId(1), name="a")
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+ 2 | model User(table="users"):
+   |       ---- `User` is declared here
+   |
+   = note: rows come from a session: `session.add(...)` makes one
+

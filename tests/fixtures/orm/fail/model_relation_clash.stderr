@@ -1,0 +1,9 @@
+error: `author_id` is where the relationship `author` is stored
+   --> tests/fixtures/orm/fail/model_relation_clash.ouro:10:5
+    |
+ 10 |     author_id: int
+    |     ^^^^^^^^^
+    |
+  9 |     author: User
+    |     ------ first declared here
+

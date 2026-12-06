@@ -331,6 +331,11 @@ impl Gen<'_> {
                         self.value(decl);
                     } else if res.modules[m].name == "web" && decl.name.name == "handle" {
                         self.web_handle(decl);
+                    } else if res.modules[m].library
+                        && res.modules[m].name == "orm"
+                        && crate::constructs::orm::codegen::is_orm_stub(&decl.name.name)
+                    {
+                        self.orm_stub(decl);
                     } else {
                         self.decl(decl);
                     }
@@ -364,6 +369,9 @@ impl Gen<'_> {
                     }
                 }
                 DeclHead::Form => {
+                    if crate::constructs::orm::resolve::is_model(decl) {
+                        self.orm_model(i);
+                    }
                     if crate::constructs::web::check::is_group(decl)
                         && res.scopes[m].forms.contains("group")
                     {

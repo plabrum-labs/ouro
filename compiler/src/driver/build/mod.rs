@@ -104,7 +104,14 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     h
 }
 
-fn manifest(package: &str) -> String {
+/// Whether the generated program uses the `orm` runtime module, which needs
+/// the runtime's `orm` feature (and so builds SQLite).
+fn uses_orm(rust_src: &str) -> bool {
+    rust_src.contains("ouro_rt::orm::")
+}
+
+fn manifest(package: &str, orm: bool) -> String {
+    let features = if orm { ", features = [\"orm\"]" } else { "" };
     let runtime = std::path::absolute(runtime_dir()).unwrap_or_else(|_| runtime_dir());
     // `{:?}` gives a quoted string with TOML-compatible escapes for paths.
     format!(
@@ -116,7 +123,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-ouro_rt = {{ path = {runtime:?} }}
+ouro_rt = {{ path = {runtime:?}{features} }}
 
 [profile.release]
 panic = "abort"
@@ -171,7 +178,10 @@ pub fn build(rust_src: &str, dir: &Path, package: &str) -> Result<PathBuf, Build
     if let Some(ouro_dir) = dir.ancestors().find(|a| a.ends_with(".ouro")) {
         write_if_changed(&ouro_dir.join(".gitignore"), "*\n")?;
     }
-    write_if_changed(&dir.join("Cargo.toml"), &manifest(package))?;
+    write_if_changed(
+        &dir.join("Cargo.toml"),
+        &manifest(package, uses_orm(rust_src)),
+    )?;
     write_if_changed(&src_dir.join("main.rs"), rust_src)?;
 
     let target = target_dir();

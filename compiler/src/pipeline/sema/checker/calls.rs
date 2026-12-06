@@ -189,6 +189,9 @@ impl Checker<'_> {
     /// "`R` has no field `x`", with a suggestion and the record's
     /// declaration.
     pub(crate) fn no_member(&mut self, name: &Ident, id: DefId, what: &str) {
+        if self.relation_read(name, id) {
+            return;
+        }
         let info = &self.typed.types[id.0 as usize];
         let record = self.typed.any_record(id).expect("a record");
         let wrapped = record.base.as_ref().map(|_| "value");
@@ -343,6 +346,14 @@ impl Checker<'_> {
                         self.might_be_none(base, &bt);
                         self.synth_args(args);
                         return Type::Error;
+                    }
+                    Type::Named(id, ..)
+                        if self.is_orm_session(*id)
+                            && crate::constructs::orm::session::SessionOp::from_name(n)
+                                .is_some() =>
+                    {
+                        let op = crate::constructs::orm::session::SessionOp::from_name(n);
+                        return self.session_call(call, op.expect("checked above"), args);
                     }
                     Type::Named(id, _, targs) if self.typed.contract(*id).is_some() => {
                         let (id, targs) = (*id, targs.clone());

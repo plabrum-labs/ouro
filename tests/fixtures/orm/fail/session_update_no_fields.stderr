@@ -1,0 +1,8 @@
+error: `update` has nothing to change
+   --> tests/fixtures/orm/fail/session_update_no_fields.ouro:22:9
+    |
+ 22 |     _ = s.update(u)
+    |         ^^^^^^^^^^^
+    |
+    = note: give at least one field: `session.update(row, name=...)`
+

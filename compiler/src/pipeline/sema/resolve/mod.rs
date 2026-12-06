@@ -323,6 +323,17 @@ pub struct Resolution {
     /// Each use of a function or value inside a function or value: the
     /// user, the used, and the use. (Method calls are not recorded.)
     pub edges: Vec<(FuncId, FuncId, Span)>,
+    /// The types that `model` declarations bind: which role each plays.
+    pub model_types: HashMap<DefId, ModelRole>,
+}
+
+/// What a type bound by a `model` declaration is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModelRole {
+    /// The model's own type, and its id type if the `id` field names one.
+    Model { id: Option<DefId> },
+    /// The id type of `model`.
+    Id { model: DefId },
 }
 
 impl Resolution {

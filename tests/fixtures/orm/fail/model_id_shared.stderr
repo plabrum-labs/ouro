@@ -1,0 +1,11 @@
+error: the id type `UserId` already belongs to another model
+  --> tests/fixtures/orm/fail/model_id_shared.ouro:8:9
+   |
+ 8 |     id: UserId
+   |         ^^^^^^
+   |
+ 3 |     id: UserId
+   |         ------ first defined here
+   |
+   = note: each model has an id type of its own
+

@@ -1,0 +1,14 @@
+from orm import model
+model User(table="users"):
+    id: UserId
+    name: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: User
+    author_id: int
+
+
+def main() -> None:
+    print("hi")

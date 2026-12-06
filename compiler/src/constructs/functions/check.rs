@@ -41,6 +41,10 @@ impl Checker<'_> {
                 }
             }
             if decl.head == DeclHead::Form {
+                if crate::constructs::orm::resolve::is_model(decl) {
+                    // A model is a type, not a function: it has no signature.
+                    continue;
+                }
                 if !crate::constructs::web::check::is_group(decl) {
                     // Waits for `form_signatures`: it needs every other one.
                     continue;
@@ -179,7 +183,7 @@ impl Checker<'_> {
 
     pub(crate) fn decl(&mut self, id: FuncId, decl: &Decl) {
         self.check_lends_placement(id, decl);
-        if decl.head == DeclHead::Form {
+        if decl.head == DeclHead::Form && !crate::constructs::orm::resolve::is_model(decl) {
             self.form_decl(id, decl);
         }
         let mark = self.tparams.len();

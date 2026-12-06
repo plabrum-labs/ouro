@@ -1,0 +1,6 @@
+error: `delete` works on rows of a model, not on a `str`
+   --> tests/fixtures/orm/fail/session_delete_not_a_row.ouro:22:14
+    |
+ 22 |     s.delete("x")
+    |              ^^^ this is `str`
+

@@ -875,6 +875,19 @@ Built in OURO-9; the calls were made unreviewed, see JC-031 in `docs/judgment-ca
 - Wire names come from `Router.names` and apply to every decode and encode in `handle`.
 - A typed parameter that isn't `Json` (a dependency) is a compile error until OURO-11.
 
+## ORM models and writes
+
+Built in OURO-24; the calls were made unreviewed, see JC-035 in `docs/judgment-calls.md`. Design: `docs/orm.md`. Queries and relationship loading wait for OURO-25.
+
+- `model` is a compiler-known form, available once imported from the shipped `orm` library. Its only setting is `table="..."`, a string literal. The body is record fields.
+- A model is a nominal, immutable record. `id: UserId` declares the id type `UserId`, a `record UserId(int)`. A model can't be constructed directly and doesn't implement `Json`.
+- A field typed as another model is a relationship, stored as `<field>_id` (`author: User` gives `author_id: UserId`; `User | None` gives a nullable id). Reading `post.author` is a compile error until loading is built.
+- Field defaults are any expression typed against the field (`now()`, `Role.Guest`), evaluated at `add` time. Column types: `int`, `float`, `str`, `bool`, `DateTime`, `Date`, and payload-free enums.
+- `connect(path)` opens SQLite (`":memory:"` works). `create_tables(db)` creates every model's table if missing.
+- `with transaction(db) as session:` commits when the block ends and rolls back when it raises.
+- `session.add(Model, field=value, ...)`, `session.update(row, field=value, ...)` and `session.delete(row)` are checked at compile time (missing, unknown or mistyped fields, `id=`). Rows are immutable: `add` and `update` return the new row.
+- SQLite errors, a missing row on `update`/`delete` and a nested `transaction` trap at runtime.
+
 ## Modules and files
 
 **Decided**

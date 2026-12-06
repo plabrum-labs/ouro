@@ -305,6 +305,7 @@ impl Gen<'_> {
                 let call = self.failing(span, format!("({t}.0)({})", vals.join(", ")));
                 format!("{{ let {t} = {f}; {call} }}")
             }
+            CallKind::Session(op, model) => self.session_call_code(op, model, span, func, args),
             CallKind::ListMethod(m) => self.list_method(m, span, func, args),
             CallKind::StrMethod(m) => self.str_method(m, func, args),
             CallKind::DateOf => self.ordered_call(

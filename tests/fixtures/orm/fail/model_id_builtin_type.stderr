@@ -1,0 +1,8 @@
+error: the type of `id` must be a new type name
+  --> tests/fixtures/orm/fail/model_id_builtin_type.ouro:3:9
+   |
+ 3 |     id: int
+   |         ^^^
+   |
+   = note: write `id: UserId`: the model declares that type
+

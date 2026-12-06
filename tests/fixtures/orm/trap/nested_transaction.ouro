@@ -1,0 +1,10 @@
+from orm import connect, create_tables, transaction
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as _outer:
+        print("outer")
+        with transaction(db) as _inner:
+            print("unreachable")

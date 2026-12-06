@@ -1,0 +1,11 @@
+from orm import model
+model User(table="users"):
+    id: UserId
+    name: str
+
+    def shout(self) -> str:
+        return self.name
+
+
+def main() -> None:
+    print("hi")

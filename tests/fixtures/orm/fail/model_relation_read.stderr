@@ -1,0 +1,16 @@
+warning: function `who` is never called
+   --> tests/fixtures/orm/fail/model_relation_read.ouro:12:5
+    |
+ 12 | def who(post: Post) -> str:
+    |     ^^^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `author` is not loaded; relationships are loaded by queries
+   --> tests/fixtures/orm/fail/model_relation_read.ouro:13:17
+    |
+ 13 |     return post.author.name
+    |                 ^^^^^^
+    |
+    = note: the id is there: read `author_id`
+

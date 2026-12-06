@@ -3,4 +3,9 @@ name = "ouro_rt"
 version.workspace = true
 edition.workspace = true
 
+[features]
+# The `orm` library: SQLite storage. Off unless the program imports `orm`.
+orm = ["dep:rusqlite"]
+
 [dependencies]
+rusqlite = { version = "0.32", features = ["bundled"], optional = true }

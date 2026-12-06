@@ -17,6 +17,16 @@ impl<'a> Resolver<'a> {
                 None => self.bind(&param.name, LocalKind::Param),
             }
         }
+        // A model's field defaults are expressions run when a row is added.
+        if crate::constructs::orm::resolve::is_model(decl) {
+            for member in &decl.members {
+                if let Member::Field(f) = member {
+                    if let Some(default) = &f.default {
+                        self.expr(default);
+                    }
+                }
+            }
+        }
         if let Some(body) = &decl.body {
             self.block(body);
         }

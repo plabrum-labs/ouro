@@ -50,3 +50,11 @@ fn probe_output_is_parsed_per_site() {
     assert_eq!(parse_output("", 2), [Missing, Missing]);
     assert_eq!(parse_output("1 err \n", 2)[1], Err(String::new()));
 }
+
+#[test]
+fn orm_feature_only_when_used() {
+    assert!(!uses_orm("fn main() {}"));
+    assert!(!manifest("p", false).contains("features"));
+    assert!(uses_orm("let d = ouro_rt::orm::connect(\":memory:\", &L);"));
+    assert!(manifest("p", true).contains("features = [\"orm\"]"));
+}

@@ -1,0 +1,13 @@
+from orm import model
+enum Shape:
+    Dot
+    Circle(r: float)
+
+
+model Thing(table="things"):
+    id: ThingId
+    shape: Shape
+
+
+def main() -> None:
+    print("hi")

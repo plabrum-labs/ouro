@@ -1,0 +1,8 @@
+error: the table name must be a string literal
+  --> tests/fixtures/orm/fail/model_table_not_literal.ouro:2:18
+   |
+ 2 | model User(table=1):
+   |                  ^
+   |
+   = note: write `table="users"`
+

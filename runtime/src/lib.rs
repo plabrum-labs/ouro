@@ -15,6 +15,8 @@ mod arith;
 mod dates;
 pub mod json;
 mod lists;
+#[cfg(feature = "orm")]
+pub mod orm;
 mod regex;
 mod show;
 mod strings;
@@ -333,6 +335,8 @@ pub mod stack_guard {
 
 #[cfg(test)]
 mod json_tests;
+#[cfg(all(test, feature = "orm"))]
+mod orm_tests;
 #[cfg(test)]
 mod regex_tests;
 #[cfg(test)]

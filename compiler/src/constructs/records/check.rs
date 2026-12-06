@@ -306,6 +306,17 @@ impl Checker<'_> {
         infer: &mut Option<&mut Infer<'e>>,
     ) {
         let rspan = self.typed.types[id.0 as usize].span;
+        if construct && self.is_model_type(id) {
+            self.err(
+                Diagnostic::error(
+                    call.span,
+                    format!("`{rname}` is a model and can't be constructed"),
+                )
+                .with_label(rspan, format!("`{rname}` is declared here"))
+                .with_note("rows come from a session: `session.add(...)` makes one"),
+            );
+            return;
+        }
         let outside = !self.in_file_of(id, call.span);
         if construct && outside {
             let private: Vec<String> = record

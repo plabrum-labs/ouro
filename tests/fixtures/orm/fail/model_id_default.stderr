@@ -1,0 +1,8 @@
+error: `id` has no default
+  --> tests/fixtures/orm/fail/model_id_default.ouro:3:18
+   |
+ 3 |     id: UserId = 0
+   |                  ^
+   |
+   = note: the database chooses the id when a row is added
+

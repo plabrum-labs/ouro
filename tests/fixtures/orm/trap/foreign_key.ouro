@@ -1,0 +1,21 @@
+from orm import connect, create_tables, transaction, model
+
+
+model Author(table="authors"):
+    id: AuthorId
+    name: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: Author
+    title: str
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        print("adding")
+        _ = session.add(Post, author_id=AuthorId(99), title="orphan")
+        print("unreachable")

@@ -1,0 +1,8 @@
+error: `id` can't be set
+   --> tests/fixtures/orm/fail/session_add_id.ouro:22:21
+    |
+ 22 |     _ = s.add(User, id=UserId(1), name="a")
+    |                     ^^
+    |
+    = note: the database chooses the id, and an id never changes
+

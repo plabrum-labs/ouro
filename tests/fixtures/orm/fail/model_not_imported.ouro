@@ -1,0 +1,7 @@
+model User(table="users"):
+    id: UserId
+    name: str
+
+
+def main() -> None:
+    print("hi")

@@ -29,6 +29,8 @@ pub mod lists;
 pub mod matching;
 /// Operators: arithmetic, comparison, `and`/`or`/`not` and `None` tests.
 pub mod operators;
+/// ORM models: `model` declarations from the `orm` library.
+pub mod orm;
 /// Records and single-value records (`record X(base)`).
 pub mod records;
 /// Strings: `str`, literals and quoting, f-strings and format specs.

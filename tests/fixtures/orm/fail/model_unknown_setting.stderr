@@ -1,0 +1,8 @@
+error: a model has no setting named `schema`
+  --> tests/fixtures/orm/fail/model_unknown_setting.ouro:2:27
+   |
+ 2 | model User(table="users", schema="main"):
+   |                           ^^^^^^
+   |
+   = note: the only setting is `table="..."`
+

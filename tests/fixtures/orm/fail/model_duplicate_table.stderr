@@ -1,0 +1,11 @@
+error: the table `people` is already used
+  --> tests/fixtures/orm/fail/model_duplicate_table.ouro:7:21
+   |
+ 7 | model Account(table="people"):
+   |                     ^^^^^^^^
+   |
+ 2 | model User(table="people"):
+   |                  -------- first used here
+   |
+   = note: each model has a table of its own
+

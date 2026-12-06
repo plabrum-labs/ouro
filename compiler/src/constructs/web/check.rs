@@ -4,6 +4,8 @@
 
 use std::collections::HashMap;
 
+use crate::constructs::orm::resolve::is_model;
+use crate::constructs::orm::MODEL_WORD;
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::ast::*;
@@ -38,6 +40,10 @@ pub fn form_diagnostics(decls: &[Decl], scope: &ModScope) -> Vec<Diagnostic> {
         let word = &form.word;
         if !scope.forms.contains(&word.name) {
             diags.push(unknown_word(word, scope));
+            continue;
+        }
+        // A model is not a member of a group: its own checks are in `orm`.
+        if is_model(decl) {
             continue;
         }
         let parts = &form.path.parts;
@@ -99,6 +105,10 @@ pub fn form_diagnostics(decls: &[Decl], scope: &ModScope) -> Vec<Diagnostic> {
 }
 
 fn unknown_word(word: &Ident, scope: &ModScope) -> Diagnostic {
+    if word.name == MODEL_WORD {
+        return Diagnostic::error(word.span, "`model` is a form, but it is not imported")
+            .with_note("add `from orm import model`");
+    }
     let message = if is_form_word(&word.name) {
         format!("`{}` is a form, but it is not imported", word.name)
     } else {

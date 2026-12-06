@@ -50,6 +50,9 @@ pub enum CallKind {
     Method { func: FuncId, receiver: bool },
     /// `replace(inv, f=v)` on a record.
     Replace(DefId),
+    /// `session.add(...)`, `session.update(...)` or `session.delete(...)` on
+    /// the `orm` library's `Session`, on rows of this model.
+    Session(crate::constructs::orm::session::SessionOp, DefId),
     /// `Date.of(y, m, d)`
     DateOf,
     /// `DateTime.of(y, mo, d, h, mi, s, offset_minutes)`
@@ -183,6 +186,9 @@ pub struct Typed {
     pub tries: HashMap<Span, TryInfo>,
     /// Each `group` declaration's `load`.
     pub groups: HashMap<FuncId, crate::constructs::web::GroupInfo>,
+    /// Each `model` declaration's table, id type and relationships, by the
+    /// model's type.
+    pub models: HashMap<DefId, crate::constructs::orm::model::ModelInfo>,
 }
 
 /// What the checker worked out about a `try` statement.

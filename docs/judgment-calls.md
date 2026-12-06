@@ -1751,3 +1751,25 @@ checks library and fixtures use them. Low for the regex scope.
 - An error that reaches the function's edge after the yield is reported as "cleanup can't raise".
 
 **Cost of reversing.** Medium. Loosening the placement rules is additive. Changing the lowering or the `Outcome` shape touches every stage.
+
+## JC-035: ORM models, sessions and writes (OURO-24)
+
+**Question.** Which details does the built ORM design leave open for models, sessions and writes? Plan: `docs/plans/orm-models.md`. Design: `docs/orm.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `model` reuses the form declaration; the parser reads its body as record fields. The only setting is `table="..."`, required and a string literal. `model` resolves only when imported from the shipped `orm` library.
+- A model is a nominal, immutable record. `id: UserId` also declares `UserId` as `record UserId(int)` in the model's module, importable from other modules.
+- `orm.ouro` holds `record Database` and `record Session` (each one `handle: int`), stub functions with compiler-written bodies (`connect`, `begin`, `commit`, `rollback`, `create_tables`), and `transaction` written in Ouro as a lending function.
+- The runtime keeps a thread-local registry of `rusqlite` connections by handle. `rusqlite` (`bundled`) is behind the runtime cargo feature `orm`; the generated manifest turns it on only when the program imports `orm`.
+- `connect(path: str) -> Database`. `":memory:"` works. `PRAGMA foreign_keys = ON` is always set.
+- `create_tables(db)` runs `CREATE TABLE IF NOT EXISTS` for every model in the program, in declaration order. There is no CLI dev command.
+- Columns: `id INTEGER PRIMARY KEY` (no AUTOINCREMENT, so a freed id can be handed out again). `DateTime` and `Date` are ISO text, `bool` is 0/1, enums are stored by variant name (payload-free enums only). Any other field type is a compile error at the field.
+- A relationship `author: User` becomes the record field `author_id: UserId`; `User | None` becomes `UserId | None` (a nullable foreign key). Reading `post.author` is an error: "`author` is not loaded; relationships are loaded by queries".
+- Model compile errors: no `id`; `id` with a default; id type name already taken; two models sharing an id type; duplicate table name; a field clashing with a derived `<rel>_id`; an unknown setting; constructing a model directly (`User(...)`). A model doesn't implement `Json`, and nothing checks it: using one as Json is not diagnosed specially.
+- `session.add(Model, ...)` errors: missing required field, `id=`, unknown field, wrong type, `author=` (hint: set it by id, `author_id=`). `session.update(row, ...)` has the same rules except the required check, plus an error when no fields are given. `session.delete(row)` returns `None`.
+- Runtime failures trap with a message: SQLite errors (constraint, foreign key, unopenable file), `update` or `delete` on a missing row, and a nested `transaction` on the same `Database`.
+- Defaults are evaluated in Ouro at `add` time, so `now()` is read once per insert. Insert is `INSERT ... RETURNING *`.
+- Changed in step 6: a model field default may be any expression typed against the field (`now()`, `Role.Guest`), not only a constant.
+
+**Cost of reversing.** Medium. Renaming `<rel>_id` fields or the column mapping changes the checker, codegen and stored data. The error rules and trap behavior are additive or local. Moving `rusqlite` out of the feature flag touches the manifest generation only.

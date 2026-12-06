@@ -604,7 +604,7 @@ fn num(s: &str) -> Option<i64> {
     }
 }
 
-fn parse_date(s: &str) -> Option<Date> {
+pub(crate) fn parse_date(s: &str) -> Option<Date> {
     let b = s.as_bytes();
     if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
         return None;
@@ -612,7 +612,7 @@ fn parse_date(s: &str) -> Option<Date> {
     Date::of(num(&s[0..4])?, num(&s[5..7])?, num(&s[8..10])?)
 }
 
-fn parse_datetime(s: &str) -> Option<DateTime> {
+pub(crate) fn parse_datetime(s: &str) -> Option<DateTime> {
     if !s.is_ascii() || s.len() < 20 {
         return None;
     }

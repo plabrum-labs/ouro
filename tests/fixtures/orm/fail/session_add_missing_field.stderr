@@ -1,0 +1,11 @@
+error: `add` is missing `author_id` for `Post`
+   --> tests/fixtures/orm/fail/session_add_missing_field.ouro:22:9
+    |
+ 22 |     _ = s.add(Post, text="hi")
+    |         ^^^^^^^^^^^^^^^^^^^^^^
+    |
+ 12 |     author: User
+    |     ------ `author_id` has no default
+    |
+    = note: every field without a default must be given
+

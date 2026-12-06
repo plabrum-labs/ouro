@@ -113,6 +113,7 @@ module.exports = grammar({
       $.module_definition,
       $.posting_definition,
       $.constant_definition,
+      $.model_declaration,
       $.form_declaration,
     ),
 
@@ -131,6 +132,18 @@ module.exports = grammar({
         $._newline,
         seq(':', field('body', $.block)),
       ),
+    ),
+
+    /**
+     * `model User(table="users"):` + record fields (from `orm`). The `model`
+     * word is a soft keyword, like the other form heads.
+     */
+    model_declaration: $ => seq(
+      field('head', alias('model', $.identifier)),
+      field('name', $.form_name),
+      field('parameters', $.form_parameters),
+      ':',
+      field('body', $.record_body),
     ),
 
     form_name: $ => sep1($.identifier, '.'),

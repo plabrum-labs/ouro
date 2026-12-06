@@ -13,6 +13,14 @@ fn library_finds_ouro_testlib() {
 }
 
 #[test]
+fn library_has_orm() {
+    let src = library::source("orm").expect("orm is embedded");
+    assert!(src.contains("def transaction"));
+    assert!(src.contains("record Database"));
+    assert!(library::names().contains(&"orm"));
+}
+
+#[test]
 fn library_path_and_name_round_trip() {
     for n in library::names() {
         assert_eq!(library::name_of(&library::path(n)), Some(n));

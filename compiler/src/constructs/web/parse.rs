@@ -81,6 +81,13 @@ impl Parser<'_> {
                 decl.raises = Some(self.raises_clause()?);
             }
         }
+        if decl
+            .form
+            .as_ref()
+            .is_some_and(|f| f.word.name == crate::constructs::orm::MODEL_WORD)
+        {
+            return self.model_body(decl);
+        }
         let context = "after the form header";
         if self.at(&T::Colon) || (self.at(&T::Newline) && self.peek_nth(1) == &T::Indent) {
             if self.colon_or_missing(context)? {

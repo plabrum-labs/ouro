@@ -1,0 +1,13 @@
+from orm import model
+model User(table="people"):
+    id: UserId
+    name: str
+
+
+model Account(table="people"):
+    id: AccountId
+    name: str
+
+
+def main() -> None:
+    print("hi")

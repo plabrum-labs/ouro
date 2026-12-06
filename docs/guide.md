@@ -1604,6 +1604,76 @@ this way, with a `build_catalog` that raises `DuplicateRuleId`.
 `examples/ledger` uses the compiler's `posting` form, a contract with
 generated descriptors, for a double-entry ledger.
 
+### Models and sessions
+
+The `orm` library stores records in SQLite. A `model` is an immutable record
+with a table name. `id: UserId` declares the id type, so a `UserId` can't be
+used where a `PostId` is expected. `session.add`, `session.update` and
+`session.delete` write rows inside a transaction, and return new values
+rather than changing the old one.
+
+```ouro
+from orm import connect, create_tables, transaction, model
+
+
+model User(table="users"):
+    id: UserId
+    name: str
+    bio: str = ""
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        ann = session.add(User, name="Ann")
+        renamed = session.update(ann, name="Anna", bio="x")
+        print(ann.id.value, ann.name, renamed.name, renamed.bio)
+        session.delete(renamed)
+```
+
+```output
+1 Ann Anna x
+```
+
+The transaction commits when the `with` block ends and rolls back if it
+raises. A field typed as another model is a relationship, stored as an
+`author_id` column and set by id; `post.author` can't be read until queries
+load it. Defaults may be any expression, such as `now()`.
+
+```ouro
+from orm import connect, create_tables, transaction, model
+
+
+model Author(table="authors"):
+    id: AuthorId
+    name: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: Author
+    editor: Author | None = None
+    title: str
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        ann = session.add(Author, name="Ann")
+        post = session.add(Post, author_id=ann.id, title="First")
+        print(post.author_id.value, post.title)
+```
+
+```output
+1 First
+```
+
+Mistakes in a write are compile errors: a missing field, an unknown field,
+`id=`, or a wrong type. Database errors (a foreign key violation, updating a
+deleted row, a nested `transaction` on one `Database`) stop the program.
+
 ## 3. What's different from Python
 
 | In Python you write | In Ouro | Do this instead |

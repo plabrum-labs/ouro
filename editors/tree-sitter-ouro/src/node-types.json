@@ -2593,6 +2593,52 @@
     }
   },
   {
+    "type": "model_declaration",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "record_body",
+            "named": true
+          }
+        ]
+      },
+      "head": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "form_name",
+            "named": true
+          }
+        ]
+      },
+      "parameters": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "form_parameters",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "module",
     "named": true,
     "root": true,
@@ -2627,6 +2673,10 @@
         },
         {
           "type": "import_statement",
+          "named": true
+        },
+        {
+          "type": "model_declaration",
           "named": true
         },
         {

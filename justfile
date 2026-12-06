@@ -34,7 +34,7 @@ test-unit filter="":
 
 # Runtime crate unit tests, optionally filtered
 test-runtime filter="":
-    cargo test -p ouro_rt {{filter}}
+    cargo test -p ouro_rt --features orm {{filter}}
 
 # Fixture tests, optionally one construct's folder
 fixtures construct="":
@@ -64,6 +64,7 @@ test-examples:
 lint:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
+    cargo clippy -p ouro_rt --features orm --all-targets -- -D warnings
 
 # Format the code, then apply clippy fixes
 fix:

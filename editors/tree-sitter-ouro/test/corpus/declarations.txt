@@ -187,3 +187,38 @@ action posts.delete(post, input: In) -> None raises NotFound
     (none)
     (raises_clause
       (type_identifier))))
+
+================================================================================
+model declaration
+================================================================================
+
+model User(table="users"):
+    id: UserId
+    bio: str = ""
+    editor: User | None
+
+--------------------------------------------------------------------------------
+
+(module
+  (model_declaration
+    (identifier)
+    (form_name
+      (identifier))
+    (form_parameters
+      (form_parameter
+        (identifier)
+        (string
+          (string_content))))
+    (record_body
+      (field_declaration
+        (identifier)
+        (type_identifier))
+      (field_declaration
+        (identifier)
+        (type_identifier)
+        (string))
+      (field_declaration
+        (identifier)
+        (union_type
+          (type_identifier)
+          (none))))))

@@ -1,0 +1,50 @@
+from orm import connect, create_tables, transaction, model
+
+
+enum Role:
+    Admin
+    Guest
+
+
+model Account(table="accounts"):
+    id: AccountId
+    name: str
+    joined_at: DateTime = now()
+    active: bool = True
+    role: Role = Role.Guest
+    born: Date | None = None
+    nick: str | None = None
+
+
+def role_name(role: Role) -> str:
+    match role:
+        case Admin:
+            return "admin"
+        case Guest:
+            return "guest"
+
+
+def main() -> None:
+    long_ago = DateTime.of(2024, 1, 1, 0, 0, 0, 0) except:
+        return
+    moved = DateTime.of(2026, 1, 2, 3, 4, 5, 60) except:
+        return
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        a = session.add(Account, name="Ann")
+        print(a.active, role_name(a.role), a.born, a.nick)
+        print(a.joined_at > long_ago)
+        b = session.add(
+            Account,
+            name="Bo",
+            active=False,
+            role=Role.Admin,
+            born=Date.of(2000, 2, 29),
+            nick="b",
+        )
+        print(b.active, role_name(b.role), b.born, b.nick)
+        c = session.update(b, active=True, born=None, role=Role.Guest)
+        print(c.active, role_name(c.role), c.born, c.nick)
+        d = session.update(c, joined_at=moved)
+        print(d.joined_at)

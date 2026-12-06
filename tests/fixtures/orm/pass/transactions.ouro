@@ -1,0 +1,34 @@
+from orm import Database, connect, create_tables, transaction, model
+
+
+record Boom:
+    message: str
+
+
+model Item(table="items"):
+    id: ItemId
+    name: str
+
+
+def fail(db: Database) -> None raises Boom:
+    with transaction(db) as session:
+        row = session.add(Item, name="doomed")
+        print("added", row.id.value)
+        raise Boom(message="stop")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        print("committed", session.add(Item, name="one").id.value)
+    # The row from the first transaction is there: the next id is 2.
+    try:
+        fail(db)
+    except Boom as e:
+        print("raised", e.message)
+    # The rolled-back row is gone: its id is handed out again.
+    with transaction(db) as session:
+        print("after rollback", session.add(Item, name="two").id.value)
+    with transaction(db) as session:
+        print("next", session.add(Item, name="three").id.value)

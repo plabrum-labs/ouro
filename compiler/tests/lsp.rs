@@ -1929,3 +1929,95 @@ def run() -> int:
         "```ouro\nconn: str\n```"
     );
 }
+
+const ORM: &str = "from orm import connect, create_tables, transaction, model
+
+
+model Author(table=\"authors\"):
+    id: AuthorId
+    name: str
+
+
+model Post(table=\"posts\"):
+    id: PostId
+    author: Author
+    editor: Author | None = None
+    title: str
+
+
+def main() -> None:
+    db = connect(\":memory:\")
+    create_tables(db)
+    with transaction(db) as session:
+        ann = session.add(Author, name=\"Ann\")
+        p = session.add(Post, author_id=ann.id, title=\"First\")
+        q = session.update(p, title=\"Second\")
+        session.delete(q)
+";
+
+/// Hover and go-to-definition on models: the word, the name, the id type,
+/// fields and relationships, and the session methods.
+#[test]
+fn orm_models_hover_and_definition() {
+    let mut c = Client::start();
+    c.initialize();
+    let uri = "file:///tmp/orm_nav.ouro";
+    c.open(uri, ORM);
+    assert!(c.diagnostics(uri).is_empty());
+
+    let word = hover_at(&mut c, uri, ORM, "model Author", 0);
+    assert!(word.contains("form model (from orm)"), "{word}");
+    assert_eq!(def_at(&mut c, uri, ORM, "model Author", 0).0, "orm.ouro");
+
+    let model = hover_at(&mut c, uri, ORM, "Post, author_id", 0);
+    assert!(
+        model.contains("model Post(table=\"posts\")")
+            && model.contains("id INTEGER PRIMARY KEY    (id: PostId)")
+            && model.contains(
+                "author_id INTEGER NOT NULL REFERENCES authors(id)    (author_id: AuthorId)"
+            )
+            && model.contains(
+                "editor_id INTEGER REFERENCES authors(id)    (editor_id: AuthorId | None)"
+            )
+            && model.contains("title TEXT NOT NULL"),
+        "{model}"
+    );
+    // A use of a model goes to its declaration name.
+    let (_, line, start, _) = def_at(&mut c, uri, ORM, "Post, author_id", 0);
+    assert_eq!((line, start), (8, 6));
+    let (_, line, start, _) = def_at(&mut c, uri, ORM, "Author | None", 0);
+    assert_eq!((line, start), (3, 6));
+
+    let id = hover_at(&mut c, uri, ORM, "AuthorId", 0);
+    assert!(
+        id.contains("record AuthorId(int)") && id.contains("id type of model Author"),
+        "{id}"
+    );
+    let (_, line, start, _) = def_at(&mut c, uri, ORM, "AuthorId", 0);
+    assert_eq!((line, start), (4, 8));
+
+    let rel = hover_at(&mut c, uri, ORM, "author: Author", 0);
+    assert!(
+        rel.contains("author_id INTEGER NOT NULL REFERENCES authors(id)")
+            && rel.contains("foreign key author_id -> authors(id)"),
+        "{rel}"
+    );
+    let opt = hover_at(&mut c, uri, ORM, "editor: ", 0);
+    assert!(opt.contains("optional"), "{opt}");
+    let col = hover_at(&mut c, uri, ORM, "title: str", 0);
+    assert!(col.contains("column title TEXT NOT NULL"), "{col}");
+
+    let add = hover_at(&mut c, uri, ORM, "add(Post", 0);
+    assert!(
+        add.contains("def add(self, Post, column=value, ...) -> Post"),
+        "{add}"
+    );
+    let update = hover_at(&mut c, uri, ORM, "update(", 0);
+    assert!(update.contains("def update(self, row: Post,"), "{update}");
+    let delete = hover_at(&mut c, uri, ORM, "delete(", 0);
+    assert!(
+        delete.contains("def delete(self, row: Post) -> None"),
+        "{delete}"
+    );
+    assert_eq!(def_at(&mut c, uri, ORM, "add(Post", 0).0, "orm.ouro");
+}

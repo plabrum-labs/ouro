@@ -1,0 +1,1 @@
+runtime error: row no longer exists at tests/fixtures/orm/trap/update_after_delete.ouro:16:13

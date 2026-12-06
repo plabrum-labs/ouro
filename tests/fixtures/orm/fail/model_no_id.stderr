@@ -1,0 +1,8 @@
+error: the model `User` has no `id` field
+  --> tests/fixtures/orm/fail/model_no_id.ouro:2:7
+   |
+ 2 | model User(table="users"):
+   |       ^^^^
+   |
+   = note: add `id: <Name>Id`: the id type is declared by the model
+

@@ -1,0 +1,8 @@
+error: a model needs a `table` setting
+  --> tests/fixtures/orm/fail/model_missing_table.ouro:2:7
+   |
+ 2 | model User():
+   |       ^^^^
+   |
+   = note: write `model User(table="..."):`
+

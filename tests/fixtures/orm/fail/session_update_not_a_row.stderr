@@ -1,0 +1,6 @@
+error: `update` works on rows of a model, not on an `int`
+   --> tests/fixtures/orm/fail/session_update_not_a_row.ouro:22:18
+    |
+ 22 |     _ = s.update(3, name="a")
+    |                  ^ this is `int`
+

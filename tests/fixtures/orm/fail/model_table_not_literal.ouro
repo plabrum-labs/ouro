@@ -1,0 +1,7 @@
+from orm import model
+model User(table=1):
+    id: UserId
+
+
+def main() -> None:
+    print("hi")

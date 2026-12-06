@@ -1,6 +1,14 @@
 # ORM: a SQLAlchemy-Style Query Layer
 
-Status: design sketch. Nothing here is built. Syntax is provisional.
+Status: design sketch. Models, Sessions and Writes are built (OURO-24, see "ORM models and writes" in `decisions.md` and JC-035); queries and relationship loading are still to come (OURO-25). Syntax elsewhere is provisional.
+
+Built differs from the sketch below in these ways:
+
+- `connect(path)` opens SQLite and `create_tables(db)` creates the tables; both are plain `orm` functions, and `orm.session` does not exist yet. Use `with transaction(db) as session:`.
+- A relationship `author: User` is the record field `author_id: UserId` today. `post.author` is a compile error ("not loaded") until queries can load it.
+- `id: UserId` declares `UserId` as `record UserId(int)`; read the number with `.value`.
+- Field defaults may be any expression typed against the field, not only constants.
+- A model doesn't implement `Json`.
 
 This is the query layer that `web-forms.md` deferred. It fills in the DAO bodies and `Query[T]`. It's modeled on how Phil uses SQLAlchemy: `session.query(Model)`, models named in capitals, optional filters added one by one, `lazy="raise"` on, and relationships eager-loaded explicitly.
 

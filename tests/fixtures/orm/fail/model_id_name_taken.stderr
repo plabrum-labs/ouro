@@ -1,0 +1,11 @@
+error: the id type `UserId` is already defined
+  --> tests/fixtures/orm/fail/model_id_name_taken.ouro:7:9
+   |
+ 7 |     id: UserId
+   |         ^^^^^^
+   |
+ 2 | record UserId:
+   |        ------ first defined here
+   |
+   = note: each model has an id type of its own
+

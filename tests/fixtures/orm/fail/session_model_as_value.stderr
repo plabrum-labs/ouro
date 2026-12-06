@@ -1,0 +1,8 @@
+error: `User` is a model, not a value
+   --> tests/fixtures/orm/fail/session_model_as_value.ouro:22:9
+    |
+ 22 |     x = User
+    |         ^^^^
+    |
+    = note: a model's name is only the first argument of `session.add`
+

@@ -34,11 +34,18 @@ impl Formatter<'_> {
             return Doc::Concat(out);
         }
         out.push(text(":"));
+        self.members_body(d, limit, &mut out);
+        Doc::Concat(out)
+    }
+
+    /// The members of a record or model (and a leading docstring), one per
+    /// line, indented under the header.
+    pub(crate) fn members_body(&mut self, d: &Decl, limit: usize, out: &mut Vec<Doc>) {
         let header_col = column(self.src, d.span.start);
         if let Some(doc) = &d.doc {
-            self.eol_before(doc.span.start, &mut out);
+            self.eol_before(doc.span.start, out);
         } else if let Some(first) = d.members.first() {
-            self.eol_before(first.span().start, &mut out);
+            self.eol_before(first.span().start, out);
         }
         let mut items = Vec::new();
         let mut first = true;
@@ -90,7 +97,6 @@ impl Formatter<'_> {
             items.push(text(t));
         }
         out.push(Doc::Indent(items));
-        Doc::Concat(out)
     }
 
     /// `name: Type` or `name: Type = default`.

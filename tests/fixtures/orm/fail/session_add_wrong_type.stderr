@@ -1,0 +1,9 @@
+error: expected `str`, found `int`
+   --> tests/fixtures/orm/fail/session_add_wrong_type.ouro:22:26
+    |
+ 22 |     _ = s.add(User, name=3)
+    |                          ^ field `name` of `User` is `str`
+    |
+  6 |     name: str
+    |     ---- field declared here
+

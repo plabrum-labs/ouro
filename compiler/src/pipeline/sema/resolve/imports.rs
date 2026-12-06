@@ -1,6 +1,7 @@
 //! Import resolution.
 
 use super::*;
+use crate::constructs::orm::MODEL_WORD;
 use crate::constructs::web::check::is_form_word;
 
 impl<'a> Resolver<'a> {
@@ -8,7 +9,7 @@ impl<'a> Resolver<'a> {
     pub(super) fn imports(&mut self, m: usize) {
         let program = self.program;
         // `Json` is in scope inside the shipped `json` module itself.
-        if self.is_library_json(m) {
+        if self.is_library(m, "json") {
             if let Some(&Item::Type(error)) = self.res.scopes[m].own.get("ValidationError") {
                 self.res.scopes[m].json = Some(error);
                 if let Some(&Item::Type(n)) = self.res.scopes[m].own.get("Names") {
@@ -34,7 +35,7 @@ impl<'a> Resolver<'a> {
                 continue;
             };
             // Any import of the shipped `json` module can reach `Names`.
-            if self.is_library_json(target) {
+            if self.is_library(target, "json") {
                 if let Some(&Item::Type(n)) = self.res.scopes[target].own.get("Names") {
                     self.res.scopes[m].json_names = Some(n);
                 }
@@ -59,7 +60,15 @@ impl<'a> Resolver<'a> {
                         }
                         // `from web import group`: a form word, only from
                         // the shipped `web` module.
-                        if is_form_word(&name.name) && self.is_library_web(target) {
+                        // `from orm import model`: the `model` form, only
+                        // from the shipped `orm` module.
+                        if name.name == MODEL_WORD && self.is_library(target, "orm") {
+                            if self.check_import_name(m, name, None) {
+                                self.res.scopes[m].forms.insert(name.name.clone());
+                            }
+                            continue;
+                        }
+                        if is_form_word(&name.name) && self.is_library(target, "web") {
                             if self.check_import_name(m, name, None) {
                                 self.res.scopes[m].forms.insert(name.name.clone());
                                 if let Some(&Item::Type(g)) =
@@ -72,7 +81,7 @@ impl<'a> Resolver<'a> {
                         }
                         // `from checks import Checked`: the built-in contract,
                         // only from the shipped `checks` module.
-                        if name.name == "Checked" && self.is_library_checks(target) {
+                        if name.name == "Checked" && self.is_library(target, "checks") {
                             if let Some(&Item::Type(invalid)) =
                                 self.res.scopes[target].own.get("Invalid")
                             {
@@ -84,7 +93,7 @@ impl<'a> Resolver<'a> {
                         }
                         // `from json import Json`: the built-in contract,
                         // only from the shipped `json` module.
-                        if name.name == "Json" && self.is_library_json(target) {
+                        if name.name == "Json" && self.is_library(target, "json") {
                             if let Some(&Item::Type(error)) =
                                 self.res.scopes[target].own.get("ValidationError")
                             {
@@ -174,22 +183,10 @@ impl<'a> Resolver<'a> {
         true
     }
 
-    /// Whether module `m` is the shipped `checks` library module.
-    fn is_library_checks(&self, m: usize) -> bool {
+    /// Whether module `m` is the shipped library module `name`.
+    fn is_library(&self, m: usize, name: &str) -> bool {
         let module = &self.program.modules[m];
-        module.library && module.name == "checks"
-    }
-
-    /// Whether module `m` is the shipped `web` library module.
-    fn is_library_web(&self, m: usize) -> bool {
-        let module = &self.program.modules[m];
-        module.library && module.name == "web"
-    }
-
-    /// Whether module `m` is the shipped `json` library module.
-    fn is_library_json(&self, m: usize) -> bool {
-        let module = &self.program.modules[m];
-        module.library && module.name == "json"
+        module.library && module.name == name
     }
 
     /// The contract `PostingRule` declared in module `m`, if it declares

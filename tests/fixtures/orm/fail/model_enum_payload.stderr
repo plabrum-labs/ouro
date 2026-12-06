@@ -1,0 +1,8 @@
+error: `Shape` can't be stored in a column
+  --> tests/fixtures/orm/fail/model_enum_payload.ouro:9:12
+   |
+ 9 |     shape: Shape
+   |            ^^^^^
+   |
+   = note: a column holds `int`, `float`, `str`, `bool`, `Date`, `DateTime`, an enum without payloads, another model, or one of those or `None`
+
