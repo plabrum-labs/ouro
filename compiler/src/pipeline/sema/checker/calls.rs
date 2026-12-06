@@ -355,6 +355,9 @@ impl Checker<'_> {
                         let op = crate::constructs::orm::session::SessionOp::from_name(n);
                         return self.session_call(call, op.expect("checked above"), args);
                     }
+                    Type::Named(id, ..) if self.is_orm_type(*id, "Query") => {
+                        return self.query_call(call, &bt, name, args);
+                    }
                     Type::Named(id, _, targs) if self.typed.contract(*id).is_some() => {
                         let (id, targs) = (*id, targs.clone());
                         return self.hook_call(call, base, name, args, id, &targs);

@@ -1,0 +1,16 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_unknown_method.ouro:14:5
+    |
+ 14 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: a `Query[Post]` has no method `wher`
+   --> tests/fixtures/orm/fail/query_unknown_method.ouro:15:24
+    |
+ 15 |     _q = s.query(Post).wher(Post.likes > 1)
+    |                        ^^^^
+    |
+    = note: did you mean `where`?
+

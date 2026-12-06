@@ -1,0 +1,16 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_select_not_a_column.ouro:14:5
+    |
+ 14 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `select` needs a column
+   --> tests/fixtures/orm/fail/query_select_not_a_column.ouro:15:31
+    |
+ 15 |     _q = s.query(Post).select(5)
+    |                               ^
+    |
+    = note: write a column of the model, as in `Follow.followee_id`
+

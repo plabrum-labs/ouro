@@ -55,3 +55,13 @@ def transaction(db: Database) -> Session lends:
             commit(session)
         case Failed:
             rollback(session)
+
+
+record Query[T]:
+    """A query on a model's table, made by `session.query(Model)`. It can't be built or read directly."""
+    _rows: list[T]
+
+
+record Desc[T]:
+    """A column in descending order (`Post.posted_at.desc`): only `order_by` takes one."""
+    _column: T

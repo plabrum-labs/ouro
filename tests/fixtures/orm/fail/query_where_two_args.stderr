@@ -1,0 +1,14 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_where_two_args.ouro:14:5
+    |
+ 14 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `where` takes one condition
+   --> tests/fixtures/orm/fail/query_where_two_args.ouro:15:10
+    |
+ 15 |     _q = s.query(Post).where(Post.likes > 1, Post.likes < 9)
+    |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+

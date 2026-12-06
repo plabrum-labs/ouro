@@ -19,6 +19,9 @@ pub fn rust_type(t: &Type, typed: &Typed) -> String {
         }
         Type::Named(id, name, args) => match typed.wrapped_base(*id) {
             Some(base) => rust_type(base, typed),
+            None if is_orm_query(typed, *id) => {
+                format!("::ouro_rt::orm::Query{}", generics(args, typed))
+            }
             None => {
                 let prefix = if typed.enum_info(*id).is_some() {
                     "e"
@@ -260,4 +263,11 @@ pub(crate) fn generic_params(
         })
         .collect();
     format!("<{}>", parts.join(", "))
+}
+
+/// Whether `id` is the `Query` record of the shipped `orm` module, which is
+/// the runtime's `Query` instead of a generated struct.
+pub(crate) fn is_orm_query(typed: &Typed, id: DefId) -> bool {
+    let module = &typed.res.modules[typed.res.type_module(id)];
+    module.library && module.name == "orm" && typed.types[id.0 as usize].name == "Query"
 }

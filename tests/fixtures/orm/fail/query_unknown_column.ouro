@@ -1,0 +1,18 @@
+from orm import model, Session
+model User(table="users"):
+    id: UserId
+    name: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: User
+    text: str
+
+
+def f() -> None:
+    print(Post.author.nope)
+
+
+def main() -> None:
+    f()

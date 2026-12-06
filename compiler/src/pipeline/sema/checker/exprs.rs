@@ -290,6 +290,9 @@ impl Checker<'_> {
             ExprKind::Paren(inner) => self.synth(inner),
             ExprKind::Call { func, args } => self.call(e, func, args),
             ExprKind::Field { base, name } => {
+                if let Some(t) = self.column_ref(e) {
+                    return t;
+                }
                 if self.typed.res.uses.contains_key(&e.span) {
                     self.name(e, &name.name)
                 } else {

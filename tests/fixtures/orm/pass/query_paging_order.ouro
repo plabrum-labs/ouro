@@ -1,0 +1,42 @@
+from orm import connect, create_tables, transaction, model
+
+
+model Score(table="scores"):
+    id: ScoreId
+    player: str
+    points: int
+
+
+def line(rows: list[Score]) -> str:
+    return join(rows.map(fn(s) => s.player + "=" + str(s.points)), " ")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        _ = session.add(Score, player="a", points=30)
+        _ = session.add(Score, player="b", points=10)
+        _ = session.add(Score, player="c", points=20)
+        _ = session.add(Score, player="d", points=20)
+        _ = session.add(Score, player="e", points=40)
+        q = session.query(Score)
+        print(line(q.order_by(Score.points, Score.player).all()))
+        print(line(q.order_by(Score.points.desc, Score.player.desc).all()))
+        print(line(q.order_by(Score.points).order_by(Score.player.desc).all()))
+        print(line(q.order_by(Score.player).limit(2).all()))
+        print(line(q.order_by(Score.player).limit(2).offset(2).all()))
+        print(line(q.order_by(Score.player).offset(3).all()))
+        print(line(q.order_by(Score.player).limit(0).all()))
+        print(line(q.order_by(Score.player).limit(10).offset(10).all()))
+        page = 1
+        size = 2
+        print(line(q.order_by(Score.player).limit(size).offset(page * size).all()))
+        print(q.limit(3).count())
+        print(q.limit(3).offset(4).count())
+        first = q.order_by(Score.points.desc).first()
+        if first is not None:
+            print(first.player)
+        second = q.order_by(Score.points.desc).offset(1).first()
+        if second is not None:
+            print(second.player)

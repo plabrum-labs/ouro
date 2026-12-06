@@ -2021,3 +2021,151 @@ fn orm_models_hover_and_definition() {
     );
     assert_eq!(def_at(&mut c, uri, ORM, "add(Post", 0).0, "orm.ouro");
 }
+
+const ORM_QUERY: &str = "from orm import connect, create_tables, transaction, model
+
+
+model Author(table=\"authors\"):
+    id: AuthorId
+    name: str
+
+
+model Post(table=\"posts\"):
+    id: PostId
+    author: Author
+    editor: Author | None = None
+    title: str
+
+
+def main() -> None:
+    db = connect(\":memory:\")
+    create_tables(db)
+    with transaction(db) as session:
+        q = session.query(Post)
+        _ = q.where(Post.title == \"x\").order_by(Post.title.desc).limit(5).offset(1).all()
+        _ = q.where(Post.author.name == \"Ann\").first()
+        _ = q.where(Post.editor.name == \"Ann\").count()
+        _ = q.where(Post.id == Post.id).exists()
+        _ = q.select(Post.title).all()
+        _ = q.update(title=\"y\")
+        _ = q.delete()
+";
+
+/// Hover and go-to-definition on query methods and on column references.
+#[test]
+fn orm_queries_hover_and_definition() {
+    let mut c = Client::start();
+    c.initialize();
+    let uri = "file:///tmp/orm_query_nav.ouro";
+    c.open(uri, ORM_QUERY);
+    assert!(c.diagnostics(uri).is_empty());
+    let mut hover = |needle: &str, nth: usize| hover_at(&mut c, uri, ORM_QUERY, needle, nth);
+
+    let q = hover("query(Post)", 0);
+    assert!(q.contains("def query(self, Post) -> Query[Post]"), "{q}");
+
+    for (needle, sig, sql) in [
+        (
+            "where(Post.title",
+            "Query[Post].where(condition: bool) -> Query[Post]",
+            "WHERE ... AND ...",
+        ),
+        (
+            "order_by(",
+            "Query[Post].order_by(*columns) -> Query[Post]",
+            "ORDER BY",
+        ),
+        (
+            "limit(5",
+            "Query[Post].limit(n: int) -> Query[Post]",
+            "LIMIT ?",
+        ),
+        (
+            "offset(1",
+            "Query[Post].offset(n: int) -> Query[Post]",
+            "OFFSET ?",
+        ),
+        (
+            "select(",
+            "Query[Post].select(column: T) -> Query[T]",
+            "SELECT <column>",
+        ),
+        ("all()", "Query[Post].all() -> list[Post]", "SELECT *"),
+        ("first()", "Query[Post].first() -> Post | None", "LIMIT 1"),
+        ("count()", "Query[Post].count() -> int", "COUNT(*)"),
+        ("exists()", "Query[Post].exists() -> bool", "EXISTS"),
+        (
+            "update(title",
+            "Query[Post].update(column=value, ...) -> int",
+            "UPDATE",
+        ),
+        ("delete()", "Query[Post].delete() -> int", "DELETE"),
+    ] {
+        let h = hover(needle, 0);
+        assert!(h.contains(sig) && h.contains(sql), "{needle}: {h}");
+    }
+
+    // A column of the query's own model.
+    let col = hover("title == ", 0);
+    assert!(col.contains("posts.title: str"), "{col}");
+    // Through a required relationship: an inner join.
+    let joined = hover("name == \"Ann\").first", 0);
+    assert!(
+        joined.contains("posts_author.name: str")
+            && joined.contains("JOIN authors AS posts_author ON posts_author.id = posts.author_id")
+            && !joined.contains("LEFT"),
+        "{joined}"
+    );
+    // Through an optional one: a left join, so the type is optional.
+    let left = hover("name == \"Ann\").count", 0);
+    assert!(
+        left.contains("posts_editor.name: str | None")
+            && left
+                .contains("LEFT JOIN authors AS posts_editor ON posts_editor.id = posts.editor_id"),
+        "{left}"
+    );
+    let rel = hover("author.name", 0);
+    assert!(rel.contains("relationship author: Author"), "{rel}");
+    let desc = hover("desc)", 0);
+    assert!(desc.contains("DESC"), "{desc}");
+
+    // Definitions: the model field, and the relationship's field.
+    assert_eq!(
+        def_at(&mut c, uri, ORM_QUERY, "title == ", 0),
+        ("orm_query_nav.ouro".into(), 12, 4, 9)
+    );
+    assert_eq!(
+        def_at(&mut c, uri, ORM_QUERY, "name == \"Ann\").first", 0),
+        ("orm_query_nav.ouro".into(), 5, 4, 8)
+    );
+    assert_eq!(
+        def_at(&mut c, uri, ORM_QUERY, "author.name", 0),
+        ("orm_query_nav.ouro".into(), 10, 4, 10)
+    );
+    // Query methods go to `Query` in orm.ouro.
+    assert_eq!(def_at(&mut c, uri, ORM_QUERY, "all()", 0).0, "orm.ouro");
+}
+
+/// `Query` in a type annotation hovers and goes to `orm.ouro`.
+#[test]
+fn orm_query_type_definition() {
+    let src = "from orm import Query, model
+
+
+model Post(table=\"posts\"):
+    id: PostId
+    title: str
+
+
+def f(q: Query[Post]) -> Query[Post]:
+    return q
+";
+    let mut c = Client::start();
+    c.initialize();
+    let uri = "file:///tmp/orm_query_type.ouro";
+    c.open(uri, src);
+    assert!(c.diagnostics(uri).is_empty());
+    assert_eq!(def_at(&mut c, uri, src, "Query[Post])", 0).0, "orm.ouro");
+    assert_eq!(def_at(&mut c, uri, src, "Query,", 0).0, "orm.ouro");
+    assert!(hover_at(&mut c, uri, src, "Query[Post])", 0).contains("Query"));
+}

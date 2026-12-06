@@ -214,6 +214,15 @@ impl Checker<'_> {
                     self.typed.accesses.insert(e.span, Access::Value);
                     return self.narrowed(e).unwrap_or(base);
                 }
+                if self.is_orm_hidden(id) {
+                    self.err(
+                        Diagnostic::error(name.span, format!("`{n}` of `{tname}` can't be read"))
+                            .with_note(
+                                "a query is used through its methods, as in `q.where(...).all()`",
+                            ),
+                    );
+                    return Type::Error;
+                }
                 if let Some(info) = self.typed.any_record(id) {
                     if let Some(i) = info.fields.iter().position(|f| f.name == *n) {
                         let ty = info.fields[i].ty.subst(&map);
@@ -314,6 +323,14 @@ impl Checker<'_> {
                 )
                 .with_label(rspan, format!("`{rname}` is declared here"))
                 .with_note("rows come from a session: `session.add(...)` makes one"),
+            );
+            return;
+        }
+        if construct && self.is_orm_hidden(id) {
+            self.err(
+                Diagnostic::error(call.span, format!("`{rname}` can't be constructed"))
+                    .with_label(rspan, format!("`{rname}` is declared here"))
+                    .with_note("a query comes from a session: `session.query(Model)`"),
             );
             return;
         }

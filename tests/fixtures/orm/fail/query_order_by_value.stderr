@@ -1,0 +1,16 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_order_by_value.ouro:14:5
+    |
+ 14 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `order_by` needs a column
+   --> tests/fixtures/orm/fail/query_order_by_value.ouro:15:33
+    |
+ 15 |     _q = s.query(Post).order_by(1)
+    |                                 ^
+    |
+    = note: write a column of the model, as in `Post.posted_at.desc`
+

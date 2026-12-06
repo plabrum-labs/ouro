@@ -21,6 +21,10 @@ use rusqlite::types::{ToSql, ToSqlOutput, ValueRef};
 use rusqlite::Connection;
 use std::cell::RefCell;
 
+// Generated code names these as `ouro_rt::orm::...`, which also tells the
+// build to turn the `orm` feature on.
+pub use crate::orm_query::{Frag, Query};
+
 /// A SQL parameter or column. `bool` is stored as `Int` 0/1.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
@@ -80,7 +84,7 @@ fn run<T>(f: impl FnOnce(&mut Registry) -> Result<T, String>) -> Result<T, Strin
     REGISTRY.with(|r| f(&mut r.borrow_mut()))
 }
 
-fn or_trap<T>(r: Result<T, String>, loc: &Loc) -> T {
+pub(crate) fn or_trap<T>(r: Result<T, String>, loc: &Loc) -> T {
     r.unwrap_or_else(|msg| trap(&msg, loc))
 }
 
@@ -241,6 +245,30 @@ pub fn try_insert_returning(
         (0..n)
             .map(|c| row.get_ref(c).map(from_ref).map_err(|e| err(&e)))
             .collect()
+    })
+}
+
+/// Run a `SELECT` in `session`; returns every row.
+pub fn try_query_values(
+    session: i64,
+    sql: &str,
+    params: &[Value],
+) -> Result<Vec<Vec<Value>>, String> {
+    run(|reg| {
+        let i = session_db(reg, session)?;
+        let mut stmt = reg.dbs[i].conn.prepare(sql).map_err(|e| err(&e))?;
+        let n = stmt.column_count();
+        let mut rows = stmt
+            .query(rusqlite::params_from_iter(params))
+            .map_err(|e| err(&e))?;
+        let mut out = Vec::new();
+        while let Some(row) = rows.next().map_err(|e| err(&e))? {
+            let vals: Result<Vec<Value>, String> = (0..n)
+                .map(|c| row.get_ref(c).map(from_ref).map_err(|e| err(&e)))
+                .collect();
+            out.push(vals?);
+        }
+        Ok(out)
     })
 }
 

@@ -1,0 +1,51 @@
+from orm import connect, create_tables, transaction, model, Session
+
+
+model User(table="users"):
+    id: UserId
+    handle: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: User
+    text: str
+
+
+def ids(posts: list[Post]) -> str:
+    return join(posts.map(fn(p) => str(p.id.value)), " ")
+
+
+def feed(session: Session, author: UserId | None, hashtag: str | None) -> list[Post]:
+    return (
+        session
+        .query(Post)
+        .where(author is None or Post.author_id == author)
+        .where(hashtag is None or Post.text.contains("#" + hashtag))
+        .all()
+    )
+
+
+def either(session: Session, author: UserId | None, tag: str) -> list[Post]:
+    return session.query(Post).where(
+        author is not None and Post.author_id == author or Post.text.contains(tag),
+    ).all()
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        ann = session.add(User, handle="ann")
+        bo = session.add(User, handle="bo")
+        _ = session.add(Post, author_id=ann.id, text="hello #rust")
+        _ = session.add(Post, author_id=ann.id, text="plain")
+        _ = session.add(Post, author_id=bo.id, text="#rust again")
+        _ = session.add(Post, author_id=bo.id, text="hi #go")
+        print(ids(feed(session, None, None)))
+        print(ids(feed(session, ann.id, None)))
+        print(ids(feed(session, None, "rust")))
+        print(ids(feed(session, bo.id, "rust")))
+        print(ids(feed(session, bo.id, "nope")))
+        print(ids(either(session, ann.id, "go")))
+        print(ids(either(session, None, "go")))

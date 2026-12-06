@@ -1,0 +1,16 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_select_not_last.ouro:14:5
+    |
+ 14 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `limit` can't follow `select`
+   --> tests/fixtures/orm/fail/query_select_not_last.ouro:15:40
+    |
+ 15 |     _q = s.query(Post).select(Post.id).limit(3)
+    |                                        ^^^^^
+    |
+    = note: call `.select` last: only `all`, `first`, `count` and `exists` work on a selected query
+

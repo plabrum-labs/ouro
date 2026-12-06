@@ -1,0 +1,20 @@
+error: `Query` can't be constructed
+   --> tests/fixtures/orm/fail/query_construct.ouro:14:9
+    |
+ 14 |     q = Query(_rows=[1])
+    |         ^^^^^^^^^^^^^^^^
+   ::: <ouro>/orm.ouro:60:8
+    |
+ 60 | record Query[T]:
+    |        ----- `Query` is declared here
+    |
+    = note: a query comes from a session: `session.query(Model)`
+
+error: can't tell what type `T` is in this use of `Query`
+   --> tests/fixtures/orm/fail/query_construct.ouro:14:9
+    |
+ 14 |     q = Query(_rows=[1])
+    |         ^^^^^^^^^^^^^^^^ nothing here determines `T`
+    |
+    = note: add a type annotation to the name, or return it from a function that declares its type
+

@@ -1,0 +1,51 @@
+from orm import connect, create_tables, transaction, model, Session
+
+
+model Item(table="items"):
+    id: ItemId
+    name: str
+    price: int
+    stock: int | None = None
+    on_sale: bool = False
+
+
+def names(items: list[Item]) -> str:
+    return join(items.map(fn(i) => i.name), ", ")
+
+
+def seed(session: Session) -> None:
+    _ = session.add(Item, name="apple", price=3, stock=10)
+    _ = session.add(Item, name="bread", price=5, on_sale=True)
+    _ = session.add(Item, name="cheese", price=12, stock=0, on_sale=True)
+    _ = session.add(Item, name="dates", price=8, stock=4)
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        seed(session)
+        print(names(session.query(Item).all()))
+        print(names(session.query(Item).where(Item.price > 4).all()))
+        print(
+            names(session.query(Item).where(Item.price >= 5 and Item.price < 12).all()),
+        )
+        print(
+            names(session.query(Item).where(Item.price == 3 or Item.price == 12).all()),
+        )
+        print(names(session.query(Item).where(not Item.on_sale).all()))
+        print(names(session.query(Item).where(Item.on_sale).all()))
+        print(names(session.query(Item).where(Item.on_sale == True).all()))
+        print(
+            names(
+                session
+                .query(Item)
+                .where(Item.price > 4)
+                .where(Item.stock is not None)
+                .all(),
+            ),
+        )
+        print(names(session.query(Item).where(Item.stock is None).all()))
+        print(names(session.query(Item).where(Item.price * 2 - 1 > 10).all()))
+        limit = 6
+        print(names(session.query(Item).where(Item.price < limit + 3).all()))

@@ -345,8 +345,11 @@ impl Gen<'_> {
                         .find(|&t| res.type_decls[t] == i)
                         .map(|t| DefId(t as u32))
                         .expect("every record has an id");
-                    self.line("");
-                    self.record(id);
+                    // `Query` is the runtime's type, not a generated struct.
+                    if !types::is_orm_query(self.typed, id) {
+                        self.line("");
+                        self.record(id);
+                    }
                 }
                 DeclHead::Enum => {
                     let id = (0..res.type_decls.len())

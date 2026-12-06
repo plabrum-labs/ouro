@@ -1,0 +1,16 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_read_rows.ouro:13:5
+    |
+ 13 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `_rows` of `Query` can't be read
+   --> tests/fixtures/orm/fail/query_read_rows.ouro:15:13
+    |
+ 15 |     print(q._rows)
+    |             ^^^^^
+    |
+    = note: a query is used through its methods, as in `q.where(...).all()`
+

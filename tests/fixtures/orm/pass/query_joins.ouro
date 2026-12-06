@@ -1,0 +1,105 @@
+from orm import connect, create_tables, transaction, model
+
+
+model Team(table="teams"):
+    id: TeamId
+    name: str
+    owner: Member | None = None
+
+
+model Member(table="members"):
+    id: MemberId
+    name: str
+    team: Team | None = None
+
+
+model Post(table="posts"):
+    id: PostId
+    author: Member
+    editor: Member | None = None
+    title: str
+
+
+def titles(posts: list[Post]) -> str:
+    return join(posts.map(fn(p) => p.title), ",")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        red = session.add(Team, name="red")
+        blue = session.add(Team, name="blue")
+        ann = session.add(Member, name="ann", team_id=red.id)
+        bo = session.add(Member, name="bo", team_id=blue.id)
+        cy = session.add(Member, name="cy")
+        _ = session.update(red, owner_id=ann.id)
+        _ = session.add(Post, author_id=ann.id, title="p1", editor_id=bo.id)
+        _ = session.add(Post, author_id=bo.id, title="p2")
+        _ = session.add(Post, author_id=cy.id, title="p3", editor_id=ann.id)
+        _ = session.add(Post, author_id=ann.id, title="p4")
+        q = session.query(Post).order_by(Post.id)
+        # One hop, required relationship (inner join).
+        print(titles(q.where(Post.author.name == "ann").all()))
+        # One hop, optional relationship (left join keeps posts without an editor).
+        print(titles(q.where(Post.editor.name == "ann").all()))
+        print(titles(q.where(Post.editor is None).all()))
+        print(titles(q.where(Post.editor.name is None).all()))
+        print(titles(q.where(Post.editor.name is not None).all()))
+        # Two hops through an optional relationship; cy has no team.
+        print(titles(q.where(Post.author.team.name == "red").all()))
+        print(titles(q.where(Post.author.team.name is None).all()))
+        # The same path twice is one join; two paths are two joins.
+        print(
+            titles(
+                q
+                .where(Post.author.name == "ann" and Post.author.team.name == "red")
+                .all(),
+            ),
+        )
+        print(
+            titles(
+                q.where(Post.author.name == "ann" and Post.editor.name == "bo").all(),
+            ),
+        )
+        # Three hops.
+        print(titles(q.where(Post.author.team.owner.name == "ann").all()))
+        # Ordering by a joined column.
+        print(
+            titles(session.query(Post).order_by(Post.author.name.desc, Post.id).all()),
+        )
+        # Select a joined column.
+        names = session.query(Post).order_by(Post.id).select(Post.author.team.name).all(
+        )
+        print(len(names))
+        first = (
+            session
+            .query(Post)
+            .where(Post.title == "p2")
+            .select(Post.author.name)
+            .first()
+        )
+        print(first)
+        owner = (
+            session
+            .query(Team)
+            .where(Team.name == "red")
+            .select(Team.owner.name)
+            .first()
+        )
+        print(owner)
+        nobody = (
+            session
+            .query(Team)
+            .where(Team.name == "blue")
+            .select(Team.owner.name)
+            .first()
+        )
+        print(nobody)
+        print(
+            session
+            .query(Team)
+            .where(Team.name == "green")
+            .select(Team.owner.name)
+            .first(),
+        )

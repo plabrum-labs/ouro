@@ -16,7 +16,7 @@ use crate::pipeline::codegen::*;
 use crate::pipeline::sema::resolve::ModelRole;
 use crate::pipeline::sema::types::{DefId, Type};
 
-const VALUE: &str = "::ouro_rt::orm::Value";
+pub(crate) const VALUE: &str = "::ouro_rt::orm::Value";
 
 /// The library functions whose bodies the compiler writes.
 pub(crate) fn is_orm_stub(name: &str) -> bool {
@@ -47,7 +47,7 @@ impl Gen<'_> {
         ids
     }
 
-    fn orm_table(&self, model: DefId) -> String {
+    pub(crate) fn orm_table(&self, model: DefId) -> String {
         self.typed
             .models
             .get(&model)
@@ -57,7 +57,7 @@ impl Gen<'_> {
 
     /// The columns of `model`: `id` first as declared, then the rest in
     /// declaration order, with the lowered names and types.
-    fn orm_columns(&self, model: DefId) -> Vec<(String, Type)> {
+    pub(crate) fn orm_columns(&self, model: DefId) -> Vec<(String, Type)> {
         let info = self.typed.record(model).expect("a model is a record");
         info.fields
             .iter()
@@ -112,11 +112,12 @@ impl Gen<'_> {
     }
 
     /// The Rust expression `e` of type `t` as a `Value`.
-    fn orm_to_value(&mut self, e: &str, t: &Type) -> String {
+    pub(crate) fn orm_to_value(&mut self, e: &str, t: &Type) -> String {
         match self.orm_base(t).clone() {
             Type::Int => format!("{VALUE}::Int({e})"),
             Type::Bool => format!("{VALUE}::Int(::std::primitive::i64::from({e}))"),
             Type::Float => format!("{VALUE}::Float({e})"),
+            Type::None => format!("{{ let _: () = {e}; {VALUE}::Null }}"),
             Type::Str => format!("{VALUE}::Text(::std::string::ToString::to_string(&{e}))"),
             Type::Date => format!("{VALUE}::Text(::ouro_rt::orm::date_text(&{e}))"),
             Type::DateTime => format!("{VALUE}::Text({e}.iso())"),
@@ -153,7 +154,7 @@ impl Gen<'_> {
     }
 
     /// The Rust expression `e` (a `Value`) as a value of type `t`.
-    fn orm_from_value(&mut self, e: &str, t: &Type) -> String {
+    pub(crate) fn orm_from_value(&mut self, e: &str, t: &Type) -> String {
         match self.orm_base(t).clone() {
             Type::Int => format!("::ouro_rt::orm::int({e})"),
             Type::Bool => format!("::ouro_rt::orm::boolean({e})"),
@@ -189,7 +190,7 @@ impl Gen<'_> {
     }
 
     /// The row of `model` built from `row`, a `Vec<Value>` in column order.
-    fn orm_row(&mut self, model: DefId, row: &str) -> String {
+    pub(crate) fn orm_row(&mut self, model: DefId, row: &str) -> String {
         let mut parts = Vec::new();
         for (i, (name, ty)) in self.orm_columns(model).into_iter().enumerate() {
             let v = self.orm_from_value(&format!("{row}[{i}].clone()"), &ty);
@@ -211,6 +212,10 @@ impl Gen<'_> {
         let ExprKind::Field { base, .. } = &func.kind else {
             unreachable!("a session method is called on a session")
         };
+        if op == SessionOp::Query {
+            let recv = self.expr(base);
+            return self.query_start(model, &recv);
+        }
         let loc = self.loc(span);
         let table = self.orm_table(model);
         let s = self.fresh();

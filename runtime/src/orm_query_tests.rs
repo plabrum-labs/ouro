@@ -1,0 +1,215 @@
+use super::orm::*;
+use super::orm_query::*;
+
+/// Rows as `(id, title, author_id)` after decoding.
+type Post = (i64, String, Option<i64>);
+
+fn decode(row: Vec<Value>) -> Post {
+    let mut it = row.into_iter();
+    let id = int(it.next().unwrap());
+    let title = text(it.next().unwrap());
+    let a = it.next().unwrap();
+    (id, title, if is_null(&a) { None } else { Some(int(a)) })
+}
+
+fn titles(ps: Vec<Post>) -> Vec<String> {
+    ps.into_iter().map(|p| p.1).collect()
+}
+
+fn setup() -> i64 {
+    let db = try_connect(":memory:").unwrap();
+    for ddl in [
+        "CREATE TABLE author (id INTEGER PRIMARY KEY, name TEXT NOT NULL)",
+        "CREATE TABLE post (id INTEGER PRIMARY KEY, title TEXT NOT NULL, \
+         author_id INTEGER REFERENCES author(id), likes INTEGER NOT NULL DEFAULT 0)",
+        "INSERT INTO author (name) VALUES ('ann'), ('bob')",
+        "INSERT INTO post (title, author_id) VALUES ('a1', 1), ('a2', 1), ('b1', 2), ('orphan', NULL)",
+    ] {
+        try_exec_db(db, ddl, &[]).unwrap();
+    }
+    try_begin(db).unwrap()
+}
+
+fn posts(s: i64) -> Query<Post> {
+    Query::new(s, "post", &["id", "title", "author_id"])
+}
+
+fn col(name: &str) -> Frag {
+    Frag::new(name)
+}
+
+fn eq_int(c: &str, n: i64) -> Frag {
+    Frag::binary(col(c), "=", Frag::value(Value::Int(n)))
+}
+
+#[test]
+fn where_with_params() {
+    let s = setup();
+    let q = posts(s)
+        .where_(eq_int("post.author_id", 1))
+        .where_(Frag::binary(
+            col("post.title"),
+            "!=",
+            Frag::value(Value::Text("a2".into())),
+        ));
+    assert_eq!(titles(q.try_all(decode).unwrap()), ["a1"]);
+    assert!(format!("{q:?}").contains("WHERE ((post.author_id = ?)) AND ((post.title != ?))"));
+}
+
+#[test]
+fn inner_and_left_join_dedup() {
+    let s = setup();
+    let on = "author.id = post.author_id";
+    let q = posts(s)
+        .join(false, "author", "author", on)
+        .join(false, "author", "author", on)
+        .where_(Frag::binary(
+            col("author.name"),
+            "=",
+            Frag::value(Value::Text("bob".into())),
+        ));
+    assert_eq!(titles(q.try_all(decode).unwrap()), ["b1"]);
+    assert_eq!(format!("{q:?}").matches("JOIN").count(), 1);
+    let all = posts(s).join(true, "author", "author", on);
+    assert_eq!(all.try_count().unwrap(), 4);
+    assert_eq!(
+        posts(s)
+            .join(false, "author", "author", on)
+            .try_count()
+            .unwrap(),
+        3
+    );
+}
+
+#[test]
+fn order_replaces_and_limit_offset() {
+    let s = setup();
+    let q = posts(s)
+        .order_by(vec![col("post.title")])
+        .order_by(vec![Frag::new("post.title DESC")]);
+    assert_eq!(
+        titles(q.try_all(decode).unwrap()),
+        ["orphan", "b1", "a2", "a1"]
+    );
+    let page = q.clone().try_limit(2).unwrap().try_offset(1).unwrap();
+    assert_eq!(titles(page.try_all(decode).unwrap()), ["b1", "a2"]);
+    let only_offset = q.try_offset(3).unwrap();
+    assert_eq!(titles(only_offset.try_all(decode).unwrap()), ["a1"]);
+}
+
+#[test]
+fn first_count_exists() {
+    let s = setup();
+    let q = posts(s)
+        .order_by(vec![col("post.id")])
+        .try_offset(1)
+        .unwrap();
+    assert_eq!(q.try_first(decode).unwrap().unwrap().1, "a2");
+    assert_eq!(q.try_count().unwrap(), 3);
+    let limited = q.try_limit(2).unwrap();
+    assert_eq!(limited.try_count().unwrap(), 2);
+    assert!(limited.try_exists().unwrap());
+    let none = posts(s).where_(eq_int("post.id", 99));
+    assert!(!none.try_exists().unwrap());
+    assert!(none.try_first(decode).unwrap().is_none());
+}
+
+#[test]
+fn select_and_subquery_in() {
+    let s = setup();
+    let bobs = posts(s)
+        .where_(eq_int("post.author_id", 2))
+        .select::<i64>(col("post.id"));
+    assert_eq!(
+        bobs.try_all(|r| int(r.into_iter().next().unwrap()))
+            .unwrap(),
+        [3]
+    );
+    let q = posts(s)
+        .where_(Frag::in_query(col("post.id"), &bobs, false))
+        .where_(Frag::in_query(col("post.author_id"), &bobs, true));
+    assert_eq!(titles(q.try_all(decode).unwrap()), ["b1"]);
+    let q = posts(s).where_(Frag::in_query(col("post.id"), &bobs, false));
+    assert_eq!(titles(q.try_all(decode).unwrap()), ["b1"]);
+}
+
+#[test]
+fn in_list_and_empty() {
+    let s = setup();
+    let ids = vec![Value::Int(1), Value::Int(4)];
+    let q = posts(s).where_(Frag::in_list(col("post.id"), ids, false));
+    assert_eq!(titles(q.try_all(decode).unwrap()), ["a1", "orphan"]);
+    let none = posts(s).where_(Frag::in_list(col("post.id"), vec![], false));
+    assert_eq!(none.try_count().unwrap(), 0);
+    let all = posts(s).where_(Frag::in_list(col("post.id"), vec![], true));
+    assert_eq!(all.try_count().unwrap(), 4);
+}
+
+#[test]
+fn update_with_column_value() {
+    let s = setup();
+    let q = posts(s)
+        .where_(eq_int("post.author_id", 1))
+        .order_by(vec![col("post.id")]);
+    let bump = Frag::binary(col("post.likes"), "+", Frag::value(Value::Int(5)));
+    assert_eq!(q.try_update(vec![("likes", bump)]).unwrap(), 2);
+    let rows = try_query_values(s, "SELECT likes FROM post ORDER BY id", &[]).unwrap();
+    let likes: Vec<i64> = rows.into_iter().map(|r| int(r[0].clone())).collect();
+    assert_eq!(likes, [5, 5, 0, 0]);
+    // With a limit, only the first row changes.
+    let one = q.try_limit(1).unwrap();
+    assert_eq!(
+        one.try_update(vec![("likes", Frag::value(Value::Int(9)))])
+            .unwrap(),
+        1
+    );
+}
+
+#[test]
+fn delete_with_join() {
+    let s = setup();
+    let on = "author.id = post.author_id";
+    let q = posts(s)
+        .join(false, "author", "author", on)
+        .where_(Frag::binary(
+            col("author.name"),
+            "=",
+            Frag::value(Value::Text("ann".into())),
+        ));
+    assert_eq!(q.try_delete().unwrap(), 2);
+    assert_eq!(posts(s).try_count().unwrap(), 2);
+}
+
+#[test]
+fn negative_limit_and_offset() {
+    let s = setup();
+    let e = posts(s).try_limit(-1).err().unwrap();
+    assert_eq!(e, "limit must not be negative, got -1");
+    let e = posts(s).try_offset(-3).err().unwrap();
+    assert!(e.contains("offset must not be negative"), "{e}");
+}
+
+#[test]
+fn clone_eq_and_bad_sql() {
+    let s = setup();
+    let q = posts(s).where_(eq_int("post.id", 1));
+    assert_eq!(q.clone(), q);
+    let bad = posts(s).where_(col("nope"));
+    assert!(bad.try_count().unwrap_err().contains("database error"));
+}
+
+#[test]
+fn text_tests() {
+    let s = setup();
+    let t = |f: fn(Frag, Frag) -> Frag, arg: &str| {
+        let q = posts(s).where_(f(col("post.title"), Frag::value(Value::Text(arg.into()))));
+        titles(q.try_all(decode).unwrap())
+    };
+    assert_eq!(t(Frag::contains, "rph"), ["orphan"]);
+    assert_eq!(t(Frag::contains, "").len(), 4);
+    assert_eq!(t(Frag::starts_with, "a"), ["a1", "a2"]);
+    assert_eq!(t(Frag::starts_with, "").len(), 4);
+    assert_eq!(t(Frag::ends_with, "1"), ["a1", "b1"]);
+    assert_eq!(t(Frag::ends_with, "").len(), 4);
+    assert!(t(Frag::ends_with, "longer than any title").is_empty());
+}

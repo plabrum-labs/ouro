@@ -1,0 +1,14 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_where_not_bool.ouro:14:5
+    |
+ 14 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `where` needs a condition, found a `str`
+   --> tests/fixtures/orm/fail/query_where_not_bool.ouro:15:30
+    |
+ 15 |     _q = s.query(Post).where(Post.text)
+    |                              ^^^^^^^^^ this is `str`
+

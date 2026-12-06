@@ -1,0 +1,19 @@
+from orm import model, Query, Session
+model User(table="users"):
+    id: UserId
+    name: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: User
+    text: str
+
+
+def f() -> None:
+    q = Query(_rows=[1])
+    print(q)
+
+
+def main() -> None:
+    f()

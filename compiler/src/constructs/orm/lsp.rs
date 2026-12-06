@@ -28,6 +28,7 @@ pub fn names(a: &Analysis) -> Vec<Span> {
         .filter(|(_, call)| matches!(a.typed.calls.get(call), Some(CallKind::Session(..))))
         .map(|(name, _)| name)
         .collect();
+    out.extend(super::lsp_query::names(a));
     for (_, decl, _) in models(a) {
         out.extend(decl.form.iter().map(|f| f.word.span));
         out.extend(
@@ -51,7 +52,7 @@ pub fn describe(a: &Analysis, span: Span) -> Option<Found> {
             definition,
         })
     };
-    if let Some(f) = session_hover(a, span) {
+    if let Some(f) = session_hover(a, span).or_else(|| super::lsp_query::describe(a, span)) {
         return Some(f);
     }
     for (id, decl, info) in models(a) {
@@ -235,6 +236,9 @@ fn session_hover(a: &Analysis, span: Span) -> Option<Found> {
         ),
         SessionOp::Delete => format!(
             "def delete(self, row: {m}) -> None\n\nRemoves the row (DELETE ... WHERE id=?). Traps if the row no longer exists."
+        ),
+        SessionOp::Query => format!(
+            "def query(self, {m}) -> Query[{m}]\n\nStarts a query on the table of `{m}`."
         ),
     };
     let session = a

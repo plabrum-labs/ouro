@@ -1,0 +1,16 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_no_sql_div.ouro:14:5
+    |
+ 14 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: can't run `Post.likes % 2` in the database
+   --> tests/fixtures/orm/fail/query_no_sql_div.ouro:15:30
+    |
+ 15 |     _q = s.query(Post).where(Post.likes % 2 == 0)
+    |                              ^^^^^^^^^^^^^^
+    |
+    = note: a condition on columns can use comparisons, `and`, `or`, `not`, `is None`, `in`, `+ - *`, `len`, `.lower()`, `.contains`, `.startswith` and `.endswith`
+

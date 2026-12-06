@@ -1,0 +1,28 @@
+from orm import connect, create_tables, transaction, model
+
+
+model Tag(table="tags"):
+    id: TagId
+    label: str
+    uses: int = 0
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        q = session.query(Tag)
+        print(q.count(), q.exists(), q.first() is None, len(q.all()))
+        _ = session.add(Tag, label="a", uses=1)
+        _ = session.add(Tag, label="b", uses=5)
+        _ = session.add(Tag, label="c", uses=5)
+        print(q.count(), q.exists(), q.first() is None, len(q.all()))
+        popular = q.where(Tag.uses >= 5)
+        print(popular.count(), popular.exists())
+        none = q.where(Tag.uses > 5)
+        print(none.count(), none.exists(), none.first() is None)
+        first = q.where(Tag.uses == 5).order_by(Tag.label.desc).first()
+        if first is not None:
+            print(first.label, first.uses)
+        print(q.offset(2).count(), q.offset(3).exists())
+        print(q.limit(0).exists())

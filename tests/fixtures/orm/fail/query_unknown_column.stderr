@@ -1,0 +1,9 @@
+error: `User` has no column `nope`
+   --> tests/fixtures/orm/fail/query_unknown_column.ouro:14:23
+    |
+ 14 |     print(Post.author.nope)
+    |                       ^^^^
+    |
+  2 | model User(table="users"):
+    |       ---- `User` is declared here
+

@@ -1,0 +1,17 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_update_unknown.ouro:14:5
+    |
+ 14 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `Post` has no column `nope`
+   --> tests/fixtures/orm/fail/query_update_unknown.ouro:15:31
+    |
+ 15 |     _q = s.query(Post).update(nope=1)
+    |                               ^^^^
+    |
+  7 | model Post(table="posts"):
+    |       ---- `Post` is declared here
+

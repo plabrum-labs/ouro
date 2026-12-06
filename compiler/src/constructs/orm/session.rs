@@ -18,6 +18,7 @@ pub enum SessionOp {
     Add,
     Update,
     Delete,
+    Query,
 }
 
 impl SessionOp {
@@ -27,6 +28,7 @@ impl SessionOp {
             "add" => Some(SessionOp::Add),
             "update" => Some(SessionOp::Update),
             "delete" => Some(SessionOp::Delete),
+            "query" => Some(SessionOp::Query),
             _ => None,
         }
     }
@@ -45,11 +47,13 @@ impl Checker<'_> {
             SessionOp::Add => "add",
             SessionOp::Update => "update",
             SessionOp::Delete => "delete",
+            SessionOp::Query => "query",
         };
         let usage = match op {
             SessionOp::Add => "`add` takes a model and its fields, as in `session.add(User, name=\"Ann\")`",
             SessionOp::Update => "`update` takes a row and the fields to change, as in `session.update(user, name=\"Bo\")`",
             SessionOp::Delete => "`delete` takes a row, as in `session.delete(user)`",
+            SessionOp::Query => "`query` takes a model, as in `session.query(User)`",
         };
         let Some(first) = args.first().filter(|a| a.name.is_none()) else {
             self.synth_args(args);
@@ -58,7 +62,7 @@ impl Checker<'_> {
         };
         let rest = &args[1..];
         // The model: a name for `add`, a row for the others.
-        let (model, row_type) = if op == SessionOp::Add {
+        let (model, row_type) = if matches!(op, SessionOp::Add | SessionOp::Query) {
             match self.model_named(&first.value) {
                 Some(m) => (m, self.named_type(m)),
                 None => {
@@ -67,7 +71,7 @@ impl Checker<'_> {
                     self.err(
                         Diagnostic::error(
                             first.value.span,
-                            "`add` needs a model as its first argument",
+                            format!("`{verb}` needs a model as its first argument"),
                         )
                         .with_note(usage),
                     );
@@ -98,6 +102,16 @@ impl Checker<'_> {
         self.typed
             .calls
             .insert(call.span, CallKind::Session(op, model));
+        if op == SessionOp::Query {
+            self.synth_args(rest);
+            if !rest.is_empty() {
+                self.err(
+                    Diagnostic::error(rest[0].span, "`query` takes only the model")
+                        .with_note(usage),
+                );
+            }
+            return self.query_type(model);
+        }
         if op == SessionOp::Delete {
             self.synth_args(rest);
             if !rest.is_empty() {
@@ -112,7 +126,7 @@ impl Checker<'_> {
     }
 
     /// The model that `e` names, if it is a plain name of one.
-    fn model_named(&self, e: &Expr) -> Option<DefId> {
+    pub(crate) fn model_named(&self, e: &Expr) -> Option<DefId> {
         let e = strip_parens(e);
         let ExprKind::Name(_) = &e.kind else {
             return None;

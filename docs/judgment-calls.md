@@ -1773,3 +1773,31 @@ checks library and fixtures use them. Low for the regex scope.
 - Changed in step 6: a model field default may be any expression typed against the field (`now()`, `Role.Guest`), not only a constant.
 
 **Cost of reversing.** Medium. Renaming `<rel>_id` fields or the column mapping changes the checker, codegen and stored data. The error rules and trap behavior are additive or local. Moving `rusqlite` out of the feature flag touches the manifest generation only.
+
+## JC-036: ORM queries (OURO-25)
+
+**Question.** Which details does the built ORM query design leave open? Plan: `docs/plans/orm-queries.md`. Design: `docs/orm.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Placeholders are plain `?` in order of appearance; a reused value is sent twice.
+- `col == v` with `v` optional becomes `IS ?`, and `!=` becomes `IS NOT ?`. String `+` becomes `||`.
+- `.contains(s)` is `instr(x, ?) > 0`; `.startswith` and `.endswith` use `substr` and `length` (true for an empty `s`); `.lower()` is `lower(x)`; `len(x)` is `length(x)`. All are case-sensitive, as in Ouro.
+- `x in []` is `0` and `not in []` is `1`. `x in list` is `IN (?, ?, ...)`, built at runtime.
+- A condition may name only the query's own model or columns reached from it through relationships. Other models are an error, and so is a subquery that refers to the outer query.
+- Each relationship path adds one join, alias `<table>_<field>` per hop (`posts_author`). An optional relationship gives a `LEFT JOIN`. A path used several times is joined once. Multi-hop paths are allowed.
+- `order_by` arguments are column expressions, optionally ending in `.desc`. A later `order_by` replaces the earlier one. There is no `.asc`.
+- `limit` and `offset` take any `int` expression, sent as a placeholder. A negative value traps with a message.
+- `select` takes exactly one column expression and returns `Query[ColType]`. After `select` only `all`, `first`, `count`, `exists` and use inside `in` are allowed; anything else says "call `.select` last".
+- `first` adds `LIMIT 1` after any offset. `count` is `SELECT COUNT(*) FROM (...)`, so it respects limit and offset. `exists` is `SELECT EXISTS(...)`.
+- Query-level `update` and `delete` run as one statement `... WHERE id IN (SELECT <t>.id FROM ... joins/where/order/limit)`. `update` needs at least one field; values may use the model's own columns (`Post.like_count + 1`); it rejects `id`, unknown fields and relationship names. Both return `int`.
+- A column used outside a query method is an error ("`Post.text` is a column; columns can only be used inside query methods"). A call with no SQL form is "can't run `f(...)` in the database". `/`, `%` and other methods have no SQL form either.
+- `.desc` is typed as a hidden `Desc[T]` record from `orm.ouro`, and is only valid in `order_by`.
+- A column reached through an optional relationship has an optional type.
+- Comparing an optional column with a plain value uses `IS` / `IS NOT`, so NULL counts as not equal, as in Ouro.
+- `update` values may not use columns reached through relationships (compile error).
+- `first()` on a `select` of an optional column returns `None` both for no row and for a NULL value.
+- An offset without a limit renders `LIMIT -1 OFFSET ?`.
+- The language server has no completion, so there is no query-method completion. Hover and go-to-definition cover queries.
+
+**Cost of reversing.** Medium. The SQL mapping is in `constructs/orm/sql.rs` and `query_codegen.rs`, so most single rules are local changes plus fixture updates. Changing the join alias scheme or the `IN (SELECT ...)` form for update and delete changes the runtime too.

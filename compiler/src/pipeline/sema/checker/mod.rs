@@ -57,6 +57,8 @@ pub fn check<'a>(
         srcs: src,
         syntax_errors,
         damaged: false,
+        in_query: 0,
+        query_models: Vec::new(),
         unknown_stmts: HashSet::new(),
         typed: Typed {
             local_types: vec![Type::Error; res.locals.len()],
@@ -205,6 +207,12 @@ pub(crate) struct Checker<'a> {
     pub(crate) lend_cleanup: HashSet<Span>,
     /// The statement being checked runs after the `yield`.
     pub(crate) in_cleanup: bool,
+    /// How many query-method argument lists enclose the expression being
+    /// checked: columns are allowed only when it is above zero.
+    pub(crate) in_query: u32,
+    /// The models of the queries whose method arguments are being checked,
+    /// innermost last.
+    pub(crate) query_models: Vec<DefId>,
     /// Top-level values whose type inference has started.
     value_started: HashSet<FuncId>,
     /// `x = <T | None>` bindings already reported as used without handling

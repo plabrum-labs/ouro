@@ -1,0 +1,40 @@
+from orm import connect, create_tables, transaction, model
+
+
+model Word(table="words"):
+    id: WordId
+    text: str
+    note: str | None = None
+
+
+def texts(rows: list[Word]) -> str:
+    return join(rows.map(fn(w) => w.text), ",")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        _ = session.add(Word, text="Apple", note="fruit")
+        _ = session.add(Word, text="apricot", note="fruit")
+        _ = session.add(Word, text="banana")
+        _ = session.add(Word, text="pineapple", note="Fruit")
+        _ = session.add(Word, text="")
+        q = session.query(Word).order_by(Word.id)
+        print(texts(q.where(Word.text.contains("pp")).all()))
+        print(texts(q.where(Word.text.contains("PP")).all()))
+        print(texts(q.where(Word.text.lower().contains("pp")).all()))
+        print(texts(q.where(Word.text.startswith("ap")).all()))
+        print(texts(q.where(Word.text.endswith("ple")).all()))
+        print(texts(q.where(Word.text.lower() == "apple").all()))
+        print(texts(q.where(Word.text + "s" == "bananas").all()))
+        print(texts(q.where(len(Word.text) > 6).all()))
+        print(texts(q.where(len(Word.text) == 0).all()))
+        print(q.where(Word.text.startswith("")).count())
+        print(q.where(Word.text.endswith("")).count())
+        print(q.where(Word.text.contains("")).count())
+        prefix = "ban"
+        print(texts(q.where(Word.text.startswith(prefix + "a")).all()))
+        print(texts(q.where(Word.note == "fruit").all()))
+        print(texts(q.where(Word.note != "fruit").all()))
+        print(texts(q.where(len("abc") > 5 or Word.text == "banana").all()))

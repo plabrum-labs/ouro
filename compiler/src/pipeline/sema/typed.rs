@@ -53,6 +53,9 @@ pub enum CallKind {
     /// `session.add(...)`, `session.update(...)` or `session.delete(...)` on
     /// the `orm` library's `Session`, on rows of this model.
     Session(crate::constructs::orm::session::SessionOp, DefId),
+    /// `q.where(...)` and the other methods of an `orm` `Query`: the model
+    /// of the query, unless it was narrowed to one column by `select`.
+    Query(crate::constructs::orm::query::QueryOp, Option<DefId>),
     /// `Date.of(y, m, d)`
     DateOf,
     /// `DateTime.of(y, mo, d, h, mi, s, offset_minutes)`
@@ -189,6 +192,9 @@ pub struct Typed {
     /// Each `model` declaration's table, id type and relationships, by the
     /// model's type.
     pub models: HashMap<DefId, crate::constructs::orm::model::ModelInfo>,
+    /// Each column reference (`Post.author.name`, `Post.posted_at.desc`) in a
+    /// query method's arguments, by the span of the whole reference.
+    pub columns: HashMap<Span, crate::constructs::orm::columns::ColumnRef>,
 }
 
 /// What the checker worked out about a `try` statement.

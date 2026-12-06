@@ -1,6 +1,6 @@
 # ORM: a SQLAlchemy-Style Query Layer
 
-Status: design sketch. Models, Sessions and Writes are built (OURO-24, see "ORM models and writes" in `decisions.md` and JC-035); queries and relationship loading are still to come (OURO-25). Syntax elsewhere is provisional.
+Status: design sketch. Models, Sessions and Writes were built in OURO-24 (see "ORM models and writes" in `decisions.md` and JC-035) and queries in OURO-25 (see "ORM queries" and JC-036); relationship loading is still to come (OURO-26). Syntax elsewhere is provisional.
 
 Built differs from the sketch below in these ways:
 
@@ -9,6 +9,15 @@ Built differs from the sketch below in these ways:
 - `id: UserId` declares `UserId` as `record UserId(int)`; read the number with `.value`.
 - Field defaults may be any expression typed against the field, not only constants.
 - A model doesn't implement `Json`.
+
+Queries (OURO-25) differ from the sketch below in these ways:
+
+- Placeholders are plain `?`, in order of appearance.
+- A join alias is `<table>_<field>` per hop (`posts_author`, and `posts_author_team` for two hops). The join is a LEFT JOIN when any hop is optional.
+- `select` must come last in a chain.
+- A query's `update` and `delete` run as `WHERE id IN (SELECT ...)` and return an `int`.
+- There is no `.load` yet.
+- The formatter splits `session` and `.query(Post)` onto separate lines in a multi-line chain; the examples below are not rewritten.
 
 This is the query layer that `web-forms.md` deferred. It fills in the DAO bodies and `Query[T]`. It's modeled on how Phil uses SQLAlchemy: `session.query(Model)`, models named in capitals, optional filters added one by one, `lazy="raise"` on, and relationships eager-loaded explicitly.
 

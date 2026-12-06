@@ -1,0 +1,180 @@
+from orm import connect, create_tables, transaction, model, Session, Query
+
+
+model User(table="users"):
+    id: UserId
+    handle: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: User
+    text: str
+    reply_to: PostId | None = None
+    like_count: int = 0
+    reply_count: int = 0
+
+
+model Follow(table="follows"):
+    id: FollowId
+    follower: User
+    followee: User
+
+
+model Like(table="likes"):
+    id: LikeId
+    user: User
+    post: Post
+
+
+def timeline(session: Session, me: UserId) -> Query[Post]:
+    following = session.query(Follow).where(Follow.follower_id == me).select(
+        Follow.followee_id,
+    )
+    return session.query(Post).where(
+        Post.author_id in following or Post.author_id == me,
+    )
+
+
+def users(
+    session: Session,
+    followers_of: UserId | None,
+    following_of: UserId | None,
+) -> Query[User]:
+    return (
+        session
+        .query(User)
+        .where(
+            followers_of is None
+            or User.id
+            in (
+                session
+                .query(Follow)
+                .where(Follow.followee_id == followers_of)
+                .select(Follow.follower_id)
+            ),
+        )
+        .where(
+            following_of is None
+            or User.id
+            in (
+                session
+                .query(Follow)
+                .where(Follow.follower_id == following_of)
+                .select(Follow.followee_id)
+            ),
+        )
+    )
+
+
+def has_liked(session: Session, user: UserId, post: PostId) -> bool:
+    return session.query(Like).where(
+        Like.user_id == user and Like.post_id == post,
+    ).exists()
+
+
+def follower_count(session: Session, user: UserId) -> int:
+    return session.query(Follow).where(Follow.followee_id == user).count()
+
+
+def create_post(
+    session: Session,
+    author: UserId,
+    text: str,
+    reply_to: PostId | None,
+) -> Post:
+    if reply_to is not None:
+        _ = session.query(Post).where(Post.id == reply_to).update(
+            reply_count=Post.reply_count + 1,
+        )
+    return session.add(Post, author_id=author, text=text, reply_to=reply_to)
+
+
+def like(session: Session, user: UserId, post: Post) -> None:
+    _ = session.add(Like, user_id=user, post_id=post.id)
+    _ = session.query(Post).where(Post.id == post.id).update(
+        like_count=Post.like_count + 1,
+    )
+
+
+def unlike(session: Session, user: UserId, post: Post) -> None:
+    _ = session.query(Like).where(
+        Like.user_id == user and Like.post_id == post.id,
+    ).delete()
+    _ = session.query(Post).where(Post.id == post.id).update(
+        like_count=Post.like_count - 1,
+    )
+
+
+def follow(session: Session, follower: UserId, followee: User) -> None:
+    _ = session.add(Follow, follower_id=follower, followee_id=followee.id)
+
+
+def unfollow(session: Session, follower: UserId, followee: User) -> int:
+    return session.query(Follow).where(
+        Follow.follower_id == follower and Follow.followee_id == followee.id,
+    ).delete()
+
+
+def texts(posts: list[Post]) -> str:
+    return join(posts.map(fn(p) => p.text), " | ")
+
+
+def handles(rows: list[User]) -> str:
+    return join(rows.map(fn(u) => u.handle), ",")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        ann = session.add(User, handle="ann")
+        bo = session.add(User, handle="bo")
+        cy = session.add(User, handle="cy")
+        follow(session, ann.id, bo)
+        follow(session, ann.id, cy)
+        follow(session, bo.id, cy)
+        a1 = create_post(session, ann.id, "a1", None)
+        b1 = create_post(session, bo.id, "b1", None)
+        c1 = create_post(session, cy.id, "c1", None)
+        _ = create_post(session, bo.id, "re: a1", a1.id)
+        _ = create_post(session, cy.id, "re: a1 too", a1.id)
+        print(texts(timeline(session, ann.id).order_by(Post.id).all()))
+        print(texts(timeline(session, bo.id).order_by(Post.id).all()))
+        print(texts(timeline(session, cy.id).order_by(Post.id.desc).limit(1).all()))
+        print(handles(users(session, None, None).order_by(User.id).all()))
+        print(handles(users(session, cy.id, None).order_by(User.id).all()))
+        print(handles(users(session, None, ann.id).order_by(User.id).all()))
+        print(handles(users(session, cy.id, ann.id).order_by(User.id).all()))
+        print(follower_count(session, cy.id), follower_count(session, ann.id))
+        like(session, ann.id, b1)
+        like(session, cy.id, b1)
+        like(session, ann.id, c1)
+        print(has_liked(session, ann.id, b1.id), has_liked(session, bo.id, b1.id))
+        likes = session.query(Post).where(Post.id == b1.id).select(
+            Post.like_count,
+        ).first()
+        print(likes)
+        unlike(session, ann.id, b1)
+        print(has_liked(session, ann.id, b1.id), has_liked(session, cy.id, b1.id))
+        counts = session.query(Post).order_by(Post.id).select(Post.like_count).all()
+        print(join(counts.map(fn(n) => str(n)), ","))
+        print(
+            session
+            .query(Post)
+            .where(Post.id == a1.id)
+            .select(Post.reply_count)
+            .first(),
+        )
+        print(session.query(Post).where(Post.reply_to == a1.id).count())
+        print(session.query(Post).where(Post.reply_to is None).count())
+        print(unfollow(session, ann.id, bo), unfollow(session, ann.id, bo))
+        print(texts(timeline(session, ann.id).order_by(Post.id).all()))
+        print(follower_count(session, bo.id))
+        print(
+            session
+            .query(Post)
+            .where(Post.like_count > 0)
+            .update(like_count=0, text="liked"),
+        )
+        print(texts(session.query(Post).where(Post.text == "liked").all()))

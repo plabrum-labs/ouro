@@ -1,0 +1,16 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_correlated.ouro:14:5
+    |
+ 14 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `Post.likes` belongs to the query this one is inside
+   --> tests/fixtures/orm/fail/query_correlated.ouro:15:68
+    |
+ 15 |     _q = s.query(Post).where(Post.author_id in s.query(User).where(Post.likes > 1).select(User.id))
+    |                                                                    ^^^^^^^^^^
+    |
+    = note: a subquery can't use the columns of the query around it
+

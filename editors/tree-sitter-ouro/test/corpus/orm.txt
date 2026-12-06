@@ -1,0 +1,363 @@
+================================================================================
+Query chain in parentheses
+================================================================================
+
+def recent(session: Session, author: PostId) -> list[Post]:
+    return (
+        session
+        .query(Post)
+        .where(Post.id == author)
+        .order_by(Post.text.desc)
+        .limit(20)
+        .all()
+    )
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier))
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))
+    (block
+      (return_statement
+        (parenthesized_expression
+          (call
+            (attribute
+              (call
+                (attribute
+                  (call
+                    (attribute
+                      (call
+                        (attribute
+                          (call
+                            (attribute
+                              (identifier)
+                              (identifier))
+                            (argument_list
+                              (identifier)))
+                          (identifier))
+                        (argument_list
+                          (comparison_operator
+                            (attribute
+                              (identifier)
+                              (identifier))
+                            (identifier))))
+                      (identifier))
+                    (argument_list
+                      (attribute
+                        (attribute
+                          (identifier)
+                          (identifier))
+                        (identifier))))
+                  (identifier))
+                (argument_list
+                  (integer)))
+              (identifier))
+            (argument_list)))))))
+
+================================================================================
+Query where with and, or, is None
+================================================================================
+
+def has_liked(session: Session, user: UserId, post: PostId) -> bool:
+    return session.query(Like).where(
+        Like.user_id == user and Like.post_id == post,
+    ).exists()
+
+
+def users(session: Session, author: UserId | None, tag: str | None) -> Query[Post]:
+    return (
+        session
+        .query(Post)
+        .where(author is None or Post.author_id == author)
+        .where(tag is None or Post.text.contains("#" + tag))
+        .where(Post.editor.name is None)
+    )
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier))
+      (parameter
+        (identifier)
+        (type_identifier))
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (return_statement
+        (call
+          (attribute
+            (call
+              (attribute
+                (call
+                  (attribute
+                    (identifier)
+                    (identifier))
+                  (argument_list
+                    (identifier)))
+                (identifier))
+              (argument_list
+                (boolean_operator
+                  (comparison_operator
+                    (attribute
+                      (identifier)
+                      (identifier))
+                    (identifier))
+                  (comparison_operator
+                    (attribute
+                      (identifier)
+                      (identifier))
+                    (identifier)))))
+            (identifier))
+          (argument_list)))))
+  (function_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier))
+      (parameter
+        (identifier)
+        (union_type
+          (type_identifier)
+          (none)))
+      (parameter
+        (identifier)
+        (union_type
+          (type_identifier)
+          (none))))
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))
+    (block
+      (return_statement
+        (parenthesized_expression
+          (call
+            (attribute
+              (call
+                (attribute
+                  (call
+                    (attribute
+                      (call
+                        (attribute
+                          (identifier)
+                          (identifier))
+                        (argument_list
+                          (identifier)))
+                      (identifier))
+                    (argument_list
+                      (boolean_operator
+                        (comparison_operator
+                          (identifier)
+                          (none))
+                        (comparison_operator
+                          (attribute
+                            (identifier)
+                            (identifier))
+                          (identifier)))))
+                  (identifier))
+                (argument_list
+                  (boolean_operator
+                    (comparison_operator
+                      (identifier)
+                      (none))
+                    (call
+                      (attribute
+                        (attribute
+                          (identifier)
+                          (identifier))
+                        (identifier))
+                      (argument_list
+                        (binary_operator
+                          (string
+                            (string_content))
+                          (identifier)))))))
+              (identifier))
+            (argument_list
+              (comparison_operator
+                (attribute
+                  (attribute
+                    (identifier)
+                    (identifier))
+                  (identifier))
+                (none)))))))))
+
+================================================================================
+Query in subquery and order_by desc
+================================================================================
+
+def users(session: Session, followers_of: UserId | None) -> Query[User]:
+    return (
+        session
+        .query(User)
+        .where(
+            followers_of is None
+            or User.id
+            in (
+                session
+                .query(Follow)
+                .where(Follow.followee_id == followers_of)
+                .select(Follow.follower_id)
+            ),
+        )
+        .order_by(Post.author.name.desc, Post.id)
+    )
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier))
+      (parameter
+        (identifier)
+        (union_type
+          (type_identifier)
+          (none))))
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))
+    (block
+      (return_statement
+        (parenthesized_expression
+          (call
+            (attribute
+              (call
+                (attribute
+                  (call
+                    (attribute
+                      (identifier)
+                      (identifier))
+                    (argument_list
+                      (identifier)))
+                  (identifier))
+                (argument_list
+                  (boolean_operator
+                    (comparison_operator
+                      (identifier)
+                      (none))
+                    (comparison_operator
+                      (attribute
+                        (identifier)
+                        (identifier))
+                      (parenthesized_expression
+                        (call
+                          (attribute
+                            (call
+                              (attribute
+                                (call
+                                  (attribute
+                                    (identifier)
+                                    (identifier))
+                                  (argument_list
+                                    (identifier)))
+                                (identifier))
+                              (argument_list
+                                (comparison_operator
+                                  (attribute
+                                    (identifier)
+                                    (identifier))
+                                  (identifier))))
+                            (identifier))
+                          (argument_list
+                            (attribute
+                              (identifier)
+                              (identifier)))))))))
+              (identifier))
+            (argument_list
+              (attribute
+                (attribute
+                  (attribute
+                    (identifier)
+                    (identifier))
+                  (identifier))
+                (identifier))
+              (attribute
+                (identifier)
+                (identifier)))))))))
+
+================================================================================
+Query update with keyword args
+================================================================================
+
+def bump(session: Session, post: PostId) -> None:
+    _ = session.query(Post).where(Post.id == post).update(like_count=Post.like_count + 1)
+    _ = session.update(red, owner_id=ann.id)
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier))
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (none)
+    (block
+      (binding
+        (identifier)
+        (call
+          (attribute
+            (call
+              (attribute
+                (call
+                  (attribute
+                    (identifier)
+                    (identifier))
+                  (argument_list
+                    (identifier)))
+                (identifier))
+              (argument_list
+                (comparison_operator
+                  (attribute
+                    (identifier)
+                    (identifier))
+                  (identifier))))
+            (identifier))
+          (argument_list
+            (keyword_argument
+              (identifier)
+              (binary_operator
+                (attribute
+                  (identifier)
+                  (identifier))
+                (integer))))))
+      (binding
+        (identifier)
+        (call
+          (attribute
+            (identifier)
+            (identifier))
+          (argument_list
+            (identifier)
+            (keyword_argument
+              (identifier)
+              (attribute
+                (identifier)
+                (identifier)))))))))

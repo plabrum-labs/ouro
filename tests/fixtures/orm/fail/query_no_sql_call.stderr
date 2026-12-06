@@ -1,0 +1,16 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_no_sql_call.ouro:18:5
+    |
+ 18 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: can't run `shout(Post.text)` in the database
+   --> tests/fixtures/orm/fail/query_no_sql_call.ouro:19:30
+    |
+ 19 |     _q = s.query(Post).where(shout(Post.text) == "X")
+    |                              ^^^^^^^^^^^^^^^^
+    |
+    = note: a condition on columns can use comparisons, `and`, `or`, `not`, `is None`, `in`, `+ - *`, `len`, `.lower()`, `.contains`, `.startswith` and `.endswith`
+

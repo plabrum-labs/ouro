@@ -1,0 +1,16 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_in_needs_select.ouro:14:5
+    |
+ 14 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `in` needs a query that selects one column
+   --> tests/fixtures/orm/fail/query_in_needs_select.ouro:15:48
+    |
+ 15 |     _q = s.query(Post).where(Post.author_id in s.query(User))
+    |                                                ^^^^^^^^^^^^^
+    |
+    = note: end it with `.select(Model.column)`
+

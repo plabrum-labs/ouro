@@ -1,0 +1,19 @@
+from orm import model, Session
+model User(table="users"):
+    id: UserId
+    name: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: User
+    text: str
+    likes: int = 0
+
+
+def f(s: Session) -> None:
+    _q = 1 in s.query(Post).select(Post.id)
+
+
+def main() -> None:
+    print("hi")

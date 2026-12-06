@@ -1,0 +1,16 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_not_a_model.ouro:13:5
+    |
+ 13 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `query` needs a model as its first argument
+   --> tests/fixtures/orm/fail/query_not_a_model.ouro:14:13
+    |
+ 14 |     s.query(5)
+    |             ^
+    |
+    = note: `query` takes a model, as in `session.query(User)`
+

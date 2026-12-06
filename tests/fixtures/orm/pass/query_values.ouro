@@ -1,0 +1,74 @@
+from orm import connect, create_tables, transaction, model, Session
+
+
+enum Role implements Eq:
+    Admin
+    Guest
+
+
+model Account(table="accounts"):
+    id: AccountId
+    name: str
+    role: Role = Role.Guest
+    born: Date | None = None
+    seen: DateTime | None = None
+    score: float = 0.0
+    manager: Account | None = None
+
+
+def names(rows: list[Account]) -> str:
+    return join(rows.map(fn(a) => a.name), ",")
+
+
+def by_manager(session: Session, manager: AccountId | None) -> list[Account]:
+    return session.query(Account).where(Account.manager == manager).order_by(
+        Account.id,
+    ).all()
+
+
+def main() -> None:
+    seen = DateTime.of(2026, 1, 2, 3, 4, 5, 0) except:
+        return
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        ann = session.add(
+            Account,
+            name="ann",
+            role=Role.Admin,
+            born=Date.of(1990, 5, 1),
+            score=1.5,
+        )
+        bo = session.add(
+            Account,
+            name="bo",
+            born=Date.of(2000, 2, 29),
+            seen=seen,
+            manager_id=ann.id,
+        )
+        _ = session.add(Account, name="cy", score=2.5, manager_id=ann.id)
+        _ = session.add(Account, name="di", role=Role.Admin, manager_id=bo.id)
+        q = session.query(Account).order_by(Account.id)
+        print(names(q.where(Account.role == Role.Admin).all()))
+        print(names(q.where(Account.role != Role.Admin).all()))
+        role = Role.Guest
+        print(names(q.where(Account.role == role).all()))
+        print(names(q.where(Account.born == Date.of(2000, 2, 29)).all()))
+        print(names(q.where(Account.born is None).all()))
+        print(names(q.where(Account.born is not None).all()))
+        print(names(q.where(Account.seen == seen).all()))
+        print(names(q.where(Account.score > 2.0).all()))
+        print(names(q.where(Account.score * 2.0 < 4.0).all()))
+        print(names(by_manager(session, ann.id)))
+        print(names(by_manager(session, bo.id)))
+        print(names(by_manager(session, None)))
+        print(names(q.where(Account.manager == None).all()))
+        print(names(q.where(Account.manager_id == ann.id).all()))
+        print(names(q.where(Account.id in [ann.id, bo.id]).all()))
+        print(names(q.where(Account.id not in [ann.id, bo.id]).all()))
+        print(names(q.where(Account.name in ["cy", "di", "zed"]).all()))
+        empty: list[str] = []
+        print(names(q.where(Account.name in empty).all()))
+        print(names(q.where(Account.name not in empty).all()))
+        wanted = [Role.Guest]
+        print(names(q.where(Account.role in wanted).all()))

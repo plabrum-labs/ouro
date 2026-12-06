@@ -877,7 +877,7 @@ Built in OURO-9; the calls were made unreviewed, see JC-031 in `docs/judgment-ca
 
 ## ORM models and writes
 
-Built in OURO-24; the calls were made unreviewed, see JC-035 in `docs/judgment-calls.md`. Design: `docs/orm.md`. Queries and relationship loading wait for OURO-25.
+Built in OURO-24; the calls were made unreviewed, see JC-035 in `docs/judgment-calls.md`. Design: `docs/orm.md`. Queries are below; relationship loading waits for OURO-26.
 
 - `model` is a compiler-known form, available once imported from the shipped `orm` library. Its only setting is `table="..."`, a string literal. The body is record fields.
 - A model is a nominal, immutable record. `id: UserId` declares the id type `UserId`, a `record UserId(int)`. A model can't be constructed directly and doesn't implement `Json`.
@@ -887,6 +887,16 @@ Built in OURO-24; the calls were made unreviewed, see JC-035 in `docs/judgment-c
 - `with transaction(db) as session:` commits when the block ends and rolls back when it raises.
 - `session.add(Model, field=value, ...)`, `session.update(row, field=value, ...)` and `session.delete(row)` are checked at compile time (missing, unknown or mistyped fields, `id=`). Rows are immutable: `add` and `update` return the new row.
 - SQLite errors, a missing row on `update`/`delete` and a nested `transaction` trap at runtime.
+
+## ORM queries
+
+Built in OURO-25; the calls were made unreviewed, see JC-036 in `docs/judgment-calls.md`. Design: `docs/orm.md`.
+
+- `session.query(Model)` returns a `Query[T]`. No new syntax. `where`, `order_by`, `limit`, `offset` and `select` build; `all`, `first`, `count`, `exists`, `update` and `delete` run.
+- A query becomes one SQL statement with `?` placeholders. The SQL text is fixed at compile time; a part of a condition that uses no column is ordinary Ouro and is sent as a value.
+- Columns are only valid inside query methods. A column through a relationship adds a join (`LEFT JOIN` when any step is optional) and has an optional type then. Unknown columns and expressions with no SQL form are compile errors.
+- `select` takes one column, goes last, and its query can be used in `in`. `update` and `delete` return the number of rows changed.
+- `.load` and the "not loaded" check wait for OURO-26.
 
 ## Modules and files
 

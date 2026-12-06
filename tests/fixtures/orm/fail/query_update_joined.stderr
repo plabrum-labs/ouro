@@ -1,0 +1,14 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_update_joined.ouro:13:5
+    |
+ 13 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `update` values can only use `Post`'s own columns
+   --> tests/fixtures/orm/fail/query_update_joined.ouro:14:37
+    |
+ 14 |     _q = s.query(Post).update(likes=Post.author.age)
+    |                                     ^^^^^^^^^^^^^^^ `Post.author.age` is reached through a relationship
+

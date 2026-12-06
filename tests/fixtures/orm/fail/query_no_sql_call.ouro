@@ -1,0 +1,23 @@
+from orm import model, Session
+model User(table="users"):
+    id: UserId
+    name: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: User
+    text: str
+    likes: int = 0
+
+
+def shout(x: str) -> str:
+    return x
+
+
+def f(s: Session) -> None:
+    _q = s.query(Post).where(shout(Post.text) == "X")
+
+
+def main() -> None:
+    print("hi")

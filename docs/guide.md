@@ -1674,6 +1674,226 @@ Mistakes in a write are compile errors: a missing field, an unknown field,
 `id=`, or a wrong type. Database errors (a foreign key violation, updating a
 deleted row, a nested `transaction` on one `Database`) stop the program.
 
+### ORM queries
+
+`session.query(Post)` starts a query. Methods build it up (`where`,
+`order_by`, `limit`, `offset`) and others run it (`all`, `first`, `count`,
+`exists`). Every query is one SQL statement, written when the program compiles:
+a condition such as `Post.likes >= 2` becomes SQL, and values from the program
+are sent as `?` placeholders. Inside a query method, `Post.likes` is a column,
+not a value. Anywhere else it is a compile error. Building a query changes
+nothing, so a query can be kept and extended.
+
+```ouro
+from orm import connect, create_tables, transaction, model
+
+
+model Post(table="posts"):
+    id: PostId
+    title: str
+    likes: int = 0
+
+
+def titles(posts: list[Post]) -> str:
+    return join(posts.map(fn(p) => p.title), ",")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        _ = session.add(Post, title="a", likes=3)
+        _ = session.add(Post, title="b", likes=1)
+        _ = session.add(Post, title="c", likes=2)
+        _ = session.add(Post, title="d", likes=3)
+        posts = session.query(Post)
+        liked = posts.where(Post.likes >= 2)
+        print(titles(liked.order_by(Post.title).all()))
+        print(titles(liked.order_by(Post.likes.desc, Post.title).all()))
+        print(titles(posts.order_by(Post.title).limit(2).offset(1).all()))
+        print(liked.count(), liked.exists(), posts.where(Post.likes > 9).exists())
+        top = posts.order_by(Post.likes.desc, Post.title).first()
+        if top is not None:
+            print(top.title)
+```
+
+```output
+a,c,d
+a,d,c
+b,c
+3 True False
+a
+```
+
+`first` returns `Post | None`. `.desc` is only valid inside `order_by`, and a
+later `order_by` replaces the earlier one. `limit` and `offset` take any `int`
+(a negative one stops the program). `count` counts rows after `limit` and
+`offset`.
+
+Conditions combine with `and`, `or` and `not`. A part that uses no column is
+ordinary Ouro, evaluated first. That makes an optional filter one line:
+`x is None or ...` drops the clause when `x` is `None`.
+
+```ouro
+from orm import connect, create_tables, transaction, model, Session
+
+
+model Post(table="posts"):
+    id: PostId
+    title: str
+    likes: int = 0
+
+
+def search(session: Session, word: str | None, min_likes: int | None) -> str:
+    rows = (
+        session
+        .query(Post)
+        .where(word is None or Post.title.contains(word))
+        .where(min_likes is None or Post.likes >= min_likes)
+        .order_by(Post.title)
+        .all()
+    )
+    return join(rows.map(fn(p) => p.title), ",")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        _ = session.add(Post, title="red car", likes=5)
+        _ = session.add(Post, title="red bus", likes=1)
+        _ = session.add(Post, title="blue car", likes=3)
+        print(search(session, None, None))
+        print(search(session, "car", None))
+        print(search(session, "red", 2))
+```
+
+```output
+blue car,red bus,red car
+blue car,red car
+red car
+```
+
+Columns work with the operators that SQL has: comparisons, `+ - *`, string `+`,
+`.contains`, `.startswith`, `.endswith`, `.lower()`, `len(...)` and `in` with a
+list. Comparing an optional column with a value follows Ouro's rules (a `NULL`
+is not equal to a value), so `Post.editor_id == x` is written `IS ?` in SQL.
+
+A column of a related model is reached through the relationship, and the query
+joins the table for you. The join is a `LEFT JOIN` when any step is optional,
+and a column reached that way is optional too. `select` returns one column
+instead of whole rows, and `in` accepts a `select` as a subquery. Call `select`
+last.
+
+```ouro
+from orm import connect, create_tables, transaction, model
+
+
+model Author(table="authors"):
+    id: AuthorId
+    name: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: Author
+    editor: Author | None = None
+    title: str
+
+
+model Follow(table="follows"):
+    id: FollowId
+    follower: Author
+    followee: Author
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        ann = session.add(Author, name="Ann")
+        bo = session.add(Author, name="Bo")
+        _ = session.add(Post, author_id=ann.id, title="p1", editor_id=bo.id)
+        _ = session.add(Post, author_id=bo.id, title="p2")
+        _ = session.add(Follow, follower_id=ann.id, followee_id=bo.id)
+        by_ann = session.query(Post).where(Post.author.name == "Ann")
+        print(by_ann.count())
+        print(session.query(Post).where(Post.editor.name == "Bo").count())
+        print(session.query(Post).where(Post.editor is None).count())
+        names = session.query(Post).order_by(Post.id).select(Post.editor.name).all()
+        print(len(names))
+        followed = (
+            session
+            .query(Follow)
+            .where(Follow.follower_id == ann.id)
+            .select(Follow.followee_id)
+        )
+        print(session.query(Post).where(Post.author_id in followed).count())
+```
+
+```output
+1
+1
+1
+2
+1
+```
+
+`update` and `delete` on a query change every matching row in one statement
+and return how many rows changed. `update` takes field values, which may use
+the model's own columns.
+
+```ouro
+from orm import connect, create_tables, transaction, model
+
+
+model Post(table="posts"):
+    id: PostId
+    title: str
+    likes: int = 0
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        _ = session.add(Post, title="a", likes=1)
+        _ = session.add(Post, title="b", likes=2)
+        _ = session.add(Post, title="c", likes=3)
+        bumped = session.query(Post).where(Post.likes >= 2).update(
+            likes=Post.likes + 1,
+        )
+        print(bumped)
+        removed = session.query(Post).where(Post.title == "a").delete()
+        print(removed, session.query(Post).count())
+        best = session.query(Post).order_by(Post.likes.desc).first()
+        if best is not None:
+            print(best.title, best.likes)
+```
+
+```output
+2
+1 2
+c 4
+```
+
+Mistakes are compile errors: an unknown column, a comparison between the wrong
+types, a call that has no SQL form (`f(Post.title)`), a column outside a query
+method, a model other than the query's own, `update` of `id`, or anything after
+`select`. For example, this program is rejected:
+
+```text
+def f() -> None:
+    print(Post.author.nope)
+```
+
+```text
+error: `User` has no column `nope`
+```
+
+Queries do not load relationships yet: `post.author` stays a compile error, and
+`select` plus a join is how you read a related column for now.
+
 ## 3. What's different from Python
 
 | In Python you write | In Ouro | Do this instead |

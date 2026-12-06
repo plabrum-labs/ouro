@@ -1,0 +1,1 @@
+runtime error: limit must not be negative, got -1 at tests/fixtures/orm/trap/query_negative_limit.ouro:16:15

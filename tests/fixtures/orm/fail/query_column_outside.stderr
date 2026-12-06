@@ -1,0 +1,8 @@
+error: `Post.text` is a column; columns can only be used inside query methods
+   --> tests/fixtures/orm/fail/query_column_outside.ouro:14:12
+    |
+ 14 |     return Post.text
+    |            ^^^^^^^^^
+    |
+    = note: write it in a query: `session.query(Post).where(Post.text == ...)`
+

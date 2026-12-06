@@ -1,0 +1,14 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/query_in_outside.ouro:14:5
+    |
+ 14 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: a query can only follow `in` inside a query method
+   --> tests/fixtures/orm/fail/query_in_outside.ouro:15:15
+    |
+ 15 |     _q = 1 in s.query(Post).select(Post.id)
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+

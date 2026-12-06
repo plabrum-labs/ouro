@@ -157,6 +157,28 @@ impl Checker<'_> {
                 let elem = match &rt {
                     Type::Error => return Type::Bool,
                     Type::List(elem) => (**elem).clone(),
+                    Type::Named(id, _, targs) if self.is_orm_type(*id, "Query") => {
+                        if self.in_query == 0 {
+                            self.err(Diagnostic::error(
+                                rhs.span,
+                                "a query can only follow `in` inside a query method",
+                            ));
+                            return Type::Bool;
+                        }
+                        match &targs[0] {
+                            Type::Named(m, ..) if self.is_model_type(*m) => {
+                                self.err(
+                                    Diagnostic::error(
+                                        rhs.span,
+                                        "`in` needs a query that selects one column",
+                                    )
+                                    .with_note("end it with `.select(Model.column)`"),
+                                );
+                                return Type::Bool;
+                            }
+                            t => t.clone(),
+                        }
+                    }
                     Type::Optional(inner) if matches!(**inner, Type::List(_)) => {
                         self.might_be_none(rhs, &rt);
                         return Type::Bool;
