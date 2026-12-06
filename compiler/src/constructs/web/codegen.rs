@@ -5,7 +5,11 @@
 //! body, the response) around the member's own function. `handle` finds the
 //! group by prefix (`ouro_rt::web::find`) and calls `crate::__web::dispatch`.
 //!
-//! Every handler returns `(status, body text)`.
+//! Every handler returns `(status, body text)` and takes `__db`, the handle of
+//! `Router.database`. A handler that uses a session (a `Session` parameter,
+//! never decoded, or a `load` that takes one) starts a transaction first and
+//! runs the rest in a closure, so `request_end` commits below status 400 and
+//! rolls back otherwise, whichever way the handler returned.
 
 use crate::constructs::json::names::camel;
 use crate::pipeline::ast::*;
@@ -14,10 +18,13 @@ use crate::pipeline::sema::info::FuncSig;
 use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::types::{DefId, Type};
 
+use crate::constructs::orm::session::is_session_type;
+
 use super::check::is_group;
 
 /// What a handler is called with, and what it returns.
-const HANDLER_PARAMS: &str = "__seg: &str, __body: &str, __camel: bool";
+const HANDLER_PARAMS: &str =
+    "__seg: &str, __body: &str, __camel: bool, __db: ::std::option::Option<i64>";
 const RESPONSE: &str = "(i64, ::std::string::String)";
 const LOC: &str = "&::ouro_rt::Loc { file: __FILE, line: 0, col: 0 }";
 
@@ -230,13 +237,13 @@ impl Gen<'_> {
                 "\"\""
             };
             arms.push(format!(
-                "(\"{method}\", {pattern}) => ::std::option::Option::Some({handler}({seg}, __body, __camel)),"
+                "(\"{method}\", {pattern}) => ::std::option::Option::Some({handler}({seg}, __body, __camel, __db)),"
             ));
         }
         self.line("");
         let route_fn = mangle("w", &format!("route__{name}"));
         self.line(&format!(
-            "pub(crate) fn {route_fn}(__method: &str, __rest: &[&str], __body: &str, __camel: bool) -> ::std::option::Option<{RESPONSE}> {{"
+            "pub(crate) fn {route_fn}(__method: &str, __rest: &[&str], __body: &str, __camel: bool, __db: ::std::option::Option<i64>) -> ::std::option::Option<{RESPONSE}> {{"
         ));
         self.line("    match (__method, __rest) {");
         for a in arms {
@@ -266,17 +273,29 @@ impl Gen<'_> {
             .params
             .iter()
             .skip(usize::from(object))
+            .filter(|p| !is_session_type(self.typed, &p.ty))
             .map(|p| (p.name.clone(), p.ty.clone()))
             .collect();
+        let at = self.loc(decl.span);
+        let load_session = self.typed.groups.get(&g).is_some_and(|i| i.load_session);
+        let uses_session = load_session
+            || sig
+                .params
+                .iter()
+                .any(|p| is_session_type(self.typed, &p.ty));
         self.line(&format!(
             "pub(crate) fn {handler}({HANDLER_PARAMS}) -> {RESPONSE} {{"
         ));
         self.indent += 1;
         self.line("use ::ouro_rt::json as j;");
+        if uses_session {
+            self.web_session_open(&at);
+        }
         self.line("let mut __pp = j::Problems::new();");
         self.line("let __p = &mut __pp;");
         if m.word == "listing" {
             self.web_listing(&body_fn, &sig, &inputs);
+            self.web_session_close(uses_session, &at);
             self.indent -= 1;
             self.line("}");
             return handler;
@@ -319,8 +338,9 @@ impl Gen<'_> {
             self.func = m.f;
             self.line(&format!("let __load = {f};"));
             self.line(&format!(
-                "let {} = match (__load.0)(__id.unwrap()) {{ ::std::result::Result::Ok(__o) => __o, ::std::result::Result::Err(__e) => return crate::__web::raised(&__e, __camel) }};",
-                mangle("v", name)
+                "let {} = match (__load.0)({}__id.unwrap()) {{ ::std::result::Result::Ok(__o) => __o, ::std::result::Result::Err(__e) => return crate::__web::raised(&__e, __camel) }};",
+                mangle("v", name),
+                if load_session { "__session.clone(), " } else { "" }
             ));
         }
         // Settings.
@@ -351,7 +371,7 @@ impl Gen<'_> {
             }
         }
         // The body.
-        let args: Vec<String> = sig.params.iter().map(|p| mangle("v", &p.name)).collect();
+        let args: Vec<String> = sig.params.iter().map(|p| self.web_arg(p)).collect();
         let call = format!("{body_fn}({})", args.join(", "));
         let result = if sig.raises.is_empty() {
             call
@@ -362,9 +382,54 @@ impl Gen<'_> {
         };
         let respond = self.web_respond(&sig.ret, &format!("({result})"));
         self.line(&respond);
+        self.web_session_close(uses_session, &at);
         self.indent -= 1;
         self.line("}");
         handler
+    }
+
+    /// What the body function is called with for parameter `p`: the request's
+    /// session for a `Session`, else the decoded value.
+    fn web_arg(&self, p: &crate::pipeline::sema::info::ParamSig) -> String {
+        if is_session_type(self.typed, &p.ty) {
+            "__session.clone()".to_string()
+        } else {
+            mangle("v", &p.name)
+        }
+    }
+
+    /// Start the request's transaction and open the closure that holds the
+    /// rest of the handler, so every early `return` still reaches
+    /// `web_session_close`.
+    fn web_session_open(&mut self, at: &str) {
+        let sid = self
+            .typed
+            .types
+            .iter()
+            .enumerate()
+            .map(|(i, _)| DefId(i as u32))
+            .find(|&d| is_session_type(self.typed, &Type::Named(d, "Session".into(), Vec::new())))
+            .expect("a program with a session has the orm module");
+        let build = self.build(sid, &["v_handle: __sid".to_string()], &[]);
+        self.line(&format!(
+            "let __sid = ::ouro_rt::orm::request_begin(__db, {at});"
+        ));
+        self.line(&format!("let __session = {build};"));
+        self.line(&format!("let __resp: {RESPONSE} = (|| -> {RESPONSE} {{"));
+        self.indent += 1;
+    }
+
+    /// Close the closure and end the transaction by the response's status.
+    fn web_session_close(&mut self, open: bool, at: &str) {
+        if !open {
+            return;
+        }
+        self.indent -= 1;
+        self.line("})();");
+        self.line(&format!(
+            "::ouro_rt::orm::request_end(__sid, __resp.0, {at});"
+        ));
+        self.line("__resp");
     }
 
     /// Statements that decode the request body into `__in0`, `__in1`, ...
@@ -446,7 +511,7 @@ impl Gen<'_> {
         for (i, (name, _)) in inputs.iter().enumerate() {
             self.line(&format!("let {} = __in{i}.unwrap();", mangle("v", name)));
         }
-        let args: Vec<String> = sig.params.iter().map(|p| mangle("v", &p.name)).collect();
+        let args: Vec<String> = sig.params.iter().map(|p| self.web_arg(p)).collect();
         let call = format!("{body_fn}({})", args.join(", "));
         let result = if sig.raises.is_empty() {
             call
@@ -516,13 +581,14 @@ impl Gen<'_> {
         ));
         let lines = [
             format!("let __camel: bool = match ({router}.0.v_names).clone() {{ ::std::option::Option::Some(__n) => {camel}, ::std::option::Option::None => false }};"),
+            format!("let __db: ::std::option::Option<i64> = ({router}.0.v_database).as_ref().map(|__d| __d.0.v_handle);"),
             format!("let __method = {request}.0.v_method.to_ascii_uppercase();"),
             format!("let __groups = ::ouro_rt::List::as_slice(&{router}.0.v_groups);"),
             "let __prefixes: ::std::vec::Vec<&str> = __groups.iter().map(|g| &*g.0.v_path).collect();".to_string(),
             format!("let (__status, __text): (i64, ::std::string::String) = match ::ouro_rt::web::find(&__prefixes, &{request}.0.v_path) {{"),
             "    ::std::option::Option::Some((__i, __segs)) => {".to_string(),
             "        let __rest: ::std::vec::Vec<&str> = __segs.iter().map(|s| s.as_str()).collect();".to_string(),
-            format!("        match crate::__web::dispatch(__groups[__i].0.v_route, &__method, &__rest, &{request}.0.v_body, __camel) {{ ::std::option::Option::Some(__r) => __r, ::std::option::Option::None => (404, ::std::string::String::new()) }}"),
+            format!("        match crate::__web::dispatch(__groups[__i].0.v_route, &__method, &__rest, &{request}.0.v_body, __camel, __db) {{ ::std::option::Option::Some(__r) => __r, ::std::option::Option::None => (404, ::std::string::String::new()) }}"),
             "    }".to_string(),
             "    ::std::option::Option::None => (404, ::std::string::String::new()),".to_string(),
             "};".to_string(),
@@ -549,7 +615,7 @@ impl Gen<'_> {
         self.indent += 1;
         self.line("pub(crate) const __FILE: &str = \"web\";");
         self.line(&format!(
-            "pub(crate) fn dispatch(__route: i64, __method: &str, __rest: &[&str], __body: &str, __camel: bool) -> ::std::option::Option<{RESPONSE}> {{"
+            "pub(crate) fn dispatch(__route: i64, __method: &str, __rest: &[&str], __body: &str, __camel: bool, __db: ::std::option::Option<i64>) -> ::std::option::Option<{RESPONSE}> {{"
         ));
         self.line("    match __route {");
         for (i, &g) in groups.iter().enumerate() {
@@ -560,7 +626,7 @@ impl Gen<'_> {
                 &mangle("w", &format!("route__{name}")),
             );
             self.line(&format!(
-                "        {i} => {f}(__method, __rest, __body, __camel),"
+                "        {i} => {f}(__method, __rest, __body, __camel, __db),"
             ));
         }
         self.line("        _ => ::std::option::Option::None,");

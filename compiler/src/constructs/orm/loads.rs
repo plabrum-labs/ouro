@@ -73,6 +73,19 @@ impl Walker<'_> {
             let s = self.expr(init);
             self.ret = self.ret.merge(&s);
         }
+        // The settings of a detail or action (`available=`, `disabled=`) read
+        // the object like the body does.
+        if decl
+            .form
+            .as_ref()
+            .is_some_and(|f| matches!(f.word.name.as_str(), "detail" | "action"))
+        {
+            for p in decl.params.iter().flatten() {
+                if let Some(default) = &p.default {
+                    self.expr(default);
+                }
+            }
+        }
     }
 
     // ---- statements ----

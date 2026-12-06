@@ -4,5 +4,5 @@ error: `Plain` doesn't implement `Json`
  31 | action posts.delete(post, session: Plain) -> None:
     |                                    ^^^^^ not decoded from the request
     |
-    = note: a parameter that isn't `Json` is a dependency; dependencies come with `serve` (docs/serve.md), which isn't built yet
+    = note: a parameter typed `Session` is the request's session and isn't decoded; any other parameter that isn't `Json` is a dependency, which comes with `serve` (docs/serve.md) and isn't built yet
 

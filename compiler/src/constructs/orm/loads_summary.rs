@@ -79,6 +79,7 @@ fn round(
             continue;
         }
         w.function(decl);
+        w.check_form_object(f, decl);
         next.insert(
             f,
             FnSummary {
@@ -103,6 +104,57 @@ fn callee_text(e: &Expr) -> String {
 }
 
 impl Walker<'_> {
+    /// A detail or action's object is what its group's `load` returns:
+    /// check what the form reads of it against that function's summary.
+    fn check_form_object(&mut self, me: FuncId, decl: &Decl) {
+        let Some(form) = &decl.form else { return };
+        if !matches!(form.word.name.as_str(), "detail" | "action") {
+            return;
+        }
+        let first_is_object = decl
+            .params
+            .iter()
+            .flatten()
+            .next()
+            .is_some_and(|p| p.ty.is_none() && p.default.is_none());
+        if !first_is_object {
+            return;
+        }
+        let name = &form.path.parts[0].name;
+        let module = self.typed.res.func_module(me);
+        let group = (0..self.typed.res.func_locs.len())
+            .map(|i| FuncId(i as u32))
+            .find(|&g| {
+                let d = self.typed.res.func_decl(self.module, g);
+                crate::constructs::web::check::is_group(d)
+                    && d.name.name == *name
+                    && self.typed.res.func_module(g) == module
+            });
+        let Some(group) = group else { return };
+        let gdecl = self.typed.res.func_decl(self.module, group);
+        let Some(load) = gdecl
+            .params
+            .iter()
+            .flatten()
+            .find(|p| p.name.name == "load")
+            .and_then(|p| p.default.as_ref())
+        else {
+            return;
+        };
+        let Some(Res::Func(f)) = self.typed.res.uses.get(&load.span) else {
+            return;
+        };
+        let summaries = self.summaries;
+        let Some(sum) = summaries.get(f) else { return };
+        let state = self.apply_ret(&sum.ret, &[], load.span, &callee_text(load));
+        for read in std::mem::take(&mut self.reads) {
+            if read.param == 0 {
+                self.check_read(read.span, &read, &state);
+            }
+            self.add_read(read);
+        }
+    }
+
     /// Record a read of a parameter, once per path.
     pub(super) fn add_read(&mut self, read: ParamRead) {
         if !self

@@ -1821,3 +1821,23 @@ checks library and fixtures use them. Low for the regex scope.
 - The web-forms group `load=` is not built.
 
 **Cost of reversing.** Medium. The rules are in `constructs/orm/loads.rs`, `load_state.rs` and `loads_summary.rs`. Making `update` keep loads, or following loads through record fields, changes the analysis and the row decoders.
+
+## JC-038: Sessions in web forms (OURO-28)
+
+**Question.** Which details does the built session support in web forms leave open? Plan: `docs/plans/web-sessions.md`. Design: `docs/web-forms.md`, `docs/orm.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `web.ouro` imports `from orm import Database, Session`, and `Router` gets `database: Database | None = None`. Every web program links SQLite; simpler than gating the import.
+- Sessions are matched by type: a form parameter typed `orm.Session` is the request's session. Built in, not the `orm.session` dependency from `serve.md`, which stays with OURO-11.
+- A form takes at most one `Session` parameter, in any position after the object. A second one is an error. Listings may take one too.
+- A transaction starts only for an endpoint that uses a session: a `Session` parameter, or a group whose `load` takes one.
+- The transaction starts before decoding. A 422 rolls back an empty transaction.
+- Commit when the status is below 400. Roll back on every 4xx and 5xx.
+- Runtime traps: endpoint uses a session but `Router.database` is `None`; database already has an open session (existing `begin` trap); COMMIT fails.
+- `load=` takes `(id)` or `(Session, id)`, session first. Any other two-parameter shape is an error.
+- In a not-loaded error for a form, the primary span is the read inside the detail or action; a label on `load=` says "these `Post` rows come from `dao.get_post`"; the help points at the query in that function. The label names the callee as written (`get_post`, or `dao.get_post` if imported that way).
+- A `load=` that isn't a named function gets the walker's existing state for a call through a function value.
+- Deviation from the plan: the session note in hover appears on the form member hover, because parameter names aren't hover targets.
+
+**Cost of reversing.** Medium. Codegen wraps each session handler in a closure with `request_begin` and `request_end`; the checker rules are in `constructs/web/forms.rs`, the load analysis in `loads.rs` and `loads_summary.rs`. Moving to the `orm.session` dependency means replacing the by-type match.

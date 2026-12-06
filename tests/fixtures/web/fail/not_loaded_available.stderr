@@ -1,0 +1,15 @@
+error: `post.author` isn't loaded
+   --> tests/fixtures/web/fail/not_loaded_available.ouro:47:43
+    |
+ 47 | action posts.publish(post, available=post.author.name == "ann") -> None:
+    |                                           ^^^^^^ `posts.publish` reads `post.author`
+    |
+ 40 | group posts(path="/posts", load=get_post)
+    |                                 -------- these `Post` rows come from `get_post`
+    |
+ 34 |     found = session.query(Post).where(Post.id == id).first()
+    |             ------------------- this `Post` comes from this query
+    |
+    = note: help: add `.load(Post.author)` to that query
+    = note: the id is there: read `author_id`
+

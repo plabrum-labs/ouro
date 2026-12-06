@@ -1,0 +1,37 @@
+from json import Json
+from orm import Session, model
+from web import Request, Router, group, detail, handle
+
+
+model Item(table="items"):
+    id: ItemId
+    name: str
+
+
+record ItemOut implements Json:
+    id: int
+
+
+record NotFound implements Json:
+    what: str
+    status: int = 404
+
+
+group items(path="/items", load=get_item)
+
+
+def get_item(session: Session, id: ItemId) -> Item raises NotFound:
+    found = session.query(Item).where(Item.id == id).first()
+    if found is None:
+        raise NotFound(what="item")
+    return found
+
+
+detail items(item) -> ItemOut:
+    return ItemOut(id=item.id.value)
+
+
+def main() -> None:
+    router = Router(groups=[items])
+    r = handle(router, Request(method="GET", path="/items/1", body=""))
+    print(r.status)

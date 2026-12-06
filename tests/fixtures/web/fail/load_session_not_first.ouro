@@ -1,0 +1,17 @@
+from orm import Session
+from web import group, detail, listing, action
+
+
+record Post:
+    id: int
+
+
+def get_post(id: int, session: Session) -> Post:
+    return Post(id=id)
+
+
+group posts(path="/posts", load=get_post)
+
+
+def main() -> None:
+    print("hi")

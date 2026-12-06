@@ -1429,6 +1429,80 @@ pinned 1
 - The `available` setting makes the action a 403 when false. `disabled` takes a reason string, or `None` when the action is allowed, and gives a 409 carrying the reason when it is a string. Both can read the loaded object.
 - Errors go in `raises` or in a `| Error` return type. Either way the error's `status` field (default 400) becomes the response status. A body that doesn't decode is a 422 `ValidationError`, and a route that doesn't match is a 404.
 
+#### Sessions in forms
+
+A form parameter typed `Session` is the request's session; it isn't decoded from the body. `Router(database=...)` supplies the database. A request that uses a session runs in one transaction: it commits when the status is below 400 and rolls back otherwise. A group's `load` may take `(session, id)`.
+
+```ouro
+from json import Json
+from orm import Session, connect, create_tables, model
+from web import Request, Router, group, detail, action, handle
+
+
+model Note(table="notes"):
+    id: NoteId
+    text: str
+
+
+record NoteOut implements Json:
+    id: int
+    text: str
+
+
+record NewNote implements Json:
+    text: str
+
+
+record Missing implements Json:
+    status: int = 404
+
+
+def get_note(session: Session, id: NoteId) -> Note raises Missing:
+    found = session.query(Note).where(Note.id == id).first()
+    if found is None:
+        raise Missing()
+    return found
+
+
+group notes(path="/notes", load=get_note)
+
+
+detail notes(note) -> NoteOut:
+    return NoteOut(id=note.id.value, text=note.text)
+
+
+action notes.create(session: Session, input: NewNote) -> NoteOut:
+    made = session.add(Note, text=input.text)
+    return NoteOut(id=made.id.value, text=made.text)
+
+
+action notes.fail(note, session: Session) -> None raises Missing:
+    _ = session.update(note, text="changed")
+    raise Missing()
+
+
+def show(router: Router, method: str, path: str, body: str) -> None:
+    r = handle(router, Request(method=method, path=path, body=body))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    router = Router(groups=[notes], database=db)
+    show(router, "POST", "/notes/actions/create", '{"text": "hi"}')
+    show(router, "POST", "/notes/1/actions/fail", "")
+    show(router, "GET", "/notes/1", "")
+```
+
+```output
+200 {"id": 1, "text": "hi"}
+404 {"status": 404}
+200 {"id": 1, "text": "hi"}
+```
+
+The failed action's write was rolled back, so the note keeps its text. What `load` loads also counts for the not-loaded check of each detail and action.
+
 Filters, sorting, search, dependencies, guards and `serve()` aren't built yet. See `docs/web-forms.md`.
 
 ### `Date`

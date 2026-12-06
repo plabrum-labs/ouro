@@ -9,7 +9,7 @@ use crate::driver::diag::Diagnostic;
 use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::{article, strip_parens, Checker};
 use crate::pipeline::sema::resolve::Res;
-use crate::pipeline::sema::typed::CallKind;
+use crate::pipeline::sema::typed::{CallKind, Typed};
 use crate::pipeline::sema::types::{DefId, Type};
 
 /// The methods of `Session` the compiler knows.
@@ -32,6 +32,14 @@ impl SessionOp {
             _ => None,
         }
     }
+}
+
+/// Whether `t` is the `Session` record of the shipped `orm` module. It needs
+/// `typed` to tell that `Session` from a user's type of the same name.
+pub(crate) fn is_session_type(typed: &Typed, t: &Type) -> bool {
+    let Type::Named(id, ..) = t else { return false };
+    let module = &typed.res.modules[typed.res.type_module(*id)];
+    module.library && module.name == "orm" && typed.types[id.0 as usize].name == "Session"
 }
 
 impl Checker<'_> {

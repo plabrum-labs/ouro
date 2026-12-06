@@ -10,12 +10,15 @@ use crate::pipeline::sema::resolve::{did_you_mean, FuncId};
 use crate::pipeline::sema::types::{is_subtype, optional, Type};
 
 use super::check::is_group;
+use crate::constructs::orm::session::is_session_type;
 
 /// What the checker knows about a `group`.
 #[derive(Clone, Debug, Default)]
 pub struct GroupInfo {
     /// The id parameter's type and the object type of `load=`, if it has one.
     pub load: Option<(Type, Type)>,
+    /// Whether `load=` takes the request's `Session` first: `(session, id)`.
+    pub load_session: bool,
     /// The `path=` setting when it is a string literal.
     pub path: Option<String>,
 }
@@ -33,7 +36,7 @@ fn with_article(word: &str) -> String {
 use crate::constructs::orm::resolve::is_model;
 
 const DEPENDENCY_NOTE: &str =
-    "a parameter that isn't `Json` is a dependency; dependencies come with `serve` (docs/serve.md), which isn't built yet";
+    "a parameter typed `Session` is the request's session and isn't decoded; any other parameter that isn't `Json` is a dependency, which comes with `serve` (docs/serve.md) and isn't built yet";
 
 impl Checker<'_> {
     /// The signature of every form but a `group`. They wait until every
@@ -100,7 +103,11 @@ impl Checker<'_> {
                         info.path = Some(s.to_string());
                     }
                 }
-                "load" => info.load = self.load_info(default),
+                "load" => {
+                    let (load, session) = self.load_info(default);
+                    info.load = load;
+                    info.load_session = session;
+                }
                 _ => self.unknown_setting(p, "group", &["path", "load"]),
             }
         }
@@ -119,42 +126,54 @@ impl Checker<'_> {
     }
 
     /// `load=f`: a function from an id (`int`, `str` or a record wrapping
-    /// one) to the group's object.
-    fn load_info(&mut self, e: &Expr) -> Option<(Type, Type)> {
+    /// one) to the group's object, optionally taking the request's `Session`
+    /// first. The flag says whether it does.
+    fn load_info(&mut self, e: &Expr) -> (Option<(Type, Type)>, bool) {
         let t = self.synth(e);
+        let failed = (Some((Type::Error, Type::Error)), false);
         match &t {
-            Type::Error => Some((Type::Error, Type::Error)),
-            Type::Fn { params, ret, .. } if params.len() == 1 => {
-                let id = params[0].clone();
+            Type::Error => failed,
+            Type::Fn { params, ret, .. }
+                if params.len() == 1
+                    || (params.len() == 2 && is_session_type(&self.typed, &params[0])) =>
+            {
+                let session = params.len() == 2;
+                let id = params[params.len() - 1].clone();
                 if !matches!(self.typed.erase(&id), Type::Int | Type::Str | Type::Error) {
                     self.err(
                         Diagnostic::error(e.span, format!("`load`'s id parameter is `{id}`"))
                             .with_primary_label("not an id")
                             .with_note("an id is an `int`, a `str`, or a record wrapping one"),
                     );
-                    return Some((Type::Error, Type::Error));
+                    return failed;
                 }
-                Some((id, (**ret).clone()))
+                (Some((id, (**ret).clone())), session)
             }
             Type::Fn { params, .. } => {
+                let note = if params.len() == 2 && is_session_type(&self.typed, &params[1]) {
+                    "the session comes first: `(session, id)`".to_string()
+                } else {
+                    "`load` gets the id from the path and returns the group's object".to_string()
+                };
                 self.err(
                     Diagnostic::error(
                         e.span,
                         format!(
-                            "`load` takes one id parameter, but this takes {}",
-                            params.len()
+                            "`load` takes `(id)` or `(session, id)`, but this takes {} parameter{}",
+                            params.len(),
+                            if params.len() == 1 { "" } else { "s" }
                         ),
                     )
-                    .with_note("`load` gets the id from the path and returns the group's object"),
+                    .with_note(note),
                 );
-                Some((Type::Error, Type::Error))
+                failed
             }
             _ => {
                 self.err(
                     Diagnostic::error(e.span, format!("`load` must be a function, not `{t}`"))
                         .with_note("for example `load=dao.get_post`"),
                 );
-                Some((Type::Error, Type::Error))
+                failed
             }
         }
     }
@@ -210,6 +229,7 @@ impl Checker<'_> {
         let mut params: Vec<ParamSig> = Vec::new();
         let mut bound: Vec<&Param> = Vec::new();
         let mut object = false;
+        let mut session = false;
         for (j, p) in decl.params.iter().flatten().enumerate() {
             if p.default.is_some() {
                 continue;
@@ -255,7 +275,19 @@ impl Checker<'_> {
                 }
                 Some(t) => {
                     let ty = self.lower(t, false);
-                    if !self.typed.is_json(&ty) {
+                    if is_session_type(&self.typed, &ty) {
+                        if session {
+                            self.err(
+                                Diagnostic::error(
+                                    t.span,
+                                    "a form takes at most one `Session` parameter",
+                                )
+                                .with_primary_label("a second session")
+                                .with_note("the request has one session; use it for everything"),
+                            );
+                        }
+                        session = true;
+                    } else if !self.typed.is_json(&ty) {
                         self.err(
                             Diagnostic::error(t.span, format!("`{ty}` doesn't implement `Json`"))
                                 .with_primary_label("not decoded from the request")

@@ -166,6 +166,34 @@ pub fn rollback(session: i64, loc: &Loc) {
     or_trap(try_rollback(session), loc);
 }
 
+/// Begin the request's session on the Router's database; an endpoint that
+/// uses a session needs `db` to be set.
+pub fn try_request_begin(db: Option<i64>) -> Result<i64, String> {
+    match db {
+        Some(db) => try_begin(db),
+        None => Err("this endpoint uses a session, but the Router has no database".to_string()),
+    }
+}
+
+/// See [`try_request_begin`].
+pub fn request_begin(db: Option<i64>, loc: &Loc) -> i64 {
+    or_trap(try_request_begin(db), loc)
+}
+
+/// End the request's session: commit below status 400, roll back otherwise.
+pub fn try_request_end(session: i64, status: i64) -> Result<(), String> {
+    if status < 400 {
+        try_commit(session)
+    } else {
+        try_rollback(session)
+    }
+}
+
+/// See [`try_request_end`].
+pub fn request_end(session: i64, status: i64, loc: &Loc) {
+    or_trap(try_request_end(session, status), loc);
+}
+
 fn exec_on(reg: &Registry, i: usize, sql: &str, params: &[Value]) -> Result<i64, String> {
     let n = reg.dbs[i]
         .conn

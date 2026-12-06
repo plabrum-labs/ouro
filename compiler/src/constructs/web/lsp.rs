@@ -8,6 +8,7 @@ use crate::pipeline::sema::resolve::FuncId;
 use crate::Analysis;
 
 use super::check::is_group;
+use crate::constructs::orm::session::is_session_type;
 
 /// A valid form declaration (its word is imported from `web`).
 fn forms(a: &Analysis) -> impl Iterator<Item = (FuncId, &Decl, &FormHead)> {
@@ -198,7 +199,24 @@ fn member_hover(
             head.push_str(&format!(" raises {}", names.join(" | ")));
         }
     }
-    format!("{head}\n\n{word} endpoint: {method} {prefix}{route}")
+    let mut out = format!("{head}\n\n{word} endpoint: {method} {prefix}{route}");
+    let sessions: Vec<&str> = decl
+        .params
+        .iter()
+        .flatten()
+        .filter(|p| p.default.is_none())
+        .filter(|p| {
+            sig.and_then(|s| s.params.iter().find(|q| q.name == p.name.name))
+                .is_some_and(|q| is_session_type(&a.typed, &q.ty))
+        })
+        .map(|p| p.name.name.as_str())
+        .collect();
+    for name in sessions {
+        out.push_str(&format!(
+            "\n\n`{name}` is the request's session, not decoded from the request."
+        ));
+    }
+    out
 }
 
 /// What a setting does, and its type.
@@ -207,17 +225,25 @@ fn setting_hover(a: &Analysis, f: FuncId, decl: &Decl, word: &str, name: &str) -
         return match name {
             "path" => Some("path: str\n\nThe URL prefix of the group's endpoints.".into()),
             "load" => {
-                let ty = a
-                    .typed
-                    .groups
-                    .get(&f)
-                    .and_then(|i| i.load.as_ref())
-                    .map_or_else(
-                        || "fn(id) -> object".to_string(),
-                        |(id, obj)| format!("fn({id}) -> {obj}"),
-                    );
+                let info = a.typed.groups.get(&f);
+                let session = info.is_some_and(|i| i.load_session);
+                let ty = info.and_then(|i| i.load.as_ref()).map_or_else(
+                    || "fn(id) -> object".to_string(),
+                    |(id, obj)| {
+                        if session {
+                            format!("fn(Session, {id}) -> {obj}")
+                        } else {
+                            format!("fn({id}) -> {obj}")
+                        }
+                    },
+                );
+                let note = if session {
+                    " Its session is the request's session."
+                } else {
+                    ""
+                };
                 Some(format!(
-                    "load: {ty}\n\nFinds the object from the id in the path. Its return type is the group's object."
+                    "load: {ty}\n\nFinds the object from the id in the path. Its return type is the group's object.{note}"
                 ))
             }
             _ => None,

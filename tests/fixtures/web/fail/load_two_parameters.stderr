@@ -1,4 +1,4 @@
-error: `load` takes one id parameter, but this takes 2
+error: `load` takes `(id)` or `(session, id)`, but this takes 2 parameters
    --> tests/fixtures/web/fail/load_two_parameters.ouro:32:33
     |
  32 | group posts(path="/posts", load=get_two)

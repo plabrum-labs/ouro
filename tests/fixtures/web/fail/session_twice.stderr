@@ -1,0 +1,8 @@
+error: a form takes at most one `Session` parameter
+   --> tests/fixtures/web/fail/session_twice.ouro:16:42
+    |
+ 16 | action posts.delete(post, a: Session, b: Session) -> None:
+    |                                          ^^^^^^^ a second session
+    |
+    = note: the request has one session; use it for everything
+

@@ -53,7 +53,8 @@ fn library_modules_parse_and_import_only_ouro_regex() {
             assert!(
                 (!t.starts_with("import ") && !t.starts_with("from "))
                     || t.contains("ouro_regex")
-                    || t.contains("json"),
+                    || t.contains("json")
+                    || t.contains("orm"),
                 "{n} has an import line: {line}"
             );
         }

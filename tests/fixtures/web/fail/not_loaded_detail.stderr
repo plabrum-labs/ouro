@@ -1,0 +1,15 @@
+error: `post.author` isn't loaded
+   --> tests/fixtures/web/fail/not_loaded_detail.ouro:44:50
+    |
+ 44 |     return PostOut(title=post.title, author=post.author.name)
+    |                                                  ^^^^^^ `posts` reads `post.author`
+    |
+ 40 | group posts(path="/posts", load=get_post)
+    |                                 -------- these `Post` rows come from `get_post`
+    |
+ 34 |     found = session.query(Post).where(Post.id == id).first()
+    |             ------------------- this `Post` comes from this query
+    |
+    = note: help: add `.load(Post.author)` to that query
+    = note: the id is there: read `author_id`
+

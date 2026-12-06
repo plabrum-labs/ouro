@@ -1898,6 +1898,55 @@ action posts.purge(disabled=None) -> None:
     std::fs::remove_dir_all(dir).ok();
 }
 
+/// A form's `Session` parameter is marked as the request's session, and a
+/// group whose `load=` takes a session shows it in the load type.
+#[test]
+fn web_forms_session_hover() {
+    let mut c = Client::start();
+    c.initialize();
+    let dir = std::env::temp_dir().join(format!("ouro-lsp-web-session-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = "\
+from json import Json
+from orm import Session, model
+from web import group, detail, action
+
+model Item(table=\"items\"):
+    id: ItemId
+    name: str
+
+record ItemOut implements Json:
+    name: str
+
+def get_item(session: Session, id: ItemId) -> Item:
+    return session.query(Item).where(Item.id == id).first().unwrap()
+
+group items(path=\"/items\", load=get_item)
+
+detail items(item, session: Session) -> ItemOut:
+    return ItemOut(name=item.name)
+
+action items.touch(item) -> None:
+    pass
+";
+    let path = dir.join("main.ouro");
+    std::fs::write(&path, text).unwrap();
+    let uri = file_uri(&path);
+    c.open(&uri, text);
+    let hover = |c: &mut Client, needle: &str, nth: usize| hover_at(c, &uri, text, needle, nth);
+    let h = hover(&mut c, "load=", 0);
+    assert!(h.contains("load: fn(Session, ItemId) -> Item"), "{h}");
+    let h = hover(&mut c, "items(item, session", 0);
+    assert!(
+        h.contains("session: Session")
+            && h.contains("`session` is the request's session, not decoded from the request."),
+        "{h}"
+    );
+    let h = hover(&mut c, "touch", 0);
+    assert!(!h.contains("request's session"), "{h}");
+    std::fs::remove_dir_all(dir).ok();
+}
+
 /// Hover on a lending def shows `lends`; hover on the `with` name shows the
 /// lent type, at the binding and at a use.
 #[test]

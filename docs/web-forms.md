@@ -1,6 +1,6 @@
 # Web Forms: a Library-Defined API
 
-Status: partly built (OURO-9). Syntax beyond what is built is provisional.
+Status: partly built (OURO-9; sessions in forms, OURO-28: a `Session` parameter, `Router(database=...)`, one transaction per request, `load=(session, id)`). Syntax beyond what is built is provisional.
 
 - Built: `group`, `detail`, `listing` and `action` with their checks (`load`, `available`, `disabled`, returned and raised errors), `handle`, `Router`, `Request` and `Response`, camelCase wire names, and listing paging (`limit`, `offset`, `total`, `has_more`). See the "Web forms" section of `decisions.md`, the guide, and `examples/notes_api`.
 - Moved to OURO-10: filters, sort and search, columns, and `Query`.

@@ -5,6 +5,7 @@
 # A `group` declaration is a value of type `Group`.
 
 from json import Json, Names
+from orm import Database, Session
 
 
 record Request:
@@ -32,6 +33,7 @@ record Router:
     (`None` is `Names.AsWritten`: a field default can't be an enum variant yet)."""
     groups: list[Group]
     names: Names | None = None
+    database: Database | None = None
 
 
 record Page[T] implements Json:

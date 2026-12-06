@@ -1,6 +1,6 @@
 # ORM: a SQLAlchemy-Style Query Layer
 
-Status: design sketch. Models, Sessions and Writes were built in OURO-24 (see "ORM models and writes" in `decisions.md` and JC-035) and queries in OURO-25 (see "ORM queries" and JC-036); relationship loading in OURO-26 (see "ORM relationship loading" in `decisions.md` and JC-037). Syntax elsewhere is provisional.
+Status: design sketch. Models, Sessions and Writes were built in OURO-24 (see "ORM models and writes" in `decisions.md` and JC-035) and queries in OURO-25 (see "ORM queries" and JC-036); relationship loading in OURO-26 (see "ORM relationship loading" in `decisions.md` and JC-037); sessions in web forms in OURO-28 (JC-038). Syntax elsewhere is provisional.
 
 Built differs from the sketch below in these ways:
 
@@ -23,7 +23,8 @@ Relationship loading (OURO-26) differs from the sketch below in these ways:
 - `.load` takes one or more relationship paths. A plain column is an error, and `.load` after `select` is an error.
 - `session.add` and `session.update` return rows with nothing loaded; `update` does not keep the loads.
 - Values from record fields, dicts and globals count as having nothing loaded.
-- The group `load=` of web forms is not built.
+- The group `load=` of web forms is built (OURO-28): it takes `(id)` or `(Session, id)` and counts toward the not-loaded check of details and actions.
+- Web forms take the request's `Session` matched by type, not through the `orm.session` dependency of `serve.md`, which stays with OURO-11.
 - When a call needs both `post.author` and `post.author.team`, only the first missing step is reported.
 - The error reads "`post.author` isn't loaded" (it names the expression, with backticks), with labels for the read and for the query the value came from; see `tests/fixtures/orm/fail/load_across_modules.stderr`.
 - Loaded relationships live in hidden slots; equality and printing ignore them.

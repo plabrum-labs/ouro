@@ -179,3 +179,25 @@ fn members_are_unique() {
     );
     assert_eq!(bad, vec!["`posts` already has a member named `a`"]);
 }
+
+const SESSION_PRELUDE: &str = "from json import Json\nfrom orm import Session\nfrom web import group, detail, listing, action\n\n\nrecord Out implements Json:\n    id: int\n\n\ndef get(session: Session, id: int) -> Out:\n    return Out(id=id)\n\n\ngroup posts(path=\"/posts\", load=get)\n\n";
+
+#[test]
+fn session_parameter_and_load_with_session_check() {
+    let src = format!(
+        "{SESSION_PRELUDE}detail posts(post, session: Session) -> Out:\n    return post\n\nlisting posts.all(session: Session) -> list[Out]:\n    return []\n{MAIN}"
+    );
+    let diags = check(&src);
+    assert!(diags.is_empty(), "{:?}", messages(&diags));
+}
+
+#[test]
+fn second_session_parameter_is_an_error() {
+    let src = format!(
+        "{SESSION_PRELUDE}action posts.a(post, a: Session, b: Session) -> None:\n    print(post.id)\n{MAIN}"
+    );
+    assert_eq!(
+        messages(&check(&src)),
+        vec!["a form takes at most one `Session` parameter"]
+    );
+}

@@ -1,0 +1,4 @@
+/items/query -> 200 {"items": [{"id": 1, "name": "apple"}, {"id": 2, "name": "avocado"}, {"id": 3, "name": "plum"}], "total": 3, "limit": 25, "offset": 0, "has_more": false}
+/items/query -> 200 {"items": [{"id": 1, "name": "apple"}], "total": 3, "limit": 1, "offset": 0, "has_more": true}
+/items/named/query -> 200 {"items": [{"id": 1, "name": "apple"}, {"id": 2, "name": "avocado"}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+/items/named/query -> 422 {"problems": [{"path": "prefix", "message": "missing"}], "status": 422}

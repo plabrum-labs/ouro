@@ -1,0 +1,48 @@
+from json import Json
+from orm import Session, connect, create_tables, model, transaction
+from web import Request, Router, group, listing, handle
+
+
+model Item(table="items"):
+    id: ItemId
+    name: str
+
+
+record ItemOut implements Json:
+    id: int
+    name: str
+
+
+group items(path="/items")
+
+
+listing items(session: Session) -> list[ItemOut]:
+    return session.query(Item).order_by(Item.id).all().map(
+        fn(i) => ItemOut(id=i.id.value, name=i.name),
+    )
+
+
+listing items.named(session: Session, prefix: str) -> list[ItemOut]:
+    rows = session.query(Item).order_by(Item.id).all()
+    return rows.filter(fn(i) => i.name.startswith(prefix)).map(
+        fn(i) => ItemOut(id=i.id.value, name=i.name),
+    )
+
+
+def show(router: Router, path: str, body: str) -> None:
+    r = handle(router, Request(method="POST", path=path, body=body))
+    print(f"{path} -> {r.status} {r.body}")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        _ = session.add(Item, name="apple")
+        _ = session.add(Item, name="avocado")
+        _ = session.add(Item, name="plum")
+    router = Router(groups=[items], database=db)
+    show(router, "/items/query", "")
+    show(router, "/items/query", '{"limit": 1}')
+    show(router, "/items/named/query", '{"prefix": "a"}')
+    show(router, "/items/named/query", "{}")

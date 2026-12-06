@@ -1,0 +1,12 @@
+POST /items/actions/create -> 200 {"id": 1, "name": "a"}
+POST /items/actions/create -> 422 {"problems": [{"path": "nme", "message": "unknown field"}, {"path": "name", "message": "missing"}], "status": 422}
+GET /items/1 -> 200 {"id": 1, "name": "a"}
+GET /items/9 -> 404 {"what": "item", "status": 404}
+POST /items/1/actions/rename -> 409 {"reason": "bad name", "status": 409}
+GET /items/1 -> 200 {"id": 1, "name": "a"}
+POST /items/1/actions/fail -> 404 {"what": "after write", "status": 404}
+GET /items/1 -> 200 {"id": 1, "name": "a"}
+POST /items/1/actions/rename -> 204 
+GET /items/1 -> 200 {"id": 1, "name": "b"}
+POST /items/actions/create -> 422 {"problems": [{"path": "", "message": "isn't JSON: unexpected character 'o' at line 1, column 2"}], "status": 422}
+GET /items/2 -> 404 {"what": "item", "status": 404}

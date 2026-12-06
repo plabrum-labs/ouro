@@ -871,9 +871,11 @@ Built in OURO-9; the calls were made unreviewed, see JC-031 in `docs/judgment-ca
 - A group has a path and a `load` function taking one id (`int`, `str`, or a record wrapping one). An id that doesn't decode is a 422.
 - Routes: `GET <path>/<id>`, `POST <path>/<id>/actions/<name>`, `POST <path>/actions/<name>`, `POST <path>/query`. An unmatched route or a wrong method is a 404 with an empty body.
 - A listing returns an in-memory `list[T]` and the form pages it (`limit` 1 to 200, default 25; `offset` 0 or more). Filters, sort and search wait for OURO-10.
-- `available` gives a 403, `disabled` gives a 409 with the reason. Returned and raised errors differ only in which list declares them; each error's `status` becomes the response status. Rollback waits for OURO-11.
+- `available` gives a 403, `disabled` gives a 409 with the reason. Returned and raised errors differ only in which list declares them; each error's `status` becomes the response status.
 - Wire names come from `Router.names` and apply to every decode and encode in `handle`.
-- A typed parameter that isn't `Json` (a dependency) is a compile error until OURO-11.
+- A form parameter typed `orm.Session` is the request's session, matched by type and not decoded. A form takes at most one; a second is an error. Listings may take one too.
+- `Router(database=...)` supplies the database. An endpoint that uses a session (a `Session` parameter, or a group whose `load` takes one) runs in one transaction that starts before decoding, commits when the status is below 400, and rolls back on every 4xx and 5xx. Traps: no database on the router, a session already open on that database, a failed COMMIT. Built in OURO-28 (JC-038).
+- Any other typed parameter that isn't `Json` (a dependency) is a compile error until OURO-11. The `orm.session` dependency of `serve.md` stays with OURO-11.
 
 ## ORM models and writes
 
@@ -910,6 +912,7 @@ Built in OURO-26; the calls were made unreviewed, see JC-037 in `docs/judgment-c
 - Values from record fields, dicts and globals count as nothing loaded. `session.add` and `session.update` return rows with nothing loaded.
 - A function value chosen at runtime is assumed to read every relationship its parameter type can reach.
 - Hover and go-to-definition work on `.load`, its path steps and `post.author`.
+- A group's `load=` takes `(id)` or `(Session, id)`, and what it loads counts toward the not-loaded check of every detail and action of the group, including `available=` and `disabled=` (OURO-28, JC-038).
 
 ## Modules and files
 

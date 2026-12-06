@@ -1,0 +1,44 @@
+from json import Json
+from orm import Database, Session, connect, create_tables, model, transaction
+from web import Request, Router, group, detail, action, handle
+
+
+model Team(table="teams"):
+    id: TeamId
+    name: str
+
+
+model User(table="users"):
+    id: UserId
+    name: str
+    team: Team
+
+
+model Post(table="posts"):
+    id: PostId
+    author: User
+    title: str
+
+
+record PostOut implements Json:
+    title: str
+    author: str
+
+
+record NotFound implements Json:
+    what: str
+    status: int = 404
+
+
+def get_post(session: Session, id: PostId) -> Post raises NotFound:
+    found = session.query(Post).where(Post.id == id).first()
+    if found is None:
+        raise NotFound(what="post")
+    return found
+
+
+group posts(path="/posts", load=get_post)
+
+
+detail posts(post, session: Session) -> PostOut:
+    return PostOut(title=post.title, author=post.author.name)
