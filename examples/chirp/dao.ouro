@@ -1,0 +1,132 @@
+from orm import Session, Query
+from models import User, Post, Follow, Like, UserId, PostId
+from schemas import PostNotFound, UserNotFound
+
+
+def get_post(session: Session, id: PostId) -> Post raises PostNotFound:
+    post = session.query(Post).load(Post.author).where(Post.id == id).first()
+    if post is None:
+        raise PostNotFound(id=id)
+    return post
+
+
+def get_user(session: Session, id: UserId) -> User raises UserNotFound:
+    user = session.query(User).where(User.id == id).first()
+    if user is None:
+        raise UserNotFound(id=id)
+    return user
+
+
+def posts(session: Session) -> Query[Post]:
+    # Order, and filtering by author, text or replies, come from the listing.
+    return session.query(Post).load(Post.author)
+
+
+def timeline(session: Session, me: UserId) -> Query[Post]:
+    following = session.query(Follow).where(Follow.follower_id == me).select(
+        Follow.followee_id,
+    )
+    return (
+        session
+        .query(Post)
+        .load(Post.author)
+        .where(Post.author_id in following or Post.author_id == me)
+    )
+
+
+def replies(session: Session, post: PostId) -> Query[Post]:
+    return session.query(Post).load(Post.author).where(Post.reply_to == post)
+
+
+def users(
+    session: Session,
+    followers_of: UserId | None,
+    following_of: UserId | None,
+) -> Query[User]:
+    return (
+        session
+        .query(User)
+        .where(
+            followers_of is None
+            or User.id
+            in (
+                session
+                .query(Follow)
+                .where(Follow.followee_id == followers_of)
+                .select(Follow.follower_id)
+            ),
+        )
+        .where(
+            following_of is None
+            or User.id
+            in (
+                session
+                .query(Follow)
+                .where(Follow.follower_id == following_of)
+                .select(Follow.followee_id)
+            ),
+        )
+    )
+
+
+def has_liked(session: Session, user: UserId, post: PostId) -> bool:
+    return session.query(Like).where(
+        Like.user_id == user and Like.post_id == post,
+    ).exists()
+
+
+def is_following(session: Session, follower: UserId, followee: UserId) -> bool:
+    return session.query(Follow).where(
+        Follow.follower_id == follower and Follow.followee_id == followee,
+    ).exists()
+
+
+def follower_count(session: Session, user: UserId) -> int:
+    return session.query(Follow).where(Follow.followee_id == user).count()
+
+
+def following_count(session: Session, user: UserId) -> int:
+    return session.query(Follow).where(Follow.follower_id == user).count()
+
+
+def create_post(
+    session: Session,
+    author: UserId,
+    text: str,
+    reply_to: PostId | None,
+) -> Post:
+    if reply_to is not None:
+        _ = session.query(Post).where(Post.id == reply_to).update(
+            reply_count=Post.reply_count + 1,
+        )
+    return session.add(Post, author_id=author, text=text, reply_to=reply_to)
+
+
+def delete_post(session: Session, post: Post) -> None:
+    session.delete(post)
+
+
+def like(session: Session, user: UserId, post: Post) -> None:
+    _ = session.add(Like, user_id=user, post_id=post.id)
+    _ = session.query(Post).where(Post.id == post.id).update(
+        like_count=Post.like_count + 1,
+    )
+
+
+def unlike(session: Session, user: UserId, post: Post) -> None:
+    _ = session.query(Like).where(
+        Like.user_id == user and Like.post_id == post.id,
+    ).delete()
+    _ = session.query(Post).where(Post.id == post.id).update(
+        like_count=Post.like_count - 1,
+    )
+
+
+def follow(session: Session, follower: UserId, followee: User) -> None:
+    _ = session.add(Follow, follower_id=follower, followee_id=followee.id)
+
+
+def unfollow(session: Session, follower: UserId, followee: User) -> None:
+    _ = session.query(Follow).where(
+        Follow.follower_id == follower and Follow.followee_id == followee.id,
+    ).delete()

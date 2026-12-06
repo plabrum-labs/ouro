@@ -1,0 +1,29 @@
+from orm import model
+
+
+model User(table="users"):
+    id: UserId
+    handle: str
+    name: str
+    bio: str = ""
+
+
+model Post(table="posts"):
+    id: PostId
+    author: User
+    text: str
+    reply_to: PostId | None = None
+    like_count: int = 0
+    reply_count: int = 0
+
+
+model Follow(table="follows"):
+    id: FollowId
+    follower: User
+    followee: User
+
+
+model Like(table="likes"):
+    id: LikeId
+    user: User
+    post: Post

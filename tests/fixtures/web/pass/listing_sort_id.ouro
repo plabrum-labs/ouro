@@ -1,0 +1,51 @@
+from json import Json
+import orm
+from deps import dependency, Scope
+from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
+from web import Request, Router, group, listing, handle
+
+
+model Post(table="posts"):
+    id: PostId
+    text: str
+
+
+record Out implements Json:
+    id: int
+    text: str
+
+
+def to_out(p: Post) -> Out:
+    return Out(id=p.id.value, text=p.text)
+
+
+group posts(path="/posts")
+
+
+listing posts(session: Session, sort=[Post.id.desc]) -> list[Out]:
+    return session.query(Post).map(to_out)
+
+
+listing posts.oldest(session: Session, sort=[Post.id]) -> list[Out]:
+    return session.query(Post).map(to_out)
+
+
+dependency db_url(scope=Scope.App) -> DatabaseUrl:
+    return DatabaseUrl(":memory:")
+
+
+def show(router: Router, path: str) -> None:
+    r = handle(router, Request(method="POST", path=path, body="{}"))
+    print(f"{path} -> {r.status} {r.body}")
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        _ = session.add(Post, text="one")
+        _ = session.add(Post, text="two")
+        _ = session.add(Post, text="three")
+    router = Router(groups=[posts], dependencies=[db_url, orm.database, orm.session])
+    show(router, "/posts/query")
+    show(router, "/posts/oldest/query")

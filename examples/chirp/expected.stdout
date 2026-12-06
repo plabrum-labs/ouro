@@ -1,0 +1,44 @@
+-- unauthorized
+GET /posts/1 -> 401 {"status": 401}
+GET /posts/1 -> 401 {"status": 401}
+-- detail
+GET /posts/1 -> 200 {"id": 1, "author": {"id": 1, "handle": "alice", "name": "Alice"}, "text": "hello world", "replyTo": null, "likes": 0, "replies": 0, "likedByMe": false}
+GET /posts/99 -> 404 {"id": 99, "status": 404}
+-- create
+POST /posts/actions/create -> 200 {"id": 5}
+POST /posts/actions/create -> 422 {"problems": [{"path": "text", "message": "must be 1 to 280 characters"}], "status": 422}
+-- like
+POST /posts/2/actions/like -> 204 
+POST /posts/2/actions/like -> 403 {"status": 403}
+GET /posts/2 -> 200 {"id": 2, "author": {"id": 2, "handle": "bob", "name": "Bob"}, "text": "bob here", "replyTo": null, "likes": 1, "replies": 0, "likedByMe": true}
+POST /posts/2/actions/unlike -> 204 
+GET /posts/2 -> 200 {"id": 2, "author": {"id": 2, "handle": "bob", "name": "Bob"}, "text": "bob here", "replyTo": null, "likes": 0, "replies": 0, "likedByMe": false}
+-- reply and delete
+POST /posts/3/actions/reply -> 200 {"id": 6}
+POST /posts/3/actions/delete -> 409 {"reason": "Posts with replies can't be deleted", "status": 409}
+POST /posts/3/actions/delete -> 403 {"status": 403}
+POST /posts/5/actions/delete -> 204 
+GET /posts/5 -> 404 {"id": 5, "status": 404}
+-- all posts
+POST /posts/query -> 200 {"items": [{"id": 6, "author": {"id": 3, "handle": "carol", "name": "Carol"}, "text": "me too", "likes": 0, "replies": 0}, {"id": 4, "author": {"id": 2, "handle": "bob", "name": "Bob"}, "text": "welcome, alice", "likes": 0, "replies": 0}, {"id": 3, "author": {"id": 3, "handle": "carol", "name": "Carol"}, "text": "carol here", "likes": 0, "replies": 1}, {"id": 2, "author": {"id": 2, "handle": "bob", "name": "Bob"}, "text": "bob here", "likes": 0, "replies": 0}, {"id": 1, "author": {"id": 1, "handle": "alice", "name": "Alice"}, "text": "hello world", "likes": 0, "replies": 0}], "total": 5, "limit": 25, "offset": 0, "hasMore": false}
+POST /posts/query -> 200 {"items": [{"id": 6, "author": {"id": 3, "handle": "carol", "name": "Carol"}, "text": "me too", "likes": 0, "replies": 0}, {"id": 4, "author": {"id": 2, "handle": "bob", "name": "Bob"}, "text": "welcome, alice", "likes": 0, "replies": 0}], "total": 5, "limit": 2, "offset": 0, "hasMore": true}
+POST /posts/query -> 200 {"items": [{"id": 3, "author": {"id": 3, "handle": "carol", "name": "Carol"}, "text": "carol here", "likes": 0, "replies": 1}, {"id": 2, "author": {"id": 2, "handle": "bob", "name": "Bob"}, "text": "bob here", "likes": 0, "replies": 0}], "total": 2, "limit": 25, "offset": 0, "hasMore": false}
+-- timeline
+POST /posts/timeline/query -> 200 {"items": [{"id": 4, "author": {"id": 2, "handle": "bob", "name": "Bob"}, "text": "welcome, alice", "likes": 0, "replies": 0}, {"id": 2, "author": {"id": 2, "handle": "bob", "name": "Bob"}, "text": "bob here", "likes": 0, "replies": 0}, {"id": 1, "author": {"id": 1, "handle": "alice", "name": "Alice"}, "text": "hello world", "likes": 0, "replies": 0}], "total": 3, "limit": 25, "offset": 0, "hasMore": false}
+POST /posts/timeline/query -> 200 {"items": [{"id": 6, "author": {"id": 3, "handle": "carol", "name": "Carol"}, "text": "me too", "likes": 0, "replies": 0}, {"id": 3, "author": {"id": 3, "handle": "carol", "name": "Carol"}, "text": "carol here", "likes": 0, "replies": 1}], "total": 2, "limit": 25, "offset": 0, "hasMore": false}
+-- replies
+POST /posts/replies/query -> 200 {"items": [{"id": 4, "author": {"id": 2, "handle": "bob", "name": "Bob"}, "text": "welcome, alice", "likes": 0, "replies": 0}], "total": 1, "limit": 25, "offset": 0, "hasMore": false}
+POST /posts/replies/query -> 200 {"items": [], "total": 0, "limit": 25, "offset": 0, "hasMore": false}
+-- follow
+POST /users/1/actions/follow -> 422 {"status": 422}
+POST /users/3/actions/follow -> 204 
+POST /users/3/actions/follow -> 403 {"status": 403}
+GET /users/3 -> 200 {"id": 3, "handle": "carol", "name": "Carol", "bio": "", "followers": 1, "following": 0, "followedByMe": true}
+POST /users/3/actions/unfollow -> 204 
+GET /users/2 -> 200 {"id": 2, "handle": "bob", "name": "Bob", "bio": "", "followers": 1, "following": 0, "followedByMe": true}
+GET /users/9 -> 404 {"id": 9, "status": 404}
+-- users
+POST /users/query -> 200 {"items": [{"id": 1, "handle": "alice", "name": "Alice"}, {"id": 2, "handle": "bob", "name": "Bob"}, {"id": 3, "handle": "carol", "name": "Carol"}], "total": 3, "limit": 25, "offset": 0, "hasMore": false}
+POST /users/query -> 200 {"items": [{"id": 1, "handle": "alice", "name": "Alice"}], "total": 1, "limit": 25, "offset": 0, "hasMore": false}
+POST /users/query -> 200 {"items": [{"id": 2, "handle": "bob", "name": "Bob"}], "total": 1, "limit": 25, "offset": 0, "hasMore": false}
+POST /users/query -> 200 {"items": [{"id": 3, "handle": "carol", "name": "Carol"}], "total": 1, "limit": 25, "offset": 0, "hasMore": false}

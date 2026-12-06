@@ -1,0 +1,2 @@
+/posts/query -> 200 {"items": [{"id": 3, "text": "three"}, {"id": 2, "text": "two"}, {"id": 1, "text": "one"}], "total": 3, "limit": 25, "offset": 0, "has_more": false}
+/posts/oldest/query -> 200 {"items": [{"id": 1, "text": "one"}, {"id": 2, "text": "two"}, {"id": 3, "text": "three"}], "total": 3, "limit": 25, "offset": 0, "has_more": false}

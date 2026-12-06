@@ -2292,3 +2292,16 @@ checks library and fixtures use them. Low for the regex scope.
 - `signal()` declared in `server.rs`, not the Linux-only `sigaction` externs in `runtime/src/lib.rs`, so it works on macOS.
 
 **Cost of reversing.** Low. `runtime/src/server.rs`.
+
+## JC-078: How the chirp example differs from the sketch (OURO-37)
+
+**Question.** Where does `examples/chirp` depart from `web-forms.md`, `orm.md` and `serve.md`? See its README.
+
+**Decision.** Made in the run, unreviewed.
+
+- Dependencies are on the groups, not the `Router`, so each group module checks on its own; "nothing provides" without a `Router` is deliberate. So `config.database_url` is `":memory:"` and the tests don't swap it.
+- Tests seed through `connect(":memory:")`, which shares the connection with the app.
+- Timestamps are dropped from the schemas, and docstrings on forms are dropped.
+- `sort=` and `search=` now accept a model's id column. Fix in `compiler/src/constructs/web/listing.rs`, fixture `tests/fixtures/web/pass/listing_sort_id.ouro`.
+
+**Cost of reversing.** Low. Mostly the example's files; the listing fix is small.

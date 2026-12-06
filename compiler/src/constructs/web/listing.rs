@@ -272,12 +272,8 @@ impl Checker<'_> {
                 _ => t.clone(),
             };
             // An id column (`Post.id`, `Post.author_id`) is a column to filter
-            // by; only the relationship itself (`Post.author`) is not.
-            let is_relation = if filters {
-                self.ends_on_relation(&col)
-            } else {
-                self.relation_target(&inner).is_some()
-            };
+            // or sort by; only the relationship itself (`Post.author`) is not.
+            let is_relation = self.ends_on_relation(&col);
             if is_relation {
                 self.err(
                     Diagnostic::error(

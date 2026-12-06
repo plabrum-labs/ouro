@@ -1,0 +1,31 @@
+from deps import dependency
+from models import User, UserId
+from orm import Session, model
+from schemas import Unauthorized
+from web import Request
+
+
+model Token(table="tokens"):
+    id: TokenId
+    user: User
+    secret: str
+
+
+record Me:
+    id: UserId
+    handle: str
+
+
+dependency me(session: Session, request: Request) -> Me raises Unauthorized:
+    """The signed-in user, from the bearer token."""
+    secret = request.bearer()
+    if secret is None:
+        raise Unauthorized()
+    token = session.query(Token).load(Token.user).where(Token.secret == secret).first()
+    if token is None:
+        raise Unauthorized()
+    return Me(id=token.user.id, handle=token.user.handle)
+
+
+def signed_in(who: Me) -> None:
+    return None

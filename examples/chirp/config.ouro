@@ -1,0 +1,7 @@
+from deps import Scope, dependency
+from orm import DatabaseUrl
+
+
+dependency database_url(scope=Scope.App) -> DatabaseUrl:
+    """In-memory database, so the tests can run on it. Use a file path to keep data."""
+    return DatabaseUrl(":memory:")

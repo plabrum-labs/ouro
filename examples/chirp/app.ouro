@@ -1,0 +1,11 @@
+from json import Names
+from posts import posts
+from users import users
+from web import Router, serve
+
+
+APP = Router(groups=[posts, users], names=Names.Camel)
+
+
+def main() -> None:
+    serve(APP, port=8080)

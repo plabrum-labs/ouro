@@ -1,0 +1,49 @@
+from models import Post, User
+from schemas import AuthorSchema, PostItemSchema, PostSchema, UserItemSchema, UserSchema
+
+
+def author(user: User) -> AuthorSchema:
+    return AuthorSchema(id=user.id, handle=user.handle, name=user.name)
+
+
+def post_schema(post: Post, liked_by_me: bool) -> PostSchema:
+    return PostSchema(
+        id=post.id,
+        author=author(post.author),
+        text=post.text,
+        reply_to=post.reply_to,
+        likes=post.like_count,
+        replies=post.reply_count,
+        liked_by_me=liked_by_me,
+    )
+
+
+def post_item(post: Post) -> PostItemSchema:
+    return PostItemSchema(
+        id=post.id,
+        author=author(post.author),
+        text=post.text,
+        likes=post.like_count,
+        replies=post.reply_count,
+    )
+
+
+def user_schema(
+    user: User,
+    followers: int,
+    following: int,
+    followed_by_me: bool,
+) -> UserSchema:
+    return UserSchema(
+        id=user.id,
+        handle=user.handle,
+        name=user.name,
+        bio=user.bio,
+        followers=followers,
+        following=following,
+        followed_by_me=followed_by_me,
+    )
+
+
+def user_item(user: User) -> UserItemSchema:
+    return UserItemSchema(id=user.id, handle=user.handle, name=user.name)

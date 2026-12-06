@@ -1,0 +1,126 @@
+from app import APP
+from auth import Token
+from models import Follow, Like, Post, User
+from orm import connect, create_tables, transaction
+from web import Request, handle
+
+
+ALICE: str = "alice-secret"
+BOB: str = "bob-secret"
+CAROL: str = "carol-secret"
+
+
+def seed() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        alice = session.add(User, handle="alice", name="Alice", bio="Likes loops")
+        bob = session.add(User, handle="bob", name="Bob")
+        carol = session.add(User, handle="carol", name="Carol")
+        _ = session.add(Token, user_id=alice.id, secret=ALICE)
+        _ = session.add(Token, user_id=bob.id, secret=BOB)
+        _ = session.add(Token, user_id=carol.id, secret=CAROL)
+        hello = session.add(Post, author_id=alice.id, text="hello world")
+        _ = session.add(Post, author_id=bob.id, text="bob here")
+        _ = session.add(Post, author_id=carol.id, text="carol here")
+        _ = session.add(
+            Post,
+            author_id=bob.id,
+            text="welcome, alice",
+            reply_to=hello.id,
+        )
+        _ = session.add(Follow, follower_id=alice.id, followee_id=bob.id)
+
+
+def call(who: str | None, method: str, path: str, body: str) -> None:
+    headers = [] if who is None else [("Authorization", f"Bearer {who}")]
+    r = handle(APP, Request(method=method, path=path, body=body, headers=headers))
+    print(f"{method} {path} -> {r.status} {r.body}")
+
+
+def test_unauthorized() -> None:
+    print("-- unauthorized")
+    call(None, "GET", "/posts/1", "")
+    call("nobody", "GET", "/posts/1", "")
+
+
+def test_detail() -> None:
+    print("-- detail")
+    call(ALICE, "GET", "/posts/1", "")
+    call(ALICE, "GET", "/posts/99", "")
+
+
+def test_create() -> None:
+    print("-- create")
+    call(CAROL, "POST", "/posts/actions/create", '{"text": "first chirp"}')
+    call(CAROL, "POST", "/posts/actions/create", '{"text": ""}')
+
+
+def test_like() -> None:
+    print("-- like")
+    call(ALICE, "POST", "/posts/2/actions/like", "")
+    call(ALICE, "POST", "/posts/2/actions/like", "")
+    call(ALICE, "GET", "/posts/2", "")
+    call(ALICE, "POST", "/posts/2/actions/unlike", "")
+    call(ALICE, "GET", "/posts/2", "")
+
+
+def test_reply_and_delete() -> None:
+    print("-- reply and delete")
+    call(CAROL, "POST", "/posts/3/actions/reply", '{"text": "me too"}')
+    call(CAROL, "POST", "/posts/3/actions/delete", "")
+    call(BOB, "POST", "/posts/3/actions/delete", "")
+    call(CAROL, "POST", "/posts/5/actions/delete", "")
+    call(CAROL, "GET", "/posts/5", "")
+
+
+def test_listing() -> None:
+    print("-- all posts")
+    call(ALICE, "POST", "/posts/query", "")
+    call(ALICE, "POST", "/posts/query", '{"limit": 2}')
+    call(ALICE, "POST", "/posts/query", '{"search": "here"}')
+
+
+def test_timeline() -> None:
+    print("-- timeline")
+    call(ALICE, "POST", "/posts/timeline/query", "")
+    call(CAROL, "POST", "/posts/timeline/query", "")
+
+
+def test_replies() -> None:
+    print("-- replies")
+    call(ALICE, "POST", "/posts/replies/query", '{"query": {"post": 1}}')
+    call(ALICE, "POST", "/posts/replies/query", '{"query": {"post": 2}}')
+
+
+def test_follow() -> None:
+    print("-- follow")
+    call(ALICE, "POST", "/users/1/actions/follow", "")
+    call(ALICE, "POST", "/users/3/actions/follow", "")
+    call(ALICE, "POST", "/users/3/actions/follow", "")
+    call(ALICE, "GET", "/users/3", "")
+    call(ALICE, "POST", "/users/3/actions/unfollow", "")
+    call(ALICE, "GET", "/users/2", "")
+    call(ALICE, "GET", "/users/9", "")
+
+
+def test_users() -> None:
+    print("-- users")
+    call(ALICE, "POST", "/users/query", '{"query": {}}')
+    call(ALICE, "POST", "/users/query", '{"query": {"followersOf": 2}}')
+    call(ALICE, "POST", "/users/query", '{"query": {"followingOf": 1}}')
+    call(ALICE, "POST", "/users/query", '{"query": {}, "search": "car"}')
+
+
+def main() -> None:
+    seed()
+    test_unauthorized()
+    test_detail()
+    test_create()
+    test_like()
+    test_reply_and_delete()
+    test_listing()
+    test_timeline()
+    test_replies()
+    test_follow()
+    test_users()

@@ -1,0 +1,91 @@
+from web import group, detail, listing, action
+import auth
+import config
+import orm
+from orm import Session
+from auth import Me
+import dao
+import transformers
+from models import Post
+from schemas import (
+    RepliesQuery,
+    NewPost,
+    ReplyInput,
+    PostSchema,
+    PostItemSchema,
+    PostCreated,
+)
+
+group posts(
+    path="/posts",
+    load=dao.get_post,
+    dependencies=[config.database_url, orm.database, orm.session, auth.me],
+    guards=[auth.signed_in],
+)
+
+
+detail posts(post, session: Session, me: Me) -> PostSchema:
+    return transformers.post_schema(post, dao.has_liked(session, me.id, post.id))
+
+
+listing posts(
+    session: Session,
+    sort=[Post.id.desc],
+    filters=[Post.author_id, Post.text, Post.reply_to],
+    search=[Post.text, Post.author.handle],
+) -> list[PostItemSchema]:
+    return dao.posts(session).map(transformers.post_item)
+
+
+listing posts.timeline(
+    session: Session,
+    me: Me,
+    sort=[Post.id.desc],
+) -> list[PostItemSchema]:
+    return dao.timeline(session, me.id).map(transformers.post_item)
+
+
+listing posts.replies(
+    session: Session,
+    query: RepliesQuery,
+    sort=[Post.id],
+) -> list[PostItemSchema]:
+    return dao.replies(session, query.post).map(transformers.post_item)
+
+
+action posts.create(session: Session, me: Me, input: NewPost) -> PostCreated:
+    post = dao.create_post(session, me.id, input.text.value, None)
+    return PostCreated(id=post.id)
+
+
+action posts.reply(post, session: Session, me: Me, input: ReplyInput) -> PostCreated:
+    reply = dao.create_post(session, me.id, input.text.value, post.id)
+    return PostCreated(id=reply.id)
+
+
+action posts.like(
+    post,
+    session: Session,
+    me: Me,
+    available=not dao.has_liked(session, me.id, post.id),
+) -> None:
+    dao.like(session, me.id, post)
+
+
+action posts.unlike(
+    post,
+    session: Session,
+    me: Me,
+    available=dao.has_liked(session, me.id, post.id),
+) -> None:
+    dao.unlike(session, me.id, post)
+
+
+action posts.delete(
+    post,
+    session: Session,
+    me: Me,
+    available=post.author.id == me.id,
+    disabled="Posts with replies can't be deleted" if post.reply_count > 0 else None,
+) -> None:
+    dao.delete_post(session, post)

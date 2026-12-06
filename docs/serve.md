@@ -1,6 +1,6 @@
 # Serve: Dependencies, Guards and the Request Lifecycle
 
-Status: partly built (OURO-32, OURO-33). Built: the `dependency` form, `Scope.App` and `Scope.Request`, `dependencies=` on `Router`, `group` and forms with the closest layer winning, lazy per-request creation with reverse cleanup and `Outcome`, the compile errors for missing, duplicate and looping dependencies, and `orm.database` and `orm.session`. Also built (OURO-33): layered `guards=` on `Router`, `group` and members, `Request` as a built-in dependency with `header()` and `bearer()`, and per-endpoint error lists shown on hover. Built (OURO-34): `serve(APP, port=)` with app-scope startup and shutdown, app-scoped `lends`, and a hand-written HTTP/1.1 server in `ouro_rt`. Not built yet: `TestClient` (OURO-35), creating missing tables at startup (needs a dev/prod mode). The rest is a design sketch and the syntax is provisional.
+Status: partly built (OURO-32, OURO-33). Built: the `dependency` form, `Scope.App` and `Scope.Request`, `dependencies=` on `Router`, `group` and forms with the closest layer winning, lazy per-request creation with reverse cleanup and `Outcome`, the compile errors for missing, duplicate and looping dependencies, and `orm.database` and `orm.session`. Also built (OURO-33): layered `guards=` on `Router`, `group` and members, `Request` as a built-in dependency with `header()` and `bearer()`, and per-endpoint error lists shown on hover. Built (OURO-34): `serve(APP, port=)` with app-scope startup and shutdown, app-scoped `lends`, and a hand-written HTTP/1.1 server in `ouro_rt`. Built (OURO-37): the chirp example in `examples/chirp`, tested in-process with `handle`. `TestClient` is skipped and not planned. Not built yet: creating missing tables at startup (needs a dev/prod mode). The rest is a design sketch and the syntax is provisional.
 
 This is the last part of the web demo. `web-forms.md` defines the routes, `orm.md` the database and `json.md` the wire format. This document covers what runs them: where `Session` and `Me` come from, who may call an endpoint, what happens to a request between the socket and the handler, and how the app starts, stops and is tested.
 
@@ -238,6 +238,8 @@ If handling several requests at once is needed later, only the server inside `ou
 
 ## Testing
 
+`TestClient` isn't built, and `examples/chirp/main.ouro` shows the current way: plain functions calling `handle` on a seeded in-memory database. The rest of this section is the sketch.
+
 `TestClient` runs the app in-process, without a socket. It takes `dependencies=` as one more layer outside the `Router`, so it replaces dependencies everywhere:
 
 ```python
@@ -258,6 +260,8 @@ def check_like() -> None:
 `orm.database` still opens the database. It only gets a different URL. The client has one typed method per endpoint, so a call with the wrong input type is a compile error, and the errors it can return are the endpoint's declared errors.
 
 ## Full example: chirp
+
+Built as `examples/chirp` with flat imports; see its README for the differences.
 
 The routes are in `web-forms.md` and the DAO in `orm.md`. These are the remaining files.
 

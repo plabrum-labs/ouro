@@ -1,0 +1,89 @@
+from json import Json
+from checks import Checked, Invalid, length
+from models import PostId, UserId
+
+
+record PostText(str) implements Checked:
+    """1 to 280 characters."""
+
+    def check(self) -> None raises Invalid:
+        length(self.value, 1, 280)
+
+
+record RepliesQuery implements Json:
+    post: PostId
+
+
+record UserListQuery implements Json:
+    followers_of: UserId | None = None
+    following_of: UserId | None = None
+
+
+record NewPost implements Json:
+    text: PostText
+
+
+record ReplyInput implements Json:
+    text: PostText
+
+
+record AuthorSchema implements Json:
+    id: UserId
+    handle: str
+    name: str
+
+
+record PostSchema implements Json:
+    id: PostId
+    author: AuthorSchema
+    text: str
+    reply_to: PostId | None
+    likes: int
+    replies: int
+    liked_by_me: bool
+
+
+record PostItemSchema implements Json:
+    id: PostId
+    author: AuthorSchema
+    text: str
+    likes: int
+    replies: int
+
+
+record PostCreated implements Json:
+    id: PostId
+
+
+record UserSchema implements Json:
+    id: UserId
+    handle: str
+    name: str
+    bio: str
+    followers: int
+    following: int
+    followed_by_me: bool
+
+
+record UserItemSchema implements Json:
+    id: UserId
+    handle: str
+    name: str
+
+
+record PostNotFound implements Json:
+    id: PostId
+    status: int = 404
+
+
+record UserNotFound implements Json:
+    id: UserId
+    status: int = 404
+
+
+record CannotFollowSelf implements Json:
+    status: int = 422
+
+
+record Unauthorized implements Json:
+    status: int = 401

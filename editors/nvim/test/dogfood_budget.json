@@ -3,6 +3,46 @@
     "cascades": 0,
     "max_diagnostics": 5
   },
+  "chirp/app.ouro": {
+    "cascades": 0,
+    "max_diagnostics": 1
+  },
+  "chirp/auth.ouro": {
+    "cascades": 7,
+    "max_diagnostics": 6
+  },
+  "chirp/config.ouro": {
+    "cascades": 0,
+    "max_diagnostics": 1
+  },
+  "chirp/dao.ouro": {
+    "cascades": 0,
+    "max_diagnostics": 1
+  },
+  "chirp/main.ouro": {
+    "cascades": 0,
+    "max_diagnostics": 8
+  },
+  "chirp/models.ouro": {
+    "cascades": 8,
+    "max_diagnostics": 2
+  },
+  "chirp/posts.ouro": {
+    "cascades": 0,
+    "max_diagnostics": 2
+  },
+  "chirp/schemas.ouro": {
+    "cascades": 0,
+    "max_diagnostics": 1
+  },
+  "chirp/transformers.ouro": {
+    "cascades": 0,
+    "max_diagnostics": 1
+  },
+  "chirp/users.ouro": {
+    "cascades": 0,
+    "max_diagnostics": 1
+  },
   "collatz/main.ouro": {
     "cascades": 0,
     "max_diagnostics": 2
@@ -38,6 +78,14 @@
   "notes_api/main.ouro": {
     "cascades": 0,
     "max_diagnostics": 2
+  },
+  "notes_api/notes.ouro": {
+    "cascades": 0,
+    "max_diagnostics": 1
+  },
+  "notes_api/server.ouro": {
+    "cascades": 0,
+    "max_diagnostics": 1
   },
   "orders/main.ouro": {
     "cascades": 0,

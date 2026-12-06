@@ -2,6 +2,8 @@
 
 Status: design sketch. Models, Sessions and Writes were built in OURO-24 (see "ORM models and writes" in `decisions.md` and JC-035) and queries in OURO-25 (see "ORM queries" and JC-036); relationship loading in OURO-26 (see "ORM relationship loading" in `decisions.md` and JC-037); sessions in web forms in OURO-28 (JC-038); `.map` for web listings in OURO-29 (JC-039). Syntax elsewhere is provisional.
 
+The chirp example is built as `examples/chirp` (OURO-37).
+
 Built differs from the sketch below in these ways:
 
 - `connect(path)` opens SQLite and `create_tables(db)` creates the tables; both are plain `orm` functions, and `orm.session` does not exist yet. Use `with transaction(db) as session:`.

@@ -1,0 +1,57 @@
+from web import group, detail, listing, action
+import auth
+import config
+import orm
+from orm import Session
+from auth import Me
+import dao
+import transformers
+from models import User
+from schemas import UserListQuery, UserSchema, UserItemSchema, CannotFollowSelf
+
+group users(
+    path="/users",
+    load=dao.get_user,
+    dependencies=[config.database_url, orm.database, orm.session, auth.me],
+    guards=[auth.signed_in],
+)
+
+
+detail users(user, session: Session, me: Me) -> UserSchema:
+    return transformers.user_schema(
+        user,
+        dao.follower_count(session, user.id),
+        dao.following_count(session, user.id),
+        dao.is_following(session, me.id, user.id),
+    )
+
+
+listing users(
+    session: Session,
+    query: UserListQuery,
+    sort=[User.handle],
+    search=[User.handle, User.name],
+) -> list[UserItemSchema]:
+    return dao.users(session, query.followers_of, query.following_of).map(
+        transformers.user_item,
+    )
+
+
+action users.follow(
+    user,
+    session: Session,
+    me: Me,
+    available=not dao.is_following(session, me.id, user.id),
+) -> None raises CannotFollowSelf:
+    if user.id == me.id:
+        raise CannotFollowSelf()
+    dao.follow(session, me.id, user)
+
+
+action users.unfollow(
+    user,
+    session: Session,
+    me: Me,
+    available=dao.is_following(session, me.id, user.id),
+) -> None:
+    dao.unfollow(session, me.id, user)
