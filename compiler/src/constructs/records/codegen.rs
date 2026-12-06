@@ -46,6 +46,11 @@ impl Gen<'_> {
             );
             self.line(&line);
         }
+        for (slot, _, rt) in self.orm_slots(id) {
+            self.line(&format!(
+                "    pub(crate) {slot}: ::ouro_rt::orm::Loaded<{rt}>,"
+            ));
+        }
         self.line("}");
         if !info.funcs.is_empty() {
             self.methods(&r, &info.funcs);
@@ -54,6 +59,16 @@ impl Gen<'_> {
 
     /// `r_R(Rc::new(d_R { fields }))`.
     pub(crate) fn build(&self, id: DefId, fields: &[String], targs: &[Type]) -> String {
+        // A model's relationship slots start empty unless given.
+        let mut fields = fields.to_vec();
+        for (slot, ..) in self.orm_slots(id) {
+            if !fields
+                .iter()
+                .any(|f| f.starts_with(&format!("{slot}:")) || *f == slot)
+            {
+                fields.push(format!("{slot}: ::ouro_rt::orm::Loaded::empty()"));
+            }
+        }
         let name = &self.typed.types[id.0 as usize].name;
         let m = self.typed.res.type_module(id);
         format!(

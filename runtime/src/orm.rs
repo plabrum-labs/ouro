@@ -340,3 +340,187 @@ pub fn datetime(v: Value) -> crate::DateTime {
     let s = text(v);
     crate::json::parse_datetime(&s).unwrap_or_else(|| unreachable!("bad stored datetime `{s}`"))
 }
+
+// ----- loaded relationships and row cursor ------------------------------------
+
+/// A hidden struct slot holding a loaded relationship (`.load(...)`). Empty
+/// until a query loads it, or when an optional relationship is `None`.
+/// Equal to every other slot and prints nothing, so it never changes `==`
+/// or output. The `Box` lets a model hold itself (`reply_to: Post | None`).
+#[derive(Clone)]
+pub struct Loaded<T>(Option<Box<T>>);
+
+impl<T> Default for Loaded<T> {
+    fn default() -> Self {
+        Loaded(None)
+    }
+}
+
+impl<T> PartialEq for Loaded<T> {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl<T> std::fmt::Debug for Loaded<T> {
+    fn fmt(&self, _: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        Ok(())
+    }
+}
+
+impl<T> crate::show::Show for Loaded<T> {
+    fn show(&self, _: &mut String) {}
+}
+
+impl<T> Loaded<T> {
+    /// A slot with nothing loaded (same as `Default`).
+    pub fn empty() -> Loaded<T> {
+        Loaded(None)
+    }
+
+    /// A slot holding `v`.
+    pub fn new(v: T) -> Loaded<T> {
+        Loaded(Some(Box::new(v)))
+    }
+
+    /// The loaded row. Unreachable in checked programs: the compiler
+    /// rejects reads of relationships that aren't loaded.
+    pub fn get(&self) -> &T {
+        self.0.as_deref().expect("not loaded")
+    }
+
+    /// The loaded row of an optional relationship; `None` when it is NULL.
+    pub fn get_opt(&self) -> Option<&T> {
+        self.0.as_deref()
+    }
+}
+
+/// One result row, read front to back by the generated decoders.
+pub struct Row {
+    vals: Vec<Value>,
+    pos: usize,
+}
+
+impl Row {
+    pub fn new(vals: Vec<Value>) -> Row {
+        Row { vals, pos: 0 }
+    }
+
+    /// The next column.
+    pub fn take(&mut self) -> Value {
+        let v = self.vals[self.pos].clone();
+        self.pos += 1;
+        v
+    }
+
+    /// Whether the next column is NULL (does not move).
+    pub fn peek_null(&self) -> bool {
+        is_null(&self.vals[self.pos])
+    }
+
+    /// Skip `n` columns.
+    pub fn skip(&mut self, n: usize) {
+        self.pos += n;
+    }
+
+    /// All columns not yet read (moves to the end).
+    pub fn rest(&mut self) -> Vec<Value> {
+        let out = self.vals[self.pos..].to_vec();
+        self.pos = self.vals.len();
+        out
+    }
+
+    /// Read the relationship `field` after the model's own columns, as the
+    /// slot value: empty if `loads` doesn't load it or its id is NULL
+    /// (the joined columns are skipped), else `decode` runs on the joined
+    /// model's columns with the loads below it.
+    pub fn relation<R>(
+        &mut self,
+        loads: &Loads,
+        field: &str,
+        decode: impl FnOnce(&mut Row, &Loads) -> R,
+    ) -> Loaded<R> {
+        let Some(child) = loads.child(field) else {
+            return Loaded::empty();
+        };
+        if self.peek_null() {
+            self.skip(child.width());
+            return Loaded::empty();
+        }
+        Loaded::new(decode(self, child))
+    }
+}
+
+/// The load tree of a query: the relationships loaded below one model, in
+/// declaration order. The root has no field.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Loads {
+    pub(crate) field: &'static str,
+    pub(crate) order: usize,
+    pub(crate) alias: &'static str,
+    pub(crate) columns: Vec<&'static str>,
+    pub(crate) children: Vec<Loads>,
+}
+
+impl Loads {
+    /// The loads below `field`, if the query loads it.
+    pub fn child(&self, field: &str) -> Option<&Loads> {
+        self.children.iter().find(|c| c.field == field)
+    }
+
+    /// Columns this node reads: its own plus everything below.
+    pub fn width(&self) -> usize {
+        self.columns.len() + self.children.iter().map(Loads::width).sum::<usize>()
+    }
+
+    /// `alias.col` for every column below this node, in decode order.
+    pub(crate) fn select_columns(&self, out: &mut Vec<String>) {
+        for c in &self.children {
+            out.extend(c.columns.iter().map(|col| format!("{}.{col}", c.alias)));
+            c.select_columns(out);
+        }
+    }
+
+    fn insert(&mut self, hop: &Hop) -> &mut Loads {
+        if let Some(i) = self.children.iter().position(|c| c.field == hop.field) {
+            return &mut self.children[i];
+        }
+        let node = Loads {
+            field: hop.field,
+            order: hop.order,
+            alias: hop.alias,
+            columns: hop.columns.to_vec(),
+            children: Vec::new(),
+        };
+        let at = self.children.partition_point(|c| c.order < hop.order);
+        self.children.insert(at, node);
+        &mut self.children[at]
+    }
+
+    /// Add the path of `hops` below this node.
+    pub(crate) fn add(&mut self, hops: &[Hop]) {
+        let mut node = self;
+        for h in hops {
+            node = node.insert(h);
+        }
+    }
+}
+
+/// One step of a `.load` path, as the compiler writes it.
+#[derive(Debug, Clone, Copy)]
+pub struct Hop {
+    /// The relationship field on the model it hangs off (`author`).
+    pub field: &'static str,
+    /// Position of the field among its model's fields; the decoder reads
+    /// loaded relationships in this order.
+    pub order: usize,
+    /// LEFT JOIN: this hop or an earlier one on the path is optional.
+    pub left: bool,
+    pub table: &'static str,
+    /// Join alias, `<from table or alias>_<field>`.
+    pub alias: &'static str,
+    /// Join condition, `posts_author.id = posts.author_id`.
+    pub on: &'static str,
+    /// The joined model's own columns, in decode order.
+    pub columns: &'static [&'static str],
+}

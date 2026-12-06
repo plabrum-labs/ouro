@@ -2169,3 +2169,76 @@ def f(q: Query[Post]) -> Query[Post]:
     assert_eq!(def_at(&mut c, uri, src, "Query,", 0).0, "orm.ouro");
     assert!(hover_at(&mut c, uri, src, "Query[Post])", 0).contains("Query"));
 }
+
+const ORM_LOAD: &str = "from orm import connect, create_tables, transaction, model
+
+
+model Team(table=\"teams\"):
+    id: TeamId
+    name: str
+
+
+model Author(table=\"authors\"):
+    id: AuthorId
+    team: Team | None = None
+
+
+model Post(table=\"posts\"):
+    id: PostId
+    author: Author
+
+
+def main() -> None:
+    db = connect(\":memory:\")
+    create_tables(db)
+    with transaction(db) as session:
+        post = session.query(Post).load(Post.author, Post.author.team).first()
+        if post is not None:
+            _ = post.author
+";
+
+/// Hover and go-to-definition on `.load`, its paths and relationship reads.
+#[test]
+fn orm_load_hover_and_definition() {
+    let mut c = Client::start();
+    c.initialize();
+    let uri = "file:///tmp/orm_load_nav.ouro";
+    c.open(uri, ORM_LOAD);
+    assert!(c.diagnostics(uri).is_empty());
+    let mut hover = |needle: &str, nth: usize| hover_at(&mut c, uri, ORM_LOAD, needle, nth);
+
+    let h = hover("load(", 0);
+    assert!(
+        h.contains("Query[Post].load(*relationships) -> Query[Post]") && h.contains("LEFT JOIN"),
+        "{h}"
+    );
+    let first = hover("author, Post", 0);
+    assert!(
+        first.contains("relationship author: Author") && first.contains("JOIN authors"),
+        "{first}"
+    );
+    let team = hover("team)", 0);
+    assert!(
+        team.contains("relationship team: Team | None")
+            && team.contains("LEFT JOIN teams AS posts_author_team"),
+        "{team}"
+    );
+    let read = hover("author\n", 0);
+    assert!(
+        read.contains("relationship author: Author") && read.contains("author_id"),
+        "{read}"
+    );
+
+    assert_eq!(
+        def_at(&mut c, uri, ORM_LOAD, "author, Post", 0),
+        ("orm_load_nav.ouro".into(), 15, 4, 10)
+    );
+    assert_eq!(
+        def_at(&mut c, uri, ORM_LOAD, "team)", 0),
+        ("orm_load_nav.ouro".into(), 10, 4, 8)
+    );
+    assert_eq!(
+        def_at(&mut c, uri, ORM_LOAD, "author\n", 0),
+        ("orm_load_nav.ouro".into(), 15, 4, 10)
+    );
+}

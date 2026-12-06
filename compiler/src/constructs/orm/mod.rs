@@ -13,8 +13,15 @@
 //! `query_codegen` lowers queries to Rust, and `lsp_query` holds the hover and
 //! go-to-definition cases.
 //!
-//! Decisions: the "ORM models and writes" and "ORM queries" sections of
-//! `docs/decisions.md` (and JC-035, JC-036 in `docs/judgment-calls.md`).
+//! Relationship loading: `.load(Post.author)` joins the related table and
+//! fills `post.author`. `loads` is the analysis that reports reading a
+//! relationship that isn't loaded within one function, `load_state` holds its
+//! value states, and `loads_summary` runs it over all functions to a fixed
+//! point and checks calls.
+//!
+//! Decisions: the "ORM models and writes", "ORM queries" and "ORM relationship
+//! loading" sections of `docs/decisions.md` (and JC-035, JC-036, JC-037 in
+//! `docs/judgment-calls.md`).
 //! Design: `docs/orm.md`, plans: `docs/plans/orm-models.md`,
 //! `docs/plans/orm-queries.md`. Fixtures: `tests/fixtures/orm/` (`query_*`
 //! for queries).
@@ -23,6 +30,9 @@ pub mod check;
 pub(crate) mod codegen;
 pub(crate) mod columns;
 mod fmt;
+pub mod load_state;
+pub mod loads;
+pub mod loads_summary;
 pub(crate) mod lsp;
 mod lsp_query;
 pub mod model;

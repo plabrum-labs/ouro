@@ -877,11 +877,11 @@ Built in OURO-9; the calls were made unreviewed, see JC-031 in `docs/judgment-ca
 
 ## ORM models and writes
 
-Built in OURO-24; the calls were made unreviewed, see JC-035 in `docs/judgment-calls.md`. Design: `docs/orm.md`. Queries are below; relationship loading waits for OURO-26.
+Built in OURO-24; the calls were made unreviewed, see JC-035 in `docs/judgment-calls.md`. Design: `docs/orm.md`. Queries and relationship loading are below.
 
 - `model` is a compiler-known form, available once imported from the shipped `orm` library. Its only setting is `table="..."`, a string literal. The body is record fields.
 - A model is a nominal, immutable record. `id: UserId` declares the id type `UserId`, a `record UserId(int)`. A model can't be constructed directly and doesn't implement `Json`.
-- A field typed as another model is a relationship, stored as `<field>_id` (`author: User` gives `author_id: UserId`; `User | None` gives a nullable id). Reading `post.author` is a compile error until loading is built.
+- A field typed as another model is a relationship, stored as `<field>_id` (`author: User` gives `author_id: UserId`; `User | None` gives a nullable id). Reading `post.author` needs the query to `.load` it (see "ORM relationship loading").
 - Field defaults are any expression typed against the field (`now()`, `Role.Guest`), evaluated at `add` time. Column types: `int`, `float`, `str`, `bool`, `DateTime`, `Date`, and payload-free enums.
 - `connect(path)` opens SQLite (`":memory:"` works). `create_tables(db)` creates every model's table if missing.
 - `with transaction(db) as session:` commits when the block ends and rolls back when it raises.
@@ -896,7 +896,20 @@ Built in OURO-25; the calls were made unreviewed, see JC-036 in `docs/judgment-c
 - A query becomes one SQL statement with `?` placeholders. The SQL text is fixed at compile time; a part of a condition that uses no column is ordinary Ouro and is sent as a value.
 - Columns are only valid inside query methods. A column through a relationship adds a join (`LEFT JOIN` when any step is optional) and has an optional type then. Unknown columns and expressions with no SQL form are compile errors.
 - `select` takes one column, goes last, and its query can be used in `in`. `update` and `delete` return the number of rows changed.
-- `.load` and the "not loaded" check wait for OURO-26.
+- `.load` and the "not loaded" check are in "ORM relationship loading".
+
+## ORM relationship loading
+
+Built in OURO-26; the calls were made unreviewed, see JC-037 in `docs/judgment-calls.md`. Design: `docs/orm.md`.
+
+- `.load(Post.author, Post.author.team)` is an ordinary method call, so there is no new syntax. Every step of a path must be a relationship; a plain column is an error. It goes before `select`.
+- A load becomes a JOIN (LEFT JOIN when a step is optional), shared with a `where` on the same path. `post.author` then has the model's type, or `User | None` when optional.
+- Loaded rows live in hidden slots on the row. Equality and printing ignore them.
+- After type checking, an analysis works out which relationships each function reads and which each value has loaded. It follows bindings, `if`/`match`/`try` merges (only what every branch loads counts), lists, comprehensions, list methods with lambdas, optional narrowing, function calls and returns (across modules, including functions passed by name to `map` and `filter`), and a loaded relationship's own loads.
+- Reading one that isn't loaded is a compile error naming the read and where the value came from, with the fix `.load(...)`. Only the first missing step is reported.
+- Values from record fields, dicts and globals count as nothing loaded. `session.add` and `session.update` return rows with nothing loaded.
+- A function value chosen at runtime is assumed to read every relationship its parameter type can reach.
+- Hover and go-to-definition work on `.load`, its path steps and `post.author`.
 
 ## Modules and files
 

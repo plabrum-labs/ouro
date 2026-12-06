@@ -49,6 +49,15 @@ impl Gen<'_> {
                     _ => unreachable!(),
                 }
             }
+            ExprKind::Field { base, name } if self.typed.relation_reads.contains_key(&e.span) => {
+                let b = self.expr(base);
+                let slot = format!("__{}", name.name);
+                if matches!(self.ty(e), Type::Optional(_)) {
+                    format!("({b}).0.{slot}.get_opt().cloned()")
+                } else {
+                    format!("({b}).0.{slot}.get().clone()")
+                }
+            }
             ExprKind::Field { base, name } => {
                 if let Access::Variant(id, i) = self.typed.accesses[&e.span] {
                     let targs = self.instance(e.span);
@@ -466,6 +475,9 @@ impl Gen<'_> {
                         let n = mangle("v", &f.name);
                         parts.push(format!("{n}: {t}.0.{n}.clone()"));
                     }
+                }
+                for (slot, ..) in self.orm_slots(id) {
+                    parts.push(format!("{slot}: {t}.0.{slot}.clone()"));
                 }
                 let built = self.build(id, &parts, &[]);
                 let built = format!("{{ let {t} = {base}; {built} }}");

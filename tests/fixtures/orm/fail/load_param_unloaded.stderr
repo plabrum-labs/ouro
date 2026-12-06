@@ -1,0 +1,15 @@
+error: `post.author` isn't loaded
+   --> tests/fixtures/orm/fail/load_param_unloaded.ouro:25:19
+    |
+ 25 |             print(who(post))
+    |                   ^^^^^^^^^
+    |
+ 16 |     return post.author.name
+    |                 ------ `who` reads `post.author`
+    |
+ 23 |         post = session.query(Post).first()
+    |                ------------------- this `Post` comes from this query
+    |
+    = note: help: add `.load(Post.author)` to that query
+    = note: the id is there: read `author_id`
+

@@ -48,6 +48,9 @@ fn analyze_here<'a>(
     diags.extend(unused::unused(module, &res, syntax_errors));
     let (typed, more) = checker::check(module, src, res, syntax_errors);
     diags.extend(more);
+    if !typed.models.is_empty() {
+        diags.extend(crate::constructs::orm::loads_summary::check_loads(module, &typed).0);
+    }
     // The prelude isn't a file anyone can look at: a label that points into
     // it ("`Result` is declared here") is dropped.
     for d in &mut diags {

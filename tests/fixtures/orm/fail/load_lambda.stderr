@@ -1,0 +1,12 @@
+error: `p.author` isn't loaded
+   --> tests/fixtures/orm/fail/load_lambda.ouro:20:41
+    |
+ 20 |         print(join(posts.map(fn(p) => p.author.name), ", "))
+    |                                         ^^^^^^
+    |
+ 19 |         posts = session.query(Post).all()
+    |                 ------------------- this `Post` comes from this query
+    |
+    = note: help: add `.load(Post.author)` to that query
+    = note: the id is there: read `author_id`
+

@@ -361,3 +361,54 @@ def bump(session: Session, post: PostId) -> None:
               (attribute
                 (identifier)
                 (identifier)))))))))
+
+================================================================================
+Query chain with nested load
+================================================================================
+
+def feed(session: Session) -> list[Post]:
+    return (
+        session
+        .query(Post)
+        .load(Post.author, Post.author.team)
+        .all()
+    )
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))
+    (block
+      (return_statement
+        (parenthesized_expression
+          (call
+            (attribute
+              (call
+                (attribute
+                  (call
+                    (attribute
+                      (identifier)
+                      (identifier))
+                    (argument_list
+                      (identifier)))
+                  (identifier))
+                (argument_list
+                  (attribute
+                    (identifier)
+                    (identifier))
+                  (attribute
+                    (attribute
+                      (identifier)
+                      (identifier))
+                    (identifier))))
+              (identifier))
+            (argument_list)))))))

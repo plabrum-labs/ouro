@@ -1,0 +1,22 @@
+from orm import connect, create_tables, transaction, model
+
+
+model User(table="users"):
+    id: UserId
+    name: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: User
+    title: str
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        loaded = session.query(Post).load(Post.author).all()
+        plain = session.query(Post).all()
+        posts = loaded if len(loaded) > 1 else plain
+        print(join(posts.map(fn(post) => post.author.name), ", "))

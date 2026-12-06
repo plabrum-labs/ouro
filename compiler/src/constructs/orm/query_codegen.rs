@@ -33,10 +33,14 @@ use crate::pipeline::sema::resolve::ModelRole;
 use crate::pipeline::sema::types::{DefId, Type};
 
 struct Hop {
+    field: String,
+    /// Position of the relationship's id among the model's fields.
+    order: usize,
     table: String,
     alias: String,
     on: String,
     left: bool,
+    columns: Vec<String>,
 }
 
 /// Every column reference in `s`.
@@ -82,7 +86,7 @@ impl Gen<'_> {
         )
     }
 
-    fn query_row_type(&self, model: DefId) -> String {
+    pub(crate) fn query_row_type(&self, model: DefId) -> String {
         let name = self.typed.types[model.0 as usize].name.as_str().into();
         rust_type(&Type::Named(model, name, vec![]), self.typed)
     }
@@ -110,7 +114,12 @@ impl Gen<'_> {
                 QueryOp::All | QueryOp::First => {
                     let r = self.fresh();
                     let v = self.orm_from_value(&format!("{r}[0].clone()"), &targs[0]);
-                    self.query_run(op, &recv, &format!("|{r}| {v}"), &loc)
+                    self.query_run(
+                        op,
+                        &recv,
+                        &format!("|{r}, _| {{ let {r} = {r}.rest(); {v} }}"),
+                        &loc,
+                    )
                 }
                 _ => self.query_run(op, &recv, "", &loc),
             };
@@ -121,6 +130,29 @@ impl Gen<'_> {
                 let joins = self.query_joins(&[&tree]);
                 let cond = self.sql_frag(&tree);
                 format!("{{ let __q = {recv}; __q{joins}.where_({cond}) }}")
+            }
+            QueryOp::Load => {
+                let paths = self.typed.loads.get(&span).cloned().unwrap_or_default();
+                let mut out = format!("{{ let __q = {recv}; __q");
+                for p in paths {
+                    let mut c = p.clone();
+                    c.path.push(c.field.clone());
+                    let hops: Vec<String> = self
+                        .query_hops(&c)
+                        .iter()
+                        .map(|h| {
+                            let cols: Vec<String> =
+                                h.columns.iter().map(|n| format!("{n:?}")).collect();
+                            format!(
+                                "::ouro_rt::orm::Hop {{ field: {:?}, order: {}, left: {}, table: {:?}, alias: {:?}, on: {:?}, columns: &[{}] }}",
+                                h.field, h.order, h.left, h.table, h.alias, h.on, cols.join(", ")
+                            )
+                        })
+                        .collect();
+                    out.push_str(&format!(".load(&[{}])", hops.join(", ")));
+                }
+                out.push_str(" }");
+                out
             }
             QueryOp::OrderBy => {
                 let trees: Vec<Sql> = args
@@ -155,9 +187,8 @@ impl Gen<'_> {
                 format!("({recv}).{}({n}, {loc})", op.name())
             }
             QueryOp::All | QueryOp::First => {
-                let r = self.fresh();
-                let row = self.orm_row(model, &r);
-                self.query_run(op, &recv, &format!("|{r}| {row}"), &loc)
+                let dec = self.orm_decoder_path(model);
+                self.query_run(op, &recv, &dec, &loc)
             }
             QueryOp::Count | QueryOp::Exists | QueryOp::Delete => {
                 self.query_run(op, &recv, "", &loc)
@@ -208,11 +239,23 @@ impl Gen<'_> {
             let (target, optional) = self.orm_relation(cur, f);
             left |= optional;
             let alias = format!("{from}_{f}");
+            let order = self
+                .typed
+                .record(cur)
+                .and_then(|r| r.fields.iter().position(|x| x.name == format!("{f}_id")))
+                .expect("a checked relationship");
             out.push(Hop {
+                field: f.clone(),
+                order,
                 table: self.orm_table(target),
                 on: format!("{alias}.id = {from}.{f}_id"),
                 alias: alias.clone(),
                 left,
+                columns: self
+                    .orm_columns(target)
+                    .into_iter()
+                    .map(|(n, _)| n)
+                    .collect(),
             });
             from = alias;
             cur = target;
@@ -222,7 +265,7 @@ impl Gen<'_> {
 
     /// The model relationship `field` of `model` points to, and whether it
     /// is optional.
-    fn orm_relation(&self, model: DefId, field: &str) -> (DefId, bool) {
+    pub(crate) fn orm_relation(&self, model: DefId, field: &str) -> (DefId, bool) {
         let ty = self
             .typed
             .record(model)

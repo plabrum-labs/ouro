@@ -1,0 +1,16 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/load_column.ouro:13:5
+    |
+ 13 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `Post.text` is a column; `.load` takes relationships
+   --> tests/fixtures/orm/fail/load_column.ouro:14:34
+    |
+ 14 |     _q = s.query(Post).load(Post.text)
+    |                                  ^^^^
+    |
+    = note: a relationship is a field whose type is another model
+

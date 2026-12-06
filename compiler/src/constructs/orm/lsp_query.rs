@@ -27,12 +27,27 @@ pub fn names(a: &Analysis) -> Vec<Span> {
             .values()
             .flat_map(|c| c.spans.iter().copied()),
     );
+    out.extend(a.typed.relation_reads.keys().map(|e| read_name(a, *e)));
     out
+}
+
+/// The span of the relationship name in a `post.author` read at `e`.
+fn read_name(a: &Analysis, e: Span) -> Span {
+    let name = &a.typed.relation_reads[&e].1;
+    Span::new(e.file, e.end - name.len(), e.end)
+}
+
+/// Whether `c` is an argument of `.load`.
+fn is_load_path(a: &Analysis, c: &ColumnRef) -> bool {
+    a.typed.loads.values().flatten().any(|l| l == c)
 }
 
 /// What the query method or column segment at `span` is.
 pub fn describe(a: &Analysis, span: Span) -> Option<Found> {
     if let Some(f) = method_hover(a, span) {
+        return Some(f);
+    }
+    if let Some(f) = read_hover(a, span) {
         return Some(f);
     }
     let col = a.typed.columns.values().find(|c| c.spans.contains(&span))?;
@@ -58,6 +73,10 @@ fn method_text(op: QueryOp, m: &str) -> (String, &'static str) {
         QueryOp::Where => (
             format!("{q}.where(condition: bool) -> {q}"),
             "WHERE ... AND ...: each `where` adds a condition, joined with AND.",
+        ),
+        QueryOp::Load => (
+            format!("{q}.load(*relationships) -> {q}"),
+            "JOIN ...: loads each relationship with the rows, so `post.author` can be read. A path such as `Post.author.team` loads every hop; the join is a LEFT JOIN once a hop is optional.",
         ),
         QueryOp::OrderBy => (
             format!("{q}.order_by(*columns) -> {q}"),
@@ -195,6 +214,29 @@ fn field_decl(a: &Analysis, model: DefId, field: &str) -> Option<Span> {
     })
 }
 
+/// A relationship read: `post.author`.
+fn read_hover(a: &Analysis, span: Span) -> Option<Found> {
+    let (_, (model, name)) = a
+        .typed
+        .relation_reads
+        .iter()
+        .find(|(e, _)| read_name(a, **e) == span)?;
+    let (target, optional) = relation(a, model.to_owned(), name)?;
+    let ty = if optional {
+        format!("{} | None", name_of(a, target))
+    } else {
+        name_of(a, target).to_string()
+    };
+    Some(Found {
+        span,
+        hover: Some(format!(
+            "relationship {name}: {ty}\n\nStored as `{name}_id`; the row is only there if the query loaded it: `.load({}.{name})`.",
+            name_of(a, *model)
+        )),
+        definition: field_decl(a, *model, name),
+    })
+}
+
 fn column_hover(a: &Analysis, c: &ColumnRef, span: Span) -> Option<Found> {
     let idx = c.spans.iter().position(|s| *s == span)?;
     let hops = hops(a, c);
@@ -229,6 +271,33 @@ fn column_hover(a: &Analysis, c: &ColumnRef, span: Span) -> Option<Found> {
                     .to_string(),
             ),
             definition: None,
+        });
+    }
+    if is_load_path(a, c) {
+        let hop = relation(a, owner, &c.field)?;
+        let left = hops.last().is_some_and(|(_, h)| h.left) || hop.1;
+        let alias = hops
+            .last()
+            .map_or_else(|| table_of(a, owner), |(_, h)| h.alias.clone());
+        let join = format!(
+            "{} {} AS {alias}_{f} ON {alias}_{f}.id = {alias}.{f}_id",
+            if left { "LEFT JOIN" } else { "JOIN" },
+            table_of(a, hop.0),
+            f = c.field,
+        );
+        let ty = if hop.1 {
+            format!("{} | None", name_of(a, hop.0))
+        } else {
+            name_of(a, hop.0).to_string()
+        };
+        return Some(Found {
+            span,
+            hover: Some(format!(
+                "relationship {}: {ty}\n\nLoaded with:{}\n{join}",
+                c.field,
+                join_lines(hops.len())
+            )),
+            definition: field_decl(a, owner, &c.field),
         });
     }
     // The column itself.

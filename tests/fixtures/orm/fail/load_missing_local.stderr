@@ -1,0 +1,12 @@
+error: `first.author` isn't loaded
+   --> tests/fixtures/orm/fail/load_missing_local.ouro:21:25
+    |
+ 21 |             print(first.author.name)
+    |                         ^^^^^^
+    |
+ 19 |         first = session.query(Post).first()
+    |                 ------------------- this `Post` comes from this query
+    |
+    = note: help: add `.load(Post.author)` to that query
+    = note: the id is there: read `author_id`
+

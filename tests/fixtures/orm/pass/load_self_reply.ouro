@@ -1,0 +1,24 @@
+from orm import connect, create_tables, transaction, model
+
+
+model Post(table="posts"):
+    id: PostId
+    text: str
+    reply_to: Post | None = None
+
+
+def describe(post: Post) -> str:
+    parent = post.reply_to
+    if parent is None:
+        return f"{post.text}: top level"
+    return f"{post.text}: replies to {parent.text}"
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        root = session.add(Post, text="root")
+        _ = session.add(Post, text="reply", reply_to_id=root.id)
+        posts = session.query(Post).load(Post.reply_to).order_by(Post.id).all()
+        print(join(posts.map(describe), ", "))

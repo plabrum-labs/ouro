@@ -1,0 +1,12 @@
+error: `post.author` isn't loaded
+   --> tests/fixtures/orm/fail/load_from_add.ouro:21:20
+    |
+ 21 |         print(post.author.name)
+    |                    ^^^^^^
+    |
+ 20 |         post = session.add(Post, author_id=ann.id, title="p")
+    |                ---------------------------------------------- this `Post` comes from `session.add`, which loads nothing
+    |
+    = note: help: query the row again with `.load(Post.author)`
+    = note: the id is there: read `author_id`
+

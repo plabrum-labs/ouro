@@ -1,0 +1,15 @@
+error: `post.author` isn't loaded
+   --> tests/fixtures/orm/fail/load_recursive.ouro:27:19
+    |
+ 27 |             print(chain(post, 3))
+    |                   ^^^^^^^^^^^^^^
+    |
+ 17 |         return post.author.name
+    |                     ------ `chain` reads `post.author`
+    |
+ 25 |         post = session.query(Post).first()
+    |                ------------------- this `Post` comes from this query
+    |
+    = note: help: add `.load(Post.author)` to that query
+    = note: the id is there: read `author_id`
+

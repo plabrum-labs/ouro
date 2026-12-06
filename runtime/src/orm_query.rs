@@ -7,14 +7,24 @@
 //! join `ON` clauses are plain text (no params), `WHERE`, `ORDER BY`,
 //! `LIMIT`, `OFFSET`.
 //!
-//! **Decoding.** `query_all` and `query_first` take a `decode` closure that
-//! turns one row (`Vec<Value>`, the model's columns in order, or one value
-//! after `select`) into `T`, like the generated `insert_returning` code.
+//! **Decoding.** `all` and `first` take a `decode(&mut Row, &Loads) -> T`
+//! closure. The `Row` yields the model's columns in order, then, for each
+//! relationship the query loads (in declaration order), the joined model's
+//! columns; `Row::relation` reads one such relationship through the `Loads`
+//! tree. After `select` the row is one value.
+//!
+//! **Loading.** `query.load(&[Hop, ...])` takes one relationship path, one
+//! `Hop` per step (see [`Hop`]). It adds the joins (deduplicated by alias,
+//! so a `where` on the same path shares them) and records the path in the
+//! load tree. The SELECT list is the model's columns followed by each
+//! loaded table's columns (`alias.col`) in tree order. `count`, `exists`,
+//! `update` and `delete` keep the joins but not the extra columns; `select`
+//! drops the load tree.
 //!
 //! **Traps.** A negative `limit` or `offset` traps; every function has a
 //! `try_*` twin returning `Result<_, String>` for tests.
 
-use crate::orm::{or_trap, try_exec, try_query_values, Value};
+use crate::orm::{or_trap, try_exec, try_query_values, Hop, Loads, Row, Value};
 use crate::show::Show;
 use crate::Loc;
 use std::fmt;
@@ -184,6 +194,7 @@ pub struct Query<T> {
     table: &'static str,
     columns: Vec<&'static str>,
     joins: Vec<Join>,
+    loads: Loads,
     wheres: Vec<Frag>,
     orders: Vec<Frag>,
     limit: Option<i64>,
@@ -200,6 +211,7 @@ impl<T> Clone for Query<T> {
             table: self.table,
             columns: self.columns.clone(),
             joins: self.joins.clone(),
+            loads: self.loads.clone(),
             wheres: self.wheres.clone(),
             orders: self.orders.clone(),
             limit: self.limit,
@@ -216,6 +228,7 @@ impl<T> PartialEq for Query<T> {
             && self.table == other.table
             && self.columns == other.columns
             && self.joins == other.joins
+            && self.loads == other.loads
             && self.wheres == other.wheres
             && self.orders == other.orders
             && self.limit == other.limit
@@ -226,7 +239,7 @@ impl<T> PartialEq for Query<T> {
 
 impl<T> fmt::Debug for Query<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let r = self.render(self.select_list());
+        let r = self.render(self.select_list(true));
         write!(f, "Query({:?}, {:?})", r.sql, r.params)
     }
 }
@@ -253,6 +266,7 @@ impl<T> Query<T> {
             table,
             columns: columns.to_vec(),
             joins: Vec::new(),
+            loads: Loads::default(),
             wheres: Vec::new(),
             orders: Vec::new(),
             limit: None,
@@ -285,6 +299,16 @@ impl<T> Query<T> {
                 on: on.to_string(),
             });
         }
+        self
+    }
+
+    /// Load the relationship at the end of `path` (one `Hop` per step):
+    /// add its joins and its place in the load tree.
+    pub fn load(mut self, path: &[Hop]) -> Query<T> {
+        for h in path {
+            self = self.join(h.left, h.table, h.alias, h.on);
+        }
+        self.loads.add(path);
         self
     }
 
@@ -324,6 +348,7 @@ impl<T> Query<T> {
             table: self.table,
             columns: self.columns,
             joins: self.joins,
+            loads: Loads::default(),
             wheres: self.wheres,
             orders: self.orders,
             limit: self.limit,
@@ -333,17 +358,22 @@ impl<T> Query<T> {
         }
     }
 
-    fn select_list(&self) -> Frag {
+    /// The selected column, or the model's columns, plus (when
+    /// `with_loads`) the loaded tables' columns.
+    fn select_list(&self, with_loads: bool) -> Frag {
         match &self.selected {
             Some(f) => f.clone(),
-            None => Frag::new(
-                &self
+            None => {
+                let mut cols: Vec<String> = self
                     .columns
                     .iter()
                     .map(|c| format!("{}.{c}", self.table))
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            ),
+                    .collect();
+                if with_loads {
+                    self.loads.select_columns(&mut cols);
+                }
+                Frag::new(&cols.join(", "))
+            }
         }
     }
 
@@ -395,22 +425,30 @@ impl<T> Query<T> {
     }
 
     /// Run and decode every row.
-    pub fn try_all(&self, decode: impl Fn(Vec<Value>) -> T) -> Result<Vec<T>, String> {
-        let f = self.render(self.select_list());
-        Ok(self.rows(&f)?.into_iter().map(decode).collect())
+    pub fn try_all(&self, decode: impl Fn(&mut Row, &Loads) -> T) -> Result<Vec<T>, String> {
+        let f = self.render(self.select_list(true));
+        let rows = self.rows(&f)?;
+        Ok(rows
+            .into_iter()
+            .map(|r| decode(&mut Row::new(r), &self.loads))
+            .collect())
     }
 
     /// Run and decode the first row (`LIMIT 1` after any offset).
-    pub fn try_first(&self, decode: impl Fn(Vec<Value>) -> T) -> Result<Option<T>, String> {
+    pub fn try_first(&self, decode: impl Fn(&mut Row, &Loads) -> T) -> Result<Option<T>, String> {
         let mut q = self.clone();
         q.limit = Some(1);
-        let f = q.render(q.select_list());
-        Ok(self.rows(&f)?.into_iter().next().map(decode))
+        let f = q.render(q.select_list(true));
+        Ok(self
+            .rows(&f)?
+            .into_iter()
+            .next()
+            .map(|r| decode(&mut Row::new(r), &self.loads)))
     }
 
     /// `SELECT COUNT(*) FROM (...)`; respects limit and offset.
     pub fn try_count(&self) -> Result<i64, String> {
-        let inner = self.render(self.select_list());
+        let inner = self.render(self.select_list(false));
         let f = Frag::with(
             &format!("SELECT COUNT(*) FROM ({})", inner.sql),
             inner.params,
@@ -420,7 +458,7 @@ impl<T> Query<T> {
 
     /// `SELECT EXISTS(...)`.
     pub fn try_exists(&self) -> Result<bool, String> {
-        let inner = self.render(self.select_list());
+        let inner = self.render(self.select_list(false));
         let f = Frag::with(&format!("SELECT EXISTS({})", inner.sql), inner.params);
         Ok(scalar(&self.rows(&f)?)? != 0)
     }
@@ -452,12 +490,12 @@ impl<T> Query<T> {
     }
 
     /// See [`Query::try_all`]; traps on error.
-    pub fn all(&self, decode: impl Fn(Vec<Value>) -> T, loc: &Loc) -> Vec<T> {
+    pub fn all(&self, decode: impl Fn(&mut Row, &Loads) -> T, loc: &Loc) -> Vec<T> {
         or_trap(self.try_all(decode), loc)
     }
 
     /// See [`Query::try_first`]; traps on error.
-    pub fn first(&self, decode: impl Fn(Vec<Value>) -> T, loc: &Loc) -> Option<T> {
+    pub fn first(&self, decode: impl Fn(&mut Row, &Loads) -> T, loc: &Loc) -> Option<T> {
         or_trap(self.try_first(decode), loc)
     }
 

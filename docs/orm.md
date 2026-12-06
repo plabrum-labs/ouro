@@ -1,11 +1,11 @@
 # ORM: a SQLAlchemy-Style Query Layer
 
-Status: design sketch. Models, Sessions and Writes were built in OURO-24 (see "ORM models and writes" in `decisions.md` and JC-035) and queries in OURO-25 (see "ORM queries" and JC-036); relationship loading is still to come (OURO-26). Syntax elsewhere is provisional.
+Status: design sketch. Models, Sessions and Writes were built in OURO-24 (see "ORM models and writes" in `decisions.md` and JC-035) and queries in OURO-25 (see "ORM queries" and JC-036); relationship loading in OURO-26 (see "ORM relationship loading" in `decisions.md` and JC-037). Syntax elsewhere is provisional.
 
 Built differs from the sketch below in these ways:
 
 - `connect(path)` opens SQLite and `create_tables(db)` creates the tables; both are plain `orm` functions, and `orm.session` does not exist yet. Use `with transaction(db) as session:`.
-- A relationship `author: User` is the record field `author_id: UserId` today. `post.author` is a compile error ("not loaded") until queries can load it.
+- A relationship `author: User` is the record field `author_id: UserId` today.
 - `id: UserId` declares `UserId` as `record UserId(int)`; read the number with `.value`.
 - Field defaults may be any expression typed against the field, not only constants.
 - A model doesn't implement `Json`.
@@ -16,8 +16,17 @@ Queries (OURO-25) differ from the sketch below in these ways:
 - A join alias is `<table>_<field>` per hop (`posts_author`, and `posts_author_team` for two hops). The join is a LEFT JOIN when any hop is optional.
 - `select` must come last in a chain.
 - A query's `update` and `delete` run as `WHERE id IN (SELECT ...)` and return an `int`.
-- There is no `.load` yet.
 - The formatter splits `session` and `.query(Post)` onto separate lines in a multi-line chain; the examples below are not rewritten.
+
+Relationship loading (OURO-26) differs from the sketch below in these ways:
+
+- `.load` takes one or more relationship paths. A plain column is an error, and `.load` after `select` is an error.
+- `session.add` and `session.update` return rows with nothing loaded; `update` does not keep the loads.
+- Values from record fields, dicts and globals count as having nothing loaded.
+- The group `load=` of web forms is not built.
+- When a call needs both `post.author` and `post.author.team`, only the first missing step is reported.
+- The error reads "`post.author` isn't loaded" (it names the expression, with backticks), with labels for the read and for the query the value came from; see `tests/fixtures/orm/fail/load_across_modules.stderr`.
+- Loaded relationships live in hidden slots; equality and printing ignore them.
 
 This is the query layer that `web-forms.md` deferred. It fills in the DAO bodies and `Query[T]`. It's modeled on how Phil uses SQLAlchemy: `session.query(Model)`, models named in capitals, optional filters added one by one, `lazy="raise"` on, and relationships eager-loaded explicitly.
 

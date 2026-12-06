@@ -66,7 +66,7 @@ impl Checker<'_> {
 
     /// The model a relationship field of type `t` (an id type, maybe
     /// optional) points to.
-    fn relation_target(&self, t: &Type) -> Option<DefId> {
+    pub(crate) fn relation_target(&self, t: &Type) -> Option<DefId> {
         match t.without_none() {
             Type::Named(id, ..) => match self.typed.res.model_types.get(id) {
                 Some(ModelRole::Id { model }) => Some(*model),
@@ -79,24 +79,8 @@ impl Checker<'_> {
     /// `e`, if it is a column reference: its type (`Type::Error` after an
     /// error). `None` if `e` isn't a model's name followed by fields.
     pub(crate) fn column_ref(&mut self, e: &Expr) -> Option<Type> {
-        let mut names: Vec<&Ident> = Vec::new();
-        let mut root = e;
-        while let ExprKind::Field { base, name } = &root.kind {
-            names.push(name);
-            root = base;
-        }
-        names.reverse();
-        let ExprKind::Name(_) = &root.kind else {
-            return None;
-        };
-        let Some(&Res::Type(model)) = self.typed.res.uses.get(&root.span) else {
-            return None;
-        };
-        if !self.is_model_type(model) {
-            return None;
-        }
-        self.typed.expr_types.insert(root.span, Type::Error);
-        let found = self.column_walk(model, &names);
+        let (model, names) = self.column_head(e)?;
+        let found = self.column_walk(model, &names, false);
         let Some((col, ty)) = found else {
             return Some(Type::Error);
         };
@@ -115,9 +99,57 @@ impl Checker<'_> {
         Some(ty)
     }
 
+    /// An argument of `.load`: a path of relationships from the query's
+    /// `model`, as in `Post.author.team`. `None` after reporting an error.
+    pub(crate) fn load_path(&mut self, model: DefId, e: &Expr) -> Option<ColumnRef> {
+        let head = self.column_head(e);
+        let Some((root, names)) = head.filter(|(root, _)| *root == model) else {
+            let mname = self.typed.types[model.0 as usize].name.clone();
+            self.err(
+                Diagnostic::error(e.span, "`load` needs a relationship").with_note(format!(
+                    "write a relationship of the model, as in `{mname}.author`"
+                )),
+            );
+            return None;
+        };
+        let (col, _) = self.column_walk(root, &names, true)?;
+        self.typed.columns.insert(e.span, col.clone());
+        Some(col)
+    }
+
+    /// The model `e` starts from and the names after it, if `e` is a
+    /// model's name followed by fields.
+    fn column_head<'a>(&mut self, e: &'a Expr) -> Option<(DefId, Vec<&'a Ident>)> {
+        let mut names: Vec<&Ident> = Vec::new();
+        let mut root = e;
+        while let ExprKind::Field { base, name } = &root.kind {
+            names.push(name);
+            root = base;
+        }
+        names.reverse();
+        let ExprKind::Name(_) = &root.kind else {
+            return None;
+        };
+        let Some(&Res::Type(model)) = self.typed.res.uses.get(&root.span) else {
+            return None;
+        };
+        if !self.is_model_type(model) {
+            return None;
+        }
+        self.typed.expr_types.insert(root.span, Type::Error);
+        Some((model, names))
+    }
+
     /// Follow `names` from `model`: the reference and its type, or `None`
     /// after reporting what is wrong with it.
-    fn column_walk(&mut self, model: DefId, names: &[&Ident]) -> Option<(ColumnRef, Type)> {
+    ///
+    /// With `relation` the path must end on a relationship (for `.load`).
+    fn column_walk(
+        &mut self,
+        model: DefId,
+        names: &[&Ident],
+        relation_only: bool,
+    ) -> Option<(ColumnRef, Type)> {
         let mut cur = model;
         let mut path: Vec<String> = Vec::new();
         let mut optional = false;
@@ -157,9 +189,21 @@ impl Checker<'_> {
             };
             // A column, followed by `.desc` and nothing else.
             let desc = next.is_none()
+                && !relation_only
                 && names.len() == i + 2
                 && names[i + 1].name == "desc"
                 && !self.has_field(cur, "desc");
+            if relation_only && last && next.is_none() {
+                let text = names_text(&self.typed.types[model.0 as usize].name, names);
+                self.err(
+                    Diagnostic::error(
+                        name.span,
+                        format!("`{text}` is a column; `.load` takes relationships"),
+                    )
+                    .with_note("a relationship is a field whose type is another model"),
+                );
+                return None;
+            }
             if last || desc {
                 let ty = if optional && !ty.is_optional() {
                     Type::Optional(Box::new(ty))
@@ -207,4 +251,10 @@ impl Checker<'_> {
             .record(id)
             .is_some_and(|r| r.fields.iter().any(|f| f.name == name))
     }
+}
+
+/// `Post.author.team`, from the model's name and the names after it.
+fn names_text(model: &str, names: &[&Ident]) -> String {
+    let rest: Vec<&str> = names.iter().map(|n| n.name.as_str()).collect();
+    format!("{model}.{}", rest.join("."))
 }

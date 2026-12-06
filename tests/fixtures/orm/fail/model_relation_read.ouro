@@ -1,4 +1,6 @@
-from orm import model
+from orm import connect, create_tables, transaction, model
+
+
 model User(table="users"):
     id: UserId
     name: str
@@ -9,9 +11,10 @@ model Post(table="posts"):
     author: User
 
 
-def who(post: Post) -> str:
-    return post.author.name
-
-
 def main() -> None:
-    print("hi")
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        post = session.query(Post).first()
+        if post is not None:
+            print(post.author.name)

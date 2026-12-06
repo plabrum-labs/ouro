@@ -1801,3 +1801,23 @@ checks library and fixtures use them. Low for the regex scope.
 - The language server has no completion, so there is no query-method completion. Hover and go-to-definition cover queries.
 
 **Cost of reversing.** Medium. The SQL mapping is in `constructs/orm/sql.rs` and `query_codegen.rs`, so most single rules are local changes plus fixture updates. Changing the join alias scheme or the `IN (SELECT ...)` form for update and delete changes the runtime too.
+
+## JC-037: ORM relationship loading (OURO-26)
+
+**Question.** Which details does the built relationship loading leave open? Plan: `docs/plans/orm-loading.md`. Design: `docs/orm.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `.load(path, ...)` takes one or more paths, and every step must be a relationship. A plain column is an error ("`Post.text` is a column; `.load` takes relationships"). Loads reuse the join aliases and LEFT JOIN rule of OURO-25, so a load and a `where` on one path share a join.
+- `.load` is a building method and goes before `select` ("`load` can't follow `select`"). `count`, `exists`, `update` and `delete` keep the joins but don't read the loaded columns.
+- Values from record fields, dicts and globals count as having nothing loaded, and the error says where the value came from. There are no runtime traps; a slot read that isn't loaded is unreachable and panics with "not loaded".
+- Mixing a parameter-derived value with anything else at a merge gives "nothing loaded".
+- `session.add` and `session.update` return rows with nothing loaded. This differs from `docs/orm.md`, which says `update` keeps the loads.
+- If a call needs both `post.author` and `post.author.team`, only the first missing step is reported.
+- A function value that is only stored or passed on (not called here) is checked inside the callee under the runtime rule (it reads every relationship its parameter type can reach; a path stops before it revisits a model).
+- Equality and printing ignore loaded slots.
+- The analysis follows bindings, `if`/`match`/`try` merges, list literals and `+`, comprehensions, indexing, list methods with lambdas, optional narrowing, function calls and returns (to a fixed point, across modules, including functions passed by name to `map`/`filter`) and reading a loaded relationship. Ouro has no loop statements or `append`, so there is nothing to follow there.
+- The language server gives hover and go-to-definition on `.load`, load-path steps and `post.author`. There is no completion.
+- The web-forms group `load=` is not built.
+
+**Cost of reversing.** Medium. The rules are in `constructs/orm/loads.rs`, `load_state.rs` and `loads_summary.rs`. Making `update` keep loads, or following loads through record fields, changes the analysis and the row decoders.

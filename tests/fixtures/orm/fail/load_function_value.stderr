@@ -1,0 +1,15 @@
+error: `posts.author` isn't loaded
+   --> tests/fixtures/orm/fail/load_function_value.ouro:28:20
+    |
+ 28 |         print(join(render(title, posts), ", "))
+    |                    ^^^^^^^^^^^^^^^^^^^^
+    |
+ 16 |     return posts.map(show)
+    |                      ---- `render` calls a function chosen at runtime, which may read `posts.author`
+    |
+ 27 |         posts = session.query(Post).all()
+    |                 ------------------- this `Post` comes from this query
+    |
+    = note: help: add `.load(Post.author)` to that query
+    = note: the id is there: read `author_id`
+

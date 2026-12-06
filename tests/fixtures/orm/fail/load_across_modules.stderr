@@ -1,0 +1,20 @@
+error: `post.author` isn't loaded
+   --> tests/fixtures/orm/fail/load_across_modules/main.ouro:15:30
+    |
+ 15 |         print(join(posts.map(transformers.post_item), ", "))
+    |                              ^^^^^^^^^^^^^^^^^^^^^^
+   ::: tests/fixtures/orm/fail/load_across_modules/transformers.ouro:9:43
+    |
+  9 |     return f"{post.title} by {author(post.author)}"
+    |                                           ------ `post_item` reads `post.author`
+    |
+ 14 |         posts = dao.replies(session, "p").all()
+    |                 ------------------------- these `Post` rows come from `dao.replies`
+   ::: tests/fixtures/orm/fail/load_across_modules/dao.ouro:6:12
+    |
+  6 |     return session.query(Post).where(Post.title.startswith(prefix))
+    |            ------------------- this `Post` comes from this query
+    |
+    = note: help: add `.load(Post.author)` to that query
+    = note: the id is there: read `author_id`
+

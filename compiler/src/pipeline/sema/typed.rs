@@ -195,6 +195,12 @@ pub struct Typed {
     /// Each column reference (`Post.author.name`, `Post.posted_at.desc`) in a
     /// query method's arguments, by the span of the whole reference.
     pub columns: HashMap<Span, crate::constructs::orm::columns::ColumnRef>,
+    /// The relationship paths each `.load(...)` call loads, by the span of
+    /// the call. Each is a `ColumnRef` whose `field` is a relationship.
+    pub loads: HashMap<Span, Vec<crate::constructs::orm::columns::ColumnRef>>,
+    /// Each read of a relationship on a model value (`post.author`): the
+    /// span of the read, the model and the relationship's name.
+    pub relation_reads: HashMap<Span, (DefId, String)>,
 }
 
 /// What the checker worked out about a `try` statement.

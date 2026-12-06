@@ -1,0 +1,6 @@
+from models import Post
+from orm import Query, Session
+
+
+def replies(session: Session, prefix: str) -> Query[Post]:
+    return session.query(Post).where(Post.title.startswith(prefix))

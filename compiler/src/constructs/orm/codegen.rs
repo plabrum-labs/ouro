@@ -37,7 +37,66 @@ impl Gen<'_> {
         for id in ids {
             self.line("");
             self.record(id);
+            if self.typed.models.contains_key(&id) {
+                self.orm_decoder(id);
+            }
         }
+    }
+
+    /// The hidden slots of `model`: one per relationship, as the slot field
+    /// name (`__author`), the target model and the Rust type it holds.
+    pub(crate) fn orm_slots(&self, model: DefId) -> Vec<(String, DefId, String)> {
+        let Some(info) = self.typed.models.get(&model) else {
+            return Vec::new();
+        };
+        info.relations
+            .iter()
+            .map(|r| {
+                let (target, _) = self.orm_relation(model, r);
+                let name = self.typed.types[target.0 as usize].name.as_str().into();
+                let rt = rust_type(&Type::Named(target, name, vec![]), self.typed);
+                (format!("__{r}"), target, rt)
+            })
+            .collect()
+    }
+
+    /// The path of the decoder of `model`.
+    pub(crate) fn orm_decoder_path(&self, model: DefId) -> String {
+        let m = self.typed.res.type_module(model);
+        let name = &self.typed.types[model.0 as usize].name;
+        item_path(self.typed, m, &format!("__orm_decode_{name}"))
+    }
+
+    /// `__orm_decode_Model(row, loads)`: the model's columns, then each
+    /// relationship slot in declaration order.
+    fn orm_decoder(&mut self, model: DefId) {
+        let name = self.typed.types[model.0 as usize].name.clone();
+        let row = self.query_row_type(model);
+        let mut body = String::new();
+        let mut parts = Vec::new();
+        for (n, ty) in self.orm_columns(model) {
+            let v = self.orm_from_value("__r.take()", &ty);
+            let var = mangle("v", &n);
+            body.push_str(&format!("let {var} = {v}; "));
+            parts.push(var);
+        }
+        let relations = self
+            .typed
+            .models
+            .get(&model)
+            .map(|m| m.relations.clone())
+            .unwrap_or_default();
+        for (rel, (slot, target, _)) in relations.iter().zip(self.orm_slots(model)) {
+            let dec = self.orm_decoder_path(target);
+            body.push_str(&format!(
+                "let {slot} = __r.relation(__l, {rel:?}, |__r, __l| {dec}(__r, __l)); "
+            ));
+            parts.push(slot);
+        }
+        let built = self.build(model, &parts, &[]);
+        self.line(&format!(
+            "pub(crate) fn __orm_decode_{name}(__r: &mut ::ouro_rt::orm::Row, __l: &::ouro_rt::orm::Loads) -> {row} {{ {body}{built} }}"
+        ));
     }
 
     /// The models of the program, in declaration order.

@@ -3,7 +3,7 @@
 //!
 //! | Building | Running |
 //! |---|---|
-//! | `where(cond)`, `order_by(cols...)`, `limit(n)`, `offset(n)`, `select(col)` | `all`, `first`, `count`, `exists`, `update(field=value, ...)`, `delete` |
+//! | `where(cond)`, `load(paths...)`, `order_by(cols...)`, `limit(n)`, `offset(n)`, `select(col)` | `all`, `first`, `count`, `exists`, `update(field=value, ...)`, `delete` |
 //!
 //! Arguments may use columns (see `columns.rs`); each one is walked by
 //! `sql.rs` to report what SQL can't express. After `select` the query is a
@@ -23,6 +23,7 @@ use crate::pipeline::sema::types::{DefId, Type};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QueryOp {
     Where,
+    Load,
     OrderBy,
     Limit,
     Offset,
@@ -35,8 +36,9 @@ pub enum QueryOp {
     Delete,
 }
 
-const NAMES: [(&str, QueryOp); 11] = [
+const NAMES: [(&str, QueryOp); 12] = [
     ("where", QueryOp::Where),
+    ("load", QueryOp::Load),
     ("order_by", QueryOp::OrderBy),
     ("limit", QueryOp::Limit),
     ("offset", QueryOp::Offset),
@@ -121,7 +123,7 @@ impl Checker<'_> {
             }
         }
         let count_ok = match op {
-            QueryOp::OrderBy => !args.is_empty(),
+            QueryOp::OrderBy | QueryOp::Load => !args.is_empty(),
             QueryOp::Update => true,
             QueryOp::Where | QueryOp::Limit | QueryOp::Offset | QueryOp::Select => args.len() == 1,
             _ => args.is_empty(),
@@ -130,6 +132,7 @@ impl Checker<'_> {
             self.synth_query_args(args);
             let want = match op {
                 QueryOp::OrderBy => "takes at least one column",
+                QueryOp::Load => "takes at least one relationship",
                 QueryOp::Where => "takes one condition",
                 QueryOp::Limit | QueryOp::Offset => "takes one number",
                 QueryOp::Select => "takes one column",
@@ -155,7 +158,11 @@ impl Checker<'_> {
         self.in_query -= 1;
         self.query_models.pop();
         match op {
-            QueryOp::Where | QueryOp::OrderBy | QueryOp::Limit | QueryOp::Offset => query.clone(),
+            QueryOp::Where
+            | QueryOp::Load
+            | QueryOp::OrderBy
+            | QueryOp::Limit
+            | QueryOp::Offset => query.clone(),
             QueryOp::Select => out.map_or(Type::Error, |t| self.orm_type("Query", t)),
             QueryOp::Update => Type::Int,
             _ => result,
@@ -180,6 +187,13 @@ impl Checker<'_> {
                     );
                 }
                 self.sql_walk(model, &args[0].value);
+            }
+            QueryOp::Load => {
+                let loads: Vec<_> = args
+                    .iter()
+                    .filter_map(|a| self.load_path(model, &a.value))
+                    .collect();
+                self.typed.loads.insert(call.span, loads);
             }
             QueryOp::OrderBy => {
                 for a in args {

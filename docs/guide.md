@@ -1638,8 +1638,8 @@ def main() -> None:
 
 The transaction commits when the `with` block ends and rolls back if it
 raises. A field typed as another model is a relationship, stored as an
-`author_id` column and set by id; `post.author` can't be read until queries
-load it. Defaults may be any expression, such as `now()`.
+`author_id` column and set by id; `post.author` can't be read until a query
+loads it (see "Loading relationships"). Defaults may be any expression, such as `now()`.
 
 ```ouro
 from orm import connect, create_tables, transaction, model
@@ -1891,8 +1891,63 @@ def f() -> None:
 error: `User` has no column `nope`
 ```
 
-Queries do not load relationships yet: `post.author` stays a compile error, and
-`select` plus a join is how you read a related column for now.
+### Loading relationships
+
+A relationship is read only when the query loads it. `.load(Post.author)` joins
+the author's table and fills `post.author` with an `Author` (or `Author | None`
+when the relationship is optional, using a `LEFT JOIN`). `.load` takes one or
+more paths, and a path can go further: `.load(Post.author.team)`. Every step
+must be a relationship, and `.load` goes before `select`.
+
+```ouro
+from orm import connect, create_tables, transaction, model
+
+
+model Author(table="authors"):
+    id: AuthorId
+    name: str
+
+
+model Post(table="posts"):
+    id: PostId
+    author: Author
+    title: str
+
+
+def label(post: Post) -> str:
+    return f"{post.title} by {post.author.name}"
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        ann = session.add(Author, name="Ann")
+        bo = session.add(Author, name="Bo")
+        _ = session.add(Post, author_id=ann.id, title="p1")
+        _ = session.add(Post, author_id=bo.id, title="p2")
+        posts = session.query(Post).load(Post.author).order_by(Post.id).all()
+        print(join(posts.map(label), ", "))
+```
+
+```output
+p1 by Ann, p2 by Bo
+```
+
+Function signatures stay plain: `label` takes a `Post`. The compiler works out
+that `label` reads `post.author`, and checks at every call that the value
+passed in was loaded that way. It follows values through bindings, lists, list
+methods, function calls and returns, across files. Forgetting `.load` is a
+compile error that names the read and the query the rows came from:
+
+```text
+error: `post.author` isn't loaded
+  help: add `.load(Post.author)` to that query
+```
+
+Rows from `session.add` and `session.update`, and values taken from record
+fields, dicts and globals, have nothing loaded. The id is always there:
+`post.author_id`.
 
 ## 3. What's different from Python
 

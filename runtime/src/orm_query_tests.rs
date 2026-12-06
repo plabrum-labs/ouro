@@ -4,11 +4,10 @@ use super::orm_query::*;
 /// Rows as `(id, title, author_id)` after decoding.
 type Post = (i64, String, Option<i64>);
 
-fn decode(row: Vec<Value>) -> Post {
-    let mut it = row.into_iter();
-    let id = int(it.next().unwrap());
-    let title = text(it.next().unwrap());
-    let a = it.next().unwrap();
+fn decode(row: &mut Row, _: &Loads) -> Post {
+    let id = int(row.take());
+    let title = text(row.take());
+    let a = row.take();
     (id, title, if is_null(&a) { None } else { Some(int(a)) })
 }
 
@@ -31,6 +30,10 @@ fn setup() -> i64 {
 }
 
 fn posts(s: i64) -> Query<Post> {
+    Query::new(s, "post", &["id", "title", "author_id"])
+}
+
+fn posts_p(s: i64) -> Query<P> {
     Query::new(s, "post", &["id", "title", "author_id"])
 }
 
@@ -120,11 +123,7 @@ fn select_and_subquery_in() {
     let bobs = posts(s)
         .where_(eq_int("post.author_id", 2))
         .select::<i64>(col("post.id"));
-    assert_eq!(
-        bobs.try_all(|r| int(r.into_iter().next().unwrap()))
-            .unwrap(),
-        [3]
-    );
+    assert_eq!(bobs.try_all(|r, _| int(r.take())).unwrap(), [3]);
     let q = posts(s)
         .where_(Frag::in_query(col("post.id"), &bobs, false))
         .where_(Frag::in_query(col("post.author_id"), &bobs, true));
@@ -212,4 +211,157 @@ fn text_tests() {
     assert_eq!(t(Frag::ends_with, "1"), ["a1", "b1"]);
     assert_eq!(t(Frag::ends_with, "").len(), 4);
     assert!(t(Frag::ends_with, "longer than any title").is_empty());
+}
+
+// ----- loading ---------------------------------------------------------------
+
+const AUTHOR: Hop = Hop {
+    field: "author",
+    order: 1,
+    left: true,
+    table: "author",
+    alias: "post_author",
+    on: "post_author.id = post.author_id",
+    columns: &["id", "name"],
+};
+
+/// A post with its author loaded.
+#[derive(Clone, Debug, PartialEq)]
+struct P {
+    title: String,
+    author: Loaded<(i64, String)>,
+}
+
+fn decode_p(row: &mut Row, loads: &Loads) -> P {
+    let _id = int(row.take());
+    let title = text(row.take());
+    let _author_id = row.take();
+    let author = row.relation(loads, "author", |r, _| (int(r.take()), text(r.take())));
+    P { title, author }
+}
+
+#[test]
+fn load_sql_and_decode_with_null() {
+    let s = setup();
+    let q = posts_p(s).load(&[AUTHOR]).order_by(vec![col("post.id")]);
+    let sql = format!("{q:?}");
+    assert!(sql.contains(
+        "SELECT post.id, post.title, post.author_id, post_author.id, post_author.name FROM post \
+         LEFT JOIN author AS post_author ON post_author.id = post.author_id"
+    ));
+    let rows = q.try_all(decode_p).unwrap();
+    assert_eq!(rows.len(), 4);
+    assert_eq!(rows[0].author.get().1, "ann");
+    assert_eq!(rows[2].author.get_opt().unwrap().1, "bob");
+    assert!(rows[3].author.get_opt().is_none());
+    // Without the load the slot stays empty and the query is unchanged.
+    let plain = posts_p(s).try_all(decode_p).unwrap();
+    assert!(plain[0].author.get_opt().is_none());
+    assert_eq!(plain[0], rows[0]);
+    // Count ignores the loaded columns.
+    assert_eq!(q.try_count().unwrap(), 4);
+}
+
+#[test]
+fn load_shares_join_with_where() {
+    let s = setup();
+    let q = posts_p(s)
+        .join(true, "author", "post_author", AUTHOR.on)
+        .where_(Frag::binary(
+            col("post_author.name"),
+            "=",
+            Frag::value(Value::Text("bob".into())),
+        ))
+        .load(&[AUTHOR]);
+    assert_eq!(format!("{q:?}").matches("JOIN").count(), 1);
+    let rows = q.try_all(decode_p).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].title, "b1");
+    assert_eq!(rows[0].author.get().1, "bob");
+    assert_eq!(q.try_first(decode_p).unwrap().unwrap().title, "b1");
+}
+
+#[test]
+fn nested_load_order_and_decode() {
+    let s = setup();
+    try_exec(
+        s,
+        "CREATE TABLE team (id INTEGER PRIMARY KEY, label TEXT)",
+        &[],
+    )
+    .unwrap();
+    try_exec(s, "INSERT INTO team (label) VALUES ('red')", &[]).unwrap();
+    try_exec(s, "ALTER TABLE author ADD COLUMN team_id INTEGER", &[]).unwrap();
+    try_exec(s, "UPDATE author SET team_id = 1 WHERE id = 1", &[]).unwrap();
+    let author = Hop {
+        columns: &["id", "name", "team_id"],
+        ..AUTHOR
+    };
+    let team = Hop {
+        field: "team",
+        order: 2,
+        left: true,
+        table: "team",
+        alias: "post_author_team",
+        on: "post_author_team.id = post_author.team_id",
+        columns: &["id", "label"],
+    };
+    // A second, earlier-declared relationship on the post, loaded last.
+    let editor = Hop {
+        field: "editor",
+        order: 0,
+        alias: "post_editor",
+        on: "post_editor.id = post.author_id",
+        columns: &["id"],
+        ..AUTHOR
+    };
+    type Out = (Loaded<i64>, Loaded<(i64, String, Loaded<(i64, String)>)>);
+    let q: Query<Out> = Query::new(s, "post", &["id", "title", "author_id"])
+        .load(&[author, team])
+        .load(&[editor])
+        .order_by(vec![col("post.id")]);
+    let sql = format!("{q:?}");
+    assert!(sql.contains(
+        "post_editor.id, post_author.id, post_author.name, post_author.team_id, \
+         post_author_team.id, post_author_team.label FROM post"
+    ));
+    let rows = q
+        .try_all(|row, loads| {
+            let _post = (row.take(), row.take(), row.take());
+            let editor = row.relation(loads, "editor", |r, _| int(r.take()));
+            let author = row.relation(loads, "author", |r, l| {
+                let (id, name, _) = (int(r.take()), text(r.take()), r.take());
+                let team = r.relation(l, "team", |r, _| (int(r.take()), text(r.take())));
+                (id, name, team)
+            });
+            (editor, author)
+        })
+        .unwrap();
+    assert_eq!(*rows[0].0.get(), 1);
+    let (_, name, team) = rows[0].1.get();
+    assert_eq!(name, "ann");
+    assert_eq!(team.get().1, "red");
+    // Bob has no team: the NULL team columns are skipped.
+    assert!(rows[2].1.get().2.get_opt().is_none());
+    // Orphan post: no editor, no author; both skipped, no misread.
+    assert!(rows[3].0.get_opt().is_none() && rows[3].1.get_opt().is_none());
+}
+
+#[test]
+fn inner_join_for_required_load() {
+    let s = setup();
+    let hop = Hop {
+        left: false,
+        ..AUTHOR
+    };
+    let q = posts_p(s).load(&[hop]);
+    assert!(format!("{q:?}").contains(" JOIN author AS post_author"));
+    assert!(!format!("{q:?}").contains("LEFT"));
+    assert_eq!(q.try_all(decode_p).unwrap().len(), 3);
+}
+
+#[test]
+#[should_panic(expected = "not loaded")]
+fn get_on_empty_slot_panics() {
+    Loaded::<i64>::empty().get();
 }

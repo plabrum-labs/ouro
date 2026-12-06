@@ -1,0 +1,9 @@
+from models import Post, User
+
+
+def author(user: User) -> str:
+    return f"{user.name} ({user.team.name})"
+
+
+def post_item(post: Post) -> str:
+    return f"{post.title} by {author(post.author)}"

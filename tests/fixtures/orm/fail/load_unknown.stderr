@@ -1,0 +1,17 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/load_unknown.ouro:13:5
+    |
+ 13 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `Post` has no column `editor`
+   --> tests/fixtures/orm/fail/load_unknown.ouro:14:34
+    |
+ 14 |     _q = s.query(Post).load(Post.editor)
+    |                                  ^^^^^^
+    |
+  7 | model Post(table="posts"):
+    |       ---- `Post` is declared here
+

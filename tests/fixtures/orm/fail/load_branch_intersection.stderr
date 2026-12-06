@@ -1,0 +1,12 @@
+error: `post.author` isn't loaded
+   --> tests/fixtures/orm/fail/load_branch_intersection.ouro:22:47
+    |
+ 22 |         print(join(posts.map(fn(post) => post.author.name), ", "))
+    |                                               ^^^^^^
+    |
+ 20 |         plain = session.query(Post).all()
+    |                 ------------------- this `Post` comes from this query
+    |
+    = note: help: add `.load(Post.author)` to that query
+    = note: the id is there: read `author_id`
+

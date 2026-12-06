@@ -260,6 +260,9 @@ impl Checker<'_> {
                         );
                         return Type::Error;
                     }
+                    if let Some(ty) = self.relation_read(e, name, id) {
+                        return ty;
+                    }
                     self.no_member(name, id, "field");
                     return Type::Error;
                 }

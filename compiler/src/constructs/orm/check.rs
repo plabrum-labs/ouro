@@ -307,27 +307,36 @@ impl Checker<'_> {
         )
     }
 
-    /// The error for reading a relationship field: `Some` if `name` is one of
-    /// the relationships of model `id`.
-    pub(crate) fn relation_read(&mut self, name: &Ident, id: DefId) -> bool {
-        let Some(info) = self.typed.models.get(&id) else {
-            return false;
-        };
+    /// Reading relationship `name` of model value `id` at `e`: its type, the
+    /// target model (optional if the relationship is). `None` if `name` is
+    /// not a relationship of `id`. Whether it is loaded is checked later.
+    pub(crate) fn relation_read(&mut self, e: &Expr, name: &Ident, id: DefId) -> Option<Type> {
+        let info = self.typed.models.get(&id)?;
         if !info.relations.contains(&name.name) {
-            return false;
+            return None;
         }
-        self.err(
-            Diagnostic::error(
-                name.span,
-                format!(
-                    "`{}` is not loaded; relationships are loaded by queries",
-                    name.name
-                ),
-            )
-            .with_note(format!("the id is there: read `{}_id`", name.name)),
-        );
-        true
+        let stored = format!("{}_id", name.name);
+        let ty = self
+            .typed
+            .record(id)
+            .and_then(|r| r.fields.iter().find(|f| f.name == stored))
+            .map(|f| f.ty.clone())?;
+        let target = self.relation_target(&ty)?;
+        self.typed
+            .relation_reads
+            .insert(e.span, (id, name.name.clone()));
+        let row = self.named_type(target);
+        Some(if ty.is_optional() {
+            Type::Optional(Box::new(row))
+        } else {
+            row
+        })
     }
+}
+
+/// The note on reading a relationship that isn't loaded: the id is there.
+pub(crate) fn relation_id_note(name: &str) -> String {
+    format!("the id is there: read `{name}_id`")
 }
 
 /// The `id` field of a model.

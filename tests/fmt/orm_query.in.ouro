@@ -13,3 +13,12 @@ def recent(session: Session, author: PostId) -> list[Post]:
         .limit(20)
         .all()
     )
+
+
+def feed(session: Session, author: PostId) -> list[Post]:
+    return (
+        session.query(Post)
+        .load( Post.author,Post.author.team )
+          .where(Post.id == author)
+        .all()
+    )

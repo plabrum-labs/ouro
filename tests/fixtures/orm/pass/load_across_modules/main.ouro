@@ -1,0 +1,15 @@
+import dao
+import transformers
+from models import Post, Team, User
+from orm import connect, create_tables, transaction
+
+
+def main() -> None:
+    db = connect(":memory:")
+    create_tables(db)
+    with transaction(db) as session:
+        team = session.add(Team, name="core")
+        ann = session.add(User, name="ann", team_id=team.id)
+        _ = session.add(Post, author_id=ann.id, title="p1")
+        posts = dao.replies(session, "p").all()
+        print(join(posts.map(transformers.post_item), ", "))

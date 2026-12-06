@@ -1,0 +1,16 @@
+warning: function `f` is never called
+   --> tests/fixtures/orm/fail/load_after_select.ouro:13:5
+    |
+ 13 | def f(s: Session) -> None:
+    |     ^
+    |
+    = note: prefix it with `_` if this is intentional
+
+error: `load` can't follow `select`
+   --> tests/fixtures/orm/fail/load_after_select.ouro:14:40
+    |
+ 14 |     _q = s.query(Post).select(Post.id).load(Post.author)
+    |                                        ^^^^
+    |
+    = note: call `.select` last: only `all`, `first`, `count` and `exists` work on a selected query
+

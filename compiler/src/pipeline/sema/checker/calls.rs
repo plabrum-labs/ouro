@@ -189,9 +189,6 @@ impl Checker<'_> {
     /// "`R` has no field `x`", with a suggestion and the record's
     /// declaration.
     pub(crate) fn no_member(&mut self, name: &Ident, id: DefId, what: &str) {
-        if self.relation_read(name, id) {
-            return;
-        }
         let info = &self.typed.types[id.0 as usize];
         let record = self.typed.any_record(id).expect("a record");
         let wrapped = record.base.as_ref().map(|_| "value");

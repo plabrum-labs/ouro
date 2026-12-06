@@ -1,0 +1,18 @@
+from orm import model
+
+
+model Team(table="teams"):
+    id: TeamId
+    name: str
+
+
+model User(table="users"):
+    id: UserId
+    name: str
+    team: Team
+
+
+model Post(table="posts"):
+    id: PostId
+    author: User
+    title: str
