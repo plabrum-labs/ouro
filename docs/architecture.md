@@ -231,7 +231,13 @@ names happens later.
   source-map path is `<ouro>/name.ouro`. The only one so far, `ouro_testlib`, is
   test-only: it exists when `cfg!(test)` or `OURO_TEST_LIBRARY` is set. For
   navigation, the language server writes the library file to a temp dir and
-  uses that file's URI.
+  uses that file's URI. `checks` is the first shipped one. `ouro_regex` is an
+  internal module (the built-in `full_match`) that only library files can
+  import: files loaded from the library carry `library: true` on `ParsedFile`
+  and `ModuleInfo`, and the import resolver refuses it elsewhere.
+- The regex engine is `runtime/src/regex.rs`. It parses the pattern into a small
+  tree and simulates all paths at once, so there is no backtracking and no
+  exponential time. The pattern is recompiled on every call.
 - Built-in names (`print`, `len`, `sum`, `replace`, `None`,
   `Eq`, `Ord`, `Hash`, `list`, `tuple`, `Date`) live in an implicit prelude
   module.

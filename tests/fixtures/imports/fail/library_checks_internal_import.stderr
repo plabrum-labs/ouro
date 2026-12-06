@@ -1,0 +1,8 @@
+error: no module named `ouro_regex`
+  --> tests/fixtures/imports/fail/library_checks_internal_import.ouro:1:6
+   |
+ 1 | from ouro_regex import full_match
+   |      ^^^^^^^^^^
+   |
+   = note: a module is a `.ouro` file in the project; `ouro_regex` would be `ouro_regex.ouro`
+

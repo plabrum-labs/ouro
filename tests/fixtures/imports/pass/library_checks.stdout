@@ -1,0 +1,42 @@
+length ok
+length: must be 3 to 20 characters
+length ok
+max_items ok
+max_items: must have at most 2 items
+int ok
+int ok
+int: must be between 1 and 65535
+int: must be between 1 and 65535
+float ok
+float: must be between 0.5 and 1.5
+str ok
+str: must be between b and d
+str: must be between b and d
+date ok
+date: must be between 2026-01-01 and 2026-12-31
+phil_1 matches [a-z0-9_]+
+Phil: must match [a-z0-9_]+
+x matches [^0-9]
+5: must match [^0-9]
+123 matches \d+
+12a: must match \d+
+ab_1 matches \w+
+a b: must match \w+
+ 	 matches \s+
+a.b matches a\.b
+axb: must match a\.b
+a+b matches a\+b
+a.c matches a.c
+ matches a*
+aaa matches a*
+: must match a+
+a matches a+
+ matches a?
+aa: must match a?
+abab matches (ab)+
+aba: must match (ab)+
+cat matches cat|dog
+dog matches cat|dog
+catdog: must match cat|dog
+a@b matches .+@.+
+xabcx: must match abc

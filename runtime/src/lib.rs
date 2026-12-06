@@ -14,12 +14,14 @@ use std::rc::Rc;
 mod arith;
 mod dates;
 mod lists;
+mod regex;
 mod show;
 mod strings;
 
 pub use arith::*;
 pub use dates::*;
 pub use lists::*;
+pub use regex::full_match;
 pub use show::*;
 pub use strings::*;
 
@@ -327,6 +329,8 @@ pub mod stack_guard {
     pub fn enter_thread() {}
 }
 
+#[cfg(test)]
+mod regex_tests;
 #[cfg(test)]
 mod tests;
 

@@ -1,0 +1,5 @@
+from ouro_regex import full_match
+
+
+def main() -> None:
+    print(full_match("a", "a"))

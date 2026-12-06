@@ -130,6 +130,8 @@ pub struct Typed {
     pub arms: HashMap<Span, TPat>,
     /// Generic parameters declared `T: Eq`.
     pub param_eq: HashSet<TypeParamId>,
+    /// Generic parameters declared `T: Ord`.
+    pub param_ord: HashSet<TypeParamId>,
     /// The type arguments each generic call or construction was
     /// instantiated with, keyed by the call's span.
     pub instances: HashMap<Span, Vec<Type>>,
@@ -220,6 +222,17 @@ impl Typed {
             },
             &|p| self.param_eq.contains(&p),
         )
+    }
+
+    /// Whether `<` works on `t`: `int`, `float`, `str`, `Date`, `DateTime`
+    /// and `T: Ord` parameters.
+    pub fn is_ord(&self, t: &Type) -> bool {
+        t.is_ord(&|p| self.param_ord.contains(&p))
+    }
+
+    /// Whether `print`, `str()` and f-strings accept `t`.
+    pub fn is_printable(&self, t: &Type) -> bool {
+        t.is_printable_with(&|p| self.param_ord.contains(&p))
     }
 
     /// `t` with every record that wraps a value replaced by its base: the

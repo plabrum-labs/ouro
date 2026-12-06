@@ -578,6 +578,42 @@ impl Checker<'_> {
                 ok = false;
             }
         }
+        for p in &inf.params {
+            if !p.ord {
+                continue;
+            }
+            let Some((_, t)) = map.iter().find(|(id, _)| *id == p.id) else {
+                continue;
+            };
+            if !self.typed.is_ord(t) {
+                let at = inf
+                    .bound
+                    .iter()
+                    .find(|b| b.id == p.id)
+                    .and_then(|b| b.at)
+                    .unwrap_or(call.span);
+                let mut d = Diagnostic::error(
+                    at,
+                    format!("`{t}` can't be used for `{}`, which must be `Ord`", p.name),
+                )
+                .with_primary_label(format!(
+                    "`{what}` needs `{}: Ord`, but this is `{t}`",
+                    p.name
+                ));
+                match t {
+                    Type::Named(r, rn, ..) if self.typed.wrapped_base(*r).is_some() => {
+                        d = d.with_note(format!(
+                            "`{rn}` wraps a single value; pass its `.value` instead"
+                        ));
+                    }
+                    _ => {
+                        d = d.with_note("only int, float, str, Date and DateTime are `Ord`");
+                    }
+                }
+                self.err(d);
+                ok = false;
+            }
+        }
         ok.then_some(args)
     }
 }

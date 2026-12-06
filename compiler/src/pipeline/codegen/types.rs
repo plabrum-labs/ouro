@@ -226,12 +226,15 @@ pub(crate) fn generic_params(
             } else {
                 ""
             };
-            match (bounds, p.eq) {
-                (false, _) => n,
-                (true, true) => {
+            match (bounds, p.eq, p.ord) {
+                (false, ..) => n,
+                (true, true, _) => {
                     format!("{n}: Clone + PartialEq + 'static + ::ouro_rt::Nullable{err}")
                 }
-                (true, false) => format!("{n}: Clone + 'static + ::ouro_rt::Nullable{err}"),
+                (true, false, true) => format!(
+                    "{n}: Clone + PartialOrd + ::ouro_rt::Show + 'static + ::ouro_rt::Nullable{err}"
+                ),
+                (true, false, false) => format!("{n}: Clone + 'static + ::ouro_rt::Nullable{err}"),
             }
         })
         .collect();

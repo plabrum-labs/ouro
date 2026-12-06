@@ -1,0 +1,16 @@
+error: `Color` can't be used for `T`, which must be `Ord`
+   --> tests/fixtures/contracts/fail/generic_ord_enum_tuple.ouro:16:13
+    |
+ 16 |     biggest(Color.Red, Color.Blue)
+    |             ^^^^^^^^^ `biggest` needs `T: Ord`, but this is `Color`
+    |
+    = note: only int, float, str, Date and DateTime are `Ord`
+
+error: `tuple[int, int]` can't be used for `T`, which must be `Ord`
+   --> tests/fixtures/contracts/fail/generic_ord_enum_tuple.ouro:17:13
+    |
+ 17 |     biggest((1, 2), (3, 4))
+    |             ^^^^^^ `biggest` needs `T: Ord`, but this is `tuple[int, int]`
+    |
+    = note: only int, float, str, Date and DateTime are `Ord`
+

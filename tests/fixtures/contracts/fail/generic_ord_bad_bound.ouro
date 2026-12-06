@@ -1,0 +1,9 @@
+# `Eq` and `Ord` are the only bounds.
+
+
+def biggest[T: Hash](a: T, b: T) -> T:
+    return a
+
+
+def main() -> None:
+    print(biggest(1, 2))

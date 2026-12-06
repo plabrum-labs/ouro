@@ -109,6 +109,10 @@ pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
             &["log(x: float) -> float"],
             "The natural logarithm, from the `math` module (`from math import log`). `log(0.0)` is `-inf`, `log(-1.0)` is `nan`.",
         ),
+        Builtin::FullMatch => (
+            &["full_match(s: str, pattern: str) -> bool"],
+            "Whether the whole of `s` matches the regular expression `pattern`. Internal to the library.",
+        ),
         Builtin::Strip => (
             &["strip(s: str) -> str"],
             "Removes leading and trailing whitespace.",

@@ -36,6 +36,7 @@ fn append_prelude(decls: &mut Vec<Decl>, modules: &mut Vec<ModuleInfo>) {
         file: PRELUDE_FILE,
         decls: start..decls.len(),
         imports: Vec::new(),
+        library: false,
     });
 }
 
@@ -45,6 +46,8 @@ pub struct ParsedFile {
     /// The dotted module name: `ledger.rules` for `ledger/rules.ouro`.
     pub name: String,
     pub ast: Module,
+    /// Whether the file is an embedded library module.
+    pub library: bool,
 }
 
 /// A linked import: the import line, and the module it names (`None` if no
@@ -63,6 +66,8 @@ pub struct ModuleInfo {
     /// This module's declarations, as indexes into [`Program::module`]'s.
     pub decls: Range<usize>,
     pub imports: Vec<LinkedImport>,
+    /// Whether this is an embedded library module (it may import `ouro_regex`).
+    pub library: bool,
 }
 
 /// A whole project, linked.
@@ -86,6 +91,7 @@ impl Program {
             file,
             decls: 0..n,
             imports: Vec::new(),
+            library: false,
         }];
         append_prelude(&mut decls, &mut modules);
         Program {
@@ -118,9 +124,19 @@ pub fn link(files: Vec<ParsedFile>, entry: Option<FileId>) -> (Program, Vec<Diag
                 ImportKind::Module(p) | ImportKind::From { path: p, .. } => p,
             };
             let dotted = path.dotted();
-            let target = by_name.get(dotted.as_str()).copied();
+            // `ouro_regex` is built in for library files only, and a project
+            // file of that name never takes its place.
+            let internal = f.library && dotted == crate::pipeline::sema::resolve::REGEX_MODULE;
+            let target = if internal {
+                None
+            } else {
+                by_name.get(dotted.as_str()).copied()
+            };
             // `math` is built in; a file of the project named `math` wins.
-            if target.is_none() && dotted != crate::pipeline::sema::resolve::MATH_MODULE {
+            if target.is_none()
+                && !internal
+                && dotted != crate::pipeline::sema::resolve::MATH_MODULE
+            {
                 diags.push(
                     Diagnostic::error(path.span, format!("no module named `{dotted}`")).with_note(
                         format!(
@@ -210,6 +226,7 @@ pub fn link(files: Vec<ParsedFile>, entry: Option<FileId>) -> (Program, Vec<Diag
             file: f.file,
             decls: start..decls.len(),
             imports,
+            library: f.library,
         });
     }
     let span = modules

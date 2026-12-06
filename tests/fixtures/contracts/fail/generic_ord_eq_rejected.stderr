@@ -1,0 +1,8 @@
+error: `==` doesn't work on `T`
+  --> tests/fixtures/contracts/fail/generic_ord_eq_rejected.ouro:5:14
+   |
+ 5 |     return a == b
+   |              ^^
+   |
+   = note: a generic type can only be compared when it is declared `Eq`; write the bound on the parameter, as in `def f[T: Eq](...)`
+

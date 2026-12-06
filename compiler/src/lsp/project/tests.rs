@@ -181,3 +181,52 @@ fn imports_of_a_library_module_jump_to_the_extracted_file() {
     assert!(!c.diagnostics().contains_key(&path_to_uri(&extracted)));
     std::fs::remove_dir_all(dir).ok();
 }
+
+#[test]
+fn checks_module_hover_definition_and_no_library_diagnostics() {
+    let main = "from checks import Invalid, between, length\n\n\ndef main() -> None:\n    try:\n        length(\"abc\", 1, 5)\n        between(3, 1, 5)\n    except Invalid as e:\n        print(e.message)\n";
+    let dir = std::env::temp_dir().join(format!("ouro-lsp-checks-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("main.ouro"), "").unwrap();
+    let main_uri = path_to_uri(&dir.join("main.ouro"));
+    let docs = HashMap::from([(main_uri.clone(), main.to_string())]);
+    let c = check(&docs, &main_uri).unwrap();
+    let hover = |needle: &str, n: usize| -> String {
+        let h = c.hover(&main_uri, &pos(main, needle, n));
+        h["contents"]["value"].as_str().unwrap_or("").to_string()
+    };
+    let between = hover("between(3", 0);
+    assert!(
+        between.contains("def between(x: int, low: int, high: int) -> None raises Invalid"),
+        "{between}"
+    );
+    let invalid = hover("Invalid as", 0);
+    assert!(invalid.contains("Invalid"), "{invalid}");
+    let message = hover("message)", 0);
+    assert!(message.contains("message: str"), "{message}");
+    let lib = library::source("checks").unwrap();
+    let extracted = extract("checks").unwrap();
+    let d = c.definition(&main_uri, &pos(main, "length(\"", 0));
+    assert_eq!(d["uri"], json!(path_to_uri(&extracted)), "{d}");
+    assert_eq!(
+        d["range"]["start"]["line"],
+        pos(lib, "def length", 0)["line"]
+    );
+    // In the library file itself the bound shows, and `full_match` resolves.
+    let ext_uri = path_to_uri(&extracted);
+    let h = c.hover(&ext_uri, &pos(lib, "between", 0));
+    let decl = h["contents"]["value"].as_str().unwrap_or("");
+    assert!(
+        decl.contains("def between[T: Ord](x: T, low: T, high: T) -> None raises Invalid"),
+        "{h}"
+    );
+    let h = c.hover(&ext_uri, &pos(lib, "full_match(s", 0));
+    let fm = h["contents"]["value"].as_str().unwrap_or("");
+    assert!(
+        fm.contains("full_match(s: str, pattern: str) -> bool"),
+        "{h}"
+    );
+    assert!(c.diagnostics().values().all(Vec::is_empty));
+    assert!(!c.diagnostics().contains_key(&path_to_uri(&extracted)));
+    std::fs::remove_dir_all(dir).ok();
+}

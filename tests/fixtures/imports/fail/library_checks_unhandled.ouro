@@ -1,0 +1,5 @@
+from checks import length
+
+
+def main() -> None:
+    length("abc", 1, 5)

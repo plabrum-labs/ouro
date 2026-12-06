@@ -317,6 +317,9 @@ impl Checker<'_> {
                                 self.typed.erase(&lt),
                                 Type::Int | Type::Float | Type::Str
                             ) => {}
+                    // Two values of the same `T: Ord` parameter.
+                    (Type::Param(a, _), Type::Param(b, _))
+                        if a == b && self.typed.param_ord.contains(a) => {}
                     (Type::Int, Type::Float) | (Type::Float, Type::Int) => {
                         self.mixed(op, lhs, &lt, rhs);
                     }

@@ -2,14 +2,21 @@
 //! `from <name> import ...` can find them without a file on disk. They live in
 //! the source map under the path `<ouro>/<name>.ouro`.
 //!
-//! The only module so far, `ouro_testlib`, is test-only: it is available when
-//! `cfg!(test)` is true or the environment variable `OURO_TEST_LIBRARY` is set
-//! and non-empty. Real library modules come later.
+//! `checks` is a real library module. The `ouro_testlib*` modules are
+//! test-only: they are available when `cfg!(test)` is true or the environment
+//! variable `OURO_TEST_LIBRARY` is set and non-empty.
 
 use std::path::{Path, PathBuf};
 
 /// Every embedded module as `(name, source)`.
-const MODULES: &[(&str, &str)] = &[("ouro_testlib", include_str!("library/ouro_testlib.ouro"))];
+const MODULES: &[(&str, &str)] = &[
+    ("checks", include_str!("library/checks.ouro")),
+    ("ouro_testlib", include_str!("library/ouro_testlib.ouro")),
+    (
+        "ouro_testlib_regex",
+        include_str!("library/ouro_testlib_regex.ouro"),
+    ),
+];
 
 /// Whether the test-only modules can be imported.
 fn test_modules_enabled() -> bool {
@@ -18,7 +25,7 @@ fn test_modules_enabled() -> bool {
 
 /// Whether `name` is a test-only module.
 fn is_test_only(name: &str) -> bool {
-    name == "ouro_testlib"
+    name.starts_with("ouro_testlib")
 }
 
 fn available(name: &str) -> bool {

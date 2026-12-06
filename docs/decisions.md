@@ -239,6 +239,15 @@ open to revisiting later".
 - Generic code states the requirement as a bound:
   `def contains[T: Eq](xs: list[T], x: T) -> bool`.
 - `Ord` and `Hash` build on `Eq`.
+- **`T: Ord` bound.** `def biggest[T: Ord](a: T, b: T) -> T` accepts a type
+  argument that is `int`, `float`, `str`, `Date` or `DateTime`. In the body a
+  `T` may be compared with `<`, `<=`, `>` and `>=` (against another `T`), and
+  printed, converted with `str()` or used in an f-string. `==` is not allowed:
+  `Ord` does not imply `Eq` here, and a parameter has one bound, so `Eq` and
+  `Ord` can't be combined. A record that wraps a value is rejected with a note
+  to pass `.value`. Other records, enums, tuples and lists are rejected with
+  "only int, float, str, Date and DateTime are `Ord`". (Sort keys are wider; see
+  Ordered types.)
 - Built-in types:
   - `int`, `str`, `bool`, and `None` are `Eq`.
   - `list[T]`, `T | None`, and tuples are `Eq` when their element or payload
@@ -323,8 +332,8 @@ Examples kept needing this: sorting records by a field (`grades`, `report`,
   `float` or `str`, and tuples of ordered types (compared item by item). `bool`,
   optionals, records, enums, lists, functions and type parameters are not.
   `float` keys sort by IEEE total order, so a sort never fails: `-0.0`
-  before `0.0`, and `nan` after every number. There is no `T: Ord` bound
-  yet.
+  before `0.0`, and `nan` after every number. For generic code, see the `T: Ord` bound
+  under Equality, ordering, hashing.
 - **Lambda return types.** A lambda may declare its result:
   `fn(s: Student) -> float => s.total`. The body is checked against it. A
   lambda never writes `raises` (see below); `fn(x) -> int raises E => ...`
@@ -815,6 +824,13 @@ rules = PostingCatalog(descriptors=[InvoiceRecognition.descriptor, InvoiceTax.de
 - Library modules may also be written in Ouro and shipped inside the compiler.
   They are found the same way (`from <name> import`), and a project file of
   the same name still wins.
+- `checks` is the first shipped library module (written in Ouro). It holds
+  `record Invalid:` with `message: str`, and the rules `length`, `matches`,
+  `between` and `max_items`, each returning `None` or raising `Invalid`.
+- `ouro_regex` is an internal module with one function, `full_match(s, pattern)
+  -> bool`. Only shipped library files can import it. In a project file the
+  import is the usual "no module named" error, and a project file named
+  `ouro_regex` never replaces it for a library file.
 
 **Proposed**
 
@@ -824,6 +840,21 @@ rules = PostingCatalog(descriptors=[InvoiceRecognition.descriptor, InvoiceTax.de
 - Import cycles are not allowed.
 - An inline `module` exists only as a contract implementation for now, not as
   a general namespace.
+
+## Regular expressions
+
+**Decided**
+
+- `checks.matches` uses a small built-in engine. A pattern always matches the
+  whole string, so there are no anchors.
+- Supported: literals, `.`, classes `[abc]` and `[^abc]` with ranges (`a-z`),
+  `\d \w \s` (ASCII only), `\` before punctuation for a literal, the
+  quantifiers `*`, `+` and `?`, groups `( )`, and `|`.
+- Not supported: `{m,n}`, lazy quantifiers (`*?`), backreferences, and `^` and
+  `$`. They are invalid patterns.
+- An invalid pattern stops the program at runtime
+  (`runtime error: invalid pattern "<p>": <reason>`), as other runtime
+  failures do.
 
 ## State
 

@@ -131,15 +131,19 @@ impl Checker<'_> {
                 continue;
             }
             let mut eq = false;
+            let mut ord = false;
             if let Some(b) = &p.bound {
                 match &b.kind {
                     TypeExprKind::Name { name, args } if name.name == "Eq" && args.is_empty() => {
                         eq = true;
                     }
+                    TypeExprKind::Name { name, args } if name.name == "Ord" && args.is_empty() => {
+                        ord = true;
+                    }
                     TypeExprKind::Error => {}
                     _ => self.err(
-                        Diagnostic::error(b.span, "the only bound that exists is `Eq`")
-                            .with_note(format!("write `{}: Eq`", p.name.name)),
+                        Diagnostic::error(b.span, "the only bounds that exist are `Eq` and `Ord`")
+                            .with_note(format!("write `{0}: Eq` or `{0}: Ord`", p.name.name)),
                     ),
                 }
                 if is_type {
@@ -153,6 +157,7 @@ impl Checker<'_> {
                         ),
                     );
                     eq = false;
+                    ord = false;
                 }
             }
             let id = TypeParamId(self.next_param);
@@ -160,11 +165,15 @@ impl Checker<'_> {
             if eq || is_type {
                 self.typed.param_eq.insert(id);
             }
+            if ord {
+                self.typed.param_ord.insert(id);
+            }
             out.push(TypeParamInfo {
                 id,
                 name: p.name.name.clone(),
                 span: p.name.span,
                 eq,
+                ord,
             });
         }
         out

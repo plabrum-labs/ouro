@@ -1,0 +1,8 @@
+from checks import Invalid, matches
+
+
+def main() -> None:
+    try:
+        matches("abc", "^abc")
+    except Invalid as e:
+        print(e.message)

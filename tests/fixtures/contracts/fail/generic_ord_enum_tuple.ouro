@@ -1,0 +1,17 @@
+# Enums and tuples are not `Ord`.
+
+
+enum Color:
+    Red
+    Blue
+
+
+def biggest[T: Ord](a: T, b: T) -> T:
+    if a >= b:
+        return a
+    return b
+
+
+def main() -> None:
+    biggest(Color.Red, Color.Blue)
+    biggest((1, 2), (3, 4))

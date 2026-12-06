@@ -53,3 +53,29 @@ fn imports_every_library_module_checks_clean() {
         assert!(diags.is_empty(), "{n}: {:?}", messages(&diags));
     }
 }
+
+#[test]
+fn imports_ouro_regex_rejected_from_user_file() {
+    let main = "from ouro_regex import full_match\n\n\ndef main() -> None:\n    print(full_match(\"a\", \"a\"))\n";
+    let diags = check(&[("main.ouro", main)]);
+    assert!(
+        messages(&diags).contains(&"no module named `ouro_regex`"),
+        "{:?}",
+        messages(&diags)
+    );
+}
+
+#[test]
+fn imports_library_module_can_use_ouro_regex() {
+    let main = "from ouro_testlib_regex import matches\n\n\ndef main() -> None:\n    print(matches(\"a\", \"a\"))\n";
+    let diags = check(&[("main.ouro", main)]);
+    assert!(diags.is_empty(), "{:?}", messages(&diags));
+}
+
+#[test]
+fn imports_project_file_named_ouro_regex_does_not_hijack_library() {
+    let fake = "def full_match(s: int, pattern: int) -> int:\n    return s\n";
+    let main = "from ouro_testlib_regex import matches\n\n\ndef main() -> None:\n    print(matches(\"a\", \"a\"))\n";
+    let diags = check(&[("main.ouro", main), ("ouro_regex.ouro", fake)]);
+    assert!(diags.is_empty(), "{:?}", messages(&diags));
+}

@@ -2,6 +2,7 @@ use std::path::Path;
 
 use super::library;
 use crate::driver::span::FileId;
+use crate::ImportKind;
 
 #[test]
 fn library_finds_ouro_testlib() {
@@ -26,16 +27,19 @@ fn library_name_of_ordinary_path_is_none() {
 }
 
 #[test]
-fn library_modules_parse_and_have_no_imports() {
+fn library_modules_parse_and_import_only_ouro_regex() {
     for n in library::names() {
         let src = library::source(n).expect("listed module has source");
         let parsed = crate::pipeline::parser::parse(FileId(0), src);
         assert!(parsed.diagnostics.is_empty(), "{n} parses cleanly");
-        assert!(parsed.module.imports.is_empty(), "{n} has no imports");
+        for imp in &parsed.module.imports {
+            let (ImportKind::Module(p) | ImportKind::From { path: p, .. }) = &imp.kind;
+            assert_eq!(p.dotted(), "ouro_regex", "{n} imports only ouro_regex");
+        }
         for line in src.lines() {
             let t = line.trim_start();
             assert!(
-                !t.starts_with("import ") && !t.starts_with("from "),
+                (!t.starts_with("import ") && !t.starts_with("from ")) || t.contains("ouro_regex"),
                 "{n} has an import line: {line}"
             );
         }

@@ -203,6 +203,16 @@ impl Type {
         }
     }
 
+    /// Whether `<` is defined (the type is `Ord`): `int`, `float`, `str`,
+    /// `Date`, `DateTime`, and generic parameters declared `T: Ord`.
+    pub fn is_ord(&self, param: &dyn Fn(TypeParamId) -> bool) -> bool {
+        match self {
+            Type::Int | Type::Float | Type::Str | Type::Date | Type::DateTime | Type::Error => true,
+            Type::Param(id, _) => param(*id),
+            _ => false,
+        }
+    }
+
     /// Replace generic parameters by the types `map` gives them. The
     /// optional constructor re-flattens, so `T | None` at `T = int | None`
     /// is `int | None`.
@@ -346,7 +356,14 @@ impl Type {
 
     /// Whether `print` and f-strings accept a value of this type.
     pub fn is_printable(&self) -> bool {
+        self.is_printable_with(&|_| false)
+    }
+
+    /// [`Type::is_printable`], where `param` says which generic parameters
+    /// can be printed (those declared `T: Ord`).
+    pub fn is_printable_with(&self, param: &dyn Fn(TypeParamId) -> bool) -> bool {
         match self {
+            Type::Param(id, _) => param(*id),
             Type::Int
             | Type::Float
             | Type::Bool
@@ -354,7 +371,7 @@ impl Type {
             | Type::Date
             | Type::DateTime
             | Type::Error => true,
-            Type::Optional(t) => t.is_printable(),
+            Type::Optional(t) => t.is_printable_with(param),
             _ => false,
         }
     }

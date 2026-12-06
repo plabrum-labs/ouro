@@ -1,0 +1,40 @@
+# `T: Ord` allows `<`, printing and f-strings on int, float, str, Date and DateTime.
+
+
+def biggest[T: Ord](a: T, b: T) -> T:
+    if a >= b:
+        return a
+    return b
+
+
+def smallest[T: Ord](a: T, b: T) -> T:
+    if a < b:
+        return a
+    return b
+
+
+def describe[T: Ord](a: T, b: T | None) -> str:
+    print(a)
+    print(b)
+    return f"{a} and {b}, first is {str(a)}"
+
+
+def main() -> None:
+    print(biggest(1, 2))
+    print(smallest(1.5, 0.5))
+    print(biggest("apple", "banana"))
+    print(describe(3, 4))
+    print(describe("x", None))
+    day = Date.of(2026, 2, 14)
+    later = Date.of(2026, 3, 1)
+    if day is None or later is None:
+        return
+    print(biggest(day, later))
+    print(smallest(day, later))
+    print(describe(day, later))
+    start = DateTime.of(1970, 1, 1, 0, 0, 0, 0)
+    end = DateTime.of(1970, 1, 2, 0, 0, 0, 0)
+    if start is None or end is None:
+        return
+    print(biggest(start, end))
+    print(describe(start, None))

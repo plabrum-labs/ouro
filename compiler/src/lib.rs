@@ -240,6 +240,7 @@ pub fn analyze_project(
                     file: lib_id,
                     name: dotted,
                     ast: lib.module,
+                    library: true,
                 });
             }
         }
@@ -247,6 +248,7 @@ pub fn analyze_project(
             file: id,
             name: spec.module_name(&path),
             ast: out.module,
+            library: false,
         });
     }
     let entry = spec.entry.as_ref().and_then(|e| by_path.get(e)).copied();

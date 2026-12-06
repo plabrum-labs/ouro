@@ -1773,3 +1773,29 @@ def main() -> None:
     let (l, col) = pos("check(x)");
     assert!(tokens.contains(&(l, col)), "{tokens:?}");
 }
+
+/// The shipped `checks` module: hover, definition into the extracted copy,
+/// and no diagnostics (its `ouro_regex` import resolves).
+#[test]
+fn checks_module_hover_and_definition() {
+    let mut c = Client::start();
+    c.initialize();
+    let dir = std::env::temp_dir().join(format!("ouro-lsp-checks-e2e-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = "from checks import Invalid, between, length\n\n\ndef main() -> None:\n    try:\n        length(\"abc\", 1, 5)\n        between(3, 1, 5)\n    except Invalid as e:\n        print(e.message)\n";
+    let path = dir.join("main.ouro");
+    std::fs::write(&path, text).unwrap();
+    let uri = file_uri(&path);
+    c.open(&uri, text);
+    assert!(c.diagnostics(&uri).is_empty());
+    let (file, _, _, _) = def_at(&mut c, &uri, text, "length(\"", 0);
+    assert_eq!(file, "checks.ouro");
+    let hover = hover_at(&mut c, &uri, text, "between(3", 0);
+    assert!(
+        hover.contains("def between(x: int, low: int, high: int) -> None raises Invalid"),
+        "{hover}"
+    );
+    let hover = hover_at(&mut c, &uri, text, "message)", 0);
+    assert!(hover.contains("message: str"), "{hover}");
+    std::fs::remove_dir_all(dir).ok();
+}

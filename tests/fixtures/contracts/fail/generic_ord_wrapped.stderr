@@ -1,0 +1,8 @@
+error: `Id` can't be used for `T`, which must be `Ord`
+   --> tests/fixtures/contracts/fail/generic_ord_wrapped.ouro:14:19
+    |
+ 14 |     print(biggest(Id(1), Id(2)).value)
+    |                   ^^^^^ `biggest` needs `T: Ord`, but this is `Id`
+    |
+    = note: `Id` wraps a single value; pass its `.value` instead
+

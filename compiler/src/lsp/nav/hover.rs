@@ -66,6 +66,8 @@ pub(super) fn signature(a: &Analysis, f: FuncId, at: Option<Span>) -> Option<Str
             .map(|p| {
                 if p.eq {
                     format!("{}: Eq", p.name)
+                } else if p.ord {
+                    format!("{}: Ord", p.name)
                 } else {
                     p.name.clone()
                 }

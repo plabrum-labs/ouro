@@ -76,7 +76,7 @@ record DateRange implements Json, Checked:
 
     def check(self) -> None raises Invalid:
         if self.end < self.start:
-            raise Invalid("end is before start")
+            raise Invalid(message="end is before start")
 ```
 
 A check is code. Describe what it requires in the type's docstring, as `Handle` does.
@@ -87,14 +87,16 @@ Each one is a plain function that raises `Invalid` with a readable message.
 
 | Function | Message when it fails |
 |---|---|
-| `length(s, min, max)` | `must be 3 to 20 characters` |
+| `length(s, min_len, max_len)` | `must be 3 to 20 characters` |
 | `matches(s, pattern)` | `must match [a-z0-9_]+` |
-| `between(x, min, max)` | `must be between 1 and 65535` (any ordered type) |
+| `between(x, low, high)` | `must be between 1 and 65535` (any `Ord` type: `int`, `float`, `str`, `Date`, `DateTime`) |
 | `max_items(xs, n)` | `must have at most 5 items` |
 
 Your own rule is another function that raises `Invalid`. Combining rules means calling them one after another.
 
-`Invalid` is `record Invalid(str)`: just the message. The decoder adds where it happened.
+`matches` always matches the whole string, so `[a-z]+` accepts `abc` and rejects `abc1`. There are no `^` or `$` anchors. `decisions.md` lists the supported syntax.
+
+`Invalid` is `record Invalid:` with one field, `message: str`. A rule raises it as `Invalid(message="...")`, and a handler reads `e.message`. The decoder adds where it happened.
 
 ## Decoding
 
@@ -210,7 +212,7 @@ def load_config(text: str) -> Config raises ValidationError:
 - Hooks whose code the compiler generates for a built-in contract (`Json`), as it does for `Eq`.
 - A built-in `Checked` contract that construction, `replace` and decoding all run.
 - Running a `check` at compile time on constant arguments.
-- `DateTime`, and a regex engine for `matches`.
+- `DateTime`.
 
 ## Alternatives considered
 

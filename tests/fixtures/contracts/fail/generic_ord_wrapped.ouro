@@ -1,0 +1,14 @@
+# A wrapped record is not `Ord`; pass its value.
+
+
+record Id(int)
+
+
+def biggest[T: Ord](a: T, b: T) -> T:
+    if a >= b:
+        return a
+    return b
+
+
+def main() -> None:
+    print(biggest(Id(1), Id(2)).value)

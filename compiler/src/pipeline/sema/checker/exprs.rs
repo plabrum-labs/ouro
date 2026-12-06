@@ -264,7 +264,7 @@ impl Checker<'_> {
                 for p in parts {
                     if let FStrPart::Expr(x, spec) = p {
                         let t = self.synth(x);
-                        if !t.is_printable() {
+                        if !self.typed.is_printable(&t) {
                             let d = Diagnostic::error(
                                 x.span,
                                 format!("{} value can't be formatted in an f-string", article(&t)),

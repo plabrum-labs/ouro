@@ -1,0 +1,8 @@
+error: the only bounds that exist are `Eq` and `Ord`
+  --> tests/fixtures/contracts/fail/generic_ord_bad_bound.ouro:4:16
+   |
+ 4 | def biggest[T: Hash](a: T, b: T) -> T:
+   |                ^^^^
+   |
+   = note: write `T: Eq` or `T: Ord`
+

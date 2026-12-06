@@ -54,6 +54,8 @@ pub struct TypeParamInfo {
     pub span: Span,
     /// Declared `T: Eq`.
     pub eq: bool,
+    /// Declared `T: Ord`.
+    pub ord: bool,
 }
 
 /// A record, enum, type alias, contract or implementation.

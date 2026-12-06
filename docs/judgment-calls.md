@@ -1544,3 +1544,48 @@ Every editor opens it with no client support, while a virtual scheme needs
 one per editor. Cost: a stray temp file, and edits to it are lost.
 
 **Cost of reversing.** Low. Only the URI mapping in `lsp/project.rs` changes.
+
+## JC-025: `T: Ord` bound, `Invalid` record, internal regex module (OURO-16, owner's call)
+
+**Question.** How do generic rules like `between` compare values, what is
+`Invalid`, and how does `matches` reach a regex engine?
+
+**Decision.** Owner's calls, from the ticket.
+
+- Q1: generic functions get a `T: Ord` bound (int, float, str, Date, DateTime;
+  `< <= > >=`, f-strings, `str()`; not `==`).
+- Q2: `record Invalid:` with `message: str`, not `record Invalid(str)`.
+- Q3: `matches` calls an internal `ouro_regex` module that only shipped library
+  files can import.
+- Regex scope: literals, `.`, classes, `\d \w \s`, escaped punctuation, `* + ?`,
+  groups and `|`. No `{m,n}`, lazy quantifiers or backreferences. Always
+  whole-string, with `^` and `$` invalid. An invalid pattern stops the program
+  at runtime.
+
+**Cost of reversing.** Medium for the `Ord` bound and `Invalid`, since the
+checks library and fixtures use them. Low for the regex scope.
+
+## JC-026: Details chosen while building `checks` (OURO-16)
+
+**Question.** The ticket left these small points open.
+
+**Decision.** Made in the run, each cheap to change.
+
+- Parameters are `min_len`, `max_len`, `low` and `high`, because `min` and `max`
+  are built-ins and can't be rebound. The messages are the ones in
+  `checks.ouro`.
+- `\d \w \s` are ASCII-only.
+- Inside a class, `{ } .` are literal. A `^` that is not first, and any `$`, are
+  invalid. A stray `]` outside a class is literal.
+- The engine simulates all paths (no backtracking) and recompiles the pattern
+  on every call.
+- A bad-pattern trap is reported at the line in `<ouro>/checks.ouro`, not at the
+  user's call.
+- A type parameter has one bound, so `==` on a `T: Ord` is always rejected.
+- The `Ord` call-site notes are "pass `.value`" for a wrapped record and "only
+  int, float, str, Date and DateTime are `Ord`" for other types.
+- The descriptions in `checks.ouro` are `#` comments, because docstrings only go
+  on records and fields.
+- `Date.of` returns `Date | None`, so a caller must narrow before `between`.
+
+**Cost of reversing.** Low. Each is a small change in the engine or the module.

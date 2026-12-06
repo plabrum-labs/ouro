@@ -1,0 +1,6 @@
+# A test-only library module that uses the internal `ouro_regex` module.
+from ouro_regex import full_match
+
+
+def matches(s: str, pattern: str) -> bool:
+    return full_match(s, pattern)

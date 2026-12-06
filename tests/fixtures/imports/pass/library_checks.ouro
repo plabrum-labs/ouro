@@ -1,0 +1,106 @@
+from checks import Invalid, between, length, matches, max_items
+
+
+def try_length(s: str, lo: int, hi: int) -> None:
+    try:
+        length(s, lo, hi)
+        print("length ok")
+    except Invalid as e:
+        print(f"length: {e.message}")
+
+
+def try_items(xs: list[int], n: int) -> None:
+    try:
+        max_items(xs, n)
+        print("max_items ok")
+    except Invalid as e:
+        print(f"max_items: {e.message}")
+
+
+def try_int(x: int) -> None:
+    try:
+        between(x, 1, 65535)
+        print("int ok")
+    except Invalid as e:
+        print(f"int: {e.message}")
+
+
+def try_float(x: float) -> None:
+    try:
+        between(x, 0.5, 1.5)
+        print("float ok")
+    except Invalid as e:
+        print(f"float: {e.message}")
+
+
+def try_str(x: str) -> None:
+    try:
+        between(x, "b", "d")
+        print("str ok")
+    except Invalid as e:
+        print(f"str: {e.message}")
+
+
+def try_date(x: Date | None) -> None:
+    start = Date.of(2026, 1, 1)
+    end = Date.of(2026, 12, 31)
+    if x is None or start is None or end is None:
+        return
+    try:
+        between(x, start, end)
+        print("date ok")
+    except Invalid as e:
+        print(f"date: {e.message}")
+
+
+def try_match(s: str, pattern: str) -> None:
+    try:
+        matches(s, pattern)
+        print(f"{s} matches {pattern}")
+    except Invalid as e:
+        print(f"{s}: {e.message}")
+
+
+def main() -> None:
+    try_length("abc", 3, 20)
+    try_length("ab", 3, 20)
+    try_length("é😀", 1, 2)
+    try_items([1, 2], 2)
+    try_items([1, 2, 3], 2)
+    try_int(1)
+    try_int(65535)
+    try_int(0)
+    try_int(70000)
+    try_float(1.0)
+    try_float(1.6)
+    try_str("c")
+    try_str("a")
+    try_str("e")
+    try_date(Date.of(2026, 6, 1))
+    try_date(Date.of(2025, 12, 31))
+    try_match("phil_1", "[a-z0-9_]+")
+    try_match("Phil", "[a-z0-9_]+")
+    try_match("x", "[^0-9]")
+    try_match("5", "[^0-9]")
+    try_match("123", "\\d+")
+    try_match("12a", "\\d+")
+    try_match("ab_1", "\\w+")
+    try_match("a b", "\\w+")
+    try_match(" \t", "\\s+")
+    try_match("a.b", "a\\.b")
+    try_match("axb", "a\\.b")
+    try_match("a+b", "a\\+b")
+    try_match("a.c", "a.c")
+    try_match("", "a*")
+    try_match("aaa", "a*")
+    try_match("", "a+")
+    try_match("a", "a+")
+    try_match("", "a?")
+    try_match("aa", "a?")
+    try_match("abab", "(ab)+")
+    try_match("aba", "(ab)+")
+    try_match("cat", "cat|dog")
+    try_match("dog", "cat|dog")
+    try_match("catdog", "cat|dog")
+    try_match("a@b", ".+@.+")
+    try_match("xabcx", "abc")

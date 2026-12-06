@@ -1,0 +1,8 @@
+error: `length` can raise `Invalid`, which `main` can't pass on
+  --> tests/fixtures/imports/fail/library_checks_unhandled.ouro:5:5
+   |
+ 5 |     length("abc", 1, 5)
+   |     ^^^^^^^^^^^^^^^^^^^ this call can raise `Invalid`
+   |
+   = note: handle it here with `try`/`except`, or `x = length(...) except e: ...`
+

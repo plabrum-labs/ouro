@@ -1,0 +1,33 @@
+# Rules for checking values: each one returns, or raises `Invalid`.
+
+from ouro_regex import full_match
+
+
+record Invalid:
+    """A rule failed. `message` says what was required."""
+    message: str
+
+
+# Requires `min_len` to `max_len` characters (code points).
+def length(s: str, min_len: int, max_len: int) -> None raises Invalid:
+    n = len(s)
+    if n < min_len or n > max_len:
+        raise Invalid(message=f"must be {min_len} to {max_len} characters")
+
+
+# Requires the whole of `s` to match the regular expression `pattern`.
+def matches(s: str, pattern: str) -> None raises Invalid:
+    if not full_match(s, pattern):
+        raise Invalid(message=f"must match {pattern}")
+
+
+# Requires `low <= x <= high`.
+def between[T: Ord](x: T, low: T, high: T) -> None raises Invalid:
+    if x < low or x > high:
+        raise Invalid(message=f"must be between {low} and {high}")
+
+
+# Requires at most `n` items.
+def max_items[T](xs: list[T], n: int) -> None raises Invalid:
+    if len(xs) > n:
+        raise Invalid(message=f"must have at most {n} items")

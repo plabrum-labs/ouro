@@ -1,0 +1,15 @@
+# A record is not `Ord`.
+
+
+record A:
+    n: int
+
+
+def biggest[T: Ord](a: T, b: T) -> T:
+    if a >= b:
+        return a
+    return b
+
+
+def main() -> None:
+    print(biggest(A(n=1), A(n=2)).n)

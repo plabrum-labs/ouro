@@ -200,8 +200,8 @@ fn generic_bounds() {
             ["`float` can't be used for `T`, which must be `Eq`"]
         );
     assert_eq!(
-        diags("def eq[T: Ord](a: T) -> T:\n    return a\n"),
-        ["the only bound that exists is `Eq`"]
+        diags("def eq[T: Hash](a: T) -> T:\n    return a\n"),
+        ["the only bounds that exist are `Eq` and `Ord`"]
     );
     // A record that isn't `Eq` doesn't satisfy `Eq`, an `Eq` one does.
     let decls = "record A:\n    n: int\n\nrecord B implements Eq:\n    n: int\n\ndef eq[T: Eq](a: T, b: T) -> bool:\n    return a == b\n\n";
@@ -214,6 +214,61 @@ fn generic_bounds() {
     ok(&format!(
         "{decls}def f() -> bool:\n    return eq(B(n=1), B(n=2))\n"
     ));
+}
+
+#[test]
+fn ord_bound() {
+    let big =
+        "def big[T: Ord](a: T, b: T) -> T:\n    if a >= b:\n        return a\n    return b\n\n";
+    ok(&format!(
+        "{big}def f() -> None:\n    print(big(1, 2))\n    print(big(1.5, 2.5))\n    print(big(\"a\", \"b\"))\n"
+    ));
+    ok(&format!(
+        "{big}def f(a: Date, b: Date, c: DateTime, d: DateTime) -> None:\n    print(big(a, b))\n    print(big(c, d))\n"
+    ));
+    ok("def lt[T: Ord](a: T, b: T) -> bool:\n    return a < b and a <= b and b > a and b >= a\n");
+    ok("def show[T: Ord](a: T, b: T | None) -> str:\n    print(a)\n    print(b)\n    return f\"{a} {b} {str(a)}\"\n");
+    assert_eq!(
+        diags("def eq[T: Ord](a: T, b: T) -> bool:\n    return a == b\n"),
+        ["`==` doesn't work on `T`"]
+    );
+    assert_eq!(
+        diags("def eq[T](a: T, b: T) -> bool:\n    return a < b\n"),
+        ["`<` doesn't work on `T`"]
+    );
+    let decls = "record Id(int)\n\nrecord A:\n    n: int\n\nenum E:\n    X\n    Y\n\n";
+    for arg in [
+        "Id(1), Id(2)",
+        "A(n=1), A(n=2)",
+        "E.X, E.Y",
+        "(1, 2), (3, 4)",
+        "True, False",
+    ] {
+        assert_eq!(
+            diags(&format!(
+                "{decls}{big}def f() -> None:\n    print(big({arg}))\n"
+            ))
+            .first()
+            .map(String::as_str),
+            Some(if arg.starts_with("Id") {
+                "`Id` can't be used for `T`, which must be `Ord`"
+            } else if arg.starts_with('A') {
+                "`A` can't be used for `T`, which must be `Ord`"
+            } else if arg.starts_with('E') {
+                "`E` can't be used for `T`, which must be `Ord`"
+            } else if arg.starts_with('(') {
+                "`tuple[int, int]` can't be used for `T`, which must be `Ord`"
+            } else {
+                "`bool` can't be used for `T`, which must be `Ord`"
+            }),
+            "{arg}"
+        );
+    }
+    // A record or enum parameter can't have a bound at all.
+    assert_eq!(
+        diags("record P[T: Ord]:\n    x: T\n"),
+        ["a type parameter of a record or enum can't have a bound"]
+    );
 }
 
 #[test]

@@ -1,0 +1,8 @@
+error: `A` can't be used for `T`, which must be `Ord`
+   --> tests/fixtures/contracts/fail/generic_ord_record.ouro:15:19
+    |
+ 15 |     print(biggest(A(n=1), A(n=2)).n)
+    |                   ^^^^^^ `biggest` needs `T: Ord`, but this is `A`
+    |
+    = note: only int, float, str, Date and DateTime are `Ord`
+

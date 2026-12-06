@@ -132,6 +132,15 @@ impl Checker<'_> {
                 self.args(call, name, None, &params, args, &mut None);
                 ret
             }
+            Builtin::FullMatch => {
+                let params = ["s", "pattern"].map(|n| ParamSig {
+                    name: n.into(),
+                    span: None,
+                    ty: Type::Str,
+                });
+                self.args(call, name, None, &params, args, &mut None);
+                Type::Bool
+            }
             Builtin::Exp | Builtin::Log => {
                 let params = [ParamSig {
                     name: "x".into(),
@@ -242,7 +251,7 @@ impl Checker<'_> {
                         continue;
                     }
                     let t = self.synth(&a.value);
-                    if !t.is_printable() {
+                    if !self.typed.is_printable(&t) {
                         let d = Diagnostic::error(
                             a.value.span,
                             format!("{} value can't be printed", article(&t)),
@@ -292,7 +301,7 @@ impl Checker<'_> {
                     Builtin::Int => matches!(t, Type::Float),
                     Builtin::Float => matches!(t, Type::Int),
                     // Exactly what f-strings and `print` accept.
-                    _ => t.is_printable(),
+                    _ => self.typed.is_printable(&t),
                 };
                 if accepted || t.is_error() {
                     return result;

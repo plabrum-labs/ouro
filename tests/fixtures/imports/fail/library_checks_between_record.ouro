@@ -1,0 +1,12 @@
+from checks import Invalid, between
+
+
+record Point:
+    x: int
+
+
+def main() -> None:
+    try:
+        between(Point(x=1), Point(x=0), Point(x=2))
+    except Invalid as e:
+        print(e.message)

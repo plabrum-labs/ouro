@@ -50,6 +50,9 @@ pub struct LocalId(pub u32);
 /// The name of the built-in `math` module.
 pub const MATH_MODULE: &str = "math";
 
+/// The name of the internal module only the embedded library can import.
+pub const REGEX_MODULE: &str = "ouro_regex";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Builtin {
     Print,
@@ -97,6 +100,9 @@ pub enum Builtin {
     /// `math.log(x: float) -> float`: only in scope after
     /// `from math import log`.
     Log,
+    /// `ouro_regex.full_match(s: str, pattern: str) -> bool`: internal, only
+    /// importable from the embedded library.
+    FullMatch,
 }
 
 impl Builtin {
@@ -134,6 +140,7 @@ impl Builtin {
     pub fn module(self) -> Option<&'static str> {
         match self {
             Builtin::Exp | Builtin::Log => Some(MATH_MODULE),
+            Builtin::FullMatch => Some(REGEX_MODULE),
             _ => None,
         }
     }
@@ -142,6 +149,7 @@ impl Builtin {
     pub fn in_module(module: &str, name: &str) -> Option<Builtin> {
         match module {
             MATH_MODULE => Builtin::MATH.into_iter().find(|b| b.name() == name),
+            REGEX_MODULE => (name == "full_match").then_some(Builtin::FullMatch),
             _ => None,
         }
     }
@@ -174,6 +182,7 @@ impl Builtin {
             Builtin::Strip => "strip",
             Builtin::Exp => "exp",
             Builtin::Log => "log",
+            Builtin::FullMatch => "full_match",
         }
     }
 

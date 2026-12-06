@@ -81,7 +81,9 @@ impl<'a> Resolver<'a> {
     pub(super) fn builtin_import(&mut self, m: usize, import: &Import) -> bool {
         let (ImportKind::Module(path) | ImportKind::From { path, .. }) = &import.kind;
         let dotted = path.dotted();
-        if dotted != MATH_MODULE {
+        let is_regex = dotted == REGEX_MODULE;
+        // `ouro_regex` is internal: only library modules can import it.
+        if dotted != MATH_MODULE && !(is_regex && self.program.modules[m].library) {
             return false;
         }
         match &import.kind {
@@ -96,7 +98,11 @@ impl<'a> Resolver<'a> {
                             name.span,
                             format!("module `{dotted}` has no name `{}`", name.name),
                         );
-                        let all = Builtin::MATH.iter().map(|b| b.name());
+                        let all = if is_regex {
+                            vec!["full_match"]
+                        } else {
+                            Builtin::MATH.iter().map(|b| b.name()).collect()
+                        };
                         if let Some(s) = did_you_mean(&name.name, all) {
                             d = d.with_note(format!("did you mean `{s}`?"));
                         }

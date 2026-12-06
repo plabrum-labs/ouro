@@ -918,6 +918,25 @@ one 1
 
 The compiler keeps distinct types distinct: `count([1, 2], "a")` is an error.
 
+`T: Ord` lets the body compare with `<`, `<=`, `>` and `>=`. It accepts `int`,
+`float`, `str`, `Date` and `DateTime`, and it doesn't allow `==`.
+
+```ouro
+def larger[T: Ord](a: T, b: T) -> T:
+    if a > b:
+        return a
+    return b
+
+def main() -> None:
+    print(larger(3, 7))
+    print(larger("pear", "apple"))
+```
+
+```output
+7
+pear
+```
+
 ### Type aliases and distinct types
 
 `type X = ...` is a transparent alias. `record X(Base)` is a record that wraps
@@ -993,6 +1012,37 @@ def main() -> None:
 (Blocks marked `text` are illustrations that span several files, so the test
 suite doesn't run them. `examples/orders` and `examples/payroll` are full
 multi-file programs.)
+
+### Checks
+
+The shipped `checks` module has rules that return, or raise `Invalid` with a
+`message`: `length(s, min_len, max_len)`, `matches(s, pattern)`,
+`between(x, low, high)` and `max_items(xs, n)`. `matches` must match the whole
+string. An invalid pattern stops the program.
+
+```ouro
+from checks import Invalid, length, matches, between
+
+def check_handle(s: str) -> None raises Invalid:
+    length(s, 3, 8)
+    matches(s, "[a-z0-9_]+")
+
+def main() -> None:
+    try:
+        check_handle("phil_1")
+        check_handle("Phil!")
+    except Invalid as e:
+        print(e.message)
+    try:
+        between(70000, 1, 65535)
+    except Invalid as e:
+        print(e.message)
+```
+
+```output
+must match [a-z0-9_]+
+must be between 1 and 65535
+```
 
 ### `Date`
 
