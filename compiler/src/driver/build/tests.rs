@@ -38,3 +38,15 @@ fn broken_generated_code_is_an_internal_error() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn probe_output_is_parsed_per_site() {
+    use probe::{parse_output, SiteResult::*};
+    let out = "0 ok\n2 err bad\\nline \\\\ end\nnoise\n9 ok\n";
+    assert_eq!(
+        parse_output(out, 4),
+        [Ok, Missing, Err("bad\nline \\ end".to_string()), Missing]
+    );
+    assert_eq!(parse_output("", 2), [Missing, Missing]);
+    assert_eq!(parse_output("1 err \n", 2)[1], Err(String::new()));
+}

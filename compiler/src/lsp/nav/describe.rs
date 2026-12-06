@@ -18,7 +18,7 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
             Imported::Builtin(b) => found(Some(crate::lsp::builtins::builtin_hover(b)), None),
             Imported::Checked => found(
                 Some(
-                    "contract Checked (from checks)\n\ndef check(self) -> None raises Invalid\n\nConstructors and `replace` run `check` and raise `Invalid`."
+                    "contract Checked (from checks)\n\ndef check(self) -> None raises Invalid\n\nConstructors and `replace` run `check`. A build from constants is checked while compiling; any other build can raise `Invalid`."
                         .to_string(),
                 ),
                 None,

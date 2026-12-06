@@ -1,8 +1,8 @@
 error: `Handle` can raise `Invalid`, which `main` can't pass on
-   --> tests/fixtures/contracts/fail/checked_unhandled.ouro:11:9
+   --> tests/fixtures/contracts/fail/checked_unhandled.ouro:12:9
     |
- 11 |     h = Handle("phil")
-    |         ^^^^^^^^^^^^^^ this call can raise `Invalid`
+ 12 |     h = Handle(name)
+    |         ^^^^^^^^^^^^ this call can raise `Invalid`
     |
     = note: handle it here with `try`/`except`, or `x = Handle(...) except e: ...`
 

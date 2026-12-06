@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::driver::span::Span;
+use crate::driver::span::{FileId, Span};
 use crate::pipeline::sema::exhaust::TPat;
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::{FuncId, Resolution};
@@ -141,6 +141,10 @@ pub struct Typed {
     pub error_types: Vec<Type>,
     /// Calls that can raise: the call's span to the callee's error types.
     pub raising_calls: HashMap<Span, Vec<Type>>,
+    /// Constructor and wrap calls of a checked record whose explicit
+    /// arguments are all constants. They don't raise; the compiler runs
+    /// their `check` while compiling.
+    pub const_checks: Vec<ConstCheck>,
     /// The same calls keyed by the span of the callee's name (`f` in
     /// `f(x)`, `m` in `x.m(y)`), for the editor.
     pub raising_callees: HashMap<Span, Vec<Type>>,
@@ -179,6 +183,21 @@ pub enum ExceptKind {
     /// A call that can raise: the block handles every error of the whole
     /// right-hand side.
     Raised { types: Vec<Type> },
+}
+
+/// A checked record built from constants: its `check` runs at compile time.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConstCheck {
+    /// The whole call.
+    pub span: Span,
+    /// The record being built.
+    pub record: DefId,
+    /// The file the call is in.
+    pub module: FileId,
+    /// The record's name, for messages.
+    pub name: String,
+    /// Fields filled from their default: field name and default source text.
+    pub defaults: Vec<(String, String)>,
 }
 
 impl Typed {

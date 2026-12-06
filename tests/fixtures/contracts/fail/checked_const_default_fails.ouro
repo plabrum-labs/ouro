@@ -1,0 +1,15 @@
+from checks import Checked, Invalid
+
+
+record Range implements Checked:
+    low: int = 0
+    high: int = 10
+
+    def check(self) -> None raises Invalid:
+        if self.low > self.high:
+            raise Invalid(message="low is above high")
+
+
+def main() -> None:
+    r = Range(low=20)
+    print(r.low)

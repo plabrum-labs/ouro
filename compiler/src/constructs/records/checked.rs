@@ -4,10 +4,11 @@
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::ast::{DeclHead, Expr, ExprKind};
-use crate::pipeline::codegen::Gen;
-use crate::pipeline::sema::checker::Checker;
+use crate::pipeline::codegen::{rust_type, Gen};
+use crate::pipeline::sema::checker::{is_constant, Checker};
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::FuncId;
+use crate::pipeline::sema::typed::{CallKind, ConstCheck};
 use crate::pipeline::sema::types::{DefId, Type};
 
 const WANT: &str = "def check(self) -> None raises Invalid";
@@ -97,7 +98,7 @@ impl Checker<'_> {
             .iter()
             .find(|(n, _)| n == "check")
             .map(|&(_, f)| f);
-        let ExprKind::Call { func, .. } = &call.kind else {
+        let ExprKind::Call { func, args, .. } = &call.kind else {
             return;
         };
         let name = self.typed.types[id.0 as usize].name.clone();
@@ -110,6 +111,33 @@ impl Checker<'_> {
                 )
                 .with_note("build the value outside `check`, or compare the fields directly"),
             );
+            return;
+        }
+        let kind = self.typed.calls.get(&call.span);
+        if matches!(kind, Some(CallKind::Construct(_) | CallKind::Wrap(_)))
+            && args.iter().all(|a| is_constant(&a.value))
+        {
+            let is_wrap = matches!(kind, Some(CallKind::Wrap(_)));
+            let mut defaults: Vec<(String, String)> = Vec::new();
+            if !is_wrap {
+                let fields = self.typed.any_record(id).map(|r| r.fields.clone());
+                for (i, f) in fields.unwrap_or_default().iter().enumerate() {
+                    let given = args
+                        .iter()
+                        .any(|a| a.name.as_ref().is_some_and(|n| n.name == f.name))
+                        || i < args.iter().take_while(|a| a.name.is_none()).count();
+                    if let (false, Some(d)) = (given, &f.default) {
+                        defaults.push((f.name.clone(), self.snippet(d.span).to_string()));
+                    }
+                }
+            }
+            self.typed.const_checks.push(ConstCheck {
+                span: call.span,
+                record: id,
+                module: call.span.file,
+                name,
+                defaults,
+            });
             return;
         }
         let invalid_name = self.typed.types[invalid.0 as usize].name.clone();
@@ -125,7 +153,9 @@ impl Checker<'_> {
 impl Gen<'_> {
     /// `built`, the Rust that makes a value of record `id`: for a checked
     /// record, run its `check` on the finished value and send a failure
-    /// outward like any raising call. Other records come back unchanged.
+    /// outward like any raising call. Other records come back unchanged, and
+    /// so does a constant build (its `check` ran while compiling); the probe
+    /// program records the checked form of that one instead.
     pub(crate) fn checked_value(&mut self, id: DefId, span: Span, built: String) -> String {
         let Some(check) = self.typed.any_record(id).and_then(|r| r.checked) else {
             return built;
@@ -133,6 +163,53 @@ impl Gen<'_> {
         let t = self.fresh();
         let path = self.method_path(check);
         let run = format!("{{ let {t} = {built}; {path}({t}.clone()).map(move |_| {t}) }}");
+        if let Some(i) = self.typed.const_checks.iter().position(|c| c.span == span) {
+            if self.probe && !self.probe_runs.iter().any(|(j, _)| *j == i) {
+                self.probe_runs.push((i, run));
+            }
+            return built;
+        }
         self.failing(span, run)
+    }
+
+    /// The probe program's `main`: one `__probe_i` per constant build, run in
+    /// order. Each prints `i ok`, or `i err <message>` from the `Invalid`
+    /// that `check` raised, with `\` and newlines escaped.
+    pub(crate) fn probes(&mut self) {
+        let typed = self.typed;
+        let mut runs = std::mem::take(&mut self.probe_runs);
+        runs.sort_by_key(|(i, _)| *i);
+        for (i, run) in &runs {
+            let id = typed.const_checks[*i].record;
+            let invalid = typed
+                .any_record(id)
+                .and_then(|r| r.invalid)
+                .expect("a checked record has `Invalid`");
+            let name = typed.types[invalid.0 as usize].name.as_str();
+            let ty = rust_type(&Type::Named(invalid, name.into(), Vec::new()), typed);
+            self.line(&format!("fn __probe_{i}() {{"));
+            self.line(&format!("    match {run} {{"));
+            self.line(&format!(
+                "        ::std::result::Result::Ok(_) => ::std::println!(\"{i} ok\"),"
+            ));
+            self.line("        ::std::result::Result::Err(__e) => {");
+            self.line(&format!(
+                "            let __m = <{ty} as crate::__Error>::caught(&__e).expect(\"only `Invalid`\").0.v_message.clone();"
+            ));
+            self.line(&format!(
+                "            ::std::println!(\"{i} err {{}}\", (&*__m).replace('\\\\', \"\\\\\\\\\").replace('\\n', \"\\\\n\"));"
+            ));
+            self.line("        }");
+            self.line("    }");
+            self.line("}");
+        }
+        self.line("fn __probe_main() {");
+        for (i, _) in &runs {
+            self.line(&format!("    __probe_{i}();"));
+        }
+        self.line("}");
+        self.line("fn main() {");
+        self.line("    ::ouro_rt::run_main(__probe_main);");
+        self.line("}");
     }
 }

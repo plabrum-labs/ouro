@@ -8,5 +8,6 @@ record Handle(str) implements Checked:
 
 
 def main() -> None:
-    h = Handle("phil")
+    name = "phil"
+    h = Handle(name)
     print(h.value)

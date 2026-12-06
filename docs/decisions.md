@@ -746,8 +746,13 @@ Not chosen:
   Constructors, wraps and `replace` of a record that implements it run `check`
   and count as raising `Invalid`. Only records can implement it, and a record
   has one contract (`implements Checked` or `implements Eq`, not both).
-  Constants aren't checked at compile time yet (OURO-18), so a top-level
-  `Handle("x")` is an error for now.
+  A constructor or wrap whose every explicit argument is a constant (a
+  literal, `None`, or a negated number; field defaults are always constant) is
+  checked while compiling: the compiler builds and runs a probe program that
+  runs its `check`, and a failure is a compile error at the call. Such a build
+  doesn't raise, so `Handle("phil")` works at top level and a `try` around only
+  constant builds is the usual "nothing can raise" error. `replace`, nested
+  constructor calls and computed arguments stay at runtime and raise.
 
 ```python
 contract PostingRule[Source]:

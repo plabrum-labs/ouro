@@ -1,0 +1,25 @@
+from checks import Checked, Invalid
+
+
+record Handle(str) implements Checked:
+    def check(self) -> None raises Invalid:
+        if self.value == "Phil!":
+            raise Invalid(message="no shouting")
+
+
+record Range implements Checked:
+    low: int = 0
+    high: int = 10
+
+    def check(self) -> None raises Invalid:
+        if self.low > self.high:
+            raise Invalid(message="low is above high")
+
+
+handle = Handle("phil")
+
+
+def main() -> None:
+    r = Range()
+    print(handle.value)
+    print(f"{r.low}..{r.high}")

@@ -1625,3 +1625,20 @@ checks library and fixtures use them. Low for the regex scope.
 
 **Cost of reversing.** Low for the messages and hover. Medium for moving
 `Checked` into `checks.ouro`, which needs `self` hooks in contracts.
+
+## JC-028: Compile-time checks on constants (OURO-18)
+
+**Question.** How does a checked record built from constants get its `check` run while compiling?
+
+**Decision.** Made in the run, each cheap to change.
+
+- **How the check runs:** the compiler generates a probe program and runs it, rather than using an interpreter, which would duplicate codegen semantics (show, f-strings, overflow, regex). The same generated code decides, so it can't disagree with runtime. Cargo builds it in `<build_dir>-probe`.
+- **What counts as constant:** a constructor or wrap where every explicit argument is a literal, `None` or a negated number. Field defaults are always constant. `replace` and nested constructor arguments stay at runtime.
+- **A constant build doesn't raise:** `h = Handle("phil")` works at top level and in `main`. A `try` around only constant builds gets the existing "nothing in this `try` can raise" error.
+- **The error:** at the call, "`Handle("Phil!")` fails its check: <message>", with a note that `check` ran while compiling, and a note per default used ("`high` uses its default `10`").
+- **A trap or a run over 10 s:** a compile error at the first site that didn't report.
+- **A probe build failure** is an error diagnostic (exit 1), not the internal-compiler-error exit code 3, because `check_project` returns diagnostics only.
+- **Sites unreachable in codegen** are ignored when the probe exits 0.
+- **Where it runs:** `check_project` and `compile_project` (`ouro check`, `build`, `run`). The language server doesn't run probes, because that would call cargo on every edit. It still treats constant builds as not raising.
+
+**Cost of reversing.** Medium. Dropping the probe for an interpreter means reimplementing codegen semantics. The messages and the constant rule are cheap to change.

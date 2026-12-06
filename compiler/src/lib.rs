@@ -289,7 +289,70 @@ pub fn check_project(
     spec: &ProjectSpec,
     read: &dyn Fn(&Path) -> Result<String, String>,
 ) -> Vec<Diagnostic> {
-    analyze_project(map, spec, read).diagnostics
+    let mut a = analyze_project(map, spec, read);
+    let more = const_check_diagnostics(&a, map, spec);
+    a.diagnostics.extend(more);
+    a.diagnostics
+}
+
+/// Run the `check` of every checked record built from constants, by building
+/// and running a probe program, and report each failure at its call. Does
+/// nothing when there are no such builds or the analysis has errors. The
+/// language server doesn't call this (it would run cargo on every edit).
+pub fn const_check_diagnostics(
+    a: &ProjectAnalysis,
+    map: &SourceMap,
+    spec: &ProjectSpec,
+) -> Vec<Diagnostic> {
+    use driver::build::probe::{run_probe, Ended, SiteResult};
+    let checks = &a.typed.const_checks;
+    if checks.is_empty() || a.diagnostics.iter().any(Diagnostic::is_error) {
+        return Vec::new();
+    }
+    let probe = driver::stack::with_large_stack(|| {
+        pipeline::codegen::generate_probe(&a.program.module, &a.typed, map)
+    });
+    let entry = spec
+        .entry
+        .clone()
+        .unwrap_or_else(|| spec.root.join("main.ouro"));
+    let first = checks[0].span;
+    let run = match run_probe(&probe.rust, &entry, probe.sites.len()) {
+        Ok(run) => run,
+        Err(e) => return vec![Diagnostic::error(first, e.to_string())],
+    };
+    let mut out = Vec::new();
+    for (check, result) in checks.iter().zip(&run.results) {
+        if let SiteResult::Err(message) = result {
+            let call = map.snippet(check.span);
+            let mut d =
+                Diagnostic::error(check.span, format!("`{call}` fails its check: {message}"))
+                    .with_note("`check` ran while compiling, because every argument is a constant");
+            for (field, default) in &check.defaults {
+                d = d.with_note(format!("`{field}` uses its default `{default}`"));
+            }
+            out.push(d);
+        }
+    }
+    let missing = checks
+        .iter()
+        .zip(&run.results)
+        .find(|(_, r)| **r == SiteResult::Missing);
+    if let (Some((check, _)), false) = (missing, run.ended == Ended::Finished) {
+        let call = map.snippet(check.span);
+        let message = match &run.ended {
+            Ended::Trapped(text) if !text.is_empty() => {
+                format!("`{call}` stopped its check while compiling: {text}")
+            }
+            Ended::Trapped(_) => format!("`{call}` stopped its check while compiling"),
+            _ => format!("`{call}` didn't finish its check while compiling (over 10 seconds)"),
+        };
+        out.push(
+            Diagnostic::error(check.span, message)
+                .with_note("`check` ran while compiling, because every argument is a constant"),
+        );
+    }
+    out
 }
 
 /// Check a project and, if it has no errors and an entry `main`, generate
@@ -300,8 +363,10 @@ pub fn compile_project(
     read: &dyn Fn(&Path) -> Result<String, String>,
 ) -> Result<Compiled, CompileError> {
     let a = analyze_project(map, spec, read);
-    if a.diagnostics.iter().any(Diagnostic::is_error) {
-        return Err(CompileError::Diagnostics(a.diagnostics));
+    let mut diagnostics = a.diagnostics.clone();
+    diagnostics.extend(const_check_diagnostics(&a, map, spec));
+    if diagnostics.iter().any(Diagnostic::is_error) {
+        return Err(CompileError::Diagnostics(diagnostics));
     }
     if !pipeline::codegen::has_main(&a.typed) {
         let path = spec
@@ -317,6 +382,6 @@ pub fn compile_project(
     });
     Ok(Compiled {
         rust,
-        warnings: a.diagnostics,
+        warnings: diagnostics,
     })
 }

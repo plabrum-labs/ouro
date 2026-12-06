@@ -1,0 +1,8 @@
+error: `Handle("Phil!")` fails its check: no shouting
+   --> tests/fixtures/contracts/fail/checked_const_fails.ouro:11:9
+    |
+ 11 |     h = Handle("Phil!")
+    |         ^^^^^^^^^^^^^^^
+    |
+    = note: `check` ran while compiling, because every argument is a constant
+

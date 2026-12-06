@@ -1,0 +1,8 @@
+error: nothing in this `try` can raise
+   --> tests/fixtures/contracts/fail/checked_const_try.ouro:11:5
+    |
+ 11 |     try:
+    |     ^^^ no call or `raise` in this block can fail
+    |
+    = note: remove the `try`
+

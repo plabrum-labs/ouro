@@ -4,6 +4,7 @@ use crate::pipeline::parser::parse;
 use crate::pipeline::parser::tests::parse_ok;
 use crate::pipeline::sema::checker::tests::{diags, ok};
 use crate::pipeline::sema::checker::tests::{rec, REC};
+use crate::pipeline::sema::typed::ConstCheck;
 
 #[test]
 fn records() {
@@ -464,21 +465,25 @@ fn raise_errors(rest: &str) -> Vec<String> {
 
 #[test]
 fn checked_calls_raise() {
-    let unhandled = |body: &str| raise_errors(&format!("def main() -> None:\n{body}"));
-    assert_eq!(unhandled("    b = Box(n=1)\n").len(), 1, "construct");
-    assert_eq!(unhandled("    h = Handle(\"x\")\n").len(), 1, "wrap");
+    let unhandled = |body: &str| {
+        raise_errors(&format!(
+            "def main() -> None:\n    n = 1\n    s = \"x\"\n{body}"
+        ))
+    };
+    assert_eq!(unhandled("    b = Box(n=n)\n").len(), 1, "construct");
+    assert_eq!(unhandled("    h = Handle(s)\n").len(), 1, "wrap");
     assert_eq!(
-        unhandled("    b = Box(n=1)\n    c = replace(b, n=2)\n").len(),
+        unhandled("    b = Box(n=n)\n    c = replace(b, n=2)\n").len(),
         2,
         "replace"
     );
-    let caught = "def main() -> None:\n    try:\n        h = Handle(\"x\")\n        b = replace(Box(n=1), n=2)\n    except Invalid:\n        pass\n";
+    let caught = "def main() -> None:\n    n = 1\n    s = \"x\"\n    try:\n        h = Handle(s)\n        b = replace(Box(n=n), n=2)\n    except Invalid:\n        pass\n";
     assert!(
         raise_errors(caught).is_empty(),
         "{:?}",
         raise_errors(caught)
     );
-    let declared = "def make() -> Box raises Invalid:\n    return Box(n=1)\n\n\ndef main() -> None:\n    pass\n";
+    let declared = "def make(n: int) -> Box raises Invalid:\n    return Box(n=n)\n\n\ndef main() -> None:\n    pass\n";
     assert!(
         raise_errors(declared).is_empty(),
         "{:?}",
@@ -488,7 +493,7 @@ fn checked_calls_raise() {
 
 #[test]
 fn checked_build_at_top_level_is_an_error() {
-    let errors = raise_errors("b = Box(n=1)\n\n\ndef main() -> None:\n    pass\n");
+    let errors = raise_errors("n = 1\nb = Box(n=n)\n\n\ndef main() -> None:\n    pass\n");
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("top-level"), "{errors:?}");
 }
@@ -496,7 +501,7 @@ fn checked_build_at_top_level_is_an_error() {
 #[test]
 fn checked_cannot_build_itself_in_check() {
     let errors = project_errors(
-        "from checks import Checked, Invalid\n\nrecord Box implements Checked:\n    n: int\n\n    def check(self) -> None raises Invalid:\n        c = replace(self, n=1)\n\n    def other(self) -> Box raises Invalid:\n        return Box(n=1)\n\n\ndef main() -> None:\n    pass\n",
+        "from checks import Checked, Invalid\n\nrecord Box implements Checked:\n    n: int\n\n    def check(self) -> None raises Invalid:\n        c = replace(self, n=1)\n\n    def other(self) -> Box raises Invalid:\n        return Box(n=self.n)\n\n\ndef main() -> None:\n    pass\n",
     );
     assert!(
         errors
@@ -505,4 +510,87 @@ fn checked_cannot_build_itself_in_check() {
         "{errors:?}"
     );
     assert_eq!(errors.len(), 1, "{errors:?}");
+}
+
+/// The checked-build sites of a `main` body in the `raise_errors` project.
+fn const_checks(body: &str) -> (Vec<ConstCheck>, Vec<String>) {
+    let src = format!(
+        "from checks import Checked, Invalid\n\nrecord Handle(str) implements Checked:\n    def check(self) -> None raises Invalid:\n        if self.value == \"\":\n            raise Invalid(message=\"empty\")\n\nrecord Box implements Checked:\n    n: int\n    high: int = 10\n\n    def check(self) -> None raises Invalid:\n        if self.n < 0:\n            raise Invalid(message=\"negative\")\n\n\ndef main() -> None:\n    n = 1\n{body}"
+    );
+    use std::path::{Path, PathBuf};
+    let main = PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let read = |p: &Path| -> Result<String, String> {
+        if p == Path::new("/proj/main.ouro") {
+            Ok(src.clone())
+        } else {
+            Err("missing".to_string())
+        }
+    };
+    let mut map = crate::SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read);
+    let errors = a
+        .diagnostics
+        .iter()
+        .filter(|d| d.is_error())
+        .map(|d| d.message.clone())
+        .collect();
+    (a.typed.const_checks, errors)
+}
+
+#[test]
+fn literal_checked_builds_are_recorded_and_do_not_raise() {
+    let (checks, errors) = const_checks("    h = Handle(\"x\")\n    b = Box(n=-1)\n");
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(checks.len(), 2, "{checks:?}");
+    assert_eq!(checks[0].name, "Handle");
+    assert!(checks[0].defaults.is_empty());
+    assert_eq!(checks[1].name, "Box");
+    assert_eq!(checks[1].defaults, [("high".to_string(), "10".to_string())]);
+}
+
+#[test]
+fn non_literal_checked_builds_still_raise() {
+    let (checks, errors) = const_checks("    b = Box(n=n)\n    c = replace(Box(n=n), n=1)\n");
+    assert!(checks.is_empty(), "{checks:?}");
+    assert_eq!(errors.len(), 3, "{errors:?}");
+}
+
+#[test]
+fn probe_runs_each_constant_build_and_needs_no_main() {
+    use std::path::{Path, PathBuf};
+    let src = "from checks import Checked, Invalid\n\nrecord Box implements Checked:\n    n: int\n\n    def check(self) -> None raises Invalid:\n        if self.n < 0:\n            raise Invalid(message=\"negative\")\n\n\ndef f(n: int) -> Box raises Invalid:\n    return Box(n=n)\n\n\ndef g() -> int:\n    b = Box(n=-1)\n    return b.n\n"
+        .to_string();
+    let main = PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let read = |p: &Path| -> Result<String, String> {
+        if p == Path::new("/proj/main.ouro") {
+            Ok(src.clone())
+        } else {
+            Err("missing".to_string())
+        }
+    };
+    let mut map = crate::SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read);
+    assert!(
+        a.diagnostics.iter().all(|d| !d.is_error()),
+        "{:?}",
+        a.diagnostics
+    );
+    let probe = crate::pipeline::codegen::generate_probe(&a.program.module, &a.typed, &map);
+    assert_eq!(probe.sites.len(), 1);
+    let rust = &probe.rust;
+    assert_eq!(rust.matches("fn __probe_0()").count(), 1, "{rust}");
+    assert!(!rust.contains("__probe_1"), "{rust}");
+    assert!(rust.contains("::ouro_rt::run_main(__probe_main)"), "{rust}");
+    assert!(!rust.contains("f_main"), "{rust}");
+    assert!(rust.contains("0 err"), "{rust}");
 }

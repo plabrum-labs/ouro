@@ -47,7 +47,7 @@ Properties aren't encoded. A computed value that belongs on the wire goes in a f
 
 ## Checked types
 
-*Status: checked types work at runtime (the constructor and `replace`). Constants aren't checked at compile time yet (OURO-18), and decoding doesn't exist yet.*
+*Status: checked types work at runtime (the constructor and `replace`). Constants are checked at compile time (OURO-18), and decoding doesn't exist yet.*
 
 A rule on a value belongs to a type. A single-value record (`record X(base)`) is the usual home for one:
 
@@ -213,7 +213,6 @@ def load_config(text: str) -> Config raises ValidationError:
 - A docstring under a record field.
 - Hooks whose code the compiler generates for a built-in contract (`Json`), as it does for `Eq`.
 - A built-in `Checked` contract that construction, `replace` and decoding all run.
-- Running a `check` at compile time on constant arguments.
 - `DateTime`.
 
 ## Alternatives considered

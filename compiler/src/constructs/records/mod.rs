@@ -7,7 +7,9 @@
 //! `checked.rs` is the built-in `Checked` contract: the `check` signature, the
 //! raise effect of building a checked record, and the generated call to
 //! `check`. Its decisions are under "Contracts and implementations" in
-//! `docs/decisions.md`.
+//! `docs/decisions.md`. A constructor or wrap built only from constants has
+//! its `check` run while compiling (a generated probe program, see
+//! `docs/architecture.md`), and doesn't raise.
 //!
 //! Decisions: the "Records" section of `docs/decisions.md`.
 //! Fixtures: `tests/fixtures/records/`.

@@ -233,7 +233,7 @@ fn checks_module_hover_definition_and_no_library_diagnostics() {
 
 #[test]
 fn checked_hover_and_constructor_raises() {
-    let main = "from checks import Checked, Invalid\n\n\nrecord Handle(str) implements Checked:\n    def check(self) -> None raises Invalid:\n        if self.value == \"\":\n            raise Invalid(message=\"empty\")\n\n\ndef main() -> None:\n    try:\n        print(Handle(\"x\").value)\n    except Invalid as e:\n        print(e.message)\n";
+    let main = "from checks import Checked, Invalid\n\n\nrecord Handle(str) implements Checked:\n    def check(self) -> None raises Invalid:\n        if self.value == \"\":\n            raise Invalid(message=\"empty\")\n\n\ndef main() -> None:\n    name = \"x\"\n    const = Handle(\"y\")\n    try:\n        print(Handle(name).value)\n    except Invalid as e:\n        print(e.message)\n    print(const.value)\n";
     let dir = std::env::temp_dir().join(format!("ouro-lsp-checked-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("main.ouro"), "").unwrap();
@@ -254,8 +254,10 @@ fn checked_hover_and_constructor_raises() {
         assert!(text.contains("raise `Invalid`"), "{text}");
         let _ = c.definition(&main_uri, &pos(main, needle, n));
     }
-    let call = hover("Handle(\"x", 0);
+    let call = hover("Handle(name", 0);
     assert!(call.contains("can raise Invalid"), "{call}");
+    let literal = hover("Handle(\"y", 0);
+    assert!(!literal.contains("can raise"), "{literal}");
     assert!(
         c.diagnostics().values().all(Vec::is_empty),
         "{:?}",

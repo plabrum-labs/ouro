@@ -1,0 +1,9 @@
+error: `Range(low=20)` fails its check: low is above high
+   --> tests/fixtures/contracts/fail/checked_const_default_fails.ouro:14:9
+    |
+ 14 |     r = Range(low=20)
+    |         ^^^^^^^^^^^^^
+    |
+    = note: `check` ran while compiling, because every argument is a constant
+    = note: `high` uses its default `10`
+

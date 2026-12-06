@@ -517,6 +517,16 @@ increment.
   contract: the resolver intercepts `from checks import Checked` (only from the
   shipped `checks`) and sets the `checked` field of the module's scope, which
   `implements Checked` looks up.
+- A constructor or wrap whose explicit arguments are all constants isn't
+  raising: the checker pushes it to `typed.const_checks` instead of calling
+  `call_raises`, and `checked_value` emits the plain build. After analysis has
+  no errors, `check_project` and `compile_project` call
+  `const_check_diagnostics`, which runs `generate_probe`: the same program with
+  a `main` that evaluates each constant site's checked build and prints
+  `i ok` or `i err <message>`. It is built into `<build_dir>-probe`, run with a
+  10 second limit, and the output is mapped back to the sites by index. A
+  failure becomes an error at the call; a trap or timeout is an error at the
+  first site that didn't report. The language server doesn't run it.
 - A private field restricts construction, `replace`, and patterns outside its
   file. This is enforced in `resolve`. Codegen does not change.
 

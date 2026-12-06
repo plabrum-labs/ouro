@@ -53,10 +53,31 @@ use crate::pipeline::sema::Typed;
 /// checked program with no errors. The path of each file is what runtime
 /// errors print.
 pub fn generate(module: &Module, typed: &Typed, map: &SourceMap) -> String {
-    crate::driver::stack::with_large_stack(|| generate_here(module, typed, map))
+    crate::driver::stack::with_large_stack(|| generate_here(module, typed, map, false))
 }
 
-fn generate_here(module: &Module, typed: &Typed, map: &SourceMap) -> String {
+/// The probe program: the same items as [`generate`], with a `main` that
+/// runs the `check` of every constant checked build and prints `i ok` or
+/// `i err <message>` (newlines and backslashes in the message escaped) for
+/// site `i`. It needs no entry `main`.
+pub struct Probe {
+    pub rust: String,
+    /// Site `i` is `typed.const_checks[i]`: its file and the span of the call.
+    pub sites: Vec<(crate::driver::span::FileId, Span)>,
+}
+
+/// Generate the probe program for a checked program with no errors.
+pub fn generate_probe(module: &Module, typed: &Typed, map: &SourceMap) -> Probe {
+    let rust = crate::driver::stack::with_large_stack(|| generate_here(module, typed, map, true));
+    let sites = typed
+        .const_checks
+        .iter()
+        .map(|c| (c.module, c.span))
+        .collect();
+    Probe { rust, sites }
+}
+
+fn generate_here(module: &Module, typed: &Typed, map: &SourceMap, probe: bool) -> String {
     let mut g = Gen {
         module,
         typed,
@@ -70,6 +91,8 @@ fn generate_here(module: &Module, typed: &Typed, map: &SourceMap) -> String {
         tail: false,
         targets: Vec::new(),
         caught: Vec::new(),
+        probe,
+        probe_runs: Vec::new(),
     };
     g.program();
     g.out
@@ -128,6 +151,12 @@ pub(crate) struct Gen<'a> {
     /// The variable holding the error each enclosing handler caught (for a
     /// bare `raise`); `None` for the handler of a `None`.
     pub(crate) caught: Vec<Option<String>>,
+    /// Writing the probe program: a constant checked build is also recorded
+    /// in `probe_runs`, and the program ends in a probe `main`.
+    pub(crate) probe: bool,
+    /// For each constant build seen, its index in `const_checks` and the
+    /// Rust of its checked build (a `Result`).
+    pub(crate) probe_runs: Vec<(usize, String)>,
 }
 
 impl Gen<'_> {
@@ -247,6 +276,10 @@ impl Gen<'_> {
             self.line("}");
         }
         self.line("");
+        if self.probe {
+            self.probes();
+            return;
+        }
         self.line("fn main() {");
         let entry = typed
             .res

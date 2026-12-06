@@ -1,0 +1,15 @@
+from checks import Checked, Invalid
+
+
+record Handle(str) implements Checked:
+    def check(self) -> None raises Invalid:
+        if self.value == "Phil!":
+            raise Invalid(message="no shouting")
+
+
+def main() -> None:
+    try:
+        h = Handle("phil")
+        print(h.value)
+    except Invalid as e:
+        print(e.message)

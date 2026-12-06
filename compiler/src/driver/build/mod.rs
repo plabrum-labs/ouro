@@ -17,6 +17,8 @@
 //! the build output goes to a log file and the user sees only
 //! [`BuildError::Ice`]'s message.
 
+pub mod probe;
+
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};

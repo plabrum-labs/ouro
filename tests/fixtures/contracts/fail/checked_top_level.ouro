@@ -7,7 +7,8 @@ record Handle(str) implements Checked:
             raise Invalid(message="empty")
 
 
-h = Handle("phil")
+name = "phil"
+h = Handle(name)
 
 
 def main() -> None:

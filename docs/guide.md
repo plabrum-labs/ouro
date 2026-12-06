@@ -1046,9 +1046,10 @@ must be between 1 and 65535
 
 A record can carry a rule. `implements Checked` needs a
 `def check(self) -> None raises Invalid`, and every constructor call and
-`replace` of that record runs it, so the call can raise `Invalid`. A
-top-level `Handle("x")` is an error for now, because constants aren't
-checked at compile time yet.
+`replace` of that record runs it, so the call can raise `Invalid`. When every
+argument is a constant (a literal, `None` or a negated number), the compiler
+runs `check` itself while compiling. Such a build can't raise, so it works
+anywhere, including at top level, and a failing one is a compile error.
 
 ```ouro
 from checks import Checked, Invalid, length, matches
@@ -1073,6 +1074,38 @@ def main() -> None:
 ```output
 ok phil_1
 Phil!: must match [a-z0-9_]+
+```
+
+A constant build is checked while compiling and doesn't raise:
+
+```ouro
+from checks import Checked, Invalid, length, matches
+
+record Handle(str) implements Checked:
+    def check(self) -> None raises Invalid:
+        length(self.value, 3, 20)
+        matches(self.value, "[a-z0-9_]+")
+
+admin = Handle("root")
+
+def main() -> None:
+    print(admin.value)
+```
+
+```output
+root
+```
+
+Change `"root"` to `"Root!"` and the program doesn't compile:
+
+```text
+error: `Handle("Root!")` fails its check: must match [a-z0-9_]+
+  --> main.ouro:8:9
+   |
+ 8 | admin = Handle("Root!")
+   |         ^^^^^^^^^^^^^^^
+   |
+   = note: `check` ran while compiling, because every argument is a constant
 ```
 
 ### `Date`
