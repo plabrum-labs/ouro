@@ -17,6 +17,8 @@ pub mod enums;
 pub mod errors;
 /// Functions: `def`, parameters, generics, calls and function values.
 pub mod functions;
+/// Guards: functions listed in `guards=` on a Router, group or member.
+pub mod guards;
 /// Imports: `import` and `from ... import` statements.
 pub mod imports;
 /// `Json`: the generated `encode` and strict `decode` of a record or enum.

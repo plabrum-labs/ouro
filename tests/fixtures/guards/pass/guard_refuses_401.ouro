@@ -1,0 +1,40 @@
+# A guard that raises refuses the request: its error is the response and the
+# body never runs.
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Denied implements Json:
+    why: str
+    status: int = 401
+
+
+record Out implements Json:
+    ok: bool
+
+
+def needs_key(request: Request) -> None raises Denied:
+    if request.header("X-Key") is None:
+        raise Denied(why="missing key")
+
+
+group things(path="/things", guards=[needs_key])
+
+
+action things.make() -> Out:
+    print("body ran")
+    return Out(ok=True)
+
+
+def call(router: Router, headers: list[tuple[str, str]]) -> None:
+    r = handle(
+        router,
+        Request(method="POST", path="/things/actions/make", headers=headers),
+    )
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[things])
+    call(router, [])
+    call(router, [("x-key", "1")])

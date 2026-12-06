@@ -17,6 +17,7 @@ use crate::pipeline::sema::types::{DefId, Type};
 
 use super::check::{scope_of, DepScope};
 use super::is_dependency;
+use super::resolve::is_request;
 
 /// The name of dependency `f`'s value in a handler.
 pub(crate) fn dep_var(f: FuncId) -> String {
@@ -104,6 +105,18 @@ impl Gen<'_> {
         })
     }
 
+    /// The argument that passes `ty`: a plan dependency's value, or the
+    /// request itself when nothing in the plan provides `Request`.
+    pub(crate) fn dep_arg(&self, plan: &[FuncId], ty: &Type) -> String {
+        match self.provider_of(plan, ty) {
+            Some(from) => format!("{}.clone()", dep_var(from)),
+            None => {
+                assert!(is_request(self.typed, ty), "a resolved need has a provider");
+                "__request.clone()".to_string()
+            }
+        }
+    }
+
     /// Statements that create `plan`'s dependencies (variables `__d<id>`),
     /// run what `inner` writes, and leave the response in `__resp`. `inner`
     /// writes the statements of a closure returning the response; it keeps
@@ -127,12 +140,7 @@ impl Gen<'_> {
             let args: Vec<String> = sig
                 .params
                 .iter()
-                .map(|p| {
-                    let from = self
-                        .provider_of(plan, &p.ty)
-                        .expect("a resolved dependency's needs are in the plan");
-                    format!("{}.clone()", dep_var(from))
-                })
+                .map(|p| self.dep_arg(plan, &p.ty))
                 .collect();
             let var = dep_var(d);
             let name = &decl.name.name;

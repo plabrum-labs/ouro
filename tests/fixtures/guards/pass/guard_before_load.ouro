@@ -1,0 +1,44 @@
+# Guards run before the group's `load`: a refused request never loads.
+from json import Json
+from web import Request, Router, group, detail, handle
+
+
+record Item:
+    id: int
+
+
+record ItemOut implements Json:
+    id: int
+
+
+record Denied implements Json:
+    status: int = 403
+
+
+def loader(id: int) -> Item:
+    print(f"load {id}")
+    return Item(id=id)
+
+
+def only_admin(request: Request) -> None raises Denied:
+    print("guard")
+    if request.header("X-Admin") is None:
+        raise Denied()
+
+
+group items(path="/items", load=loader, guards=[only_admin])
+
+
+detail items(item) -> ItemOut:
+    return ItemOut(id=item.id)
+
+
+def call(router: Router, headers: list[tuple[str, str]]) -> None:
+    r = handle(router, Request(method="GET", path="/items/4", headers=headers))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[items])
+    call(router, [])
+    call(router, [("X-Admin", "yes")])

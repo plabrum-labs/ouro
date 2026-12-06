@@ -1,0 +1,29 @@
+from web import Router
+
+group items(path="/items", guards=[audit, extra])
+
+
+action items.make(guards=[extra, audit]) -> Out:
+    print("made")
+
+
+app = Router(groups=[items], guards=[audit])
+
+big = Router(
+    groups=[posts, comments, users],
+    guards=[audit, extra, require_admin, require_signed_in, rate_limit, log_request],
+)
+
+group admin(
+    path="/admin",
+    load=load_admin,
+    guards=[
+        audit,
+        extra,
+        require_admin,
+        require_signed_in,
+        rate_limit,
+        log_request,
+        trace,
+    ],
+)

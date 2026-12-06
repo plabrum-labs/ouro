@@ -4,5 +4,5 @@ error: a group has no setting named `loda`
  29 | group posts(path="/posts", loda=get_post)
     |                            ^^^^
     |
-    = note: the settings are path, load, dependencies
+    = note: the settings are path, load, dependencies, guards
 

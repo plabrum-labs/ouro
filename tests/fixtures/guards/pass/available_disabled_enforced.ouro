@@ -1,0 +1,47 @@
+# `available=` and `disabled=` are enforced after the guards.
+from json import Json
+from web import Request, Router, group, detail, action, handle
+
+
+record Item:
+    id: int
+
+
+record ItemOut implements Json:
+    id: int
+
+
+def loader(id: int) -> Item:
+    return Item(id=id)
+
+
+def watch() -> None:
+    print("guard")
+
+
+group items(path="/items", load=loader, guards=[watch])
+
+
+detail items(item) -> ItemOut:
+    return ItemOut(id=item.id)
+
+
+action items.delete(item, available=item.id == 1) -> None:
+    print("deleted")
+
+
+action items.pin(item, disabled="already pinned" if item.id == 2 else None) -> None:
+    print("pinned")
+
+
+def show(router: Router, path: str) -> None:
+    r = handle(router, Request(method="POST", path=path))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[items])
+    show(router, "/items/1/actions/delete")
+    show(router, "/items/2/actions/delete")
+    show(router, "/items/1/actions/pin")
+    show(router, "/items/2/actions/pin")

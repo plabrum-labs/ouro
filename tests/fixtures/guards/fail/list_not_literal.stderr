@@ -1,0 +1,9 @@
+error: `guards=` must be a literal list
+   --> tests/fixtures/guards/fail/list_not_literal.ouro:19:27
+    |
+ 19 | action things.make(guards=GUARDS) -> Out:
+    |                           ^^^^^^ not a list written out here
+    |
+    = note: the compiler reads the names to work out what each endpoint needs; no variable, call or `+`
+    = note: write the guards' names in square brackets: `guards=[signed_in, admin]`
+

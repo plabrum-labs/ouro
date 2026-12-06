@@ -1,0 +1,59 @@
+# A guard that raises ends the request as failed: a lending dependency the
+# guard asked for sees `Failed`.
+from deps import dependency
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Session:
+    n: int
+
+
+record Denied implements Json:
+    status: int = 403
+
+
+record Out implements Json:
+    ok: bool
+
+
+def label(outcome: Outcome) -> str:
+    match outcome:
+        case Ok:
+            return "ok"
+        case Failed:
+            return "failed"
+
+
+dependency session() -> Session lends:
+    print("open")
+    outcome = yield Session(n=1)
+    print("close " + label(outcome))
+
+
+def check(s: Session, request: Request) -> None raises Denied:
+    print("guard")
+    if request.header("X-Pass") is None:
+        raise Denied()
+
+
+group things(path="/things", guards=[check])
+
+
+action things.make() -> Out:
+    print("body")
+    return Out(ok=True)
+
+
+def call(router: Router, headers: list[tuple[str, str]]) -> None:
+    r = handle(
+        router,
+        Request(method="POST", path="/things/actions/make", headers=headers),
+    )
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[things], dependencies=[session])
+    call(router, [])
+    call(router, [("X-Pass", "1")])

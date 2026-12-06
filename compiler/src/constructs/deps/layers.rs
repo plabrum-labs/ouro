@@ -4,7 +4,7 @@
 //! Each list is a literal list of dependency names (decision 1 in
 //! `docs/plans/deps.md`). `resolve.rs` combines the layers.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
@@ -25,6 +25,8 @@ pub struct RouterSite {
     pub span: Span,
     /// Its `dependencies=` (empty if not written or not a literal).
     pub deps: DepList,
+    /// Its `guards=` (empty if not written or not a literal).
+    pub guards: DepList,
     /// Its `groups=` if that is a literal list of groups, else every group.
     pub groups: Option<Vec<FuncId>>,
     /// Whether `dependencies=` is a literal list (or absent). If not, an
@@ -41,11 +43,26 @@ pub struct DepInfo {
     pub groups: HashMap<FuncId, DepList>,
     /// A member's `dependencies=`.
     pub members: HashMap<FuncId, DepList>,
+    /// A group's `guards=`.
+    pub group_guards: HashMap<FuncId, DepList>,
+    /// A member's `guards=`.
+    pub member_guards: HashMap<FuncId, DepList>,
+    /// The names written in `guards=` lists, which have the type `Guard`.
+    pub guard_names: HashSet<Span>,
+    /// The guards already checked.
+    pub guards_checked: HashSet<FuncId>,
     /// For each (site number, member), the dependencies to create, in
     /// creation order: first-need, depth-first. Members whose parameters are
     /// all decoded have an empty plan. If the program has no `Router(...)`
     /// call, the members are planned under site `0` with no Router layer.
     pub plans: HashMap<(usize, FuncId), Vec<FuncId>>,
+    /// For each (site number, member), the guards to run, in order: the
+    /// Router's, then the group's, then the member's, each in list order.
+    /// A guard listed at several layers is kept at the outermost.
+    pub guards: HashMap<(usize, FuncId), Vec<FuncId>>,
+    /// For each (site number, member), the errors the endpoint can answer
+    /// with, sorted by status then name (see `guards/errors.rs`).
+    pub errors: HashMap<(usize, FuncId), Vec<crate::constructs::guards::errors::EndpointError>>,
 }
 
 const LIST_NOTE: &str =
@@ -112,6 +129,7 @@ impl Checker<'_> {
         let mut site = RouterSite {
             span: func.span,
             deps: DepList::new(),
+            guards: DepList::new(),
             groups: None,
             literal: true,
         };
@@ -122,6 +140,9 @@ impl Checker<'_> {
                     let list = self.dependency_list(&a.value, false);
                     site.literal = list.is_some();
                     site.deps = list.unwrap_or_default();
+                }
+                "guards" => {
+                    site.guards = self.guard_list(&a.value, false).unwrap_or_default();
                 }
                 "groups" => {
                     if let ExprKind::List(items) = &a.value.kind {

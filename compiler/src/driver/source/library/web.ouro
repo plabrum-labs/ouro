@@ -13,6 +13,36 @@ record Request:
     method: str
     path: str
     body: str = ""
+    headers: list[tuple[str, str]] = []
+
+    # The first value of the header `name`, matched ignoring case.
+    def header(self, name: str) -> str | None:
+        found = self.headers.find(fn(h) => _is_header(h, name))
+        if found is None:
+            return None
+        match found:
+            case (_, value):
+                return value
+
+    # The token of an `Authorization: Bearer <token>` header.
+    def bearer(self) -> str | None:
+        value = self.header("Authorization")
+        if value is None:
+            return None
+        parts = split(value, " ")
+        scheme = parts[0]
+        token = parts[1]
+        if scheme is None or token is None or len(parts) != 2:
+            return None
+        if scheme.lower() != "bearer":
+            return None
+        return token
+
+
+def _is_header(h: tuple[str, str], name: str) -> bool:
+    match h:
+        case (key, _):
+            return key.lower() == name.lower()
 
 
 record Response:
@@ -28,12 +58,18 @@ record Group:
     route: int
 
 
+record Guard:
+    """A function listed in `guards=` (`_id` is the compiler's number for it)."""
+    _id: int
+
+
 record Router:
     """The groups `handle` routes to, and how field names are written
     (`None` is `Names.AsWritten`: a field default can't be an enum variant yet)."""
     groups: list[Group]
     names: Names | None = None
     dependencies: list[Dependency] = []
+    guards: list[Guard] = []
     _site: int = 0
 
 

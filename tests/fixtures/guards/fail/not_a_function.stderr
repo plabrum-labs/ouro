@@ -1,0 +1,8 @@
+error: this isn't a function
+   --> tests/fixtures/guards/fail/not_a_function.ouro:16:38
+    |
+ 16 | group things(path="/things", guards=[LIMIT])
+    |                                      ^^^^^ not a top-level `def`
+    |
+    = note: write the guards' names in square brackets: `guards=[signed_in, admin]`
+

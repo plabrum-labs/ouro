@@ -31,6 +31,14 @@ impl Gen<'_> {
             ExprKind::None => "()".into(),
             ExprKind::FStr(parts) => self.fstring(parts),
             ExprKind::Name(_) | ExprKind::Field { .. }
+                if self.typed.deps.guard_names.contains(&e.span) =>
+            {
+                match self.typed.res.uses.get(&e.span) {
+                    Some(&Res::Func(f)) => self.guard_ref(f),
+                    _ => unreachable!("a guard name is a function"),
+                }
+            }
+            ExprKind::Name(_) | ExprKind::Field { .. }
                 if matches!(
                     self.typed.res.uses.get(&e.span),
                     Some(&(Res::Value(f) | Res::Func(f))) if self.is_dependency_func(f)

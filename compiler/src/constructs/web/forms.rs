@@ -93,7 +93,7 @@ impl Checker<'_> {
                 self.err(
                     Diagnostic::error(p.name.span, "a group takes settings, not parameters")
                         .with_note(format!(
-                            "write `{}=...`; the settings are `path`, `load` and `dependencies`",
+                            "write `{}=...`; the settings are `path`, `load`, `dependencies` and `guards`",
                             p.name.name
                         )),
                 );
@@ -118,7 +118,12 @@ impl Checker<'_> {
                         self.typed.deps.groups.insert(g, list);
                     }
                 }
-                _ => self.unknown_setting(p, "group", &["path", "load", "dependencies"]),
+                "guards" => {
+                    if let Some(list) = self.guard_list(default, true) {
+                        self.typed.deps.group_guards.insert(g, list);
+                    }
+                }
+                _ => self.unknown_setting(p, "group", &["path", "load", "dependencies", "guards"]),
             }
         }
         if !has_path && !decl.header_error {
@@ -451,9 +456,9 @@ impl Checker<'_> {
         let word = form.word.name.as_str();
         self.listing_ret = (word == "listing").then(|| super::listing::ListingRet::new(id));
         let allowed: &[&str] = match word {
-            "listing" => &["filters", "sort", "search", "dependencies"],
-            "action" => &["available", "disabled", "dependencies"],
-            _ => &["dependencies"],
+            "listing" => &["filters", "sort", "search", "dependencies", "guards"],
+            "action" => &["available", "disabled", "dependencies", "guards"],
+            _ => &["dependencies", "guards"],
         };
         for p in decl.params.iter().flatten() {
             let Some(default) = &p.default else { continue };
@@ -467,6 +472,11 @@ impl Checker<'_> {
                 "dependencies" => {
                     if let Some(list) = self.dependency_list(default, true) {
                         self.typed.deps.members.insert(id, list);
+                    }
+                }
+                "guards" => {
+                    if let Some(list) = self.guard_list(default, true) {
+                        self.typed.deps.member_guards.insert(id, list);
                     }
                 }
                 // `sort=` is checked after the body, in `listing_sort`.

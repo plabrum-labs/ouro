@@ -17,12 +17,16 @@
 //! `listing_filters.rs` checks `filters=`; `listing_codegen.rs` lowers it to a SQL count,
 //! the request's filters, the search filter and rank, ordering and `LIMIT/OFFSET`.
 //!
+//! `guards=` lists on groups and members are checked here and live in
+//! `constructs/guards/` (the "Guards" section of `docs/decisions.md`; fixtures
+//! in `tests/fixtures/guards/`).
+//!
 //! Decisions: the "Web forms" section of `docs/decisions.md` (and JC-031 in
 //! `docs/judgment-calls.md`). Design: `docs/web-forms.md`, plan: `docs/plans/web-forms.md`.
 //! Fixtures: `tests/fixtures/web/`.
 
 pub mod check;
-mod codegen;
+pub(crate) mod codegen;
 mod fmt;
 mod forms;
 pub(crate) mod listing;

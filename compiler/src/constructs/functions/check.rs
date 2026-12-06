@@ -656,6 +656,9 @@ impl Checker<'_> {
 impl Checker<'_> {
     /// A top-level `def` used as a value.
     pub(crate) fn func_value(&mut self, span: Span, f: FuncId, name: &str) -> Type {
+        if let Some(t) = self.guard_value(span, f) {
+            return t;
+        }
         let Some(sig) = self.typed.sigs[f.0 as usize].clone() else {
             return Type::Error;
         };

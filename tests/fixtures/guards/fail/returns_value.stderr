@@ -1,0 +1,8 @@
+error: the guard `g` must return `None`
+   --> tests/fixtures/guards/fail/returns_value.ouro:16:5
+    |
+ 16 | def g(r: Request) -> int:
+    |     ^ returns `int`
+    |
+    = note: a guard refuses by raising an error; it has no value to give back
+

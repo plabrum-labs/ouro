@@ -223,7 +223,8 @@ pub(super) fn hook_of_contract(a: &Analysis, span: Span) -> Option<Found> {
 pub(super) fn func(a: &Analysis, f: FuncId, span: Span) -> Found {
     Found {
         span,
-        hover: crate::constructs::deps::lsp::hover(a, f).or_else(|| signature(a, f, Some(span))),
+        hover: crate::constructs::deps::lsp::hover(a, f)
+            .or_else(|| crate::constructs::guards::lsp::hover(a, f, signature(a, f, Some(span)))),
         definition: Some(a.typed.res.func_decl(&a.module, f).name.span),
     }
 }

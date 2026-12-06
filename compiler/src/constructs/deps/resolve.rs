@@ -14,6 +14,7 @@ use crate::driver::span::Span;
 use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::Checker;
 use crate::pipeline::sema::resolve::FuncId;
+use crate::pipeline::sema::typed::Typed;
 use crate::pipeline::sema::types::Type;
 
 use super::check::{scope_of, DepScope};
@@ -36,6 +37,7 @@ struct Layers {
 #[derive(Clone, Copy)]
 enum Asker {
     Member,
+    Guard(FuncId),
     Dep(FuncId),
 }
 
@@ -50,7 +52,14 @@ struct Walk {
 
 /// One Router call to resolve against: its number, `Router` span, `groups=`,
 /// its list, and whether the list is unreadable.
-type Case = (usize, Option<Span>, Option<Vec<FuncId>>, DepList, bool);
+type Case = (
+    usize,
+    Option<Span>,
+    Option<Vec<FuncId>>,
+    DepList,
+    DepList,
+    bool,
+);
 
 /// Errors already reported, so one mistake in a shared dependency is said
 /// once, not once per member and Router.
@@ -76,14 +85,15 @@ impl Checker<'_> {
                     Some(s.span),
                     s.groups.clone(),
                     s.deps.clone(),
+                    s.guards.clone(),
                     !s.literal,
                 )
             })
             .collect();
         if cases.is_empty() {
-            cases.push((0, None, None, DepList::new(), false));
+            cases.push((0, None, None, DepList::new(), DepList::new(), false));
         }
-        for (site, router, groups, router_deps, quiet) in cases {
+        for (site, router, groups, router_deps, router_guards, quiet) in cases {
             for &(m, g) in &members {
                 if groups.as_ref().is_some_and(|gs| !gs.contains(&g)) {
                     continue;
@@ -110,12 +120,53 @@ impl Checker<'_> {
                     member: self.member_name(m),
                 };
                 let mut walk = Walk::default();
+                let mut chain: Vec<FuncId> = Vec::new();
+                let layers = [
+                    router_guards.clone(),
+                    self.typed
+                        .deps
+                        .group_guards
+                        .get(&g)
+                        .cloned()
+                        .unwrap_or_default(),
+                    self.typed
+                        .deps
+                        .member_guards
+                        .get(&m)
+                        .cloned()
+                        .unwrap_or_default(),
+                ];
+                for (guard, _) in layers.iter().flatten() {
+                    if !chain.contains(guard) {
+                        chain.push(*guard);
+                    }
+                }
+                // A guard's parameters are made before `load`'s.
+                for &guard in &chain {
+                    for (span, ty) in self.guard_params(guard) {
+                        self.walk_param(&cx, Asker::Guard(guard), span, &ty, &mut walk, &mut seen);
+                    }
+                }
+                self.typed.deps.guards.insert((site, m), chain);
                 for (span, ty) in self.dependency_params(m, g) {
                     self.walk_param(&cx, Asker::Member, span, &ty, &mut walk, &mut seen);
                 }
                 self.typed.deps.plans.insert((site, m), walk.plan);
             }
         }
+    }
+
+    /// What guard `f` asks for: every parameter, `Json` ones included.
+    fn guard_params(&self, f: FuncId) -> Vec<(Span, Type)> {
+        let decl = self.typed.res.func_decl(self.module, f);
+        let Some(sig) = &self.typed.sigs[f.0 as usize] else {
+            return Vec::new();
+        };
+        sig.params
+            .iter()
+            .filter(|p| !p.ty.is_error())
+            .map(|p| (p.span.unwrap_or(decl.name.span), p.ty.clone()))
+            .collect()
     }
 
     /// The type dependency `f` provides.
@@ -210,6 +261,31 @@ impl Checker<'_> {
             return;
         }
         let Some(&(_, g)) = cx.providers.iter().find(|(t, _)| t == ty) else {
+            // `Request` comes from `web` when nothing listed provides it.
+            if is_request(&self.typed, ty) {
+                if let Asker::Dep(d) = asker {
+                    let d_decl = self.typed.res.func_decl(self.module, d);
+                    if scope_of(d_decl) == Some(DepScope::App)
+                        && seen.insert((span, "scope".to_string()))
+                    {
+                        self.err(
+                            Diagnostic::error(
+                                d_decl.name.span,
+                                format!(
+                                    "the app-scoped `{}` needs `{ty}`, which is request-scoped",
+                                    d_decl.name.name
+                                ),
+                            )
+                            .with_primary_label("app-scoped")
+                            .with_label(span, format!("the request provides `{ty}` per request"))
+                            .with_note(
+                                "an app-scoped value is made once, so it would keep the first request's; make this dependency request-scoped",
+                            ),
+                        );
+                    }
+                }
+                return;
+            }
             if !cx.quiet && seen.insert((span, format!("missing {ty}"))) {
                 self.report_missing(cx, asker, span, ty, walk);
             }
@@ -289,6 +365,10 @@ impl Checker<'_> {
     fn report_missing(&mut self, cx: &Layers, asker: Asker, span: Span, ty: &Type, walk: &Walk) {
         let who = match asker {
             Asker::Member => format!("`{}`", cx.member),
+            Asker::Guard(g) => format!(
+                "the guard `{}`",
+                self.typed.res.func_decl(self.module, g).name.name
+            ),
             Asker::Dep(d) => format!("`{}`", self.typed.res.func_decl(self.module, d).name.name),
         };
         let mut d = Diagnostic::error(span, format!("nothing provides `{ty}`"))
@@ -350,5 +430,15 @@ impl Checker<'_> {
                 }
             }
         }
+    }
+}
+
+/// Whether `ty` is `web`'s `Request`, which the request itself provides.
+pub(crate) fn is_request(typed: &Typed, ty: &Type) -> bool {
+    match ty {
+        Type::Named(id, name, _) => {
+            &**name == "Request" && typed.res.modules[typed.res.type_module(*id)].name == "web"
+        }
+        _ => false,
     }
 }

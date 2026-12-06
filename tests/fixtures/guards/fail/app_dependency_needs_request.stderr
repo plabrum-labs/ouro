@@ -1,0 +1,9 @@
+error: the app-scoped `pool` needs `Request`, which is request-scoped
+   --> tests/fixtures/guards/fail/app_dependency_needs_request.ouro:22:12
+    |
+ 22 | dependency pool(r: Request, scope=Scope.App) -> Pool:
+    |            ^^^^ app-scoped
+    |                 - the request provides `Request` per request
+    |
+    = note: an app-scoped value is made once, so it would keep the first request's; make this dependency request-scoped
+

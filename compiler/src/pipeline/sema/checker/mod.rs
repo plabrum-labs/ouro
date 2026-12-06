@@ -104,6 +104,7 @@ pub fn check<'a>(
         c.decl(f, decl);
     }
     c.resolve_dependencies();
+    c.endpoint_errors();
     c.member_value_cycles(module);
     c.nested_optionals();
     c.finish_errors();

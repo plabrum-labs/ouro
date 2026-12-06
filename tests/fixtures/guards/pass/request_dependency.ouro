@@ -1,0 +1,54 @@
+# `Request` is provided by the request itself: a dependency, a `load` or a
+# member can take it. A listed dependency that returns `Request` replaces it.
+
+from deps import dependency
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Caller:
+    name: str
+
+
+record Out implements Json:
+    caller: str
+    path: str
+
+
+dependency caller(r: Request) -> Caller:
+    name = r.header("X-User")
+    if name is None:
+        return Caller(name="anonymous")
+    return Caller(name=name)
+
+
+dependency fixed() -> Request:
+    return Request(method="GET", path="/fixed")
+
+
+group things(path="/things")
+
+
+action things.who(c: Caller) -> Out:
+    return Out(caller=c.name, path="")
+
+
+action things.path(r: Request) -> Out:
+    return Out(caller="", path=r.path)
+
+
+action things.replaced(r: Request, dependencies=[fixed]) -> Out:
+    return Out(caller="", path=r.path)
+
+
+def call(router: Router, path: str, headers: list[tuple[str, str]]) -> None:
+    r = handle(router, Request(method="POST", path=path, headers=headers))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[things], dependencies=[caller])
+    call(router, "/things/actions/who", [("x-user", "ann")])
+    call(router, "/things/actions/who", [])
+    call(router, "/things/actions/path", [])
+    call(router, "/things/actions/replaced", [])

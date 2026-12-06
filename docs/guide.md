@@ -1787,7 +1787,146 @@ def main() -> None:
 422 {"problems": [{"path": "filters[0].type", "message": "column \"title\" does not accept a \"range\" filter, expected one of text, enum"}], "status": 422}
 ```
 
-Dependencies, guards and `serve()` aren't built yet. See `docs/web-forms.md`.
+#### Guards and headers
+
+A guard is an ordinary function that returns `None` and raises to refuse the
+request. List it in `guards=` on the `Router`, a `group` or a member. Guards add
+up from the outside in: the `Router`'s run first, then the group's, then the
+member's, each in list order. They run after the request is decoded and before
+`load`, `available=`, `disabled=` and the body. A guard listed at more than one
+layer runs once, at the outermost.
+
+```ouro
+# Guards add up: the Router's run first, then the group's, then the member's.
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Out implements Json:
+    ok: bool
+
+
+def at_router() -> None:
+    print("guard: router")
+
+
+def at_group() -> None:
+    print("guard: group")
+
+
+def at_member() -> None:
+    print("guard: member")
+
+
+group things(path="/things", guards=[at_group])
+
+
+action things.make(guards=[at_member]) -> Out:
+    print("body")
+    return Out(ok=True)
+
+
+action things.plain() -> Out:
+    print("body")
+    return Out(ok=True)
+
+
+def show(router: Router, path: str) -> None:
+    r = handle(router, Request(method="POST", path=path))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[things], guards=[at_router])
+    show(router, "/things/actions/make")
+    show(router, "/things/actions/plain")
+```
+
+```output
+guard: router
+guard: group
+guard: member
+body
+200 {"ok": true}
+guard: router
+guard: group
+body
+200 {"ok": true}
+```
+
+A guard's parameters are injected like a handler's, so a guard can ask for a
+dependency. `Request` is itself a built-in dependency: it has `headers`, and
+`request.header(name)` returns the first value of a header (the name ignores
+case) or `None`. `request.bearer()` returns the token of an
+`Authorization: Bearer ...` header, or `None`. What a guard raises must
+implement `Json` and have a `status`.
+
+```ouro
+# The sign-in shape: a dependency reads the bearer token, a guard asks for it.
+from deps import dependency
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Me:
+    name: str
+
+
+record Unauthorized implements Json:
+    why: str
+    status: int = 401
+
+
+record Hello implements Json:
+    name: str
+
+
+dependency me(request: Request) -> Me raises Unauthorized:
+    token = request.bearer()
+    if token is None:
+        raise Unauthorized(why="no token")
+    if token != "secret":
+        raise Unauthorized(why="bad token")
+    return Me(name="ann")
+
+
+def signed_in(who: Me) -> None:
+    return None
+
+
+group account(path="/account")
+
+
+action account.hello(who: Me) -> Hello:
+    return Hello(name=who.name)
+
+
+def call(router: Router, headers: list[tuple[str, str]]) -> None:
+    r = handle(
+        router,
+        Request(method="POST", path="/account/actions/hello", headers=headers),
+    )
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[account], dependencies=[me], guards=[signed_in])
+    call(router, [])
+    call(router, [("Authorization", "Bearer nope")])
+    call(router, [("authorization", "bearer secret")])
+```
+
+```output
+401 {"why": "no token", "status": 401}
+401 {"why": "bad token", "status": 401}
+200 {"name": "ann"}
+```
+
+The compiler works out each member's error list (decode errors, what its guards,
+dependencies, `load` and handler raise, and the 403 and 409 of `available=` and
+`disabled=`). The language server shows it when you hover the member.
+
+`serve()` isn't built yet. See `docs/serve.md`.
 
 ### `Date`
 

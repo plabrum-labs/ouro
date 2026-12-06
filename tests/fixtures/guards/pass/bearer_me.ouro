@@ -1,0 +1,52 @@
+# The sign-in shape: a dependency reads the bearer token, a guard asks for it.
+from deps import dependency
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Me:
+    name: str
+
+
+record Unauthorized implements Json:
+    why: str
+    status: int = 401
+
+
+record Hello implements Json:
+    name: str
+
+
+dependency me(request: Request) -> Me raises Unauthorized:
+    token = request.bearer()
+    if token is None:
+        raise Unauthorized(why="no token")
+    if token != "secret":
+        raise Unauthorized(why="bad token")
+    return Me(name="ann")
+
+
+def signed_in(who: Me) -> None:
+    return None
+
+
+group account(path="/account")
+
+
+action account.hello(who: Me) -> Hello:
+    return Hello(name=who.name)
+
+
+def call(router: Router, headers: list[tuple[str, str]]) -> None:
+    r = handle(
+        router,
+        Request(method="POST", path="/account/actions/hello", headers=headers),
+    )
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[account], dependencies=[me], guards=[signed_in])
+    call(router, [])
+    call(router, [("Authorization", "Bearer nope")])
+    call(router, [("authorization", "bearer secret")])

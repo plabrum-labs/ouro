@@ -1,0 +1,10 @@
+guard
+deleted
+204 
+guard
+403 {"status": 403}
+guard
+pinned
+204 
+guard
+409 {"reason": "already pinned", "status": 409}

@@ -1,0 +1,9 @@
+open
+guard
+close failed
+403 {"status": 403}
+open
+guard
+body
+close ok
+200 {"ok": true}

@@ -1,0 +1,8 @@
+error: the error `Bare` has no `status` default
+   --> tests/fixtures/guards/fail/raise_without_status.ouro:20:34
+    |
+ 20 | def g(r: Request) -> None raises Bare:
+    |                                  ^^^^ no status to send it with
+    |
+    = note: add a field to `Bare`: `status: int = 400`
+

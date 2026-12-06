@@ -19,15 +19,14 @@ use crate::pipeline::sema::info::FuncSig;
 use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::types::{DefId, Type};
 
-use crate::constructs::deps::codegen::dep_var;
-
 use super::check::is_group;
 
 /// What a handler is called with, and what it returns.
+/// (`__request` is for guards and dependencies; a handler that has none ignores it.)
 const HANDLER_PARAMS: &str = "__seg: &str, __body: &str, __camel: bool";
 /// What a handler does when a raised error `__e` ends it: keep it for the
 /// code that decides the `Outcome`, and stop.
-const FAIL: &str =
+pub(crate) const FAIL: &str =
     "{ __fail = ::std::option::Option::Some(__e); return (0, ::std::string::String::new()) }";
 const RESPONSE: &str = "(i64, ::std::string::String)";
 pub(super) const LOC: &str = "&::ouro_rt::Loc { file: __FILE, line: 0, col: 0 }";
@@ -55,6 +54,11 @@ impl Gen<'_> {
                 self.typed.types[d.0 as usize].name == name && self.typed.res.type_module(d) == wm
             })
             .unwrap_or_else(|| panic!("web declares {name}"))
+    }
+
+    /// The Rust type of `web.Request`.
+    fn request_type(&self) -> String {
+        rust_type(&self.web_named("Request"), self.typed)
     }
 
     fn web_named(&self, name: &str) -> Type {
@@ -244,7 +248,7 @@ impl Gen<'_> {
                 .iter()
                 .map(|n| {
                     format!(
-                        "{n} => ::std::option::Option::Some({handler}__s{n}({seg}, __body, __camel)),"
+                        "{n} => ::std::option::Option::Some({handler}__s{n}({seg}, __body, __camel, __request)),"
                     )
                 })
                 .collect();
@@ -257,7 +261,8 @@ impl Gen<'_> {
         self.line("");
         let route_fn = mangle("w", &format!("route__{name}"));
         self.line(&format!(
-            "pub(crate) fn {route_fn}(__method: &str, __rest: &[&str], __body: &str, __camel: bool, __site: i64) -> ::std::option::Option<{RESPONSE}> {{"
+            "pub(crate) fn {route_fn}(__method: &str, __rest: &[&str], __body: &str, __camel: bool, __site: i64, __request: &{}) -> ::std::option::Option<{RESPONSE}> {{",
+            self.request_type()
         ));
         self.line("    match (__method, __rest) {");
         for a in arms {
@@ -295,7 +300,14 @@ impl Gen<'_> {
             self.line("");
             self.func = m.f;
             let name = format!("{handler}__s{site}");
-            self.web_handler(decl, g, m, &sig, &body_fn, &name, &plan);
+            let guards = self
+                .typed
+                .deps
+                .guards
+                .get(&(site, m.f))
+                .cloned()
+                .unwrap_or_default();
+            self.web_handler(decl, g, m, &sig, &body_fn, &name, &plan, &guards);
             sites.push(site);
         }
         (handler, sites)
@@ -313,6 +325,7 @@ impl Gen<'_> {
         body_fn: &str,
         name: &str,
         plan: &[FuncId],
+        guards: &[FuncId],
     ) {
         let object = Self::has_object(decl);
         let skip = usize::from(object);
@@ -331,7 +344,8 @@ impl Gen<'_> {
             .map(|p| (p.name.clone(), p.ty.clone()))
             .collect();
         self.line(&format!(
-            "pub(crate) fn {name}({HANDLER_PARAMS}) -> {RESPONSE} {{"
+            "pub(crate) fn {name}({HANDLER_PARAMS}, __request: &{}) -> {RESPONSE} {{",
+            self.request_type()
         ));
         self.indent += 1;
         self.line("use ::ouro_rt::json as j;");
@@ -364,15 +378,10 @@ impl Gen<'_> {
         self.web_dependencies(&plan, &mut |this: &mut Self| {
             // The dependency parameters.
             for (pname, ty) in &deps {
-                let from = this
-                    .provider_of(&plan, ty)
-                    .expect("a resolved parameter has a provider");
-                this.line(&format!(
-                    "let {} = {}.clone();",
-                    mangle("v", pname),
-                    dep_var(from)
-                ));
+                let arg = this.dep_arg(&plan, ty);
+                this.line(&format!("let {} = {arg};", mangle("v", pname)));
             }
+            this.web_guards(&plan, guards);
             if m.word == "listing" {
                 this.web_listing_run(body_fn, sig);
             } else {
@@ -415,15 +424,7 @@ impl Gen<'_> {
                 .get(&g)
                 .map(|i| i.load_deps.clone())
                 .unwrap_or_default();
-            let mut args: Vec<String> = load_deps
-                .iter()
-                .map(|t| {
-                    let from = self
-                        .provider_of(plan, t)
-                        .expect("a resolved load has its dependencies");
-                    format!("{}.clone()", dep_var(from))
-                })
-                .collect();
+            let mut args: Vec<String> = load_deps.iter().map(|t| self.dep_arg(plan, t)).collect();
             args.push("__id.clone().unwrap()".to_string());
             let func = self.func;
             self.func = g;
@@ -668,7 +669,7 @@ impl Gen<'_> {
             format!("let (__status, __text): (i64, ::std::string::String) = match ::ouro_rt::web::find(&__prefixes, &{request}.0.v_path) {{"),
             "    ::std::option::Option::Some((__i, __segs)) => {".to_string(),
             "        let __rest: ::std::vec::Vec<&str> = __segs.iter().map(|s| s.as_str()).collect();".to_string(),
-            format!("        match crate::__web::dispatch(__groups[__i].0.v_route, &__method, &__rest, &{request}.0.v_body, __camel, __site) {{ ::std::option::Option::Some(__r) => __r, ::std::option::Option::None => (404, ::std::string::String::new()) }}"),
+            format!("        match crate::__web::dispatch(__groups[__i].0.v_route, &__method, &__rest, &{request}.0.v_body, __camel, __site, &{request}) {{ ::std::option::Option::Some(__r) => __r, ::std::option::Option::None => (404, ::std::string::String::new()) }}"),
             "    }".to_string(),
             "    ::std::option::Option::None => (404, ::std::string::String::new()),".to_string(),
             "};".to_string(),
@@ -695,7 +696,8 @@ impl Gen<'_> {
         self.indent += 1;
         self.line("pub(crate) const __FILE: &str = \"web\";");
         self.line(&format!(
-            "pub(crate) fn dispatch(__route: i64, __method: &str, __rest: &[&str], __body: &str, __camel: bool, __site: i64) -> ::std::option::Option<{RESPONSE}> {{"
+            "pub(crate) fn dispatch(__route: i64, __method: &str, __rest: &[&str], __body: &str, __camel: bool, __site: i64, __request: &{}) -> ::std::option::Option<{RESPONSE}> {{",
+            self.request_type()
         ));
         self.line("    match __route {");
         for (i, &g) in groups.iter().enumerate() {
@@ -706,7 +708,7 @@ impl Gen<'_> {
                 &mangle("w", &format!("route__{name}")),
             );
             self.line(&format!(
-                "        {i} => {f}(__method, __rest, __body, __camel, __site),"
+                "        {i} => {f}(__method, __rest, __body, __camel, __site, __request),"
             ));
         }
         self.line("        _ => ::std::option::Option::None,");

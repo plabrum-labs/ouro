@@ -27,6 +27,14 @@ impl Checker<'_> {
         match target {
             Some(Res::Type(id)) => {
                 self.typed.expr_types.insert(func.span, Type::Error);
+                if self.is_web_router(id) {
+                    for a in args
+                        .iter()
+                        .filter(|a| a.name.as_ref().is_some_and(|n| n.name == "guards"))
+                    {
+                        self.mark_guard_names(&a.value);
+                    }
+                }
                 let t = self.type_call(call, id, args, hint);
                 if self.is_web_router(id) {
                     self.router_site(func, args);

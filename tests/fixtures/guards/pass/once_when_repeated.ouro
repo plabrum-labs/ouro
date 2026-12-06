@@ -1,0 +1,28 @@
+# A guard listed at more than one layer runs once.
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Out implements Json:
+    ok: bool
+
+
+def audit() -> None:
+    print("audit")
+
+
+def extra() -> None:
+    print("extra")
+
+
+group things(path="/things", guards=[audit, extra])
+
+
+action things.make(guards=[extra, audit]) -> Out:
+    return Out(ok=True)
+
+
+def main() -> None:
+    router = Router(groups=[things], guards=[audit])
+    r = handle(router, Request(method="POST", path="/things/actions/make"))
+    print(f"{r.status} {r.body}")

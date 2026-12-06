@@ -1,0 +1,28 @@
+from json import Json
+from web import Router, group, action
+
+
+record Conn:
+    n: int
+
+
+record Out implements Json:
+    ok: bool
+
+
+group things(path="/things")
+
+
+def signed_in(c: Conn) -> None:
+    return None
+
+
+action things.make(guards=[signed_in]) -> Out:
+    return Out(ok=True)
+
+
+APP = Router(groups=[things])
+
+
+def main() -> None:
+    print("never")

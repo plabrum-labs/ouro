@@ -2077,3 +2077,98 @@ checks library and fixtures use them. Low for the regex scope.
 - By the call's start position, since both see the same source.
 
 **Cost of reversing.** Low. A different key (such as an id from the parser) would touch `constructs/deps/layers.rs` and codegen.
+
+## JC-058: Typing `guards=` lists (OURO-33)
+
+**Question.** How is a `guards=` list typed? Plan: `docs/plans/guards.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `web.ouro` has `record Guard: _id: int`, and `Router` has `guards: list[Guard] = []`. Like `dependencies=`, the list must be a literal list of top-level `def` names. Codegen emits `Guard(_id=<FuncId>)`.
+
+**Cost of reversing.** Low. A different representation touches `constructs/guards/check.rs` and codegen.
+
+## JC-059: What a guard is (OURO-33)
+
+**Question.** What may a guard look like? Plan: `docs/plans/guards.md`. Design: `docs/serve.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- It returns `None`, has every parameter typed and no defaults. Every parameter is injected, `Json` ones included, so a guard never reads the body. What it raises implements `Json` and has a `status` (the check forms use for `raises`).
+- "Every parameter typed" and "no defaults" are enforced but unreachable today: plain `def`s already require types and forbid defaults at parse time.
+
+**Cost of reversing.** Low. Rules in `constructs/guards/check.rs`.
+
+## JC-060: Order of checks in a handler (OURO-33)
+
+**Question.** Where do guards run? Plan: `docs/plans/guards.md`. Design: `docs/web-forms.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Decode (422), guards (Router's, group's, member's, each in list order), then `load`, `available=`, `disabled=`, the body. A guard that raises gives cleanup `Outcome.Failed`.
+- Dependencies in the plan are still all created before the guards run, so a failing dependency raises before any guard. Guards precede only `load`, `available`, `disabled` and the body.
+
+**Cost of reversing.** Medium. Creating dependencies on first need inside the guard chain would change `constructs/deps/codegen.rs`.
+
+## JC-061: A guard listed twice (OURO-33)
+
+**Question.** What if a guard is listed at more than one layer? Plan: `docs/plans/guards.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- It runs once, at the outermost place. Not an error.
+
+**Cost of reversing.** Low. The chain is built in `constructs/deps/resolve.rs`.
+
+## JC-062: `Request` as a dependency (OURO-33)
+
+**Question.** Where does `Request` come from for dependencies, guards and handlers? Plan: `docs/plans/guards.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- It acts as an outermost request-scoped provider below the Router layer, so a listed dependency returning `Request` replaces it. Asking for it from an app-scoped dependency gives the existing "app needs request" error.
+
+**Cost of reversing.** Low. `constructs/deps/resolve.rs` and `codegen.rs`.
+
+## JC-063: `header` and `bearer` (OURO-33)
+
+**Question.** How are `Request.header()` and `bearer()` written? Plan: `docs/plans/guards.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `Request` gains `headers: list[tuple[str, str]] = []`. `header(name)` ignores case and returns the first value or `None`. `bearer()` splits `Authorization` on spaces, checks the scheme ignoring case, and returns the token or `None`.
+- Both are written in Ouro in `web.ouro` with no runtime helper.
+
+**Cost of reversing.** Low. Move them to `runtime/src/` if Ouro's string support gets in the way.
+
+## JC-064: What goes in the error list (OURO-33)
+
+**Question.** What does an endpoint's error list contain? Plan: `docs/plans/guards.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `ValidationError` 422 if it decodes input; what its guards, request-scoped dependencies and `load` raise; `ActionUnavailable` 403 and `ActionDisabled` 409 when `available=` or `disabled=` is set; what the handler raises plus error records in its return union with a `status`. The unmatched-route 404 and the 500 are left out. Deduplicated across Router sites, sorted by status then name.
+- It reads handler return unions only as `None | E`, and counts a status only when it is an int-literal default on the error record.
+
+**Cost of reversing.** Low. `constructs/guards/errors.rs`.
+
+## JC-065: Hover shows the union across Router sites (OURO-33)
+
+**Question.** Which guards and errors does member hover show when several Routers serve one member? Plan: `docs/plans/guards.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- The union of guards and errors across every Router site serving the member.
+- Hover on `guards=` inside `Router(...)` isn't special-cased; only group and member settings get setting hover, same as `dependencies=`.
+
+**Cost of reversing.** Low. `constructs/guards/lsp.rs` and `constructs/web/lsp.rs`.
+
+## JC-066: `available=` and `disabled=` (OURO-33)
+
+**Question.** Does OURO-33 change `available=` and `disabled=`? Plan: `docs/plans/guards.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- No. They were already enforced (`constructs/web/codegen.rs`); only fixtures were added.
+
+**Cost of reversing.** None.

@@ -204,11 +204,20 @@ fn member_hover(
     for note in crate::constructs::deps::lsp::parameter_notes(a, f, decl) {
         out.push_str(&format!("\n\n{note}"));
     }
+    if let Some(line) = crate::constructs::guards::lsp::guards_line(a, f) {
+        out.push_str(&format!("\n\n{line}"));
+    }
+    if let Some(errors) = crate::constructs::guards::lsp::errors_section(a, f) {
+        out.push_str(&format!("\n\n{errors}"));
+    }
     out
 }
 
 /// What a setting does, and its type.
 fn setting_hover(a: &Analysis, f: FuncId, decl: &Decl, word: &str, name: &str) -> Option<String> {
+    if name == "guards" {
+        return Some(crate::constructs::guards::lsp::setting_hover());
+    }
     if is_group(decl) {
         return match name {
             "path" => Some("path: str\n\nThe URL prefix of the group's endpoints.".into()),

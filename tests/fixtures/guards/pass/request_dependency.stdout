@@ -1,0 +1,4 @@
+200 {"caller": "ann", "path": ""}
+200 {"caller": "anonymous", "path": ""}
+200 {"caller": "", "path": "/things/actions/path"}
+200 {"caller": "", "path": "/fixed"}

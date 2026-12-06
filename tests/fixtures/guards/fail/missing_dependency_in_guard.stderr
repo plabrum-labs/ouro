@@ -1,0 +1,11 @@
+error: nothing provides `Conn`
+   --> tests/fixtures/guards/fail/missing_dependency_in_guard.ouro:16:15
+    |
+ 16 | def signed_in(c: Conn) -> None:
+    |               ^ the guard `signed_in` needs a `Conn`
+    |
+ 24 | APP = Router(groups=[things])
+    |       ------ no `dependencies=` of this Router, its group or the member provides it
+    |
+    = note: a parameter whose type isn't `Json` is a dependency; list one that returns `Conn` in `dependencies=` of the Router, the group or `things.make`
+

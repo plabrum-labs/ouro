@@ -290,3 +290,44 @@ app = Router(groups=[posts], dependencies=[pool, orm.session])
             (attribute
               (identifier)
               (identifier))))))))
+
+================================================================================
+Guards on groups and members
+================================================================================
+
+group items(path="/items", guards=[audit, extra])
+
+action items.make(guards=[extra, audit]) -> Out:
+    pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (form_declaration
+    (identifier)
+    (form_name
+      (identifier))
+    (form_parameters
+      (form_parameter
+        (identifier)
+        (string
+          (string_content)))
+      (form_parameter
+        (identifier)
+        (list
+          (identifier)
+          (identifier)))))
+  (form_declaration
+    (identifier)
+    (form_name
+      (identifier)
+      (identifier))
+    (form_parameters
+      (form_parameter
+        (identifier)
+        (list
+          (identifier)
+          (identifier))))
+    (type_identifier)
+    (block
+      (pass_statement))))

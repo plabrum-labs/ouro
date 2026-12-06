@@ -2553,3 +2553,82 @@ fn listing_filters_hover_and_definition() {
     let (file, line, _, _) = def_at(&mut c, uri, LISTING_FILTERS, "text,", 0);
     assert_eq!((file.as_str(), line), ("listing_filters_nav.ouro", 14));
 }
+
+const GUARDS_HOVER: &str = "\
+from json import Json
+from web import Request, Router, group, action
+
+
+record Denied implements Json:
+    status: int = 401
+
+
+record Conflict implements Json:
+    status: int = 409
+
+
+record Out implements Json:
+    ok: bool
+
+
+def signed_in(request: Request) -> None raises Denied:
+    raise Denied()
+
+
+group things(path=\"/things\", guards=[signed_in])
+
+
+action things.make(available=True) -> None | Conflict:
+    return None
+
+
+APP = Router(groups=[things])
+";
+
+/// Hover on a member shows its guard chain and its error list; hover on the
+/// `guards=` setting and on a guard explains them.
+#[test]
+fn guards_and_errors_hover() {
+    let mut c = Client::start();
+    c.initialize();
+    let uri = "file:///tmp/guards_hover.ouro";
+    c.open(uri, GUARDS_HOVER);
+    assert!(c.diagnostics(uri).is_empty());
+    let mut hover = |needle: &str, nth: usize| hover_at(&mut c, uri, GUARDS_HOVER, needle, nth);
+    let h = hover("make(available", 0);
+    assert!(h.contains("Guards: signed_in"), "{h}");
+    assert!(
+        h.contains("Errors:\n- 401 Denied\n- 403 ActionUnavailable\n- 409 Conflict"),
+        "{h}"
+    );
+    let h = hover("guards=", 0);
+    assert!(
+        h.contains("guards: list of functions") && h.contains("run before the endpoint"),
+        "{h}"
+    );
+    let h = hover("signed_in(request", 0);
+    assert!(h.contains("`request` is the request itself."), "{h}");
+}
+
+/// Two Router sites with different guards: the hover shows the union.
+#[test]
+fn guards_and_errors_hover_unions_router_sites() {
+    let text = GUARDS_HOVER.replace(
+        "APP = Router(groups=[things])\n",
+        "def admin(request: Request) -> None raises Banned:\n    raise Banned()\n\n\nAPP = Router(groups=[things])\nOTHER = Router(groups=[things], guards=[admin])\n",
+    ).replace(
+        "record Conflict",
+        "record Banned implements Json:\n    status: int = 403\n\n\nrecord Conflict",
+    );
+    let mut c = Client::start();
+    c.initialize();
+    let uri = "file:///tmp/guards_hover_sites.ouro";
+    c.open(uri, &text);
+    assert!(c.diagnostics(uri).is_empty());
+    let h = hover_at(&mut c, uri, &text, "make(available", 0);
+    assert!(h.contains("Guards: signed_in, admin"), "{h}");
+    assert!(
+        h.contains("- 401 Denied\n- 403 ActionUnavailable\n- 403 Banned\n- 409 Conflict"),
+        "{h}"
+    );
+}

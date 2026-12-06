@@ -1,0 +1,43 @@
+# Guards add up: the Router's run first, then the group's, then the member's.
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Out implements Json:
+    ok: bool
+
+
+def at_router() -> None:
+    print("guard: router")
+
+
+def at_group() -> None:
+    print("guard: group")
+
+
+def at_member() -> None:
+    print("guard: member")
+
+
+group things(path="/things", guards=[at_group])
+
+
+action things.make(guards=[at_member]) -> Out:
+    print("body")
+    return Out(ok=True)
+
+
+action things.plain() -> Out:
+    print("body")
+    return Out(ok=True)
+
+
+def show(router: Router, path: str) -> None:
+    r = handle(router, Request(method="POST", path=path))
+    print(f"{r.status} {r.body}")
+
+
+def main() -> None:
+    router = Router(groups=[things], guards=[at_router])
+    show(router, "/things/actions/make")
+    show(router, "/things/actions/plain")

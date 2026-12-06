@@ -1,0 +1,18 @@
+# `Request.header` matches names ignoring case; `Request.bearer` reads the
+# token of an `Authorization: Bearer` header.
+
+from web import Request
+
+
+def show(r: Request) -> None:
+    print(r.header("x-id"), r.header("X-Missing"), r.bearer())
+
+
+def main() -> None:
+    show(Request(method="GET", path="/"))
+    show(Request(method="GET", path="/", headers=[("X-Id", "7"), ("x-id", "8")]))
+    show(Request(method="GET", path="/", headers=[("authorization", "Bearer abc123")]))
+    show(Request(method="GET", path="/", headers=[("AUTHORIZATION", "BEARER t")]))
+    show(Request(method="GET", path="/", headers=[("Authorization", "Basic abc123")]))
+    show(Request(method="GET", path="/", headers=[("Authorization", "Bearer")]))
+    show(Request(method="GET", path="/", headers=[("Authorization", "Bearer a b")]))

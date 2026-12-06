@@ -1,0 +1,9 @@
+guard: router
+guard: group
+guard: member
+body
+200 {"ok": true}
+guard: router
+guard: group
+body
+200 {"ok": true}

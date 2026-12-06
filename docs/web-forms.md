@@ -4,7 +4,7 @@ Status: partly built (OURO-9; sessions in forms, OURO-28, then dependencies, OUR
 
 - Built: `group`, `detail`, `listing` and `action` with their checks (`load`, `available`, `disabled`, returned and raised errors), `handle`, `Router`, `Request` and `Response`, camelCase wire names, and listing paging (`limit`, `offset`, `total`, `has_more`), listings over a query (`session.query(M).map(f)`, paged with a SQL count and `LIMIT/OFFSET`), `sort=` with the request's `sorts` (OURO-29), `search=` with the request's `search` (OURO-30), and `filters=` with the request's `filters` (OURO-31). See the "Web forms" section of `decisions.md`, the guide, and `examples/notes_api`.
 - Filters are built (OURO-31).
-- Moved to OURO-11: dependencies, guards, transactions and rollback, `serve()`, and the test client.
+- Built since: dependencies (OURO-32) and layered `guards=` with `Request.header()`/`bearer()` and per-endpoint error lists (OURO-33). Still to come: `serve()` and the test client (OURO-34, OURO-35).
 
 This is the showcase for library-defined declarations (`design.md`, "Library-defined declarations"; `v1.md`, later candidates). A `web` library introduces four declaration keywords, `group`, `detail`, `listing` and `action`. Schemas aren't a form: they're records that implement `Json` (see `json.md`). The forms let a JSON API be written the way Phil writes Python backends, with checks that Python can only run at import time or not at all.
 
@@ -57,7 +57,7 @@ Settings are always parameters with defaults. No form has a class-like body of `
 group posts(path="/posts", load=dao.get_post)
 ```
 
-A group is one model's hub. It sets the URL prefix and how to load one object. Member names are unique within the group. `load` is required only if the group has a detail or an object action. A model that only has lists gets a group with just `path`. Who may call a group's members is set by guards (see `serve.md`).
+A group is one model's hub. It sets the URL prefix and how to load one object. Member names are unique within the group. `load` is required only if the group has a detail or an object action. A model that only has lists gets a group with just `path`. Who may call a group's members is set by `guards=` on the group, a member or the Router (built, OURO-33; see `serve.md` and the "Guards" section of `decisions.md`).
 
 ### Schemas
 

@@ -929,6 +929,18 @@ Built in OURO-32; the calls were made unreviewed, see JC-042 to JC-056 in `docs/
 - App-scoped dependencies are created on first use and cached for the process. They can't lend or need request-scoped ones until startup and shutdown exist (OURO-34).
 - `orm.database` and `orm.session` are ordinary dependencies. A group's `load=` takes dependency parameters, then the id last.
 
+## Guards
+
+Built in OURO-33; the calls were made unreviewed, see JC-058 onward in `docs/judgment-calls.md`. Design: `docs/serve.md`. Fixtures: `tests/fixtures/guards/`.
+
+- A guard is a top-level `def` that returns `None` and raises to refuse the request. Its parameters are all injected (`Json` ones too), so a guard never reads the body. What it raises must implement `Json` and have a `status`.
+- `guards=[...]` goes on `Router(...)`, `group` and members, as a literal list of top-level function names. Names have the type `web.Guard`.
+- Guards add up, outside in: the Router's, the group's, then the member's, each in list order. A guard listed at several layers runs once, at the outermost; that is not an error.
+- Order in a handler: decode (422), guards, then `load`, `available=` (403), `disabled=` (409), the body. A guard that raises gives cleanup `Outcome.Failed`.
+- `Request` comes from `web` and is a built-in request-scoped dependency. A listed dependency that returns `Request` replaces it. An app-scoped dependency asking for it is an error.
+- `Request.headers` is a list of pairs. `request.header(name)` ignores case and returns the first value or `None`. `request.bearer()` returns the token of `Authorization: Bearer ...` or `None`.
+- The compiler works out each member's error list: 422 if it decodes input; what its guards, request-scoped dependencies and `load` raise; 403 and 409 when `available=` or `disabled=` is set; what the handler raises and error records in its return union with a `status`. The 404 for an unmatched route and the 500 are left out. The list is deduplicated across Router sites and sorted by status, then name. Hovering a member in the language server shows it, with its guards.
+
 ## Modules and files
 
 **Decided**

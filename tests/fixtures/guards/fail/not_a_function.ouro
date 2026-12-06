@@ -1,0 +1,27 @@
+from json import Json
+from web import Router, group, action
+
+
+record Out implements Json:
+    ok: bool
+
+
+record Thing:
+    n: int
+
+
+LIMIT = 3
+
+
+group things(path="/things", guards=[LIMIT])
+
+
+action things.make() -> Out:
+    return Out(ok=True)
+
+
+APP = Router(groups=[things])
+
+
+def main() -> None:
+    print("never")
