@@ -37,11 +37,11 @@ Only when Setup step 4 sends you here. At most **one planner per run**.
 1. Start it with the Agent tool, `subagent_type: "Plan"`, `model: "opus"`, using the planner template below. The Plan agent can read but not edit, and can't start agents of its own.
 2. Check what comes back against the guards below. If it breaks any, send it back once with SendMessage, naming the guard. If the second answer still breaks one, stop (step 4).
 3. If it passes: write it to `docs/plans/<short-name>.md`, commit it as the first commit on the feature branch (`<prefix>: plan`), and carry it out like any named plan.
-4. If the planner answers **too big** or **needs a decision**: stop. Don't write code and don't merge anything, and don't create tickets yourself. Put its answer in your final summary: the proposed split into separate tickets, or the open questions. End with the matching `RESULT:` block (see "The last lines").
+4. If the planner answers **needs a decision**: stop. Don't write code and don't merge anything, and don't create tickets yourself. Put its open questions in your final summary and end with `RESULT: needs-decision` (see "The last lines").
 
 **Guards.** A plan passes only if:
-- It has **at most 8 steps**, and every step is one subagent's work and one commit. A step may repeat the same change over a named list (for example "move each construct: records, enums, …"); then each item is its own commit.
-- **Every step is done in this run.** Nothing is left for later: no "phase 2", "follow-up", "future work", "optional", "nice to have" or TODOs. If the whole ticket doesn't fit in 8 steps, the answer is **too big**, never a plan that does part of it.
+- Every step is one subagent's work and one commit. A step may repeat the same change over a named list (for example "move each construct: records, enums, …"); then each item is its own commit. There is **no limit on the number of steps**: a big ticket gets a long plan, not a split. If the run runs low on context partway through, it stops and gets resumed from the committed plan (see "You're running low on context").
+- **It covers the whole ticket.** Nothing is left for later: no "phase 2", "follow-up", "future work", "optional", "nice to have" or TODOs.
 - **It makes no language design decision.** Syntax and semantics come from the ticket or `docs/decisions.md`; if one is missing, the answer is **needs a decision**. The planner does decide internal details itself (names of private functions, file splits, test layout).
 - Each step names its files, what changes, and its fast check.
 
@@ -50,11 +50,10 @@ Only when Setup step 4 sends you here. At most **one planner per run**.
 > You're planning one tt ticket for the Ouro repo (a toy language: Python-like syntax, compiler in Rust), unattended. Nobody will answer questions. The ticket: <ticket text>. Read `CLAUDE.md`, then only the code and doc sections you need (find them with `grep -n`; don't page through whole files).
 >
 > **Answer with exactly one of these:**
-> - **A plan:** goal (two lines), decisions you made (internal details only), then numbered steps, **at most 8**. Each step: what changes, the files it touches, and its fast check (`just compile`, `just test-construct <name>`). A step may repeat one change over a named list. Every step will be carried out in this same run, so include no later phases, follow-ups, optional extras or TODOs. Then "Out of scope": things the ticket doesn't ask for, one line each.
-> - **Too big:** the ticket can't be done completely in 8 steps. Propose how to split it into separate tickets, each small enough to do completely. Don't plan just part of it.
+> - **A plan:** goal (two lines), decisions you made (internal details only), then numbered steps, as many as the whole ticket needs. Each step: what changes, the files it touches, and its fast check (`just compile`, `just test-construct <name>`). A step may repeat one change over a named list. The plan must cover the whole ticket, so include no later phases, follow-ups, optional extras or TODOs. Then "Out of scope": things the ticket doesn't ask for, one line each.
 > - **Needs a decision:** the ticket needs a syntax or semantics choice that isn't in the ticket or `docs/decisions.md`. List each question with the options and your recommendation.
 >
-> Keep it under 60 lines.
+> Keep each step to two or three lines.
 
 ## What "passing" means
 
@@ -122,9 +121,4 @@ RESULT: merged <branch>
 RESULT: merge-failed <branch>
 RESULT: stopped <branch> <step number to resume from>
 RESULT: needs-decision
-RESULT: too-big
-SPLIT: <ticket title> :: <one or two sentences: what it covers>
-SPLIT: <ticket title> :: <...>
 ```
-
-For `too-big`, give one `SPLIT:` line per proposed ticket, in the order they should be done. Each line stands alone: the title says what the ticket delivers.

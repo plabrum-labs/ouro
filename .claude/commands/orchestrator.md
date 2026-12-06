@@ -44,21 +44,9 @@ Go to "Start the next ticket".
 - **`merge-failed <branch>`.** Set the ticket to `blocked`, add a tt comment with the run's summary, notify Phil.
 - **`stopped <branch> <step>`.** Resume it now if there's room (see "Starting a run"); otherwise leave it as `doing` with its tab closed, and the next tick with room resumes it.
 - **`needs-decision`.** Set the ticket to `blocked`, add the planner's questions as a tt comment, notify Phil.
-- **`too-big`.** Split the ticket (below).
-
-### Splitting
-
-File the `SPLIT:` lines exactly as the run gave them. Don't re-plan, merge or reword them.
-
-1. For each line, in order: `tt project addIssue <slug> --title "<title>" --body "<description>\n\nSplit from <REF>." --status todo --priority <parent's priority>`.
-2. Each new ticket depends on the one before it (`tt issue addDependency <new> --dependency <previous>`).
-3. The parent depends on every new ticket, wears the `split` tag (create it once with `tt tag action createTag '{"name":"split"}'` if it doesn't exist), goes back to `todo`, and gets a tt comment: `split into <refs>`, plus the run's reason.
-
-A split ticket can itself come back too big and be split again the same way.
-
 ### Parents
 
-After a ticket is set to `done`: any ticket with the `split` tag whose dependencies are now all `done` is finished too. Set it to `done` with the comment `all split tickets done`, and notify Phil (`<REF> done: all split tickets done`). Don't run `/manage` on it.
+Tickets are no longer split, but some older ones were. After a ticket is set to `done`: any ticket with the `split` tag whose dependencies are now all `done` is finished too. Set it to `done` with the comment `all split tickets done`, and notify Phil (`<REF> done: all split tickets done`). Don't run `/manage` on it.
 
 ## Start the next ticket
 
@@ -98,5 +86,5 @@ Always end a tick with `ScheduleWakeup`, unless you stopped the loop. Pass `/orc
 
 - Edit, commit, merge, push, or change branches. Only `/manage` runs touch git; you only read it.
 - Run more than one `/manage` at a time.
-- Create tickets, except by splitting a `too-big` result.
+- Create or split tickets. A big ticket is one long run, resumed as needed.
 - Change `/manage` runs' work, or answer their questions for them.
