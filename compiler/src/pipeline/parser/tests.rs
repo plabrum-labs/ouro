@@ -398,3 +398,17 @@ fn type_parameters() {
         ["a generic record can't wrap a value yet"]
     );
 }
+
+/// A leading `.` on a continuation line inside brackets parses the same as
+/// the one-line chain (the formatter relies on this to break chains).
+#[test]
+fn leading_dot_chain_inside_brackets() {
+    let flat = expr_of("(xs.filter(f).map(g))");
+    assert_eq!(expr_of("(xs\n        .filter(f)\n        .map(g))"), flat);
+    assert_eq!(expr_of("(xs.filter(f)\n        .map(g))"), flat);
+    // As a call argument, with an end-of-line comment between links.
+    assert_eq!(
+        expr_of("show(xs\n        .filter(f)  # keep\n        .map(g))"),
+        expr_of("show(xs.filter(f).map(g))")
+    );
+}

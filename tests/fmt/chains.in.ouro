@@ -1,0 +1,33 @@
+# Method chains inside brackets.
+record Item:
+    name: str
+    size: int
+record Shelf:
+    items: list[Item]
+    def big_names(self) -> list[str]:
+        return (self.items.filter(fn(i) => i.size > 100).map(fn(i) => i.name).sorted().filter(fn(n) => n != "x"))
+def long_chain(xs: list[int]) -> list[int]:
+    ys = (xs.filter(fn(x) => x > 100000).map(fn(x) => x * 2000000).sorted().filter(fn(x) => x < 900000000))
+    short = (xs
+        .filter(fn(x) => x > 1)
+        .map(fn(x) => x * 2))
+    return ys + short
+def depth_zero(xs: list[int]) -> list[int]:
+    ys = xs.filter(fn(x) => x > 100000).map(fn(x) => x * 2000000).sorted().filter(fn(x) => x < 900000000)
+    return ys
+def single(xs: list[int]) -> list[int]:
+    return (xs.filter(fn(x) => x > 100000 and x < 200000 and x != 150000 and x != 160000 and x != 170000))
+def as_argument(xs: list[int]) -> int:
+    return len(xs.filter(fn(x) => x > 100000).map(fn(x) => x * 2000000).sorted().filter(fn(x) => x < 9))
+def call_head(xs: list[int]) -> list[int]:
+    return (make(xs).filter(fn(x) => x > 100000).map(fn(x) => x * 2000000).sorted().filter(fn(x) => x < 9))
+def trailing(xs: list[Item]) -> str:
+    return (xs.filter(fn(i) => i.size > 100000).map(fn(i) => i.name).sorted()[0].upper().lower().strip())
+def comments(xs: list[int]) -> list[int]:
+    return (xs  # the head
+        .filter(fn(x) => x > 1)  # keep big
+        # then double
+        .map(fn(x) => x * 2)
+        .sorted())
+def lambda_breaks(xs: list[int]) -> list[int]:
+    return (xs.filter(fn(x) => x > 100000 and x < 200000 and x != 150000 and x != 160000 and x != 170000).sorted())

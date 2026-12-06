@@ -1,0 +1,15 @@
+# A long method chain inside parentheses goes one `.method(...)` per line.
+
+
+def main() -> None:
+    xs = [5, 12, 7, 30, 18, 3, 25, 9]
+    result = (
+        xs
+        .filter(fn(x) => x > 4)
+        .map(fn(x) => x * 3)
+        .filter(fn(x) => x % 2 == 0)
+        .map(fn(x) => x + 1000)
+        .sorted()
+    )
+    print(result[0], result[1], result[2])
+    print(len(result))

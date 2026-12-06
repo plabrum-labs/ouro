@@ -9,6 +9,9 @@
 //!   line; a broken parenthesized expression puts its content on its own
 //!   lines and breaks before binary operators. Outside brackets a
 //!   line can't break, so parentheses are never added or removed.
+//! - Inside brackets, a chain of two or more method calls that doesn't fit
+//!   puts each `.name(args)` on its own line, at the indent of the chain's
+//!   head; each argument list still fits or breaks on its own.
 //! - Exactly two blank lines between top-level declarations, except that
 //!   adjacent one-line declarations (`type`, `record R(Base)`) keep zero, one or
 //!   two as written; inside a body (statements, or a record's members) at
@@ -705,6 +708,9 @@ impl<'a> Formatter<'a> {
             ExprKind::None => text("None"),
             ExprKind::Name(n) => text(n),
             ExprKind::Call { func, args } => {
+                if let Some(doc) = self.chain(e) {
+                    return doc;
+                }
                 let func = self.expr(func, end);
                 let args = self.list(
                     "(",
@@ -813,12 +819,25 @@ impl<'a> Formatter<'a> {
     /// A place where a broken group starts a new line, just before the
     /// token at `pos`; outside brackets, a plain space.
     pub(crate) fn break_before(&mut self, pos: usize, out: &mut Vec<Doc>) {
+        self.break_with(Doc::Line, pos, out);
+    }
+
+    /// Like `break_before`, but with the given break kind: `Doc::SoftLine`
+    /// gives nothing when the group is flat (used before a chain's `.`).
+    /// Outside brackets it pushes nothing.
+    pub(crate) fn soft_break_before(&mut self, pos: usize, out: &mut Vec<Doc>) {
+        if self.depth > 0 {
+            self.break_with(Doc::SoftLine, pos, out);
+        }
+    }
+
+    fn break_with(&mut self, kind: Doc, pos: usize, out: &mut Vec<Doc>) {
         if self.depth == 0 {
             out.push(text(" "));
             return;
         }
         self.eol_before(pos, out);
-        out.push(Doc::Line);
+        out.push(kind);
         self.all_before(pos, out);
     }
 

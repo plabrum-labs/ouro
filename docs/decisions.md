@@ -316,6 +316,19 @@ Examples kept needing this: sorting records by a field (`grades`, `report`,
 - `split`, `strip`, `join` and `chars` stay free functions. Other built-in
   types still have no methods.
 
+**Decided** (2026-12-06, OURO-22)
+
+- **Long method chains break one call per line.** Only a chain of two or more
+  method calls does this, and only inside brackets. The formatter never adds
+  parentheses, so a long chain at depth 0 keeps breaking its argument lists
+  as before; so does a single long method call.
+- The head (everything before the first method call, such as `self.items` or
+  `f(x)`) stays on the first line. Each `.name(args)` goes on its own line at
+  the head's indent, like a broken binary operator. A field access or `[i]`
+  after a call stays on that call's line.
+- The chain breaks all or nothing, and each argument list still fits or breaks
+  on its own. Recorded as JC-033 in `judgment-calls.md`.
+
 **Decided** (2026-12-01, OURO-7, settling what was proposed)
 
 - **List methods.** `xs.map(f)`, `xs.filter(f)`, `xs.fold(init, f)`,

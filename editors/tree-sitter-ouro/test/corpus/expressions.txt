@@ -285,6 +285,71 @@ def main() -> None:
             (integer)))))))
 
 ================================================================================
+Method chain with leading dots inside brackets
+================================================================================
+
+def main() -> None:
+    names = (
+        students
+        .filter(fn(s) => s.total > 50.0)
+        .map(fn(s) => s.name)
+    )
+    show(
+        students
+        .map(fn(s) => s.name)
+    )
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters)
+    (none)
+    (block
+      (binding
+        (identifier)
+        (parenthesized_expression
+          (call
+            (attribute
+              (call
+                (attribute
+                  (identifier)
+                  (identifier))
+                (argument_list
+                  (lambda
+                    (lambda_parameter
+                      (identifier))
+                    (comparison_operator
+                      (attribute
+                        (identifier)
+                        (identifier))
+                      (float)))))
+              (identifier))
+            (argument_list
+              (lambda
+                (lambda_parameter
+                  (identifier))
+                (attribute
+                  (identifier)
+                  (identifier)))))))
+      (expression_statement
+        (call
+          (identifier)
+          (argument_list
+            (call
+              (attribute
+                (identifier)
+                (identifier))
+              (argument_list
+                (lambda
+                  (lambda_parameter
+                    (identifier))
+                  (attribute
+                    (identifier)
+                    (identifier)))))))))))
+
+================================================================================
 Membership tests
 ================================================================================
 

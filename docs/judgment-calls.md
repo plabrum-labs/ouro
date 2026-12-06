@@ -1721,3 +1721,16 @@ checks library and fixtures use them. Low for the regex scope.
 - `now()` returns UTC only and takes no arguments.
 
 **Cost of reversing.** Low. Adding methods later is additive. Changing `lower` or the empty-argument rule would change program output.
+
+## JC-033: Method chains across lines (OURO-22)
+
+**Question.** How does the formatter break a long `.method(...)` chain? Plan: `docs/plans/chains.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Only chains of two or more method calls break this way. A single long method call keeps breaking its arguments.
+- It applies only inside brackets. The formatter never adds parentheses, so a long chain at depth 0 keeps today's argument breaking.
+- The head (everything before the first method call, such as `self.items` or `f(x)`) stays on the first line. Each `.name(args)` goes on its own line at the same indent as the head, like broken binary operators. Field accesses and `[i]` after a call stay on that call's line.
+- The chain is one group: if it breaks, every link breaks. Each argument list still fits or breaks on its own.
+
+**Cost of reversing.** Low. Only formatter output changes.

@@ -418,6 +418,29 @@ False
 ada
 ```
 
+Inside brackets, a chain of two or more method calls that is too long for
+one line breaks before every `.`, one call per line (the formatter never adds
+the parentheses):
+
+```ouro
+def main() -> None:
+    scores = [72, 95, 38, 88, 61, 100, 54]
+    curved = (
+        scores
+        .filter(fn(x) => x >= 50)
+        .map(fn(x) => x + 5)
+        .filter(fn(x) => x < 100)
+        .sorted()
+    )
+    print(len(curved))
+    print(curved[0])
+```
+
+```output
+4
+59
+```
+
 A function's type is `fn(A, B) -> R`, so a function can take one, return one,
 and a lambda can capture what is in scope:
 
