@@ -167,6 +167,9 @@ pub struct Typed {
     /// Calls whose callee can fail in general but whose error set is empty
     /// here (an error type argument is `None`): they can't raise.
     pub silent_calls: HashSet<Span>,
+    /// Calls of lending functions that are allowed: the call of a `with`, or
+    /// of a `return g(...)` in a lending function.
+    pub lent_calls: HashSet<Span>,
     /// Type parameters that stand for an error type: members of a `raises`
     /// clause, or at an error position of a type used in a signature.
     pub error_params: HashSet<TypeParamId>,
@@ -316,10 +319,12 @@ impl Typed {
                 params,
                 ret,
                 raises,
+                lends,
             } => Type::Fn {
                 params: params.iter().map(|t| self.erase(t)).collect(),
                 ret: Box::new(self.erase(ret)),
                 raises: raises.clone(),
+                lends: *lends,
             },
             _ => t.clone(),
         }

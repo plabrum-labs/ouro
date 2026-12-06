@@ -305,6 +305,7 @@ impl Checker<'_> {
                 params,
                 ret,
                 raises,
+                ..
             } => {
                 for r in raises {
                     if let Type::Param(q, _) = r {
@@ -462,6 +463,7 @@ impl Checker<'_> {
                 params,
                 ret,
                 raises,
+                ..
             } => {
                 for r in raises {
                     if matches!(r, Type::Named(..)) && self.error_type_of(r).is_ok() {
@@ -704,6 +706,10 @@ impl Checker<'_> {
                     frame.push(it);
                 }
             }
+            return;
+        }
+        if self.in_cleanup {
+            self.cleanup_raises(items);
             return;
         }
         self.boundary(items);

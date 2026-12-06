@@ -91,6 +91,9 @@ fn generate_here(module: &Module, typed: &Typed, map: &SourceMap, probe: bool) -
         tail: false,
         targets: Vec::new(),
         caught: Vec::new(),
+        pass_with: false,
+        lend_rets: Vec::new(),
+        extra_arg: None,
         probe,
         probe_runs: Vec::new(),
         json: Vec::new(),
@@ -153,6 +156,14 @@ pub(crate) struct Gen<'a> {
     /// The variable holding the error each enclosing handler caught (for a
     /// bare `raise`); `None` for the handler of a `None`.
     pub(crate) caught: Vec<Option<String>>,
+    /// The next call is a `return g(...)` in a lending function: it passes
+    /// `__with` on and gives back its `Result` as is.
+    pub(crate) pass_with: bool,
+    /// The `__retN` variables of the `with` blocks being generated, innermost
+    /// last: a `return` in the block stores its value there.
+    pub(crate) lend_rets: Vec<String>,
+    /// An argument `ordered_call` adds after the others (`__with`).
+    pub(crate) extra_arg: Option<String>,
     /// Writing the probe program: a constant checked build is also recorded
     /// in `probe_runs`, and the program ends in a probe `main`.
     pub(crate) probe: bool,

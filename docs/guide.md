@@ -910,6 +910,50 @@ def main() -> None:
 small failed with code 2
 ```
 
+### Lending and `with`
+
+Some values need cleanup after use. A function marked `lends` gives its
+value to a caller for a while, then runs its own cleanup. It does setup, then
+`yield value` exactly once, then cleanup. `yield` hands back an `Outcome`
+(`Ok` or `Failed`) that says how the borrower's block ended.
+
+The caller uses `with f(x) as name:`. The block runs while the value is lent,
+and the cleanup runs however the block ends: normally, by `return`, or by
+an error.
+
+```ouro
+def resource(name: str) -> str lends:
+    print("open " + name)
+    outcome = yield name
+    print("close " + name)
+
+def early(n: int) -> int:
+    with resource("a") as r:
+        print("using " + r)
+        if n > 0:
+            return n * 2
+    return 0
+
+def main() -> None:
+    print(early(3))
+    print(early(0))
+```
+
+```output
+open a
+using a
+close a
+6
+open a
+using a
+close a
+0
+```
+
+- Calling a lending function without `with` is an error.
+- Setup errors (before the `yield`) skip the cleanup, because nothing was lent.
+- Cleanup can't raise.
+
 ### Generics
 
 Generics use Python 3.12 syntax. A bound such as `T: Eq` says what the body

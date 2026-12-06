@@ -1,0 +1,25 @@
+record Conn:
+    id: int
+
+enum Outcome2:
+    Ok
+    Failed
+
+def open_conn(id: int)->Conn   lends:
+    yield Conn(id = id)
+
+def open_checked(id: int) -> Conn   lends   raises ParseError:
+    c = Conn(id=id)
+    r  =  yield c
+    _ = yield   c
+
+def run(f: fn(int)->Conn   lends, g: fn(int) -> Conn lends raises ParseError) -> int:
+    with   open_conn( 1 )   as   c:
+        # inside the block
+        x = c.id   # trailing
+
+        with f(2) as  _:
+            y=1
+
+        z = 3
+    return 1

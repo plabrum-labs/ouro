@@ -72,6 +72,9 @@ impl Parser<'_> {
                     };
                 }
                 self.bump();
+                if ty.is_none() && self.at(&T::Yield) {
+                    return self.yield_stmt(Some(target));
+                }
                 let at = self.span().start;
                 match self.expr() {
                     Ok(value) => {

@@ -24,6 +24,7 @@ impl Checker<'_> {
                     params,
                     ret,
                     raises,
+                    ..
                 },
             ) => {
                 expected_text = t.to_string().replace("<unknown>", "_");

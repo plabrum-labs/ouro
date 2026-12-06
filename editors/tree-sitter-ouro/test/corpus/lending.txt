@@ -1,0 +1,72 @@
+================================================================================
+Lending def, yield and with
+================================================================================
+
+def open_conn(id: int) -> Conn lends raises Oops:
+    yield Conn(id)
+    r = yield c
+    _ = yield c
+
+def run(f: fn(int) -> Conn lends) -> int:
+    with open_conn(1) as c:
+        x = c.id
+    with f(2) as _:
+        pass
+    return 1
+
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        name: (identifier)
+        type: (type_identifier)))
+    return_type: (type_identifier)
+    raises: (raises_clause
+      types: (type_identifier))
+    body: (block
+      (yield_statement
+        value: (call
+          function: (identifier)
+          arguments: (argument_list
+            (identifier))))
+      (yield_statement
+        name: (identifier)
+        value: (identifier))
+      (yield_statement
+        name: (identifier)
+        value: (identifier))))
+  (function_definition
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        name: (identifier)
+        type: (function_type
+          (type_identifier)
+          return_type: (type_identifier))))
+    return_type: (type_identifier)
+    body: (block
+      (with_statement
+        call: (call
+          function: (identifier)
+          arguments: (argument_list
+            (integer)))
+        name: (identifier)
+        body: (block
+          (binding
+            name: (identifier)
+            value: (attribute
+              object: (identifier)
+              attribute: (identifier)))))
+      (with_statement
+        call: (call
+          function: (identifier)
+          arguments: (argument_list
+            (integer)))
+        name: (identifier)
+        body: (block
+          (pass_statement)))
+      (return_statement
+        value: (integer)))))

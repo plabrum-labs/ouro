@@ -335,6 +335,7 @@ impl Checker<'_> {
                 params: ps,
                 ret: r,
                 raises,
+                ..
             } => {
                 if is_lambda {
                     return Some(((**r).clone(), raises.clone()));

@@ -1,0 +1,16 @@
+warning: function `hold` is never called
+  --> tests/fixtures/lending/fail/lends_on_generic.ouro:4:5
+   |
+ 4 | def hold[T](value: T) -> T lends:
+   |     ^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+
+error: a generic function can't lend
+  --> tests/fixtures/lending/fail/lends_on_generic.ouro:4:28
+   |
+ 4 | def hold[T](value: T) -> T lends:
+   |                            ^^^^^
+   |
+   = note: only a top-level `def` that isn't generic can use `lends`
+

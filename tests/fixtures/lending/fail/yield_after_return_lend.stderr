@@ -1,0 +1,9 @@
+error: unreachable code
+   --> tests/fixtures/lending/fail/yield_after_return_lend.ouro:10:5
+    |
+ 10 |     yield 2
+    |     ^^^^^^^ this code never runs
+    |
+  9 |     return base()
+    |     ------------- this `return` always leaves the function
+

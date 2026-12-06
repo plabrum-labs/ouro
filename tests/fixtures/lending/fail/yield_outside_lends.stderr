@@ -1,0 +1,8 @@
+error: `yield` only works in a function declared `lends`
+  --> tests/fixtures/lending/fail/yield_outside_lends.ouro:5:5
+   |
+ 5 |     yield 1
+   |     ^^^^^
+   |
+   = note: write `-> T lends` after the return type, as in `def f() -> T lends:`
+

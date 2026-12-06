@@ -5,6 +5,7 @@ impl Checker<'_> {
 
     pub(crate) fn call(&mut self, call: &Expr, func: &Expr, args: &[Arg]) -> Type {
         let t = self.call_inner(call, func, args);
+        self.check_plain_lend(call, func);
         self.note_call_raises(call, func);
         t
     }

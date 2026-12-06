@@ -1897,3 +1897,35 @@ action posts.purge(disabled=None) -> None:
     assert!(h.contains("group posts") && h.contains("\"/posts\""), "{h}");
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// Hover on a lending def shows `lends`; hover on the `with` name shows the
+/// lent type, at the binding and at a use.
+#[test]
+fn hover_on_lending_def_and_with_name() {
+    let text = "\
+def open_conn(id: int) -> str lends:
+    yield \"conn\"
+
+def run() -> int:
+    with open_conn(1) as conn:
+        print(conn)
+    return 1
+";
+    let uri = "file:///tmp/lending.ouro";
+    let mut c = Client::start();
+    c.initialize();
+    c.open(uri, text);
+    assert_eq!(c.diagnostics(uri), Vec::<Value>::new());
+    assert_eq!(
+        hover_at(&mut c, uri, text, "open_conn", 1),
+        "```ouro\ndef open_conn(id: int) -> str lends\n```"
+    );
+    assert_eq!(
+        hover_at(&mut c, uri, text, "conn:", 0),
+        "```ouro\nconn: str\n```"
+    );
+    assert_eq!(
+        hover_at(&mut c, uri, text, "conn)", 0),
+        "```ouro\nconn: str\n```"
+    );
+}

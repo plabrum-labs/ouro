@@ -1,0 +1,8 @@
+error: `maybe` can finish without a `yield`
+  --> tests/fixtures/lending/fail/yield_missing_on_a_path.ouro:4:30
+   |
+ 4 | def maybe(flag: bool) -> int lends:
+   |                              ^^^^^ a lending function must `yield` exactly once
+   |
+   = note: every path that doesn't raise needs a `yield`; the code after it is the cleanup
+

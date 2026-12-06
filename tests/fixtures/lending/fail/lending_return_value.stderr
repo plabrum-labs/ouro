@@ -1,0 +1,8 @@
+error: `number` can't return a value
+  --> tests/fixtures/lending/fail/lending_return_value.ouro:5:5
+   |
+ 5 |     return 1
+   |     ^^^^^^^^
+   |
+   = note: a lending function gives its value with `yield`; its only `return` is `return g(...)`, where `g` lends the same type
+

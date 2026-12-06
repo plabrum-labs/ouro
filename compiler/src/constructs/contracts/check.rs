@@ -309,6 +309,7 @@ impl Checker<'_> {
                 return ok.then_some(FuncSig {
                     params,
                     ret,
+                    lends: false,
                     tparams,
                     raises,
                     raises_spans,
@@ -400,6 +401,7 @@ impl Checker<'_> {
         ok.then_some(FuncSig {
             params,
             ret,
+            lends: false,
             tparams,
             raises,
             raises_spans,

@@ -139,6 +139,7 @@ impl Checker<'_> {
             self.typed.sigs[i] = ok.then_some(FuncSig {
                 params,
                 ret,
+                lends: decl.lends.is_some() && self.lends_misplaced(f, decl).is_none(),
                 tparams,
                 raises,
                 raises_spans,
@@ -177,6 +178,7 @@ impl Checker<'_> {
     }
 
     pub(crate) fn decl(&mut self, id: FuncId, decl: &Decl) {
+        self.check_lends_placement(id, decl);
         if decl.head == DeclHead::Form {
             self.form_decl(id, decl);
         }
@@ -224,6 +226,7 @@ impl Checker<'_> {
             is_main: self.typed.res.main_func() == Some(id),
             unsure: false,
             exempt: in_contract || sig.as_ref().is_some_and(|s| s.raises_inherited),
+            lends: decl.lends.map(|_| sig.as_ref().is_some_and(|s| s.lends)),
         });
         self.frames.clear();
         self.handlers.clear();
@@ -234,7 +237,12 @@ impl Checker<'_> {
             .syntax_errors
             .iter()
             .any(|e| e.file == span.file && span.start <= e.start && e.start <= span.end);
+        self.lend_cleanup.clear();
+        if !self.damaged && sig.as_ref().is_some_and(|s| s.lends) {
+            self.lending_paths(decl, body);
+        }
         self.block(body);
+        self.lend_cleanup.clear();
         if self.damaged {
             self.func = None;
             return;
@@ -248,7 +256,8 @@ impl Checker<'_> {
             &self.unknown_stmts,
             &mut self.diags,
         );
-        if !ret.is_error() && ret != Type::None {
+        let lending = decl.lends.is_some();
+        if !lending && !ret.is_error() && ret != Type::None {
             let ret_span = decl.ret.as_ref().map_or(decl.name.span, |t| t.span);
             flow::missing_return(
                 (self.srcs)(body.span.file),
@@ -656,7 +665,7 @@ impl Checker<'_> {
             return Type::Error;
         }
         let params: Vec<Type> = sig.params.iter().map(|p| p.ty.clone()).collect();
-        Type::func(params, sig.ret.clone(), sig.raises.clone())
+        Type::func(params, sig.ret.clone(), sig.raises.clone()).with_lends(sig.lends)
     }
 
     /// `Record.method` as a function value: the method with the record as
@@ -698,7 +707,7 @@ impl Checker<'_> {
         let sig = self.typed.sigs[f.0 as usize].clone()?;
         self.typed.accesses.insert(e.span, Access::Method(f));
         let params: Vec<Type> = sig.params.iter().map(|p| p.ty.clone()).collect();
-        Some(Type::func(params, sig.ret.clone(), sig.raises.clone()))
+        Some(Type::func(params, sig.ret.clone(), sig.raises.clone()).with_lends(sig.lends))
     }
 
     /// A call through a function value of type `ft` (a `Type::Fn`).
@@ -707,6 +716,7 @@ impl Checker<'_> {
             params,
             ret,
             raises,
+            ..
         } = &ft
         else {
             unreachable!("call_value takes a function type")

@@ -1,0 +1,14 @@
+# `return g(...)` needs `g` to lend the same type.
+
+
+def text() -> str lends:
+    yield "a"
+
+
+def number() -> int lends:
+    return text()
+
+
+def main() -> None:
+    with number() as n:
+        print(n)

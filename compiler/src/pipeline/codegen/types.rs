@@ -32,7 +32,9 @@ pub fn rust_type(t: &Type, typed: &Typed) -> String {
             }
         },
         Type::Param(_, name) => mangle("t", name),
-        Type::Fn { params, ret, .. } => format!("::ouro_rt::Func<{}>", fn_dyn(params, ret, typed)),
+        Type::Fn {
+            params, ret, lends, ..
+        } => format!("::ouro_rt::Func<{}>", fn_dyn(params, ret, *lends, typed)),
         Type::Error => {
             unreachable!("type `{t}` reached codegen")
         }
@@ -41,13 +43,30 @@ pub fn rust_type(t: &Type, typed: &Typed) -> String {
 
 /// `dyn Fn(A, B) -> Result<R, __Raised>`: every function value returns a
 /// `Result`, whatever it raises, so function types that differ only in
-/// `raises` share one representation.
-pub(crate) fn fn_dyn(params: &[Type], ret: &Type, typed: &Typed) -> String {
-    let ps: Vec<String> = params.iter().map(|p| rust_type(p, typed)).collect();
+/// `raises` share one representation. A lending function returns
+/// `Result<(), __Raised>` and takes the borrower as its last parameter.
+pub(crate) fn fn_dyn(params: &[Type], ret: &Type, lends: bool, typed: &Typed) -> String {
+    let mut ps: Vec<String> = params.iter().map(|p| rust_type(p, typed)).collect();
+    if lends {
+        ps.push(with_type(ret, typed));
+        return format!(
+            "dyn ::std::ops::Fn({}) -> ::std::result::Result<(), crate::__Raised>",
+            ps.join(", ")
+        );
+    }
     format!(
         "dyn ::std::ops::Fn({}) -> ::std::result::Result<{}, crate::__Raised>",
         ps.join(", "),
         rust_type(ret, typed)
+    )
+}
+
+/// `&mut dyn FnMut(T) -> Result<(), __Raised>`: the borrower a lending
+/// function calls with its value.
+pub(crate) fn with_type(lent: &Type, typed: &Typed) -> String {
+    format!(
+        "&mut dyn ::std::ops::FnMut({}) -> ::std::result::Result<(), crate::__Raised>",
+        rust_type(lent, typed)
     )
 }
 
@@ -73,10 +92,12 @@ pub(crate) fn generic_subst(t: &Type, map: &TMap) -> Type {
             params,
             ret,
             raises,
+            lends,
         } => Type::Fn {
             params: params.iter().map(|t| generic_subst(t, map)).collect(),
             ret: Box::new(generic_subst(ret, map)),
             raises: raises.clone(),
+            lends: *lends,
         },
         _ => t.clone(),
     }

@@ -1,0 +1,10 @@
+# A lending function can't return a value; it yields it.
+
+
+def number() -> int lends:
+    return 1
+
+
+def main() -> None:
+    with number() as n:
+        print(n)

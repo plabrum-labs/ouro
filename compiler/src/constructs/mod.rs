@@ -21,6 +21,8 @@ pub mod imports;
 pub mod json;
 /// Lambdas and closures (`fn(x) => ...`).
 pub mod lambdas;
+/// Lending functions (`-> T lends`), `yield` and `with`.
+pub mod lending;
 /// Lists, tuples, comprehensions and list methods.
 pub mod lists;
 /// `match` statements and patterns.

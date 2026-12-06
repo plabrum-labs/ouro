@@ -1,0 +1,8 @@
+error: `plain` doesn't lend; `with` needs a `-> T lends` function
+  --> tests/fixtures/lending/fail/with_not_lending.ouro:9:10
+   |
+ 9 |     with plain() as n:
+   |          ^^^^^^^
+   |
+   = note: write `with f(...) as name:` for a function declared `-> T lends`
+

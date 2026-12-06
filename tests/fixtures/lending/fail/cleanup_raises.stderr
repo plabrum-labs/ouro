@@ -1,0 +1,8 @@
+error: cleanup can't raise
+   --> tests/fixtures/lending/fail/cleanup_raises.ouro:15:5
+    |
+ 15 |     risky()
+    |     ^^^^^^^ this can raise `Oops`
+    |
+    = note: the borrower is already done, so the error has nowhere to go; handle it with `try`/`except`
+

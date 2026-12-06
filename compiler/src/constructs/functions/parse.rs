@@ -132,6 +132,7 @@ impl Parser<'_> {
         let rparen = self.bump();
         if self.eat(&T::Arrow) {
             decl.ret = Some(self.type_expr()?);
+            decl.lends = self.lends_kw();
             if self.at(&T::Raises) {
                 decl.raises = Some(self.raises_clause()?);
             }
@@ -189,6 +190,7 @@ impl Parser<'_> {
             "`->` and a result type after `fn(...)`, as in `fn(int) -> int`",
         )?;
         let ret = self.type_expr()?;
+        let lends = self.lends_kw();
         let raises = if self.at(&T::Raises) {
             Some(self.raises_clause()?)
         } else {
@@ -198,6 +200,7 @@ impl Parser<'_> {
             kind: TypeExprKind::Fn {
                 params,
                 ret: Box::new(ret),
+                lends,
                 raises,
             },
             span: self.since(fn_tok.span.start),

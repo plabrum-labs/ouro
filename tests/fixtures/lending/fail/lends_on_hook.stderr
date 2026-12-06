@@ -1,0 +1,8 @@
+error: a contract hook can't lend
+  --> tests/fixtures/lending/fail/lends_on_hook.ouro:5:33
+   |
+ 5 |     def open(subject: T) -> int lends
+   |                                 ^^^^^
+   |
+   = note: only a top-level `def` that isn't generic can use `lends`
+

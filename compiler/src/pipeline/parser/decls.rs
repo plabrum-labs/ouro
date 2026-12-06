@@ -219,6 +219,7 @@ impl Parser<'_> {
             type_params: Vec::new(),
             params: None,
             ret: None,
+            lends: None,
             raises: None,
             relation: None,
             value: None,

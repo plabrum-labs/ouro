@@ -1,0 +1,8 @@
+error: this function can `yield` twice
+  --> tests/fixtures/lending/fail/yield_twice.ouro:6:5
+   |
+ 6 |     yield 2
+   |     ^^^^^
+   |
+   = note: a lending function yields exactly once on every path
+

@@ -1,0 +1,23 @@
+# After the `yield` an error has nowhere to go.
+
+
+enum Oops:
+    Bad
+
+
+def risky() -> None raises Oops:
+    raise Oops.Bad
+
+
+def hold() -> int lends raises Oops:
+    risky()
+    yield 1
+    risky()
+
+
+def main() -> None:
+    try:
+        with hold() as n:
+            print(n)
+    except Bad:
+        print("bad")

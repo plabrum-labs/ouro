@@ -1,0 +1,8 @@
+error: `text` lends `str`, but `number` lends `int`
+  --> tests/fixtures/lending/fail/lending_return_other_type.ouro:9:12
+   |
+ 9 |     return text()
+   |            ^^^^^^
+   |
+   = note: `return g(...)` passes the loan on, so both must lend the same type
+

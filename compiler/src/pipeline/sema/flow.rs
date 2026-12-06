@@ -110,7 +110,10 @@ pub fn stmt_flow(stmt: &Stmt, unknown: &HashSet<Span>) -> Flow {
                 Flow::Unknown
             }
         }
-        StmtKind::Let { .. } | StmtKind::Pass | StmtKind::Expr(_) => Flow::Falls,
+        StmtKind::With { body, .. } => block_flow(body, unknown),
+        StmtKind::Let { .. } | StmtKind::Yield { .. } | StmtKind::Pass | StmtKind::Expr(_) => {
+            Flow::Falls
+        }
     }
 }
 

@@ -130,6 +130,8 @@ pub struct Decl {
     /// `None` for heads that take no parameter list.
     pub params: Option<Vec<Param>>,
     pub ret: Option<TypeExpr>,
+    /// `lends` after the return type: the function yields once and then cleans up.
+    pub lends: Option<Span>,
     /// `raises E1 | E2` after the return type.
     pub raises: Option<Raises>,
     /// `implements Eq` on a record.
@@ -283,6 +285,8 @@ pub enum TypeExprKind {
     Fn {
         params: Vec<TypeExpr>,
         ret: Box<TypeExpr>,
+        /// `lends` after the result type.
+        lends: Option<Span>,
         raises: Option<Raises>,
     },
     /// `( T )`, kept so the formatter can preserve parentheses.
@@ -379,6 +383,19 @@ pub enum StmtKind {
     Match {
         scrutinee: Expr,
         arms: Vec<MatchArm>,
+    },
+    /// `yield e`, `name = yield e` or `_ = yield e`: in a lending function.
+    Yield {
+        target: Option<BindTarget>,
+        value: Expr,
+        yield_span: Span,
+    },
+    /// `with f(x) as name:` block: calls a lending function.
+    With {
+        call: Expr,
+        name: BindTarget,
+        body: Block,
+        with_span: Span,
     },
     /// A statement that failed to parse. Its diagnostic has been reported;
     /// later stages should assume nothing about it (it may or may not

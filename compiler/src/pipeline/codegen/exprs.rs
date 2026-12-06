@@ -291,11 +291,16 @@ impl Gen<'_> {
                 self.checked_value(id, span, built)
             }
             CallKind::FnValue => {
+                let pass_with = std::mem::take(&mut self.pass_with);
                 let t = self.fresh();
                 let f = self.expr(func);
                 let mut vals = Vec::new();
                 for a in args {
                     vals.push(self.expr(&a.value));
+                }
+                if pass_with {
+                    vals.push("__with".to_string());
+                    return format!("{{ let {t} = {f}; ({t}.0)({}) }}", vals.join(", "));
                 }
                 let call = self.failing(span, format!("({t}.0)({})", vals.join(", ")));
                 format!("{{ let {t} = {f}; {call} }}")

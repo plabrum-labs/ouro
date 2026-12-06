@@ -451,6 +451,10 @@ impl<'a> Formatter<'a> {
             out.push(self.type_expr(ret));
             self.last_end = ret.span.end;
         }
+        if let Some(lends) = d.lends {
+            out.push(text(" lends"));
+            self.last_end = lends.end;
+        }
         if let Some(raises) = &d.raises {
             out.push(text(" raises "));
             for (i, t) in raises.types.iter().enumerate() {
@@ -556,10 +560,14 @@ impl<'a> Formatter<'a> {
             TypeExprKind::Fn {
                 params,
                 ret,
+                lends,
                 raises,
             } => {
                 let params: Vec<String> = params.iter().map(|a| self.type_text(a)).collect();
                 let mut out = format!("fn({}) -> {}", params.join(", "), self.type_text(ret));
+                if lends.is_some() {
+                    out += " lends";
+                }
                 if let Some(r) = raises {
                     let types: Vec<String> = r.types.iter().map(|a| self.type_text(a)).collect();
                     out += &format!(" raises {}", types.join(" | "));
@@ -615,6 +623,12 @@ impl<'a> Formatter<'a> {
         let end = s.span.end;
         let mut out = Vec::new();
         match &s.kind {
+            StmtKind::Yield { target, value, .. } => {
+                out.extend(self.yield_parts(target.as_ref(), value, end));
+            }
+            StmtKind::With {
+                call, name, body, ..
+            } => return self.with_stmt(s, call, name, body, limit),
             StmtKind::Let {
                 target,
                 ty,

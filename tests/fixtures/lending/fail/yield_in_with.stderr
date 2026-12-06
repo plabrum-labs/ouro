@@ -1,0 +1,8 @@
+error: `yield` can't be inside a `with` block
+   --> tests/fixtures/lending/fail/yield_in_with.ouro:10:9
+    |
+ 10 |         yield n
+    |         ^^^^^
+    |
+    = note: `yield` goes at the top of the function, or in an `if` or `match` arm
+

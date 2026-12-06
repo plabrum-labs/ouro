@@ -17,6 +17,7 @@ fn function_types() {
         params,
         ret: result,
         raises,
+        ..
     } = &t.kind
     else {
         panic!("{t:?}")

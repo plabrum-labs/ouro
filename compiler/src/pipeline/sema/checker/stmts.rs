@@ -64,7 +64,22 @@ impl Checker<'_> {
     }
 
     pub(crate) fn stmt(&mut self, stmt: &Stmt) {
+        let saved = self.in_cleanup;
+        self.in_cleanup = self.lend_cleanup.contains(&stmt.span);
+        self.stmt_inner(stmt);
+        self.in_cleanup = saved;
+    }
+
+    fn stmt_inner(&mut self, stmt: &Stmt) {
         match &stmt.kind {
+            StmtKind::Yield {
+                target,
+                value,
+                yield_span,
+            } => self.yield_stmt(target.as_ref(), value, *yield_span),
+            StmtKind::With {
+                call, name, body, ..
+            } => self.with_stmt(call, name, body),
             StmtKind::Let {
                 target,
                 ty,

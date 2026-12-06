@@ -1,0 +1,82 @@
+# `with` runs a block while a lending function has its value: setup, block, cleanup.
+
+
+record Boom:
+    message: str
+
+
+def label(outcome: Outcome) -> str:
+    match outcome:
+        case Ok:
+            return "ok"
+        case Failed:
+            return "failed"
+
+
+def resource(name: str) -> str lends:
+    print("open " + name)
+    outcome = yield name
+    print("close " + name + " " + label(outcome))
+
+
+def broken(name: str) -> str lends raises Boom:
+    if name == "bad":
+        raise Boom(message="cannot open " + name)
+    print("open " + name)
+    outcome = yield name
+    print("close " + name + " " + label(outcome))
+
+
+def normal() -> None:
+    with resource("a") as r:
+        print("using " + r)
+    print("after")
+
+
+def early(n: int) -> int:
+    with resource("b") as _:
+        if n > 0:
+            return n * 2
+        print("not early")
+    return 0
+
+
+def fails() -> None raises Boom:
+    with resource("c") as _:
+        print("about to raise")
+        raise Boom(message="in block")
+
+
+def setup_fails() -> None raises Boom:
+    with broken("bad") as _:
+        print("never runs")
+
+
+def nested() -> int:
+    with resource("outer") as a:
+        with resource("inner") as b:
+            print("using " + a + " " + b)
+            return 7
+
+
+def reads(base: int) -> int:
+    extra = base + 1
+    with resource("d") as r:
+        print("block sees " + r + " " + str(extra))
+        return extra + base
+
+
+def main() -> None:
+    normal()
+    print(early(3))
+    print(early(0))
+    try:
+        fails()
+    except Boom as e:
+        print("caught " + e.message)
+    try:
+        setup_fails()
+    except Boom as e:
+        print("caught " + e.message)
+    print(nested())
+    print(reads(5))

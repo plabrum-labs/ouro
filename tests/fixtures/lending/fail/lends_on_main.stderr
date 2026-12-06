@@ -1,0 +1,8 @@
+error: `main` can't lend
+  --> tests/fixtures/lending/fail/lends_on_main.ouro:4:20
+   |
+ 4 | def main() -> None lends:
+   |                    ^^^^^
+   |
+   = note: only a top-level `def` that isn't generic can use `lends`
+

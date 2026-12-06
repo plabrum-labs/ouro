@@ -1,0 +1,11 @@
+# A lending function yields exactly once on every path.
+
+
+def twice() -> int lends:
+    yield 1
+    yield 2
+
+
+def main() -> None:
+    with twice() as n:
+        print(n)

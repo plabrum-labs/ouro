@@ -1,0 +1,10 @@
+# `with` needs a function declared `lends`.
+
+
+def plain() -> int:
+    return 1
+
+
+def main() -> None:
+    with plain() as n:
+        print(n)

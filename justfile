@@ -52,6 +52,10 @@ test-lsp:
 test-editors:
     cargo test -p ouro --test editors
 
+# The guide: every code block checks, every output block matches
+test-guide:
+    cargo test -p ouro --test guide
+
 # Examples against their expected.stdout
 test-examples:
     cargo test -p ouro --test examples

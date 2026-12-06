@@ -176,7 +176,7 @@
 ["if" "elif" "else" "match" "case"] @keyword.conditional
 (guard "if" @keyword.conditional)
 ["try" "except" "raise" "raises"] @keyword.exception
-"as" @keyword
+["as" "with" "yield" "lends"] @keyword
 (conditional_expression ["if" "else"] @keyword.conditional.ternary)
 (pass_statement) @keyword
 ["and" "or" "not" "is" "in"] @keyword.operator

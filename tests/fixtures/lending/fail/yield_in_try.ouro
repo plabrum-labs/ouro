@@ -1,0 +1,22 @@
+# `yield` can't be inside a `try` body.
+
+
+enum Oops:
+    Bad
+
+
+def risky() -> None raises Oops:
+    raise Oops.Bad
+
+
+def guarded() -> int lends:
+    try:
+        risky()
+        yield 1
+    except Bad:
+        pass
+
+
+def main() -> None:
+    with guarded() as n:
+        print(n)

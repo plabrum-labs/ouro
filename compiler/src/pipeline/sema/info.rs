@@ -19,6 +19,8 @@ pub struct ParamSig {
 pub struct FuncSig {
     pub params: Vec<ParamSig>,
     pub ret: Type,
+    /// `-> T lends`: the function lends its result to a `with` block.
+    pub lends: bool,
     /// The generic parameters (`def f[T](...)`), empty for most functions.
     pub tparams: Vec<TypeParamInfo>,
     /// The error types the function can raise (`raises A | B`), with the
@@ -36,6 +38,7 @@ impl FuncSig {
         FuncSig {
             params: Vec::new(),
             ret: Type::Error,
+            lends: false,
             tparams: Vec::new(),
             raises: Vec::new(),
             raises_spans: Vec::new(),

@@ -1,0 +1,15 @@
+# `yield` can't be inside a `with` block.
+
+
+def inner() -> int lends:
+    yield 1
+
+
+def outer() -> int lends:
+    with inner() as n:
+        yield n
+
+
+def main() -> None:
+    with outer() as n:
+        print(n)

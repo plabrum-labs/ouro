@@ -134,6 +134,8 @@ impl Parser<'_> {
             T::Return => self.return_stmt(),
             T::Raise => self.raise_stmt(),
             T::Try => self.try_stmt(),
+            T::Yield => self.yield_stmt(None),
+            T::With => self.with_stmt(),
             T::Except => {
                 let _ = self.stray_except();
                 self.skip_stmt();

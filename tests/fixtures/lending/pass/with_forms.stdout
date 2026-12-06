@@ -1,0 +1,22 @@
+delegating x
+open x!
+using x!
+close x! ok
+open p
+block got p
+close p ok
+1
+delegating q
+open q!
+block got q!
+close q! ok
+1
+open level 2
+open level 1
+close level 1 ok
+close level 2 ok
+2
+open handler
+handling
+close handler failed
+caught first

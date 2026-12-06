@@ -1,6 +1,6 @@
 use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;
-use crate::pipeline::codegen::{arg_order, block_has_tail_call, fn_dyn, TMap};
+use crate::pipeline::codegen::{arg_order, block_has_tail_call, fn_dyn, with_type, TMap};
 use crate::pipeline::sema::resolve::{FuncId, Res};
 use crate::pipeline::sema::types::{Type, TypeParamId};
 use std::fmt::Write as _;
@@ -17,6 +17,10 @@ impl Gen<'_> {
             .clone()
             .expect("a checked function has a signature");
         let body = decl.body.as_ref().expect("a checked function has a body");
+        if sig.lends {
+            self.lending_decl(&sig, body, &name);
+            return;
+        }
         self.tail = block_has_tail_call(body, self.func, self.typed);
         let mutable = if self.tail { "mut " } else { "" };
         let params: Vec<String> = this
@@ -114,12 +118,21 @@ impl Gen<'_> {
             .map(|(n, t)| format!("{n}: {}", rust_type(t, self.typed)))
             .collect();
         let call = format!("{path}({})", names.join(", "));
+        if sig.lends {
+            let with = with_type(&sig.ret, self.typed);
+            let dyn_ty = fn_dyn(&params, &sig.ret, true, self.typed);
+            let call = format!("{path}({}, __w)", names.join(", "));
+            return format!(
+                "::ouro_rt::Func::<{dyn_ty}>(::std::rc::Rc::new(|{}, __w: {with}| {call}))",
+                typed_names.join(", ")
+            );
+        }
         let body = if sig.raises.is_empty() {
             format!("::std::result::Result::Ok({call})")
         } else {
             call
         };
-        let dyn_ty = fn_dyn(&params, &sig.ret, self.typed);
+        let dyn_ty = fn_dyn(&params, &sig.ret, false, self.typed);
         format!(
             "::ouro_rt::Func::<{dyn_ty}>(::std::rc::Rc::new(|{}| {body}))",
             typed_names.join(", ")
@@ -141,8 +154,12 @@ impl Gen<'_> {
             return self.special_call(kind, call.span, func, args);
         }
         let res = self.typed.res.uses.get(&func.span).copied();
+        let pass_with = std::mem::take(&mut self.pass_with);
         match res {
             Some(Res::Func(id)) => {
+                if pass_with {
+                    self.extra_arg = Some("__with".to_string());
+                }
                 let sig = self.typed.sigs[id.0 as usize].clone().unwrap();
                 let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
                 let name = format!(
@@ -158,6 +175,9 @@ impl Gen<'_> {
                     .collect();
                 let decl: Vec<Type> = sig.params.iter().map(|p| p.ty.clone()).collect();
                 let v = self.ordered_call(&name, None, &names, args, Some((&decl, &map)));
+                if pass_with {
+                    return v;
+                }
                 let v = self.failing(call.span, v);
                 conv(v, &sig.ret, &map, false, 0)
             }
@@ -180,6 +200,7 @@ impl Gen<'_> {
         args: &[Arg],
         generic: Option<(&[Type], &TMap)>,
     ) -> String {
+        let extra = self.extra_arg.take();
         let order = arg_order(params, args);
         let in_order = order.iter().enumerate().all(|(i, &a)| i == a);
         let arg_value = |this: &mut Self, ai: usize| {
@@ -194,6 +215,7 @@ impl Gen<'_> {
             for ai in 0..args.len() {
                 vals.push(arg_value(self, ai));
             }
+            vals.extend(extra);
             return format!("{callee}({})", vals.join(", "));
         }
         let mut s = String::from("{ ");
@@ -213,6 +235,7 @@ impl Gen<'_> {
             .iter()
             .map(String::as_str)
             .chain(order.iter().map(|&i| temps[i].as_str()))
+            .chain(extra.as_deref())
             .collect();
         let _ = write!(s, "{callee}({}) }}", vals.join(", "));
         s

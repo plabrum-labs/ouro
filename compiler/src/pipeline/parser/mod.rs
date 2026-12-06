@@ -109,6 +109,11 @@ fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
                     | StmtKind::Return(Some(e))
                     | StmtKind::Raise(Some(e))
                     | StmtKind::Expr(e) => stack.push((Node::Expr(e), d, s.span)),
+                    StmtKind::Yield { value: e, .. } => stack.push((Node::Expr(e), d, s.span)),
+                    StmtKind::With { call, body, .. } => {
+                        stack.push((Node::Expr(call), d, s.span));
+                        stack.extend(body.stmts.iter().map(|s| (Node::Stmt(s), d, s.span)));
+                    }
                     StmtKind::Try { body, arms, .. } => {
                         stack.extend(body.stmts.iter().map(|s| (Node::Stmt(s), d, s.span)));
                         for arm in arms {
@@ -255,10 +260,8 @@ pub(crate) fn reserved_message(word: &str) -> String {
         "global" | "nonlocal" => {
             format!("`{word}` doesn't exist in Ouro; bindings are immutable, so pass values as arguments and return new ones")
         }
-        "finally" => "`finally` doesn't exist in Ouro; errors return early instead of unwinding, so there is nothing to clean up on the way out".into(),
+        "finally" => "`finally` doesn't exist in Ouro; write the cleanup after the `yield` of a `-> T lends` function and call it with `with`".into(),
         "del" => "`del` doesn't exist in Ouro; bindings are immutable".into(),
-        "yield" => "`yield` doesn't exist in Ouro; return a list instead".into(),
-        "with" => "`with` doesn't exist in Ouro".into(),
         "assert" => "`assert` doesn't exist in Ouro".into(),
         "async" | "await" => format!("`{word}` isn't supported yet"),
         "import" | "from" => format!("`{word}` must start a line: `import x` or `from x import a`"),

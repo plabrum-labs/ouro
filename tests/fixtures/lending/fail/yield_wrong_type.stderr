@@ -1,0 +1,9 @@
+error: expected `int`, found `str`
+  --> tests/fixtures/lending/fail/yield_wrong_type.ouro:5:11
+   |
+ 5 |     yield "one"
+   |           ^^^^^ `number` lends `int`
+   |
+ 4 | def number() -> int lends:
+   |                 --- lent type declared here
+

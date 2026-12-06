@@ -1,0 +1,8 @@
+error: a property can't lend
+  --> tests/fixtures/lending/fail/lends_on_property.ouro:7:32
+   |
+ 7 |     property open(self) -> int lends:
+   |                                ^^^^^
+   |
+   = note: only a top-level `def` that isn't generic can use `lends`
+

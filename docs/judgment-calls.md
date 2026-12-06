@@ -1734,3 +1734,20 @@ checks library and fixtures use them. Low for the regex scope.
 - The chain is one group: if it breaks, every link breaks. Each argument list still fits or breaks on its own.
 
 **Cost of reversing.** Low. Only formatter output changes.
+
+## JC-034: Lending functions and `with` (OURO-23)
+
+**Question.** Which details does the built lending design leave open? Plan: `docs/plans/lends.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `Outcome` is `enum Outcome: Ok / Failed` in `sema/prelude.ouro`. A user's own `Outcome` hides it.
+- `yield` is only a statement: `yield e`, `name = yield e` or `_ = yield e`.
+- `yield` may be at the top of the body or in `if`/`elif`/`else` and `match` arms, not in `try`, `except` or `with`.
+- Only top-level `def`s and `fn(...) -> T lends` types can lend. Methods, hooks, properties, `main`, forms and generic `def`s can't.
+- `return g(...)` counts as that path's yield. It is allowed only before the yield, and `g` must lend exactly `T`. Any other `return` is an error.
+- The `with` callee must be a call to a lending top-level `def` or a lending `fn` local or parameter. `as name` is required, `as _` is allowed, and the name stays inside the block.
+- A lending function always lowers to `Result<(), __Raised>`, even without `raises`, and is never a tail-call loop.
+- An error that reaches the function's edge after the yield is reported as "cleanup can't raise".
+
+**Cost of reversing.** Medium. Loosening the placement rules is additive. Changing the lowering or the `Outcome` shape touches every stage.

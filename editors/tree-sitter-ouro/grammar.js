@@ -180,6 +180,7 @@ module.exports = grammar({
       field('parameters', $.parameters),
       '->',
       field('return_type', $._type),
+      optional('lends'),
       optional(field('raises', $.raises_clause)),
       $._newline,
     ),
@@ -220,6 +221,7 @@ module.exports = grammar({
       optional(field('type_parameters', $.type_parameters)),
       field('parameters', $.parameters),
       optional(seq('->', field('return_type', $._type))),
+      optional('lends'),
       optional(field('raises', $.raises_clause)),
       ':',
       field('body', $.block),
@@ -366,6 +368,7 @@ module.exports = grammar({
       ')',
       '->',
       field('return_type', $._type),
+      optional('lends'),
       optional(field('raises', $.raises_clause)),
     )),
 
@@ -394,6 +397,7 @@ module.exports = grammar({
         $.binding,
         $.return_statement,
         $.raise_statement,
+        $.yield_statement,
         $.pass_statement,
         $.expression_statement,
       ),
@@ -404,6 +408,7 @@ module.exports = grammar({
       $.if_statement,
       $.match_statement,
       $.try_statement,
+      $.with_statement,
       $.except_binding,
     ),
 
@@ -460,6 +465,23 @@ module.exports = grammar({
         field('body', $.block),
         field('body', $._simple_statement),
       ),
+    ),
+
+    /** `yield e`, `name = yield e`, `_ = yield e` in a lending def. */
+    yield_statement: $ => seq(
+      optional(seq(field('name', $.identifier), '=')),
+      'yield',
+      field('value', $.expression),
+    ),
+
+    /** `with f(x) as name:` + block; `_` discards the lent value. */
+    with_statement: $ => seq(
+      'with',
+      field('call', $.expression),
+      'as',
+      field('name', $.identifier),
+      ':',
+      field('body', $.block),
     ),
 
     pass_statement: _ => 'pass',

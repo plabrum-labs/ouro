@@ -309,6 +309,7 @@ impl Checker<'_> {
         self.typed.sigs[f.0 as usize] = Some(FuncSig {
             params,
             ret,
+            lends: false,
             tparams: Vec::new(),
             raises,
             raises_spans,

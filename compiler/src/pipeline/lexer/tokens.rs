@@ -36,6 +36,9 @@ pub enum TokenKind {
     Except,
     Raise,
     Raises,
+    /// `with` and `yield`: lending and its cleanup.
+    With,
+    Yield,
     /// `fn`: lambdas and function types.
     Fn,
     /// A Python keyword that Ouro reserves (`while`, `class`, ...). The
@@ -120,8 +123,8 @@ pub struct LexOutput {
 /// Python keywords that Ouro reserves, plus a few that are Ouro keywords in
 /// later milestones.
 const RESERVED: &[&str] = &[
-    "while", "class", "lambda", "global", "nonlocal", "finally", "del", "yield", "with", "assert",
-    "break", "continue", "async", "await", "import", "from", "as",
+    "while", "class", "lambda", "global", "nonlocal", "finally", "del", "assert", "break",
+    "continue", "async", "await", "import", "from", "as",
 ];
 
 pub(super) fn keyword(word: &str) -> Option<TokenKind> {
@@ -145,6 +148,8 @@ pub(super) fn keyword(word: &str) -> Option<TokenKind> {
         "except" => TokenKind::Except,
         "raise" => TokenKind::Raise,
         "raises" => TokenKind::Raises,
+        "with" => TokenKind::With,
+        "yield" => TokenKind::Yield,
         "fn" => TokenKind::Fn,
         _ => {
             return RESERVED
@@ -160,6 +165,6 @@ pub(super) fn keyword(word: &str) -> Option<TokenKind> {
 pub(super) fn starts_statement_only(word: &str) -> bool {
     matches!(
         word,
-        "def" | "return" | "pass" | "elif" | "try" | "except" | "raise"
+        "def" | "return" | "pass" | "elif" | "try" | "except" | "raise" | "with" | "yield"
     ) || RESERVED.contains(&word) && !matches!(word, "await" | "as")
 }

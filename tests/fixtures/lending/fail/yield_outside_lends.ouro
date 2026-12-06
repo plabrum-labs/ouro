@@ -1,0 +1,10 @@
+# `yield` only works in a function declared `lends`.
+
+
+def plain() -> int:
+    yield 1
+    return 1
+
+
+def main() -> None:
+    print(plain())

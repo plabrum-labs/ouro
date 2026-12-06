@@ -1,0 +1,15 @@
+# `return g(...)` stands for the `yield`: nothing can yield or return after it.
+
+
+def base() -> int lends:
+    yield 1
+
+
+def derived() -> int lends:
+    return base()
+    yield 2
+
+
+def main() -> None:
+    with derived() as n:
+        print(n)

@@ -11,6 +11,10 @@ impl Checker<'_> {
     pub(crate) fn return_stmt(&mut self, span: Span, value: Option<&Expr>) {
         let Some(func) = &self.func else { return };
         let (name, ret, ret_span) = (func.name.clone(), func.ret.clone(), func.ret_span);
+        if func.lends == Some(true) {
+            self.lending_return(span, value);
+            return;
+        }
         match value {
             None if ret.is_error() || ret == Type::None => {}
             None => self.err(

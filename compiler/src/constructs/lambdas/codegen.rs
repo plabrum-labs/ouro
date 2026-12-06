@@ -37,7 +37,7 @@ impl Gen<'_> {
             })
             .collect();
         let rt = rust_type(&ret, self.typed);
-        let dyn_ty = fn_dyn(&params, &ret, self.typed);
+        let dyn_ty = fn_dyn(&params, &ret, false, self.typed);
         format!(
             "{{ {caps}::ouro_rt::Func::<{dyn_ty}>(::std::rc::Rc::new(move |{}| -> ::std::result::Result<{rt}, crate::__Raised> {{ ::std::result::Result::Ok({body}) }})) }}",
             ps.join(", ")

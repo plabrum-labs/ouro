@@ -1,0 +1,12 @@
+# A property can't lend.
+
+
+record Pool:
+    size: int
+
+    property open(self) -> int lends:
+        yield self.size
+
+
+def main() -> None:
+    print("x")

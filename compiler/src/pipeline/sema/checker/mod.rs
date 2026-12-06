@@ -66,6 +66,9 @@ pub fn check<'a>(
         diags: Vec::new(),
         narrow: Vec::new(),
         func: None,
+        lend_ok: None,
+        lend_cleanup: HashSet::new(),
+        in_cleanup: false,
         value_started: HashSet::new(),
         none_reported: HashSet::new(),
         alias_state: Vec::new(),
@@ -148,6 +151,9 @@ pub(crate) struct FuncCtx {
     pub(crate) exempt: bool,
     /// The body calls something whose signature is unknown, which may raise.
     pub(crate) unsure: bool,
+    /// `Some(true)` for a lending `def`, `Some(false)` when `lends` is
+    /// written where it isn't allowed, `None` otherwise.
+    pub(crate) lends: Option<bool>,
 }
 
 /// Where an expected type came from, for mismatch messages.
@@ -161,6 +167,8 @@ pub(crate) enum Ctx<'a> {
         field: &'a FieldInfo,
     },
     Return,
+    /// The value of a `yield`.
+    Yield,
     Annotation(Span),
     /// The index in `xs[i]`.
     Index,
@@ -190,6 +198,13 @@ pub(crate) struct Checker<'a> {
     /// Narrowing facts in force, innermost last. Blocks truncate it on exit.
     pub(crate) narrow: Facts,
     pub(crate) func: Option<FuncCtx>,
+    /// The one call that may lend: the call of a `with` or of a
+    /// `return g(...)` in a lending function.
+    pub(crate) lend_ok: Option<Span>,
+    /// Statements of the current lending function that run after its `yield`.
+    pub(crate) lend_cleanup: HashSet<Span>,
+    /// The statement being checked runs after the `yield`.
+    pub(crate) in_cleanup: bool,
     /// Top-level values whose type inference has started.
     value_started: HashSet<FuncId>,
     /// `x = <T | None>` bindings already reported as used without handling

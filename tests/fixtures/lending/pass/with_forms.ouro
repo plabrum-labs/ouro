@@ -1,0 +1,58 @@
+# `with` in an `except` arm, recursion, `return g(...)` and lending through a `fn` parameter.
+
+
+record Boom:
+    message: str
+
+
+def label(outcome: Outcome) -> str:
+    match outcome:
+        case Ok:
+            return "ok"
+        case Failed:
+            return "failed"
+
+
+def resource(name: str) -> str lends:
+    print("open " + name)
+    outcome = yield name
+    print("close " + name + " " + label(outcome))
+
+
+def delegate(name: str) -> str lends:
+    print("delegating " + name)
+    return resource(name + "!")
+
+
+def through(open: fn(str) -> str lends, name: str) -> int:
+    with open(name) as r:
+        print("block got " + r)
+        return 1
+
+
+def countdown(n: int) -> int:
+    if n == 0:
+        return 0
+    with resource("level " + str(n)) as _:
+        return countdown(n - 1) + 1
+
+
+def cleanup_then_reraise() -> None raises Boom:
+    try:
+        raise Boom(message="first")
+    except Boom:
+        with resource("handler") as _:
+            print("handling")
+            raise
+
+
+def main() -> None:
+    with delegate("x") as r:
+        print("using " + r)
+    print(through(resource, "p"))
+    print(through(delegate, "q"))
+    print(countdown(2))
+    try:
+        cleanup_then_reraise()
+    except Boom as e:
+        print("caught " + e.message)

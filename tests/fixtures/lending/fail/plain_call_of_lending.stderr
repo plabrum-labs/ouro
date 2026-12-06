@@ -1,0 +1,6 @@
+error: `transaction` lends a Session; use `with transaction(1) as session:`
+   --> tests/fixtures/lending/fail/plain_call_of_lending.ouro:13:15
+    |
+ 13 |     session = transaction(1)
+    |               ^^^^^^^^^^^^^^
+

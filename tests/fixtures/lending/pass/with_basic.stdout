@@ -1,0 +1,26 @@
+open a
+using a
+close a ok
+after
+open b
+close b ok
+6
+open b
+not early
+close b ok
+0
+open c
+about to raise
+close c failed
+caught in block
+caught cannot open bad
+open outer
+open inner
+using outer inner
+close inner ok
+close outer ok
+7
+open d
+block sees d 6
+close d ok
+11

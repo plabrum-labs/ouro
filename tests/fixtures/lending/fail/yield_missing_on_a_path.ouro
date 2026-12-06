@@ -1,0 +1,11 @@
+# Every path that doesn't raise needs a `yield`.
+
+
+def maybe(flag: bool) -> int lends:
+    if flag:
+        yield 1
+
+
+def main() -> None:
+    with maybe(True) as n:
+        print(n)

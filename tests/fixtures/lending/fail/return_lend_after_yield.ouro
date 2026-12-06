@@ -1,0 +1,15 @@
+# `return g(...)` can't come after the `yield`.
+
+
+def base() -> int lends:
+    yield 1
+
+
+def derived() -> int lends:
+    yield 2
+    return base()
+
+
+def main() -> None:
+    with derived() as n:
+        print(n)

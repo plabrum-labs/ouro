@@ -159,6 +159,13 @@ impl Checker<'_> {
                     d = d.with_label(span, "return type declared here");
                 }
             }
+            Ctx::Yield => {
+                let f = self.func.as_ref().expect("in a function");
+                d = d.with_primary_label(format!("`{}` lends `{expected}`", f.name));
+                if let Some(span) = f.ret_span {
+                    d = d.with_label(span, "lent type declared here");
+                }
+            }
             Ctx::Annotation(span) => {
                 d = d
                     .with_primary_label(format!("this is `{found}`"))

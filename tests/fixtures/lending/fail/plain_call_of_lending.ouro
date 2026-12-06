@@ -1,0 +1,14 @@
+# A lending function can only be borrowed with `with`.
+
+
+record Session:
+    id: int
+
+
+def transaction(id: int) -> Session lends:
+    yield Session(id=id)
+
+
+def main() -> None:
+    session = transaction(1)
+    print(session.id)

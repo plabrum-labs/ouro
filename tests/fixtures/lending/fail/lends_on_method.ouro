@@ -1,0 +1,12 @@
+# `lends` is only for top-level functions, not methods.
+
+
+record Pool:
+    size: int
+
+    def lease(self) -> int lends:
+        yield self.size
+
+
+def main() -> None:
+    print("x")

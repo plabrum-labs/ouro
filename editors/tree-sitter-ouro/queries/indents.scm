@@ -21,6 +21,7 @@
   (case_clause)
   (except_clause)
   (try_statement)
+  (with_statement)
   (except_arm)
   (property_definition)
   (if_statement)

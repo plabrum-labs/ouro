@@ -1,4 +1,9 @@
 # The prelude: names that are in scope in every Ouro file.
 #
-# It is empty. (`Result`, `Ok` and `Err` don't exist in Ouro: a function lists
+# It holds only `Outcome`. (`Result`, `Ok` and `Err` don't exist in Ouro: a function lists
 # what it can raise with `raises`.)
+
+# What a borrower did while a lending function had its value (see `lends`).
+enum Outcome:
+    Ok
+    Failed

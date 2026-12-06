@@ -15,6 +15,10 @@ impl Gen<'_> {
 
     pub(super) fn stmt(&mut self, stmt: &Stmt) {
         match &stmt.kind {
+            StmtKind::Yield { target, value, .. } => self.yield_stmt(target.as_ref(), value),
+            StmtKind::With {
+                call, name, body, ..
+            } => self.with_stmt(stmt, call, name, body),
             StmtKind::Let {
                 target,
                 value,
@@ -43,6 +47,7 @@ impl Gen<'_> {
                     BindTarget::Discard(_) => self.line(&format!("let _ = {v};")),
                 }
             }
+            StmtKind::Return(None) if !self.lend_rets.is_empty() => self.lend_return(None),
             StmtKind::Return(None) if self.fallible() => {
                 self.line("return ::std::result::Result::Ok(());")
             }
@@ -75,6 +80,9 @@ impl Gen<'_> {
                 self.line(&format!("{{ let __e = {e}; {p}; }}"));
             }
             StmtKind::Try { body, arms, .. } => self.try_stmt(stmt, body, arms),
+            StmtKind::Return(Some(e)) if self.lends() && self.lend_rets.is_empty() => {
+                self.lending_return(e)
+            }
             StmtKind::Return(Some(e)) => self.return_value(e),
             StmtKind::If {
                 branches,

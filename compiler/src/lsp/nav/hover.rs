@@ -21,10 +21,14 @@ pub(super) fn type_text(t: &TypeExpr) -> String {
         TypeExprKind::Fn {
             params,
             ret,
+            lends,
             raises,
         } => {
             let params: Vec<String> = params.iter().map(type_text).collect();
             let mut out = format!("fn({}) -> {}", params.join(", "), type_text(ret));
+            if lends.is_some() {
+                out += " lends";
+            }
             if let Some(r) = raises {
                 let types: Vec<String> = r.types.iter().map(type_text).collect();
                 out += &format!(" raises {}", types.join(" | "));
@@ -94,8 +98,9 @@ pub(super) fn signature(a: &Analysis, f: FuncId, at: Option<Span>) -> Option<Str
     let head = decl.head.as_str();
     let name = &decl.name.name;
     Some(format!(
-        "{head} {name}{generics}({params}) -> {}{}",
+        "{head} {name}{generics}({params}) -> {}{}{}",
         sig.ret.subst(&map),
+        if sig.lends { " lends" } else { "" },
         raises_text(a, &sig.raises)
     ))
 }

@@ -675,8 +675,8 @@ rule: push the complexity into the compiler, not the user. `Result`, `Ok`,
 
 ## Lending and cleanup
 
-**Decided** (2026-12-05; not built. Came from the `session` dependency in
-`serve.md`.)
+**Decided** (2026-12-05). Built in OURO-23; the internal calls were made unreviewed, see JC-034 in `docs/judgment-calls.md`. Lowering: `docs/architecture.md`. Came from the `session` dependency in
+`serve.md`.
 
 Some values need cleanup after use: a transaction commits or rolls back, a
 database disconnects. Errors return early instead of unwinding, so there is no

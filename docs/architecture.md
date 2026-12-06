@@ -480,6 +480,43 @@ increment.
 - `print(a, b)` becomes `ouro_rt::print(&[&a as &dyn Display, ...])`, using
   Python-style formatting: `True`/`False`, `1.0`, `None`.
 
+### Lending and `with`
+
+A lending def (`-> T lends`) lowers to a function that takes the borrower as
+a type-erased closure and always returns `Result<(), __Raised>`, even without
+`raises`. It is never turned into a tail-call loop.
+
+```rust
+fn f(params, __with: &mut dyn FnMut(T) -> Result<(), crate::__Raised>) -> Result<(), crate::__Raised> {
+    let mut __lent = Ok(());
+    <body>;
+    __lent
+}
+```
+
+- Errors in setup propagate with `return Err(e)`. Nothing was lent, so no
+  cleanup runs.
+- `name = yield v` becomes `__lent = __with(v);` plus a binding of `name` to
+  `Outcome::Ok` or `Outcome::Failed`. The cleanup is the code after it, in the
+  same Rust scope.
+- `return g(a)` becomes `return g(a, __with);` (`(g.0)(a, __with)` when `g`
+  is a value), so the lent value passes straight through.
+
+`with f(a) as s: B` lowers, in order, to:
+
+1. `let mut __retN: Option<R> = None;`, where `R` is the enclosing return type
+   (`()` inside a lending function).
+2. The arguments in temporaries, in source order.
+3. `let __rN = f(.., &mut |v_s: T| -> Result<(), crate::__Raised> { B; Ok(()) });`
+4. `if let Err(__e) = __rN { <propagate> }`
+5. `if let Some(__v) = __retN { return __v }`, in the outer context.
+6. `unreachable!()` when flow analysis says the `with` always exits.
+
+Inside the closure, `Gen` saves `targets`, `caught` and `tail` and sets
+`targets` to `[None]`. The `Gen.lend_rets` stack turns `return v` into
+`{ __retN = Some(v); return Ok(()); }`, and tail calls are off while it is
+non-empty. Code: `compiler/src/constructs/lending/`.
+
 ### Arithmetic and traps
 
 - `+`, `-`, `*`, and `**` on `int` call `ouro_rt` helpers that use Rust's

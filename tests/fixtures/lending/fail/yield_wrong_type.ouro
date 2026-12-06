@@ -1,0 +1,10 @@
+# The yielded value has the lent type.
+
+
+def number() -> int lends:
+    yield "one"
+
+
+def main() -> None:
+    with number() as n:
+        print(n)

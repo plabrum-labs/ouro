@@ -81,6 +81,11 @@ pub(super) fn block(b: &Block, out: &mut Vec<KwArg>) {
                     block(&arm.body, out);
                 }
             }
+            StmtKind::Yield { value, .. } => expr(value, out),
+            StmtKind::With { call, body, .. } => {
+                expr(call, out);
+                block(body, out);
+            }
             StmtKind::Return(None) | StmtKind::Raise(None) | StmtKind::Pass | StmtKind::Error => {}
         }
     }

@@ -343,6 +343,10 @@ impl Resolution {
     pub fn qualified_type_names(&self, module: &Module) -> HashMap<DefId, std::sync::Arc<str>> {
         let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
         for (i, d) in self.type_decls.iter().enumerate() {
+            // A user's type that hides a prelude type isn't ambiguous.
+            if module.decls[*d].span.file == crate::driver::source::PRELUDE_FILE {
+                continue;
+            }
             let n = &module.decls[*d].name;
             by_name.entry(n.name.as_str()).or_default().push(i);
         }

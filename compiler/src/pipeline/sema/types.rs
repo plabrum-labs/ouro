@@ -65,6 +65,8 @@ pub enum Type {
         params: Vec<Type>,
         ret: Box<Type>,
         raises: Vec<Type>,
+        /// `-> R lends`: the function lends its result to a `with` block.
+        lends: bool,
     },
     /// Unknown, because of an error that has already been reported (a syntax
     /// error node, an unknown name, ...). It is compatible with everything,
@@ -112,6 +114,25 @@ impl Type {
             params,
             ret: Box::new(ret),
             raises: r,
+            lends: false,
+        }
+    }
+
+    /// The same function type, marked as lending (or not).
+    pub fn with_lends(self, value: bool) -> Type {
+        match self {
+            Type::Fn {
+                params,
+                ret,
+                raises,
+                ..
+            } => Type::Fn {
+                params,
+                ret,
+                raises,
+                lends: value,
+            },
+            t => t,
         }
     }
 
@@ -130,6 +151,7 @@ impl Type {
                 params,
                 ret,
                 raises,
+                ..
             } => params
                 .iter()
                 .chain([&**ret])
@@ -235,11 +257,13 @@ impl Type {
                 params,
                 ret,
                 raises,
+                lends,
             } => Type::func(
                 params.iter().map(|t| t.subst(map)).collect(),
                 ret.subst(map),
                 raises.iter().map(|t| t.subst(map)).collect(),
-            ),
+            )
+            .with_lends(*lends),
             _ => self.clone(),
         }
     }
@@ -289,6 +313,7 @@ impl Type {
                 params,
                 ret,
                 raises,
+                ..
             } => params
                 .iter()
                 .chain([&**ret])
@@ -325,6 +350,7 @@ impl Type {
                 params,
                 ret,
                 raises,
+                ..
             } => params
                 .iter()
                 .chain([&**ret])
@@ -345,6 +371,7 @@ impl Type {
                 params,
                 ret,
                 raises,
+                ..
             } => params
                 .iter()
                 .chain([&**ret])
@@ -404,14 +431,17 @@ pub fn is_subtype(s: &Type, t: &Type) -> bool {
                 params: pa,
                 ret: ra,
                 raises: sa,
+                lends: la,
             },
             Type::Fn {
                 params: pb,
                 ret: rb,
                 raises: sb,
+                lends: lb,
             },
         ) => {
-            pa.len() == pb.len()
+            la == lb
+                && pa.len() == pb.len()
                 && pa.iter().zip(pb).all(|(a, b)| same(a, b))
                 && same(ra, rb)
                 && (sb.contains(&Type::Error) || sa.iter().all(|e| e.is_error() || sb.contains(e)))
@@ -443,18 +473,27 @@ pub fn join(a: &Type, b: &Type) -> Option<Type> {
                 params: pa,
                 ret: ra,
                 raises: sa,
+                lends: la,
             },
             Type::Fn {
                 params: pb,
                 ret: rb,
                 raises: sb,
+                lends: lb,
             },
-        ) if pa.len() == pb.len() && pa.iter().zip(pb).all(|(a, b)| same(a, b)) && same(ra, rb) => {
-            Some(Type::func(
-                pa.clone(),
-                (**ra).clone(),
-                sa.iter().chain(sb).cloned().collect(),
-            ))
+        ) if la == lb
+            && pa.len() == pb.len()
+            && pa.iter().zip(pb).all(|(a, b)| same(a, b))
+            && same(ra, rb) =>
+        {
+            Some(
+                Type::func(
+                    pa.clone(),
+                    (**ra).clone(),
+                    sa.iter().chain(sb).cloned().collect(),
+                )
+                .with_lends(*la),
+            )
         }
         (Type::Tuple(xs), Type::Tuple(ys)) if xs.len() == ys.len() => Some(Type::Tuple(
             xs.iter()
@@ -482,6 +521,7 @@ impl fmt::Display for Type {
                 params,
                 ret,
                 raises,
+                lends,
             } => {
                 f.write_str("fn(")?;
                 for (i, t) in params.iter().enumerate() {
@@ -495,6 +535,9 @@ impl fmt::Display for Type {
                     write!(f, ") -> ({ret})")?;
                 } else {
                     write!(f, ") -> {ret}")?;
+                }
+                if *lends {
+                    f.write_str(" lends")?;
                 }
                 if !shown.is_empty() {
                     f.write_str(" raises ")?;

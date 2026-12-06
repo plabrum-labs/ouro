@@ -1,0 +1,9 @@
+# A generic function can't lend.
+
+
+def hold[T](value: T) -> T lends:
+    yield value
+
+
+def main() -> None:
+    print("x")

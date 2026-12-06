@@ -7,6 +7,10 @@ impl Gen<'_> {
     /// top of the function's loop; a conditional expression with such an
     /// arm is lowered to an `if` whose branches each return.
     pub(crate) fn return_value(&mut self, e: &Expr) {
+        if !self.lend_rets.is_empty() {
+            self.lend_return(Some(e));
+            return;
+        }
         // In a function that can raise, a self call inside a `try` body is an
         // ordinary call, so the `try` still sees its errors.
         let in_try = self.fallible() && self.targets.iter().any(Option::is_some);

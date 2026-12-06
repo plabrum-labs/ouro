@@ -1,0 +1,8 @@
+error: `return g(...)` can't come after the `yield`
+   --> tests/fixtures/lending/fail/return_lend_after_yield.ouro:10:5
+    |
+ 10 |     return base()
+    |     ^^^^^^^^^^^^^
+    |
+    = note: `return g(...)` stands for the `yield`, and a lending function yields exactly once
+

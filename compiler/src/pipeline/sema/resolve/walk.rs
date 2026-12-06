@@ -51,6 +51,24 @@ impl<'a> Resolver<'a> {
                     self.bind(ident, LocalKind::Let);
                 }
             }
+            StmtKind::Yield { target, value, .. } => {
+                self.expr(value);
+                if let Some(BindTarget::Name(ident)) = target {
+                    self.bind(ident, LocalKind::Let);
+                }
+            }
+            StmtKind::With {
+                call, name, body, ..
+            } => {
+                self.expr(call);
+                // The name and the block's bindings stay inside the block.
+                self.scopes.push(Vec::new());
+                if let BindTarget::Name(ident) = name {
+                    self.bind(ident, LocalKind::Let);
+                }
+                self.block(body);
+                self.end_scope();
+            }
             StmtKind::Return(value) | StmtKind::Raise(value) => {
                 if let Some(e) = value {
                     self.expr(e);
@@ -417,6 +435,7 @@ impl<'a> Resolver<'a> {
             .decls
             .iter()
             .filter(|d| d.head == DeclHead::Enum)
+            .filter(|d| removed.is_none() || d.span.file != crate::driver::source::PRELUDE_FILE)
             .filter(|d| d.variants.iter().any(|v| v.name.name == name))
             .map(|d| d.name.name.as_str())
             .collect();

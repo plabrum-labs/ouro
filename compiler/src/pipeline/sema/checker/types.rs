@@ -14,6 +14,7 @@ impl Checker<'_> {
                 params,
                 ret,
                 raises,
+                lends,
             } => {
                 let ps: Vec<Type> = params.iter().map(|p| self.lower(p, quiet)).collect();
                 let r = self.lower(ret, quiet);
@@ -24,7 +25,7 @@ impl Checker<'_> {
                 if ps.iter().any(Type::is_error) || r.is_error() {
                     return Type::Error;
                 }
-                Type::func(ps, r, rs)
+                Type::func(ps, r, rs).with_lends(lends.is_some())
             }
             TypeExprKind::Name { name, args } => {
                 match name.name.as_str() {

@@ -1,0 +1,8 @@
+error: a method can't lend
+  --> tests/fixtures/lending/fail/lends_on_method.ouro:7:28
+   |
+ 7 |     def lease(self) -> int lends:
+   |                            ^^^^^
+   |
+   = note: only a top-level `def` that isn't generic can use `lends`
+
