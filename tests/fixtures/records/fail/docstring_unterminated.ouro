@@ -1,0 +1,6 @@
+# A docstring that never closes is reported at its opening quotes.
+
+
+record Signup:
+    """Never closed.
+    handle: str

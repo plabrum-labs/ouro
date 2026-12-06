@@ -144,6 +144,7 @@ impl Parser<'_> {
                         name: fname,
                         ty,
                         default: None,
+                        doc: None,
                     });
                     if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                         return Err(self.expected("`,` or `)` in the case's fields"));

@@ -1,0 +1,40 @@
+# Docstrings on records and fields are parsed and then ignored: values
+# construct, compare and print as if they weren't there.
+
+
+record Signup:
+    """Sign-up form.
+
+    Spans several lines, with a tab\there and a "quote".
+    """
+    handle: str
+        """Shown as @handle."""
+    age: int = 18
+        """Years, not months."""
+    note: str | None = None
+
+
+record Handle(str):
+    """A name, wrapped."""
+
+
+record Tag implements Eq:
+    """Compared by label."""
+    label: str
+        """The text of the tag."""
+
+    def shout(self) -> str:
+        return self.label + "!"
+
+    property size(self) -> int:
+        return len(self.label)
+
+
+def main() -> None:
+    s = Signup(handle="lin")
+    t = replace(s, age=30)
+    print(s.handle, s.age, t.age, t.note)
+    h = Handle("sam")
+    print(h.value)
+    a = Tag(label="x")
+    print(a == Tag(label="x"), a.shout(), a.size)

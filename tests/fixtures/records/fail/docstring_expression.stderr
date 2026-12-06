@@ -1,0 +1,6 @@
+error: triple-quoted strings are only docstrings; use `join([...], "\n")` for multi-line text
+  --> tests/fixtures/records/fail/docstring_expression.ouro:5:12
+   |
+ 5 |     text = """one
+   |            ^^^^^^
+

@@ -200,6 +200,45 @@ pub(super) fn func(a: &Analysis, f: FuncId, span: Span) -> Found {
     }
 }
 
+/// Appends a docstring to the hover as prose below the code.
+fn with_doc(hover: Option<String>, doc: Option<&DocString>) -> Option<String> {
+    let hover = hover?;
+    match doc.map(|d| clean_doc(&d.text)) {
+        Some(text) if !text.is_empty() => Some(format!("{hover}\n\n{text}")),
+        _ => Some(hover),
+    }
+}
+
+/// Like Python's `inspect.cleandoc`: drops leading and trailing blank
+/// lines and the indentation shared by the lines after the first.
+fn clean_doc(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let indent = lines
+        .iter()
+        .skip(1)
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| l.len() - l.trim_start().len())
+        .min()
+        .unwrap_or(0);
+    let mut out: Vec<&str> = lines
+        .iter()
+        .enumerate()
+        .map(|(i, l)| {
+            if i == 0 {
+                l.trim_start()
+            } else {
+                l.get(indent.min(l.len() - l.trim_start().len())..)
+                    .unwrap_or("")
+            }
+        })
+        .collect();
+    while out.last().is_some_and(|l| l.trim().is_empty()) {
+        out.pop();
+    }
+    let skip = out.iter().take_while(|l| l.trim().is_empty()).count();
+    out[skip..].join("\n")
+}
+
 /// A field (`total: int`) or a method or property (its signature).
 pub(super) fn member(a: &Analysis, m: MemberRef, span: Span) -> Found {
     match m {
@@ -211,9 +250,19 @@ pub(super) fn member(a: &Analysis, m: MemberRef, span: Span) -> Found {
                     definition: None,
                 };
             };
+            let doc = a
+                .typed
+                .res
+                .type_decl(&a.module, t)
+                .members
+                .iter()
+                .find_map(|m| match m {
+                    Member::Field(f) if f.name.name == field.name => f.doc.as_ref(),
+                    _ => None,
+                });
             Found {
                 span,
-                hover: binding(&field.name, &field.ty),
+                hover: with_doc(binding(&field.name, &field.ty), doc),
                 definition: Some(field.span),
             }
         }
@@ -296,7 +345,7 @@ pub(super) fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
     };
     Found {
         span,
-        hover,
+        hover: with_doc(hover, decl.doc.as_ref()),
         definition: Some(info.span),
     }
 }

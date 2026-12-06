@@ -126,6 +126,14 @@ impl Parser<'_> {
                 );
                 return Err(Recover);
             }
+            T::DocStr(_) => {
+                self.bump();
+                self.error_at(
+                    span,
+                    "triple-quoted strings are only docstrings; use `join([...], \"\\n\")` for multi-line text",
+                );
+                return Err(Recover);
+            }
             T::Error if span.is_empty() => return Err(Recover),
             T::Error => ExprKind::Error,
             T::Reserved(w) => {

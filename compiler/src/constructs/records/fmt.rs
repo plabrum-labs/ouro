@@ -28,18 +28,27 @@ impl Formatter<'_> {
             self.last_end = self.last_end.max(source.span.end);
         }
         // `record InvoiceId(str)`: no body.
-        if d.head == DeclHead::Record && d.members.is_empty() {
+        if d.head == DeclHead::Record && d.members.is_empty() && d.doc.is_none() {
             self.last_end = d.span.end;
             self.stmt_eol(d.span.end, &mut out);
             return Doc::Concat(out);
         }
         out.push(text(":"));
         let header_col = column(self.src, d.span.start);
-        if let Some(first) = d.members.first() {
+        if let Some(doc) = &d.doc {
+            self.eol_before(doc.span.start, &mut out);
+        } else if let Some(first) = d.members.first() {
             self.eol_before(first.span().start, &mut out);
         }
         let mut items = Vec::new();
         let mut first = true;
+        if let Some(doc) = &d.doc {
+            self.leading(doc.span.start, &mut items, &mut first);
+            first = false;
+            items.push(Doc::HardLine);
+            items.push(self.docstring(doc));
+            self.stmt_eol(doc.span.end, &mut items);
+        }
         for (i, m) in d.members.iter().enumerate() {
             let start = m.span().start;
             // Methods and properties are set off by one blank line, as in
@@ -95,6 +104,18 @@ impl Formatter<'_> {
         }
         self.last_end = end;
         self.stmt_eol(end, &mut out);
+        if let Some(doc) = &f.doc {
+            let mut under = vec![Doc::HardLine, self.docstring(doc)];
+            self.stmt_eol(doc.span.end, &mut under);
+            out.push(Doc::Indent(under));
+        }
         Doc::Concat(out)
+    }
+
+    /// A docstring exactly as written, quotes included, and the comment
+    /// cursor moved past it.
+    fn docstring(&mut self, doc: &DocString) -> Doc {
+        self.last_end = doc.span.end;
+        Doc::Verbatim(self.src[doc.span.start..doc.span.end].to_string())
     }
 }

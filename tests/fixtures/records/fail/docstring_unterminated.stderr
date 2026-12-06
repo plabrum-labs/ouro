@@ -1,0 +1,8 @@
+error: this docstring is missing its closing `"""`
+  --> tests/fixtures/records/fail/docstring_unterminated.ouro:5:5
+   |
+ 5 |     """Never closed.
+   |     ^^^
+   |
+   = note: a docstring ends with `"""`
+

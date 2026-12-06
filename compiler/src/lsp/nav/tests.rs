@@ -534,3 +534,39 @@ fn hover_and_definition_in_try_except() {
     assert_eq!(text, "Bad");
     assert_eq!(at_def, TRY_SRC.find("Bad:").unwrap());
 }
+
+const DOCS: &str = "\
+record Signup:
+    \"\"\"Sign-up form.
+
+        Spans lines.
+        \"\"\"
+    handle: str
+        \"\"\"Shown as @handle.\"\"\"
+    age: int = 18
+
+def main() -> None:
+    s = Signup(handle=\"a\")
+    print(s.handle, s.age)
+";
+
+#[test]
+fn hover_shows_docstrings_on_records_and_fields() {
+    let h = |needle, n, off| hover_at(DOCS, needle, n, off);
+    let record = Some("record Signup\n\nSign-up form.\n\nSpans lines.");
+    // The record name, at its declaration and at a use, with the doc
+    // trimmed of blank lines and shared indentation.
+    assert_eq!(h("Signup", 0, 0).as_deref(), record);
+    assert_eq!(h("Signup(", 0, 0).as_deref(), record);
+    let handle = Some("handle: str\n\nShown as @handle.");
+    // A field at its declaration, an access and a constructor keyword.
+    assert_eq!(h("handle: str", 0, 0).as_deref(), handle);
+    assert_eq!(h("s.handle", 0, 2).as_deref(), handle);
+    assert_eq!(h("handle=", 0, 0).as_deref(), handle);
+    // Without a doc, nothing is added.
+    assert_eq!(h("s.age", 0, 2).as_deref(), Some("age: int"));
+    assert_eq!(
+        hover_at(RECORDS, "Invoice implements", 0, 0).as_deref(),
+        Some("record Invoice implements Eq")
+    );
+}

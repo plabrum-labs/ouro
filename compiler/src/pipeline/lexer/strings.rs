@@ -98,6 +98,56 @@ impl<'a> Lexer<'a> {
         self.push(kind, start, end);
     }
 
+    /// Lex a `"""` docstring; the lexer is at the opening quotes. The body is
+    /// kept as written (`\r\n` becomes `\n`) and may span lines, so it makes
+    /// no NEWLINE/INDENT tokens. Escapes are the same as in `"..."`.
+    pub(super) fn docstring(&mut self, start: usize) {
+        for _ in 0..3 {
+            self.bump();
+        }
+        let mut text = String::new();
+        let mut ok = true;
+        loop {
+            match self.peek() {
+                None => {
+                    self.report(
+                        Diagnostic::error(
+                            self.span(start, start + 3),
+                            "this docstring is missing its closing `\"\"\"`",
+                        )
+                        .with_note("a docstring ends with `\"\"\"`"),
+                    );
+                    ok = false;
+                    break;
+                }
+                Some('"') if self.peek_at(1) == Some('"') && self.peek_at(2) == Some('"') => {
+                    for _ in 0..3 {
+                        self.bump();
+                    }
+                    break;
+                }
+                Some('\\') => {
+                    if !self.escape(&mut text) {
+                        ok = false;
+                    }
+                }
+                Some('\r') if self.peek_at(1) == Some('\n') => {
+                    self.bump();
+                }
+                Some(c) => {
+                    self.bump();
+                    text.push(c);
+                }
+            }
+        }
+        let kind = if ok {
+            TokenKind::DocStr(text)
+        } else {
+            TokenKind::Error
+        };
+        self.push(kind, start, self.pos);
+    }
+
     pub(super) fn unterminated(&mut self, start: usize, quote: char) {
         let line_end = self.pos;
         // A bracket left open on this line is cut off by the same slip.

@@ -119,3 +119,63 @@ def f(type: int) -> int:
         value: (identifier))
       (return_statement
         value: (identifier)))))
+
+================================================================================
+Record and field docstrings
+================================================================================
+
+record Signup:
+    """Sign-up form.
+
+    Spans "several" lines, with a \""" escape.
+    """
+    handle: str
+        """Shown as @handle."""
+    age: int = 18
+    note: str | None = None
+        """Optional."""
+
+    def shout(self) -> str:
+        return self.handle
+
+record Handle(str):
+    """A name, wrapped."""
+
+--------------------------------------------------------------------------------
+
+(module
+  (record_definition
+    name: (type_identifier)
+    body: (record_body
+      doc: (docstring)
+      (field_declaration
+        name: (identifier)
+        type: (type_identifier))
+      doc: (docstring)
+      (field_declaration
+        name: (identifier)
+        type: (type_identifier)
+        default: (integer))
+      (field_declaration
+        name: (identifier)
+        type: (union_type
+          (type_identifier)
+          (none))
+        default: (none))
+      doc: (docstring)
+      (function_definition
+        name: (identifier)
+        parameters: (parameters
+          (parameter
+            name: (identifier)))
+        return_type: (type_identifier)
+        body: (block
+          (return_statement
+            value: (attribute
+              object: (identifier)
+              attribute: (identifier)))))))
+  (record_definition
+    name: (type_identifier)
+    value: (type_identifier)
+    body: (record_body
+      doc: (docstring))))

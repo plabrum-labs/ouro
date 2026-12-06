@@ -448,3 +448,73 @@ fn mismatched_dedent_reports_once() {
     assert_eq!(indents, dedents);
     assert_eq!(indents, 2);
 }
+
+fn doc(s: &str) -> TokenKind {
+    T::DocStr(s.to_string())
+}
+
+#[test]
+fn docstring_single_line() {
+    assert_eq!(
+        kinds("\"\"\"hi\"\"\"\n"),
+        vec![doc("hi"), T::Newline, T::Eof]
+    );
+}
+
+#[test]
+fn docstring_multi_line_keeps_body() {
+    assert_eq!(
+        kinds("\"\"\"\n  a \"b\"\n\n  c\"\"\"\nx\n"),
+        vec![
+            doc("\n  a \"b\"\n\n  c"),
+            T::Newline,
+            name("x"),
+            T::Newline,
+            T::Eof
+        ]
+    );
+}
+
+#[test]
+fn docstring_escape() {
+    assert_eq!(kinds("\"\"\"a\\tb\\\"\"\"\"\n")[0], doc("a\tb\""));
+}
+
+#[test]
+fn docstring_crlf_becomes_lf() {
+    assert_eq!(kinds("\"\"\"a\r\nb\"\"\"\r\n")[0], doc("a\nb"));
+}
+
+#[test]
+fn docstring_unterminated() {
+    let out = lex(FileId(0), "x\n\"\"\"abc\ndef\n");
+    assert_eq!(out.diagnostics.len(), 1);
+    let d = &out.diagnostics[0];
+    assert!(d.message.contains("missing its closing"), "{}", d.message);
+    assert_eq!((d.span.start, d.span.end), (2, 5));
+    assert!(out.tokens.iter().any(|t| t.kind == T::Error));
+}
+
+#[test]
+fn docstring_inside_block() {
+    assert_eq!(
+        kinds("record P:\n    \"\"\"one\n    two\"\"\"\n    x: int\ny\n"),
+        vec![
+            name("record"),
+            name("P"),
+            T::Colon,
+            T::Newline,
+            T::Indent,
+            doc("one\n    two"),
+            T::Newline,
+            name("x"),
+            T::Colon,
+            name("int"),
+            T::Newline,
+            T::Dedent,
+            name("y"),
+            T::Newline,
+            T::Eof
+        ]
+    );
+}

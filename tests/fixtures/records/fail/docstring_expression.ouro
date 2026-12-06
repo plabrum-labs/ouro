@@ -1,0 +1,7 @@
+# Triple-quoted strings are only docstrings, not string values.
+
+
+def main() -> None:
+    text = """one
+two"""
+    print(text)

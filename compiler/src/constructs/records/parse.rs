@@ -89,6 +89,11 @@ impl Parser<'_> {
             return Ok(());
         }
         self.bump();
+        if let (T::DocStr(text), T::Newline) = (self.peek().clone(), self.peek_nth(1)) {
+            let span = self.bump().span;
+            decl.doc = Some(DocString { text, span });
+            self.bump();
+        }
         let mut members = Vec::new();
         let nested = self.nested(|p| {
             p.members_until_dedent(&mut members);
@@ -111,6 +116,12 @@ impl Parser<'_> {
                 }
             }
             members.retain(|m| !matches!(m, Member::Field(_)));
+        }
+        if let (Some(doc), None, true) = (&decl.doc, &decl.value, members.is_empty()) {
+            self.error_at(
+                doc.span,
+                "expected an indented record body with at least one field",
+            );
         }
         decl.members = members;
         Ok(())
@@ -186,6 +197,14 @@ impl Parser<'_> {
                     );
                     self.skip_stmt();
                 }
+                T::DocStr(_) => {
+                    let span = self.span();
+                    self.error_at(
+                        span,
+                        "a docstring goes on the first line of a record body or indented under a field",
+                    );
+                    self.skip_stmt();
+                }
                 T::Reserved(w) => {
                     let span = self.span();
                     self.error_at(span, reserved_message(w));
@@ -199,6 +218,24 @@ impl Parser<'_> {
                 }
             }
         }
+    }
+
+    /// A docstring indented under a field: INDENT DocStr NEWLINE DEDENT.
+    fn field_doc(&mut self) -> Option<DocString> {
+        let T::DocStr(text) = self.peek_nth(1).clone() else {
+            return None;
+        };
+        if self.peek() != &T::Indent
+            || self.peek_nth(2) != &T::Newline
+            || self.peek_nth(3) != &T::Dedent
+        {
+            return None;
+        }
+        self.bump();
+        let span = self.bump().span;
+        self.bump();
+        self.bump();
+        Some(DocString { text, span })
     }
 
     /// `name: Type` or `name: Type = default`, through the end of the line.
@@ -225,6 +262,7 @@ impl Parser<'_> {
                     },
                     name,
                     default: None,
+                    doc: None,
                 });
             }
         };
@@ -241,6 +279,7 @@ impl Parser<'_> {
                         name,
                         ty,
                         default: Some(self.error_expr(at)),
+                        doc: None,
                     });
                 }
             }
@@ -249,11 +288,13 @@ impl Parser<'_> {
         if self.line_end().is_err() {
             self.skip_stmt();
         }
+        let doc = self.field_doc();
         Some(Field {
             private: None,
             name,
             ty,
             default,
+            doc,
             span,
         })
     }

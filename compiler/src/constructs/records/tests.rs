@@ -303,3 +303,78 @@ def f(c: Cents) -> int:
         ["`Id` can't be raised"]
     );
 }
+
+fn doc_text(d: &Option<DocString>) -> Option<&str> {
+    d.as_ref().map(|d| d.text.as_str())
+}
+
+#[test]
+fn record_and_field_docstrings() {
+    let src = "\
+record Signup:
+    \"\"\"Sign-up form.\"\"\"
+    handle: str
+        \"\"\"Shown as @handle.\"\"\"
+    age: int
+";
+    let m = parse_ok(src);
+    let d = &m.decls[0];
+    assert_eq!(doc_text(&d.doc), Some("Sign-up form."));
+    let docs: Vec<_> = d
+        .members
+        .iter()
+        .map(|m| match m {
+            Member::Field(f) => doc_text(&f.doc),
+            _ => panic!("a field"),
+        })
+        .collect();
+    assert_eq!(docs, [Some("Shown as @handle."), None]);
+}
+
+#[test]
+fn wrapped_record_with_only_a_docstring() {
+    let m = parse_ok("record Handle(str):\n    \"\"\"A handle.\"\"\"\n");
+    assert_eq!(doc_text(&m.decls[0].doc), Some("A handle."));
+    assert!(m.decls[0].members.is_empty());
+}
+
+fn parse_errors(src: &str) -> Vec<String> {
+    let out = parse(FileId(0), src);
+    out.diagnostics.iter().map(|d| d.message.clone()).collect()
+}
+
+#[test]
+fn plain_record_with_only_a_docstring_is_an_error() {
+    assert_eq!(
+        parse_errors("record R:\n    \"\"\"Nothing else.\"\"\"\n"),
+        ["expected an indented record body with at least one field"]
+    );
+}
+
+#[test]
+fn misplaced_docstring_is_an_error() {
+    let msg = "a docstring goes on the first line of a record body or indented under a field";
+    assert_eq!(
+        parse_errors("record R:\n    a: int\n    \"\"\"Late.\"\"\"\n    b: int\n"),
+        [msg]
+    );
+    let out = parse(
+        FileId(0),
+        "record R:\n    a: int\n    \"\"\"Late.\"\"\"\n    b: int\n",
+    );
+    let Member::Field(b) = &out.module.decls[0].members[1] else {
+        panic!("a field")
+    };
+    assert_eq!(b.name.name, "b");
+}
+
+#[test]
+fn docstring_in_an_expression_is_an_error() {
+    let msg =
+        "triple-quoted strings are only docstrings; use `join([...], \"\\n\")` for multi-line text";
+    assert_eq!(parse_errors("x = \"\"\"hi\"\"\"\n"), [msg]);
+    assert_eq!(
+        parse_errors("def f() -> None:\n    \"\"\"hi\"\"\"\n"),
+        [msg]
+    );
+}

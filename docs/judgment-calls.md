@@ -488,6 +488,9 @@ default" took eight lines in `life`. Is anything beyond `except` needed? See
 
 **Decision.** Option 1. Nothing is added.
 
+`"""` is now lexed for record and field docstrings only (OURO-13). The
+string-literal question is still as decided.
+
 - **What the user writes.** With `except` (being built now), `cell` in `life`
   is:
 

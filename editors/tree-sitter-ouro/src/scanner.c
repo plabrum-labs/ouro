@@ -33,6 +33,7 @@ enum TokenType {
   FSTRING_START,
   STRING_CONTENT,
   STRING_END,
+  DOCSTRING,
 };
 
 /* A string delimiter: the quote character, plus a flag for f-strings. */
@@ -122,6 +123,37 @@ static bool scan_string_start(Scanner *scanner, TSLexer *lexer, const bool *vali
   return true;
 }
 
+/* A docstring: `"""`, then everything through the closing `"""`. */
+static bool scan_docstring(TSLexer *lexer) {
+  for (int i = 0; i < 3; i++) {
+    if (lexer->lookahead != '"') {
+      return false;
+    }
+    advance(lexer);
+  }
+  int quotes = 0;
+  while (!lexer->eof(lexer)) {
+    if (lexer->lookahead == '\\') {
+      quotes = 0;
+      advance(lexer);
+      if (!lexer->eof(lexer)) {
+        advance(lexer);
+      }
+    } else if (lexer->lookahead == '"') {
+      advance(lexer);
+      if (++quotes == 3) {
+        lexer->mark_end(lexer);
+        lexer->result_symbol = DOCSTRING;
+        return true;
+      }
+    } else {
+      quotes = 0;
+      advance(lexer);
+    }
+  }
+  return false;
+}
+
 bool tree_sitter_ouro_external_scanner_scan(void *payload, TSLexer *lexer,
                                             const bool *valid_symbols) {
   Scanner *scanner = (Scanner *)payload;
@@ -198,6 +230,11 @@ bool tree_sitter_ouro_external_scanner_scan(void *payload, TSLexer *lexer,
       lexer->result_symbol = NEWLINE;
       return true;
     }
+  }
+
+  if (first_comment_indent_length == -1 && !error_recovery_mode && valid_symbols[DOCSTRING] &&
+      lexer->lookahead == '"') {
+    return scan_docstring(lexer);
   }
 
   if (first_comment_indent_length == -1 && !error_recovery_mode &&

@@ -106,11 +106,20 @@ impl DeclHead {
 /// <head> Name(Type) <relation> Target:          # record wrapping a value
 /// <head> Name = Type                            # type
 /// ```
+/// A `"""..."""` docstring on a record or a field.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DocString {
+    pub text: String,
+    pub span: Span,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decl {
     pub head: DeclHead,
     pub head_span: Span,
     pub name: Ident,
+    /// The docstring on the first line of a record body.
+    pub doc: Option<DocString>,
     /// Always empty in v0.
     pub type_params: Vec<TypeParam>,
     /// `None` for heads that take no parameter list.
@@ -219,6 +228,8 @@ pub struct Field {
     pub name: Ident,
     pub ty: TypeExpr,
     pub default: Option<Expr>,
+    /// The docstring indented under the field.
+    pub doc: Option<DocString>,
     pub span: Span,
 }
 

@@ -10,6 +10,8 @@ pub enum TokenKind {
     IntMinMagnitude,
     Float(f64),
     Str(String),
+    /// A `"""..."""` docstring body.
+    DocStr(String),
     FStr(Vec<FStrPiece>),
 
     // Ouro keywords.

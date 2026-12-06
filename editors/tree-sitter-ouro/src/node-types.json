@@ -3012,10 +3012,21 @@
   {
     "type": "record_body",
     "named": true,
-    "fields": {},
+    "fields": {
+      "doc": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "docstring",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "field_declaration",
@@ -3664,6 +3675,10 @@
   {
     "type": "def",
     "named": false
+  },
+  {
+    "type": "docstring",
+    "named": true
   },
   {
     "type": "elif",

@@ -10,6 +10,9 @@
 pub enum Doc {
     /// Text without newlines.
     Text(String),
+    /// Text printed exactly as given: newlines inside get no indentation,
+    /// and the column becomes the length of the last line.
+    Verbatim(String),
     /// A space when flat, a newline when broken.
     Line,
     /// Nothing when flat, a newline when broken.
@@ -48,6 +51,7 @@ fn forces_break(doc: &Doc) -> bool {
         Doc::HardLine | Doc::LineSuffix(_) | Doc::Comment(_) => true,
         Doc::Indent(docs) | Doc::Concat(docs) => docs.iter().any(forces_break),
         Doc::Group { broken, .. } => *broken,
+        Doc::Verbatim(s) => s.contains('\n'),
         Doc::Text(_) | Doc::Line | Doc::SoftLine | Doc::IfBreak(_) => false,
     }
 }
@@ -97,6 +101,7 @@ impl Printer {
         while let Some((indent, mode, doc)) = stack.pop() {
             match doc {
                 Doc::Text(s) => self.text(indent, s),
+                Doc::Verbatim(s) => self.verbatim(indent, s),
                 Doc::Line => match mode {
                     Mode::Flat => {
                         if self.line_has_text && !self.need_newline {
@@ -154,6 +159,13 @@ impl Printer {
         self.col += s.chars().count();
     }
 
+    fn verbatim(&mut self, indent: usize, s: &str) {
+        self.text(indent, s);
+        if let Some(i) = s.rfind('\n') {
+            self.col = s[i + 1..].chars().count();
+        }
+    }
+
     fn flush_suffixes(&mut self) {
         for s in std::mem::take(&mut self.suffixes) {
             if self.line_has_text {
@@ -195,6 +207,12 @@ impl Printer {
             };
             match doc {
                 Doc::Text(s) => remaining -= s.chars().count() as isize,
+                Doc::Verbatim(s) => {
+                    if s.contains('\n') {
+                        return true;
+                    }
+                    remaining -= s.chars().count() as isize;
+                }
                 Doc::Line => match mode {
                     Mode::Flat => remaining -= 1,
                     Mode::Break => return true,

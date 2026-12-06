@@ -78,6 +78,7 @@ impl Parser<'_> {
             T::Eof => "the end of the file".into(),
             T::Indent => "an indented line".into(),
             T::Str(_) | T::FStr(_) => "a string".into(),
+            T::DocStr(_) => "a docstring".into(),
             _ => format!("`{}`", &self.src[self.span().start..self.span().end]),
         }
     }

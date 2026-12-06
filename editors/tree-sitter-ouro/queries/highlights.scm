@@ -146,6 +146,7 @@
 
 (string) @string
 (fstring) @string
+(docstring) @string.documentation
 (escape_sequence) @string.escape
 
 (interpolation

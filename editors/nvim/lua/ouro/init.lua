@@ -130,6 +130,18 @@ function M.indentexpr(lnum)
     -- A line with code: indent it by the node that encloses it.
     local col = first - 1
     local node = root:descendant_for_range(row, col, row, col)
+    -- Docstrings: later lines keep their text as written; a field's
+    -- docstring sits one level deeper than the field.
+    if node and node:type() == 'docstring' then
+      local srow = node:start()
+      if srow < row then
+        return -1
+      end
+      local prev = node:prev_named_sibling()
+      if prev and prev:type() == 'field_declaration' then
+        return line_indent((prev:start())) + sw
+      end
+    end
     -- `elif`, `else`, and closing brackets line up with their opener.
     local n = node
     while n do

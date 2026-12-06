@@ -199,6 +199,9 @@ impl<'a> Lexer<'a> {
                     );
                     self.push(TokenKind::Error, start, self.pos);
                 }
+                '"' if self.peek_at(1) == Some('"') && self.peek_at(2) == Some('"') => {
+                    self.docstring(start);
+                }
                 '"' | '\'' => self.string(start, false),
                 c if c.is_ascii_digit() => self.number(),
                 '.' if self.peek_at(1).is_some_and(|d| d.is_ascii_digit()) => {

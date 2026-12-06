@@ -1,0 +1,6 @@
+error: a docstring goes on the first line of a record body or indented under a field
+  --> tests/fixtures/records/fail/docstring_misplaced.ouro:7:5
+   |
+ 7 |     """Not under the field, and not first."""
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+

@@ -30,3 +30,14 @@ record Empty_ish:
 def main()->None:
     inv=Invoice(id=InvoiceId('a'),total=3)
     print(inv.total,inv.doubled,Invoice.with_total(inv,total=4).total, replace(inv, note="a very long note that pushes this call past the line width limit").total)
+
+record   Signup:
+        """Sign-up form."""   # about the form
+        # the handle
+        handle : str
+              """Shown as @handle.
+   Kept   exactly \t as written."""
+        age:int=18   # years
+            """Years."""  # a comment after a docstring
+record Handle ( str ):
+      """A wrapped name."""

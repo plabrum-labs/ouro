@@ -612,6 +612,29 @@ printable and don't support `==` unless you write `record Account implements Eq:
 That gives field-by-field equality, and the compiler checks every field can be
 compared.
 
+#### Docstrings
+
+A record's docstring is the first line of its body. A field's docstring goes on
+the next line, indented one level deeper than the field. Docstrings are
+documentation only: hovering a name in the editor shows them, and the program
+behaves as if they weren't there. `"""` is not a string literal anywhere else.
+
+```ouro
+record Signup:
+    """A sign-up form."""
+    handle: str
+        """Shown as @handle."""
+    age: int = 18
+
+def main() -> None:
+    s = Signup(handle="lin")
+    print(s.handle, s.age)
+```
+
+```output
+lin 18
+```
+
 ### Enums and `match`
 
 One `enum` covers plain enumerations, variants that carry data, and generic
@@ -1134,7 +1157,7 @@ generated descriptors, for a double-entry ledger.
 | `print(xs)`, `print(record)` | print takes scalars and optionals only | `print(join([str(x) for x in xs], ", "))`; print a record's fields |
 | `class C:` with methods, inheritance | `record`, `enum`, `contract`; no inheritance | a record with methods; a contract for an extension point |
 | `x.y` on a record returns the field | same, but private fields are file-private | `private` hides names outside the file |
-| `"a" "b"`, `"""..."""` | adjacent strings and triple quotes don't exist | `"a" + "b"`; `join([...], "\n")` for multi-line text |
+| `"a" "b"`, `"""..."""` | adjacent strings don't exist, and triple quotes exist only as docstrings on records and fields | `"a" + "b"`; `join([...], "\n")` for multi-line text |
 | `sorted(xs)`, `any(...)`, `all(...)` | list methods: `xs.sorted()`, `xs.any(fn(x) => ...)` | `abs` isn't provided: `x if x >= 0 else -x` |
 | `f"{x!r}"`, `f"{x=}"`, `f"{x:^10}"` | not supported | `f"x={x}"`; the supported specs are in [the reference](#format-specs) |
 | `import x` runs code | importing has no effects | build catalogs and state explicitly in `main` |

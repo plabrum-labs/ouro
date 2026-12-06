@@ -65,6 +65,7 @@ module.exports = grammar({
     $._fstring_start,
     $.string_content,
     $._string_end,
+    $.docstring,
   ],
 
   extras: $ => [$.comment, /[ \t\f\r\n]/],
@@ -265,10 +266,21 @@ module.exports = grammar({
 
     implements_clause: $ => seq('implements', field('target', $._type)),
 
-    record_body: $ => seq($._indent, repeat1($._record_member), $._dedent),
+    record_body: $ => seq(
+      $._indent,
+      choice(
+        seq(field('doc', $.docstring), $._newline, repeat($._record_member)),
+        repeat1($._record_member),
+      ),
+      $._dedent,
+    ),
 
     _record_member: $ => choice(
-      seq($.field_declaration, $._newline),
+      seq(
+        $.field_declaration,
+        $._newline,
+        optional(seq($._indent, field('doc', $.docstring), $._newline, $._dedent)),
+      ),
       $.function_definition,
       $.property_definition,
     ),

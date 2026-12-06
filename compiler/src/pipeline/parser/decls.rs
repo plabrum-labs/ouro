@@ -207,6 +207,7 @@ impl Parser<'_> {
             head,
             head_span,
             name,
+            doc: None,
             type_params: Vec::new(),
             params: None,
             ret: None,

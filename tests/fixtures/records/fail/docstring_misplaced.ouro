@@ -1,0 +1,12 @@
+# A docstring goes on the first line of a record body or indented under a
+# field. Anywhere else it is an error, and the fields after it still parse.
+
+
+record Signup:
+    handle: str
+    """Not under the field, and not first."""
+    age: int
+
+
+def main() -> None:
+    print(Signup(handle="lin", age=3).age)

@@ -404,6 +404,10 @@ Examples kept needing this: sorting records by a field (`grades`, `report`,
   declaration or field outside its file. A private field cannot be named
   outside its file, so code there cannot construct the record, `replace` it,
   or match on that field.
+- Docstrings: a record's docstring is the first line of its body, and a
+  field's goes on the next line, indented one level deeper (a wrapped record
+  may have a docstring-only body). They mean nothing beyond documentation;
+  hover shows them. `"""` is not a general string literal.
 - **Records that wrap one value** (decided 2026-12-05, replacing the working
   name `newtype` and the overnight spelling `newtype InvoiceId = str`; Phil:
   "a newtype is just a record"). `record Name(Base)` declares a nominal record
