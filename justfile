@@ -56,6 +56,10 @@ test-editors:
 test-guide:
     cargo test -p ouro --test guide
 
+# The serve end-to-end test: build a program, run it, talk HTTP, Ctrl-C it
+test-serve:
+    cargo test -p ouro --test serve
+
 # Examples against their expected.stdout
 test-examples:
     cargo test -p ouro --test examples

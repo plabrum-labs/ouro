@@ -1,0 +1,55 @@
+# If an app-scoped dependency raises while `serve` starts up, the lenders
+# already created are cleaned up with `Outcome.Failed`, then the program stops
+# at that dependency, and nothing listens.
+from deps import dependency, Scope
+from json import Json
+from web import Router, group, action, serve
+
+
+record Pool:
+    n: int
+
+
+record Config:
+    n: int
+
+
+record Out implements Json:
+    n: int
+
+
+record Broken implements Json:
+    status: int = 500
+
+
+def label(outcome: Outcome) -> str:
+    match outcome:
+        case Ok:
+            return "ok"
+        case Failed:
+            return "failed"
+
+
+dependency pool(scope=Scope.App) -> Pool lends:
+    print("open pool")
+    outcome = yield Pool(n=1)
+    print("close pool " + label(outcome))
+
+
+dependency config(p: Pool, scope=Scope.App) -> Config raises Broken:
+    raise Broken()
+
+
+group things(path="/things", dependencies=[pool, config])
+
+
+action things.show(c: Config) -> Out:
+    return Out(n=c.n)
+
+
+APP = Router(groups=[things])
+
+
+def main() -> None:
+    serve(APP, port=0)
+    print("never")

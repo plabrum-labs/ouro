@@ -99,3 +99,11 @@ def handle(router: Router, request: Request) -> Response:
     # The compiler writes this body: it finds the group whose path starts the
     # request's, and sends the request to that group's endpoints.
     return Response(status=404, body="")
+
+
+# Creates the Router's app-scoped dependencies once, then answers HTTP requests
+# on 127.0.0.1:`port` one at a time (`port=0` picks a free port) until Ctrl-C.
+# Dependencies that lend are cleaned up, in reverse, when it stops.
+def serve(router: Router, port: int) -> None:
+    # The compiler writes this body.
+    return None

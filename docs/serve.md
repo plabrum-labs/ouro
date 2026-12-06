@@ -1,6 +1,6 @@
 # Serve: Dependencies, Guards and the Request Lifecycle
 
-Status: partly built (OURO-32, OURO-33). Built: the `dependency` form, `Scope.App` and `Scope.Request`, `dependencies=` on `Router`, `group` and forms with the closest layer winning, lazy per-request creation with reverse cleanup and `Outcome`, the compile errors for missing, duplicate and looping dependencies, and `orm.database` and `orm.session`. Also built (OURO-33): layered `guards=` on `Router`, `group` and members, `Request` as a built-in dependency with `header()` and `bearer()`, and per-endpoint error lists shown on hover. Not built yet: app-scope startup and shutdown and app-scoped `lends`, `serve` (OURO-34); `TestClient` (OURO-35). The rest is a design sketch and the syntax is provisional.
+Status: partly built (OURO-32, OURO-33). Built: the `dependency` form, `Scope.App` and `Scope.Request`, `dependencies=` on `Router`, `group` and forms with the closest layer winning, lazy per-request creation with reverse cleanup and `Outcome`, the compile errors for missing, duplicate and looping dependencies, and `orm.database` and `orm.session`. Also built (OURO-33): layered `guards=` on `Router`, `group` and members, `Request` as a built-in dependency with `header()` and `bearer()`, and per-endpoint error lists shown on hover. Built (OURO-34): `serve(APP, port=)` with app-scope startup and shutdown, app-scoped `lends`, and a hand-written HTTP/1.1 server in `ouro_rt`. Not built yet: `TestClient` (OURO-35), creating missing tables at startup (needs a dev/prod mode). The rest is a design sketch and the syntax is provisional.
 
 This is the last part of the web demo. `web-forms.md` defines the routes, `orm.md` the database and `json.md` the wire format. This document covers what runs them: where `Session` and `Me` come from, who may call an endpoint, what happens to a request between the socket and the handler, and how the app starts, stops and is tested.
 
@@ -214,9 +214,9 @@ def main() -> None:
     serve(APP, port=8080)
 ```
 
-On startup, `serve` creates the app-scoped dependencies in the order they need each other: `database_url`, then `database`. If one raises, the server prints the error and exits without listening. In development it then creates any missing tables from the models (`orm.md` defers migrations).
+On startup, `serve` creates the app-scoped dependencies in the order they need each other: `database_url`, then `database`. If one raises, lenders already created are cleaned up with `Outcome.Failed`, the program traps at that dependency's declaration (exit 101), and nothing listens. Creating missing tables from the models in development is not built (`orm.md` defers migrations).
 
-On shutdown (Ctrl-C), the server stops accepting requests, finishes the current one, and runs the app-scoped cleanup in reverse order with `Outcome.Ok`.
+On shutdown (Ctrl-C; a second Ctrl-C kills the process), the server stops accepting requests, finishes the current one, and runs the app-scoped cleanup in reverse order with `Outcome.Ok`.
 
 App-scoped dependencies cover what Litestar's `on_startup`, `on_shutdown` and `lifespan` are used for.
 
@@ -228,8 +228,8 @@ The server handles one request at a time. That suits SQLite with one transaction
 
 The server, JSON and the SQLite binding live in `ouro_rt`, the runtime crate linked into every program. Apps only see them as Ouro modules. Errors and crashes are reported at Ouro source locations, never Rust ones.
 
-- **HTTP/1.1 is written by hand** on the standard library's `TcpListener`. It reads the request line and headers, reads the body by `Content-Length`, calls the generated router, writes the response, and closes the connection.
-- **Slow and oversized requests are cut off.** With one request at a time, a client sending bytes slowly would hold up everyone else, so the server sets read and write timeouts and limits the size of headers and bodies (413 when a body is too large).
+- **HTTP/1.1 is written by hand** on the standard library's `TcpListener`. It reads the request line and headers, reads the body by `Content-Length`, removes the query string before routing, calls the generated router, writes the response, and closes the connection.
+- **Slow and oversized requests are cut off.** With one request at a time, a client sending bytes slowly would hold up everyone else, so the server sets read and write timeouts and limits the size of headers (16 KiB, 431) and bodies (1 MiB, 413), with 10 second timeouts (408 on a slow read).
 - **Not supported:** chunked request bodies (411), keep-alive, TLS and HTTP/2. A proxy in front handles TLS in production.
 - **JSON is written by hand.** The parser turns text into a JSON value, and the decoders the compiler generates walk that value, collecting every problem for the `ValidationError`. The encoder writes the generated output directly.
 - **SQLite comes from the `rusqlite` crate** with its `bundled` feature, which builds SQLite into the program so nothing has to be installed. It's `ouro_rt`'s only dependency.

@@ -2632,3 +2632,19 @@ fn guards_and_errors_hover_unions_router_sites() {
         "{h}"
     );
 }
+
+/// Hover on `serve` shows its signature and what it does.
+#[test]
+fn serve_hover() {
+    let mut c = Client::start();
+    c.initialize();
+    let uri = "file:///tmp/serve_hover.ouro";
+    let text = "from web import Router, serve\n\nAPP = Router(groups=[])\n\ndef main() -> None:\n    serve(APP, port=0)\n";
+    c.open(uri, text);
+    c.diagnostics(uri);
+    let h = hover_at(&mut c, uri, text, "serve(APP", 0);
+    assert!(
+        h.contains("def serve(router: Router, port: int) -> None"),
+        "{h}"
+    );
+}

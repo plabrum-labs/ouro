@@ -1,0 +1,9 @@
+error: the app-scoped `pool` needs `Conn`, which is request-scoped
+   --> tests/fixtures/deps/fail/app_lender_needs_request.ouro:22:12
+    |
+ 22 | dependency pool(c: Conn, scope=Scope.App) -> Pool lends:
+    |            ^^^^ app-scoped
+    |                 - `conn` provides `Conn` per request
+    |
+    = note: an app-scoped value is made once, so it would keep the first request's; make this dependency request-scoped, or the other `scope=Scope.App`
+

@@ -2172,3 +2172,123 @@ checks library and fixtures use them. Low for the regex scope.
 - No. They were already enforced (`constructs/web/codegen.rs`); only fixtures were added.
 
 **Cost of reversing.** None.
+
+## JC-067: Where `serve` listens (OURO-34)
+
+**Question.** Where does `serve` bind, and what does it print? Plan: `docs/plans/serve-http.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Binds `127.0.0.1`; `port=0` picks a free port.
+- Prints `listening on http://127.0.0.1:<port>` and flushes.
+- A port that can't be bound traps (see JC-074).
+
+**Cost of reversing.** Low. `runtime/src/server.rs`.
+
+## JC-068: Server limits and refusals (OURO-34)
+
+**Question.** What does the server limit, and what does it answer? Plan: `docs/plans/serve-http.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Headers 16 KiB (431); bodies 1 MiB, checked against `Content-Length` before reading (413).
+- Read and write timeouts of 10 s; a read timeout answers 408 if it can.
+- Any `Transfer-Encoding` gets 411; a malformed request line or header gets 400.
+- Responses the server makes itself have empty bodies.
+
+**Cost of reversing.** Low. Constants in `runtime/src/server.rs`.
+
+## JC-069: Routing and response headers (OURO-34)
+
+**Question.** What does the server do to the request path and the response? Plan: `docs/plans/serve-http.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- The query string is removed before routing; header names are passed as sent.
+- Responses carry `Content-Length` and `Connection: close`, plus `Content-Type: application/json` when there is a body.
+
+**Cost of reversing.** Low. `runtime/src/server.rs`.
+
+## JC-070: A raising app-scoped dependency at startup (OURO-34)
+
+**Question.** What happens when an app-scoped dependency raises while `serve` starts? Plan: `docs/plans/serve-http.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Lenders already created are cleaned up with `Outcome.Failed`, then the program traps at the dependency's declaration (exit 101), before anything listens.
+
+**Cost of reversing.** Low. `constructs/web/serve.rs`.
+
+## JC-071: Ctrl-C (OURO-34)
+
+**Question.** How does the server stop? Plan: `docs/plans/serve-http.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- A SIGINT handler (`#[cfg(unix)]`) sets an `AtomicBool` and resets SIGINT to default, so a second Ctrl-C kills the process.
+- `accept` is non-blocking and polled every 50 ms.
+- After shutdown `serve` returns to `main` normally.
+
+**Cost of reversing.** Low. `runtime/src/server.rs`.
+
+## JC-072: App-scoped `lends` is allowed (OURO-34)
+
+**Question.** Can an app-scoped dependency lend? Plan: `docs/plans/serve-http.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Yes. `serve` creates it at startup and cleans it up at shutdown.
+- A non-lending app-scoped dependency can still be created lazily through `handle` without `serve`. A lending one traps there: "the app-scoped `x` lends, so only `serve` can create it".
+
+**Cost of reversing.** Low. `constructs/deps/check.rs` and `codegen.rs`.
+
+## JC-073: `orm.database` stays non-lending (OURO-34)
+
+**Question.** Does `orm.database` lend and disconnect at shutdown? Plan: `docs/plans/serve-http.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- No. It stays a plain app-scoped dependency; lending and disconnecting is out of scope.
+
+**Cost of reversing.** Low. `orm` library.
+
+## JC-074: Bind failure traps at the `serve` stub (OURO-34)
+
+**Question.** Where is a port that can't be bound reported? Plan: `docs/plans/serve-http.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- At the declaration of `serve` in `web.ouro`, not the user's call site, because the stub can't see its caller. The orm stubs do the same.
+
+**Cost of reversing.** Medium. Needs the call site passed into the stub.
+
+## JC-075: Startup and shutdown raises trap at the dependency (OURO-34)
+
+**Question.** How is an app-scoped dependency that raises reported? Plan: `docs/plans/serve-http.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Traps with "the app-scoped dependency `x` raised" at its declaration. A lender raising during shutdown traps the same way.
+
+**Cost of reversing.** Low. `constructs/web/serve.rs`.
+
+## JC-076: More 400s, and silence (OURO-34)
+
+**Question.** What else does the server answer 400 to? Plan: `docs/plans/serve-http.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Disagreeing duplicate `Content-Length` headers, and a connection closed mid-request.
+- A client that sends nothing gets no response.
+
+**Cost of reversing.** Low. `runtime/src/server.rs`.
+
+## JC-077: Plain `signal()` for Ctrl-C (OURO-34)
+
+**Question.** Which call installs the handler? Plan: `docs/plans/serve-http.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- `signal()` declared in `server.rs`, not the Linux-only `sigaction` externs in `runtime/src/lib.rs`, so it works on macOS.
+
+**Cost of reversing.** Low. `runtime/src/server.rs`.

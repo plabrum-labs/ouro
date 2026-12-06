@@ -1,0 +1,11 @@
+from web import Router, group, serve
+
+
+group things(path="/things")
+
+
+APP = Router(groups=[things])
+
+
+def main() -> None:
+    serve(APP, port="x")

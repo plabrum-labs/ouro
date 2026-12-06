@@ -922,11 +922,11 @@ Built in OURO-26; the calls were made unreviewed, see JC-037 in `docs/judgment-c
 
 Built in OURO-32; the calls were made unreviewed, see JC-042 to JC-056 in `docs/judgment-calls.md`. Design: `docs/serve.md`.
 
-- `from deps import dependency, Scope, Dependency`. `dependency name(params) -> T` is a form: its parameters are its own dependencies and `T` is what it provides. `scope=Scope.App` or `Scope.Request` (the default); `lends` (request scope only) and `raises` work as on a function, and request-scoped errors must implement `Json` and have a `status`.
+- `from deps import dependency, Scope, Dependency`. `dependency name(params) -> T` is a form: its parameters are its own dependencies and `T` is what it provides. `scope=Scope.App` or `Scope.Request` (the default); `lends` and `raises` work as on a function, and request-scoped errors must implement `Json` and have a `status`.
 - A form parameter whose type implements `Json` is decoded from the request; any other typed parameter is a dependency, matched by type. Two parameters of one type get one value.
 - `dependencies=[...]` goes on `Router(...)`, `group` and members. The closest layer wins; a duplicate in one list, a missing dependency and a loop are compile errors.
 - Dependencies are created lazily after decoding, in first-need order, and cleaned up in reverse with an `Outcome`: `Failed` if a dependency, `load` or the handler raised, `Ok` otherwise (a returned error record is `Ok`).
-- App-scoped dependencies are created on first use and cached for the process. They can't lend or need request-scoped ones until startup and shutdown exist (OURO-34).
+- App-scoped dependencies, including ones that `lend`, are created once when `serve(APP, port=)` starts, in dependency order, and cleaned up in reverse with `Outcome.Ok` on Ctrl-C (OURO-34, JC-067 to JC-076). One that raises at startup traps before anything listens. Without `serve`, a non-lending one is still created on first use through `handle`; a lending one traps there. They can't need request-scoped ones.
 - `orm.database` and `orm.session` are ordinary dependencies. A group's `load=` takes dependency parameters, then the id last.
 
 ## Guards

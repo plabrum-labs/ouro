@@ -21,6 +21,11 @@
 //! `constructs/guards/` (the "Guards" section of `docs/decisions.md`; fixtures
 //! in `tests/fixtures/guards/`).
 //!
+//! `serve(router, port=)` (`serve.rs`) is a library stub whose body the compiler
+//! writes, like `handle`: it creates the Router's app-scoped dependencies once,
+//! runs the HTTP server from `runtime/src/server.rs`, and cleans up on Ctrl-C.
+//! Tests: `tests/serve/` and `compiler/tests/serve.rs`; plan: `docs/plans/serve-http.md`.
+//!
 //! Decisions: the "Web forms" section of `docs/decisions.md` (and JC-031 in
 //! `docs/judgment-calls.md`). Design: `docs/web-forms.md`, plan: `docs/plans/web-forms.md`.
 //! Fixtures: `tests/fixtures/web/`.
@@ -36,5 +41,6 @@ pub mod lsp;
 pub use forms::GroupInfo;
 pub use listing::ListingSource;
 mod parse;
+mod serve;
 #[cfg(test)]
 mod tests;

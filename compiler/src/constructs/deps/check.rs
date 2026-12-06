@@ -108,15 +108,6 @@ impl Checker<'_> {
             }
         };
         let scope = scope_of(decl);
-        if let (Some(span), Some(DepScope::App)) = (decl.lends, scope) {
-            self.err(
-                Diagnostic::error(span, "an app-scoped dependency can't lend")
-                    .with_primary_label("`lends` needs request scope")
-                    .with_note(
-                        "cleanup at shutdown isn't supported yet; use `scope=Scope.Request` or drop `lends`",
-                    ),
-            );
-        }
         let (raises, raises_spans, raises_span) = self.def_raises(f.0 as usize, decl, false);
         if scope == Some(DepScope::Request) {
             for (t, &span) in raises.iter().zip(&raises_spans) {

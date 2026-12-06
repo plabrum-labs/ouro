@@ -1926,7 +1926,26 @@ The compiler works out each member's error list (decode errors, what its guards,
 dependencies, `load` and handler raise, and the 403 and 409 of `available=` and
 `disabled=`). The language server shows it when you hover the member.
 
-`serve()` isn't built yet. See `docs/serve.md`.
+#### Serving
+
+`serve(router, port=)` runs the app as an HTTP/1.1 server on `127.0.0.1`
+(`port=0` picks a free port and prints it). It creates the app-scoped
+dependencies, including ones that `lend`, once before it accepts a request, then
+answers one request at a time through `handle`. On Ctrl-C it finishes the
+current request and cleans up in reverse with `Outcome.Ok`. A port that can't be
+bound is a runtime trap. See `docs/serve.md`.
+
+```text
+dependency pool(scope=Scope.App) -> Pool lends:
+    print("setup pool")
+    outcome = yield Pool(n=4)
+    print("cleanup pool")
+
+APP = Router(groups=[things], dependencies=[pool])
+
+def main() -> None:
+    serve(APP, port=8080)
+```
 
 ### `Date`
 

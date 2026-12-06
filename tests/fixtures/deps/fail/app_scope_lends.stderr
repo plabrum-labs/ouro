@@ -1,8 +1,0 @@
-error: an app-scoped dependency can't lend
-  --> tests/fixtures/deps/fail/app_scope_lends.ouro:9:51
-   |
- 9 | dependency conn(p: Pool, scope=Scope.App) -> Pool lends:
-   |                                                   ^^^^^ `lends` needs request scope
-   |
-   = note: cleanup at shutdown isn't supported yet; use `scope=Scope.Request` or drop `lends`
-

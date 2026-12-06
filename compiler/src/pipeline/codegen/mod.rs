@@ -331,6 +331,8 @@ impl Gen<'_> {
                         self.value(decl);
                     } else if res.modules[m].name == "web" && decl.name.name == "handle" {
                         self.web_handle(decl);
+                    } else if res.modules[m].name == "web" && decl.name.name == "serve" {
+                        self.web_serve(decl);
                     } else if res.modules[m].library
                         && res.modules[m].name == "orm"
                         && crate::constructs::orm::codegen::is_orm_stub(&decl.name.name)

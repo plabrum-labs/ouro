@@ -45,6 +45,7 @@ impl Gen<'_> {
             .map(|p| format!("{}: {}", mangle("v", &p.name), rust_type(&p.ty, self.typed)))
             .collect();
         let args: Vec<String> = sig.params.iter().map(|p| mangle("v", &p.name)).collect();
+        let set = mangle("sv", name);
         let call = format!("{}({})", mangle("f", name), args.join(", "));
         let call = if sig.raises.is_empty() {
             call
@@ -58,13 +59,30 @@ impl Gen<'_> {
             "    static {cell}: ::std::cell::OnceCell<{t}> = const {{ ::std::cell::OnceCell::new() }};"
         ));
         self.line("}");
+        // Where `serve` reports a startup failure of this dependency.
+        self.line("#[allow(dead_code)]");
+        self.line(&format!(
+            "pub(crate) fn {}() -> &'static ::ouro_rt::Loc {{ {at} }}",
+            mangle("lc", name)
+        ));
+        // `serve` creates a lender's value and stores it here.
+        self.line("#[allow(dead_code)]");
+        self.line(&format!(
+            "pub(crate) fn {set}(__value: {t}) {{ {cell}.with(|c| {{ let _ = c.set(__value); }}); }}"
+        ));
         self.line(&format!(
             "pub(crate) fn {get}({}) -> {t} {{",
             params.join(", ")
         ));
-        self.line(&format!(
-            "    {cell}.with(|c| c.get_or_init(|| {call}).clone())"
-        ));
+        if sig.lends {
+            self.line(&format!(
+                "    {cell}.with(|c| c.get().cloned()).unwrap_or_else(|| ::ouro_rt::trap(\"the app-scoped `{name}` lends, so only `serve` can create it\", {at}))"
+            ));
+        } else {
+            self.line(&format!(
+                "    {cell}.with(|c| c.get_or_init(|| {call}).clone())"
+            ));
+        }
         self.line("}");
     }
 

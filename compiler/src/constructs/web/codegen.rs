@@ -275,7 +275,7 @@ impl Gen<'_> {
 
     /// How many `Router(...)` calls the program has, at least one (the
     /// members of a program with none are planned under site 0).
-    fn web_site_count(&self) -> usize {
+    pub(super) fn web_site_count(&self) -> usize {
         self.typed.deps.sites.len().max(1)
     }
 
@@ -760,6 +760,7 @@ impl Gen<'_> {
         self.line("        _ => (500, ::std::string::String::new()),");
         self.line("    }");
         self.line("}");
+        self.emit_serve_sites();
         self.indent -= 1;
         self.line("}");
     }

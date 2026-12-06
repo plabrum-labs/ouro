@@ -1,0 +1,10 @@
+error: expected `int`, found `str`
+    --> tests/fixtures/deps/fail/serve_bad_args.ouro:11:21
+     |
+  11 |     serve(APP, port="x")
+     |                     ^^^ argument `port` of `serve` must be `int`
+    ::: <ouro>/web.ouro:107:27
+     |
+ 107 | def serve(router: Router, port: int) -> None:
+     |                           ---- parameter declared here
+

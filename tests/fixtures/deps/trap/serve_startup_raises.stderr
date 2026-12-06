@@ -1,0 +1,1 @@
+runtime error: the app-scoped dependency `config` raised at tests/fixtures/deps/trap/serve_startup_raises.ouro:39:1

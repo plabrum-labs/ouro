@@ -1,0 +1,43 @@
+# The program the `serve` end-to-end test builds and runs
+# (`compiler/tests/serve.rs`): an app-scoped lender that reports its setup
+# and its cleanup, and one action.
+from deps import dependency, Scope
+from json import Json
+from web import Router, group, action, serve
+
+
+record Pool:
+    n: int
+
+
+record Out implements Json:
+    n: int
+
+
+def label(outcome: Outcome) -> str:
+    match outcome:
+        case Ok:
+            return "ok"
+        case Failed:
+            return "failed"
+
+
+dependency pool(scope=Scope.App) -> Pool lends:
+    print("setup pool")
+    outcome = yield Pool(n=4)
+    print("cleanup pool " + label(outcome))
+
+
+group things(path="/things", dependencies=[pool])
+
+
+action things.show(p: Pool) -> Out:
+    return Out(n=p.n)
+
+
+APP = Router(groups=[things])
+
+
+def main() -> None:
+    serve(APP, port=0)
+    print("stopped")

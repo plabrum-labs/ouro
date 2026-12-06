@@ -99,9 +99,9 @@ fn only_scope_is_a_setting() {
 }
 
 #[test]
-fn app_scope_cannot_lend() {
-    let bad = with("dependency conn(p: Pool, scope=Scope.App) -> Pool lends:\n    yield p\n");
-    assert_eq!(bad, vec!["an app-scoped dependency can't lend"]);
+fn app_scope_can_lend() {
+    let ok = with("dependency conn(p: Pool, scope=Scope.App) -> Pool lends:\n    yield p\n");
+    assert!(ok.is_empty(), "{ok:?}");
 }
 
 #[test]

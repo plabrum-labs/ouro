@@ -76,7 +76,7 @@ pub fn describe(a: &Analysis, span: Span) -> Option<Found> {
 
 const WORD_DOC: &str = "Provides a value to endpoints that ask for its type, created for each request or once for the app. Listed in `dependencies=[...]` on a Router, group or member.";
 
-const SCOPE_DOC: &str = "`Scope.Request` (the default) creates the value for each request. `Scope.App` creates it once and keeps it for the life of the program.";
+const SCOPE_DOC: &str = "`Scope.Request` (the default) creates the value for each request. `Scope.App` creates it once, when `serve` starts, and cleans it up when `serve` shuts down.";
 
 /// Hover for the dependency `f`: what it needs, what it provides, its scope,
 /// whether it lends, and its docstring.

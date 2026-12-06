@@ -1,0 +1,31 @@
+# An app-scoped dependency that lends is created by `serve`, so `handle`
+# alone can't reach it.
+from deps import dependency, Scope
+from json import Json
+from web import Request, Router, group, action, handle
+
+
+record Pool:
+    n: int
+
+
+record Out implements Json:
+    n: int
+
+
+dependency pool(scope=Scope.App) -> Pool lends:
+    _ = yield Pool(n=4)
+    print("closed")
+
+
+group things(path="/things", dependencies=[pool])
+
+
+action things.show(p: Pool) -> Out:
+    return Out(n=p.n)
+
+
+def main() -> None:
+    router = Router(groups=[things])
+    r = handle(router, Request(method="POST", path="/things/actions/show", body=""))
+    print(f"{r.status} {r.body}")
