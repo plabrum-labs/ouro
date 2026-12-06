@@ -1,0 +1,23 @@
+def main() -> None:
+    s = "Hello, World"
+    print(s.contains("World"))
+    print(s.contains("world"))
+    print(s.contains(""))
+    print(s.startswith("Hello"))
+    print(s.startswith("World"))
+    print(s.startswith(""))
+    print(s.endswith("World"))
+    print(s.endswith("Hello"))
+    print(s.endswith(""))
+    print("".contains(""))
+    print("".startswith("a"))
+    print(s.lower())
+    print("ÄÖÜ".lower())
+    print("".lower())
+    print("ABc".lower().startswith("ab"))
+    if s.lower().contains("world"):
+        print("found")
+    else:
+        print("missing")
+    if s.startswith("x") or s.endswith("d"):
+        print("either")

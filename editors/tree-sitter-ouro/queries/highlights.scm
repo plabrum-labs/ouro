@@ -31,7 +31,7 @@
   function: (identifier) @function.builtin)
   (#any-of? @function.builtin
     "print" "str" "int" "float" "bool" "replace" "len" "join"
-    "chars" "split" "parse_int" "strip" "min" "max"
+    "chars" "split" "parse_int" "strip" "now" "min" "max"
     "checked_add" "checked_sub" "checked_mul" "checked_div"
     "checked_mod" "checked_pow" "exp" "log"))
 

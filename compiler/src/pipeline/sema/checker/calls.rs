@@ -330,6 +330,14 @@ impl Checker<'_> {
                         let elem = (**elem).clone();
                         return self.list_method(call, callee, base, &elem, name, args, call_hint);
                     }
+                    Type::Str => {
+                        return self.str_method(call, base, name, args);
+                    }
+                    Type::Optional(inner) if matches!(**inner, Type::Str) => {
+                        self.might_be_none(base, &bt);
+                        self.synth_args(args);
+                        return Type::Error;
+                    }
                     Type::Optional(inner) if matches!(**inner, Type::List(_)) => {
                         self.might_be_none(base, &bt);
                         self.synth_args(args);

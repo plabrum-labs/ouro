@@ -1,0 +1,2 @@
+def main() -> None:
+    print(now(1))

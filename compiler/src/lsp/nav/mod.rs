@@ -108,6 +108,7 @@ pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
     );
     let kwargs = keyword_args(&a.module);
     names.extend(crate::constructs::json::lsp::call_names(a));
+    names.extend(crate::constructs::strings::lsp::call_names(a));
     names.extend(kwargs.iter().map(|k| k.name));
     let imported = import_names(a);
     names.extend(imported.iter().map(|(s, _)| *s));

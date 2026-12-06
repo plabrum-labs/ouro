@@ -80,6 +80,9 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
     if let Some(f) = crate::constructs::json::lsp::call_hover(a, span) {
         return f;
     }
+    if let Some(f) = crate::constructs::strings::lsp::call_hover(a, span) {
+        return f;
+    }
     if let Some(f) = hook_of_contract(a, span) {
         return f;
     }

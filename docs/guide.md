@@ -1541,8 +1541,9 @@ generated descriptors, for a double-entry ledger.
 
 | In Python you write | In Ouro | Do this instead |
 |---|---|---|
-| `s.split(",")`, `s.strip()`, `", ".join(xs)` | `str` and the other scalar types have **no methods**; lists have only `map`, `filter`, `fold`, `sorted`, `any`, `all`, `find` | free functions: `split(s, ",")`, `strip(s)`, `join(xs, ", ")` |
+| `s.split(",")`, `s.strip()`, `", ".join(xs)` | `str` has only four methods (`contains`, `startswith`, `endswith`, `lower`); other scalar types have none; lists have only `map`, `filter`, `fold`, `sorted`, `any`, `all`, `find` | free functions: `split(s, ",")`, `strip(s)`, `join(xs, ", ")` |
 | `len(x)`, `max(xs, key=f)` | `max`, `min` take a list (returns `T \| None`) or exactly two values (returns `T`); no `key=` | `max(xs)` or `max(a, b)`; to pick by a field, `xs.sorted(key=fn(p) => p.age)` and take the last |
+| `"a" in s` (substring test) | `in` works on lists only | `s.contains("a")` |
 | `d = {}`, `{1, 2}` | **no dict and no set** | a list of records or tuples; `x in xs` for membership |
 | `for x in xs:` | **no `for` statement, no `while`** | a list comprehension to build a list, or a tail-recursive function with `match xs: case [first, *rest]:` |
 | `x += 1`, `x = x + 1` | **no mutation**, no reassignment, no shadowing | pass the new value forward: `return go(n - 1, acc + 1)`; `replace(rec, f=v)` for records |
@@ -1566,8 +1567,8 @@ generated descriptors, for a double-entry ledger.
 | the last expression is the value | **explicit `return`** on every path | `return expr` |
 
 When you reach for one of these, `ouro check` tells you the Ouro way: for
-example, `s.split(",")` says "`str` has no methods; text functions are called
-as `split(s, sep)`", `for` mentions recursion and comprehensions, and `{`
+example, `s.split(",")` says "`str` has the methods `contains`, `startswith`, `endswith` and `lower`;
+for this, call the function `split(s, sep)`", `for` mentions recursion and comprehensions, and `{`
 where an expression starts says Ouro has no dict or set literals.
 
 ## 4. Built-in reference
@@ -1756,6 +1757,34 @@ Lists have these methods; each returns a new value. `T` is the element type.
 
 See [Lambdas and list methods](#lambdas-and-list-methods).
 
+### `str` methods
+
+`str` has four methods. Each returns a new value.
+
+- `s.contains(x: str) -> bool`
+- `s.startswith(x: str) -> bool`
+- `s.endswith(x: str) -> bool`
+- `s.lower() -> str`, with full Unicode lowercasing
+
+An empty argument gives `True`. There are no keyword arguments. Other text
+operations are free functions (`split`, `strip`, `join`, `chars`).
+
+```ouro
+def main() -> None:
+    s = "Hello, World"
+    print(s.contains("lo, W"))
+    print(s.startswith("Hello"))
+    print(s.endswith("x"))
+    print(s.lower())
+```
+
+```output
+True
+True
+False
+hello, world
+```
+
 ### `Date`
 
 `Date` is a type. `Date.of(year: int, month: int, day: int) -> Date | None`
@@ -1770,6 +1799,10 @@ February 29 in a common year). A `Date` has `.year`, `.month`, `.day` and
 makes one, and is `None` when the local time doesn't exist or the offset isn't
 within ±24 hours. `==` and ordering compare the moment, and a `DateTime` prints
 as ISO text, like `2026-02-14T09:30:00Z` or `2026-02-14T10:30:00+01:00`.
+
+### `now`
+
+`now() -> DateTime`. The current time in UTC, as a `DateTime` with offset 0. It takes no arguments.
 
 ### The `math` module
 

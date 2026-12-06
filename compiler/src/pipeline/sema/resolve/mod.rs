@@ -94,6 +94,8 @@ pub enum Builtin {
     ParseInt,
     /// `strip(s) -> str`.
     Strip,
+    /// `now() -> DateTime`: the current time in UTC.
+    Now,
     /// `math.exp(x: float) -> float`: only in scope after
     /// `from math import exp`.
     Exp,
@@ -106,7 +108,7 @@ pub enum Builtin {
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 24] = [
+    pub const ALL: [Builtin; 25] = [
         Builtin::Print,
         Builtin::Int,
         Builtin::Float,
@@ -131,6 +133,7 @@ impl Builtin {
         Builtin::Split,
         Builtin::ParseInt,
         Builtin::Strip,
+        Builtin::Now,
     ];
 
     /// The built-ins of the `math` module: not in scope until imported.
@@ -180,6 +183,7 @@ impl Builtin {
             Builtin::Split => "split",
             Builtin::ParseInt => "parse_int",
             Builtin::Strip => "strip",
+            Builtin::Now => "now",
             Builtin::Exp => "exp",
             Builtin::Log => "log",
             Builtin::FullMatch => "full_match",

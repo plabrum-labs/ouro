@@ -301,6 +301,7 @@ impl Gen<'_> {
                 format!("{{ let {t} = {f}; {call} }}")
             }
             CallKind::ListMethod(m) => self.list_method(m, span, func, args),
+            CallKind::StrMethod(m) => self.str_method(m, func, args),
             CallKind::DateOf => self.ordered_call(
                 "::ouro_rt::Date::of",
                 None,
@@ -516,6 +517,7 @@ impl Gen<'_> {
                 );
                 self.ordered_call(&callee, None, &["s", "pattern"], args, None)
             }
+            Builtin::Now => self.ordered_call("::ouro_rt::DateTime::now", None, &[], args, None),
             Builtin::Strip => self.ordered_call("::ouro_rt::strip", None, &["s"], args, None),
             Builtin::ParseInt => {
                 self.ordered_call("::ouro_rt::parse_int", None, &["s"], args, None)

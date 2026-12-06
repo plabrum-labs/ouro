@@ -1,0 +1,10 @@
+def main() -> None:
+    s = "abc"
+    print(s.contains(1))
+    print(s.lower(1))
+    print(s.contains())
+    print(s.startswith(prefix="a"))
+    print(s.upper())
+
+def maybe(s: str | None) -> bool:
+    return s.startswith("a")

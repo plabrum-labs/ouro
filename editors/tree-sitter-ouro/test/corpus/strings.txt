@@ -237,3 +237,48 @@ def f() -> None:
           (interpolation
             (identifier)
             (format_spec)))))))
+
+================================================================================
+Str method calls and now()
+================================================================================
+
+def f(s: str) -> str:
+    a = s.startswith("a")
+    b = s.lower()
+    c = now()
+    return b
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (binding
+        (identifier)
+        (call
+          (attribute
+            (identifier)
+            (identifier))
+          (argument_list
+            (string
+              (string_content)))))
+      (binding
+        (identifier)
+        (call
+          (attribute
+            (identifier)
+            (identifier))
+          (argument_list)))
+      (binding
+        (identifier)
+        (call
+          (identifier)
+          (argument_list)))
+      (return_statement
+        (identifier)))))

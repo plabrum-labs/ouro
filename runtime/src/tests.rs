@@ -308,3 +308,23 @@ fn str_len_counts_code_points() {
     assert_eq!(str_len(&Str::from("日本")), 2);
     assert_eq!(str_len(&Str::from("👍🏽")), 2);
 }
+
+#[test]
+fn str_search_and_lower() {
+    let s = Str::from("Hello World");
+    let empty = Str::from("");
+    assert!(str_contains(&s, &empty) && str_startswith(&s, &empty) && str_endswith(&s, &empty));
+    assert!(str_contains(&s, &Str::from("lo W")));
+    assert!(!str_contains(&s, &Str::from("hello")));
+    assert!(str_startswith(&s, &Str::from("Hell")) && !str_startswith(&s, &Str::from("World")));
+    assert!(str_endswith(&s, &Str::from("World")) && !str_endswith(&s, &Str::from("Hell")));
+    assert_eq!(&*str_lower(&Str::from("ÄB")), "äb");
+}
+
+#[test]
+fn now_is_utc_and_recent() {
+    let n = DateTime::now();
+    assert_eq!(n.offset, 0);
+    // 2026-01-01T00:00:00Z
+    assert!(n.secs > 1_767_225_600);
+}

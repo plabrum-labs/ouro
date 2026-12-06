@@ -1704,3 +1704,20 @@ checks library and fixtures use them. Low for the regex scope.
 - `Router.names` is `Names | None`, with `None` meaning as written, because a field default can't be an enum case yet.
 
 **Cost of reversing.** Low for the status codes and paging limits. Medium for the compiler-known forms, which a later macro system would replace.
+
+## JC-032: str methods and now() (OURO-21)
+
+**Question.** How do the first methods on `str` and the `now()` built-in behave? Plan: `docs/plans/str-methods-now.md`.
+
+**Decision.** Made in the run, unreviewed.
+
+- Built-in types now get methods, starting with these four on `str`.
+- The names follow Python (`startswith`, `endswith`, `lower`), and `contains` is a method. `in` stays list-only.
+- `"a" in s` stays an error, but its note now points to `s.contains(x)`.
+- Each method takes exactly one positional `str` argument (`lower` takes none). There are no keywords, no tuple of prefixes and no start/end.
+- `lower` uses full Unicode lowercasing.
+- An empty argument gives `True`, as in Python.
+- `split`, `strip`, `join` and `chars` stay free functions. The "no method" note lists the four `str` methods.
+- `now()` returns UTC only and takes no arguments.
+
+**Cost of reversing.** Low. Adding methods later is additive. Changing `lower` or the empty-argument rule would change program output.

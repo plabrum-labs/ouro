@@ -2,6 +2,8 @@ use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
+use crate::pipeline::sema::info::ParamSig;
+use crate::pipeline::sema::typed::{CallKind, StrMethod};
 use crate::pipeline::sema::types::*;
 
 impl Checker<'_> {
@@ -73,5 +75,80 @@ impl Checker<'_> {
                 self.err(d);
             }
         }
+    }
+}
+
+impl Checker<'_> {
+    /// `s.contains(x)`, `s.startswith(x)`, `s.endswith(x)` and `s.lower()`.
+    pub(crate) fn str_method(
+        &mut self,
+        call: &Expr,
+        base: &Expr,
+        name: &Ident,
+        args: &[Arg],
+    ) -> Type {
+        let n = name.name.as_str();
+        let (method, ret) = match n {
+            "contains" => (StrMethod::Contains, Type::Bool),
+            "startswith" => (StrMethod::StartsWith, Type::Bool),
+            "endswith" => (StrMethod::EndsWith, Type::Bool),
+            "lower" => (StrMethod::Lower, Type::Str),
+            _ => {
+                let mut d = Diagnostic::error(
+                    name.span,
+                    format!("{} has no method `{n}`", article(&Type::Str)),
+                );
+                d = d.with_note(builtin_method_note(&Type::Str, n));
+                self.err(d);
+                self.synth_args(args);
+                return Type::Error;
+            }
+        };
+        let want: usize = usize::from(method != StrMethod::Lower);
+        let what = if want == 1 {
+            "1 argument (a `str`)"
+        } else {
+            "no arguments"
+        };
+        let bad = if let Some(a) = args.iter().find(|a| a.name.is_some()) {
+            Some((
+                a.name.as_ref().unwrap().span,
+                format!("`{n}` doesn't take keyword arguments"),
+            ))
+        } else if args.len() != want {
+            let at = args.get(want).map_or(call.span, |a| a.span);
+            let were = if args.len() == 1 { "was" } else { "were" };
+            Some((
+                at,
+                format!("`{n}` takes {what}, but {} {were} given", args.len()),
+            ))
+        } else {
+            None
+        };
+        if let Some((at, msg)) = bad {
+            self.err(Diagnostic::error(at, msg));
+            self.synth_args(args);
+            return Type::Error;
+        }
+        let _ = base;
+        if let Some(a) = args.first() {
+            let param = ParamSig {
+                name: "x".into(),
+                span: None,
+                ty: Type::Str,
+            };
+            self.check(
+                &a.value,
+                &Type::Str,
+                &Ctx::Arg {
+                    func: n,
+                    param: &param,
+                },
+            );
+        }
+        self.typed
+            .calls
+            .insert(call.span, CallKind::StrMethod(method));
+        ret
     }
 }

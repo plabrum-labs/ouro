@@ -117,6 +117,10 @@ pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
             &["strip(s: str) -> str"],
             "Removes leading and trailing whitespace.",
         ),
+        Builtin::Now => (
+            &["now() -> DateTime"],
+            "The current time in UTC.",
+        ),
     }
 }
 

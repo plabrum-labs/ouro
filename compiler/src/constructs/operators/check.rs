@@ -168,7 +168,7 @@ impl Checker<'_> {
                         )
                         .with_primary_label(format!("this is `{rt}`"));
                         if rt == Type::Str {
-                            d = d.with_note("substring tests aren't supported");
+                            d = d.with_note("for a substring test, use `s.contains(x)`");
                         }
                         self.err(d);
                         return Type::Bool;

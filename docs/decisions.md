@@ -190,6 +190,11 @@ open to revisiting later".
 - It prints as ISO 8601 with `Z` or `±HH:MM`.
 - No IANA zone names, no fractional seconds, no fields yet.
 
+**Decided** (2026-12-06, OURO-21)
+
+- `now() -> DateTime` is a built-in. It gives the current time in UTC (offset
+  0), takes no arguments, and has no time zone or local-time option.
+
 ## Aliases and distinct types
 
 **Decided**
@@ -299,12 +304,25 @@ Examples kept needing this: sorting records by a field (`grades`, `report`,
 - No automatic currying or partial application. A lambda covers it:
   `fn(x) => add(1, x)`.
 
+**Decided** (2026-12-06, OURO-21)
+
+- **`str` methods.** `str` now has four methods: `s.contains(x)`,
+  `s.startswith(x)`, `s.endswith(x)` and `s.lower()`. The first three take one
+  `str` and return `bool`; an empty argument gives `True`. `lower` takes
+  nothing, uses full Unicode lowercasing and returns `str`. There are no
+  keywords, no tuple of prefixes and no start/end.
+- `in` stays list-only. `"a" in s` is still an error, and its note points to
+  `s.contains(x)`.
+- `split`, `strip`, `join` and `chars` stay free functions. Other built-in
+  types still have no methods.
+
 **Decided** (2026-12-01, OURO-7, settling what was proposed)
 
 - **List methods.** `xs.map(f)`, `xs.filter(f)`, `xs.fold(init, f)`,
   `xs.sorted()`, `xs.sorted(key=f)`, `xs.any(f)`, `xs.all(f)` and
-  `xs.find(f)`. Each returns a new value and leaves `xs` alone. `str` and the
-  other built-in types still have no methods.
+  `xs.find(f)`. Each returns a new value and leaves `xs` alone. (OURO-21 later
+  gave `str` four methods; see "Decided (OURO-21)" below. The other built-in
+  types still have no methods.)
   - `map(f: fn(T) -> U) -> list[U]`, `filter(f: fn(T) -> bool) -> list[T]`,
     `any`/`all(f: fn(T) -> bool) -> bool` (`False`/`True` on an empty list),
     `find(f: fn(T) -> bool) -> T | None` (the first match).
@@ -985,10 +1003,10 @@ simplest answer that fits the core thesis. Each is cheap to change.
     "unsupported format spec": it isn't supported, so write `x={x}`.
 - **Messages for Python habits** (task 041, cold-start user test). When
   Python code meets a missing Ouro feature, the error names the Ouro way:
-  - `s.split(x)` and other method calls on built-in types → "`str` has no
-    methods; text functions are called as `split(s, sep)`". Name the
-    matching free function when one exists (`split`, `join`, `strip`,
-    `chars`, `len`).
+  - `s.split(x)` and other method calls on built-in types → "`str` has the
+    methods `contains`, `startswith`, `endswith` and `lower`; for this, call
+    the function `split(s, sep)`". Name the matching free function when one
+    exists (`split`, `join`, `strip`, `chars`, `len`).
   - `{` where an expression starts → "Ouro has no dict or set literals",
     with a note to use a list of records or tuples.
   - `for` → also mention comprehensions for building a list.

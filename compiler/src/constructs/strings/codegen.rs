@@ -1,5 +1,6 @@
 use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;
+use crate::pipeline::sema::typed::StrMethod;
 use crate::pipeline::sema::types::*;
 use std::fmt::Write as _;
 
@@ -47,5 +48,24 @@ impl Gen<'_> {
         }
         s.push_str("::ouro_rt::Str::from(__s) }");
         s
+    }
+}
+
+impl Gen<'_> {
+    /// `s.contains(x)` and the other `str` methods; the receiver is
+    /// evaluated before the argument.
+    pub(crate) fn str_method(&mut self, m: StrMethod, func: &Expr, args: &[Arg]) -> String {
+        let ExprKind::Field { base, .. } = &func.kind else {
+            unreachable!("a str method call's callee is a field access")
+        };
+        let recv = self.expr(base);
+        let name = match m {
+            StrMethod::Contains => "str_contains",
+            StrMethod::StartsWith => "str_startswith",
+            StrMethod::EndsWith => "str_endswith",
+            StrMethod::Lower => return format!("::ouro_rt::str_lower(&{recv})"),
+        };
+        let arg = self.expr(&args[0].value);
+        format!("::ouro_rt::{name}(&{recv}, &{arg})")
     }
 }

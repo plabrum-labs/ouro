@@ -123,6 +123,15 @@ impl DateTime {
         })
     }
 
+    /// `now()`: the current moment, in UTC (offset 0).
+    pub fn now() -> DateTime {
+        let secs = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+            Ok(d) => d.as_secs() as i64,
+            Err(e) => -(e.duration().as_secs() as i64),
+        };
+        DateTime { secs, offset: 0 }
+    }
+
     /// ISO 8601 text in the stored offset.
     pub fn iso(&self) -> String {
         let local = self.secs + i64::from(self.offset) * 60;

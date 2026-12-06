@@ -1,0 +1,6 @@
+error: `now` takes 0 arguments, but 1 were given
+  --> tests/fixtures/dates/fail/now_args.ouro:2:15
+   |
+ 2 |     print(now(1))
+   |               ^ unexpected argument
+

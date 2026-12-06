@@ -11,6 +11,7 @@
 mod check;
 pub(crate) mod codegen;
 pub(crate) mod fmt;
+pub(crate) mod lsp;
 mod parse;
 #[cfg(test)]
 mod tests;

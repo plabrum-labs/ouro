@@ -1,0 +1,48 @@
+error: expected `str`, found `int`
+  --> tests/fixtures/strings/fail/str_method_errors.ouro:3:22
+   |
+ 3 |     print(s.contains(1))
+   |                      ^ argument `x` of `contains` must be `str`
+
+error: `lower` takes no arguments, but 1 was given
+  --> tests/fixtures/strings/fail/str_method_errors.ouro:4:19
+   |
+ 4 |     print(s.lower(1))
+   |                   ^
+
+error: `contains` takes 1 argument (a `str`), but 0 were given
+  --> tests/fixtures/strings/fail/str_method_errors.ouro:5:11
+   |
+ 5 |     print(s.contains())
+   |           ^^^^^^^^^^^^
+
+error: `startswith` doesn't take keyword arguments
+  --> tests/fixtures/strings/fail/str_method_errors.ouro:6:24
+   |
+ 6 |     print(s.startswith(prefix="a"))
+   |                        ^^^^^^
+
+error: a `str` has no method `upper`
+  --> tests/fixtures/strings/fail/str_method_errors.ouro:7:13
+   |
+ 7 |     print(s.upper())
+   |             ^^^^^
+   |
+   = note: `str` has the methods `contains`, `startswith`, `endswith` and `lower`
+
+warning: function `maybe` is never called
+  --> tests/fixtures/strings/fail/str_method_errors.ouro:9:5
+   |
+ 9 | def maybe(s: str | None) -> bool:
+   |     ^^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+
+error: `s` might be `None`
+   --> tests/fixtures/strings/fail/str_method_errors.ouro:10:12
+    |
+ 10 |     return s.startswith("a")
+    |            ^ this is `str | None`
+    |
+    = note: check it first with `if s is not None:`, or return early with `if s is None:`
+

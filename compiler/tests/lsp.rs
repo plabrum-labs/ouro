@@ -596,6 +596,28 @@ fn hover_shows_types() {
 }
 
 #[test]
+fn hover_shows_str_methods_and_now() {
+    let mut c = Client::start();
+    c.initialize();
+    let uri = "file:///tmp/strmethods.ouro";
+    let text = "def check(s: str) -> bool:\n    t = s.lower()\n    n = now()\n    return s.startswith(\"a\")\n";
+    c.open(uri, text);
+    c.diagnostics(uri);
+    assert_eq!(
+        hover_at(&mut c, uri, text, "startswith", 0),
+        "```ouro\ndef startswith(self, prefix: str) -> bool\n```\n\nWhether the string begins with `prefix`."
+    );
+    assert_eq!(
+        hover_at(&mut c, uri, text, "lower", 0),
+        "```ouro\ndef lower(self) -> str\n```\n\nThe string with every letter in lower case."
+    );
+    assert_eq!(
+        hover_at(&mut c, uri, text, "now", 0),
+        "```ouro\nnow() -> DateTime\n```\n\nThe current time in UTC."
+    );
+}
+
+#[test]
 fn definition_jumps_within_the_file() {
     let mut c = Client::start();
     c.initialize();

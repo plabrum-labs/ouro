@@ -239,13 +239,27 @@ pub(crate) const NO_TRUTHINESS: &str =
 /// `` a `str` `` / `` an `int` `` / `` an `Invoice` ``.
 /// The note for a method call on a built-in type: the free function that
 /// does the job, when there is one.
-fn builtin_method_note(t: &Type, method: &str) -> String {
+pub(crate) fn builtin_method_note(t: &Type, method: &str) -> String {
     if matches!(t, Type::List(_)) && method == "append" {
         return "lists are immutable; build a new list with `xs + [x]`".into();
     }
     if matches!(t, Type::Date) && matches!(method, "weekday" | "year" | "month" | "day") {
         let like = if method == "year" { "month" } else { "year" };
         return format!("`{method}` is a field, like `{like}`: write `d.{method}`");
+    }
+    if matches!(t, Type::Str) {
+        let methods = "`str` has the methods `contains`, `startswith`, `endswith` and `lower`";
+        let free = match method {
+            "split" => Some("split(s, sep)"),
+            "join" => Some("join(parts, sep)"),
+            "strip" => Some("strip(s)"),
+            "chars" => Some("chars(s)"),
+            _ => None,
+        };
+        return match free {
+            Some(f) => format!("{methods}; for this, call the function `{f}`"),
+            None => methods.into(),
+        };
     }
     let free = match method {
         "split" => Some("split(s, sep)"),

@@ -132,6 +132,10 @@ impl Checker<'_> {
                 self.args(call, name, None, &params, args, &mut None);
                 ret
             }
+            Builtin::Now => {
+                self.args(call, name, None, &[], args, &mut None);
+                Type::DateTime
+            }
             Builtin::FullMatch => {
                 let params = ["s", "pattern"].map(|n| ParamSig {
                     name: n.into(),

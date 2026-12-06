@@ -72,6 +72,26 @@ pub fn strip(s: Str) -> Str {
     Str::from(s.trim())
 }
 
+/// `s.contains(needle)`: true if `needle` occurs in `s`; an empty needle always does.
+pub fn str_contains(s: &Str, needle: &Str) -> bool {
+    s.contains(&**needle)
+}
+
+/// `s.startswith(prefix)`: an empty prefix always matches.
+pub fn str_startswith(s: &Str, prefix: &Str) -> bool {
+    s.starts_with(&**prefix)
+}
+
+/// `s.endswith(suffix)`: an empty suffix always matches.
+pub fn str_endswith(s: &Str, suffix: &Str) -> bool {
+    s.ends_with(&**suffix)
+}
+
+/// `s.lower()`: full Unicode lowercase.
+pub fn str_lower(s: &Str) -> Str {
+    Str::from(s.to_lowercase())
+}
+
 /// `len(s)`: the number of Unicode code points, as in Python.
 pub fn str_len(s: &Str) -> i64 {
     s.chars().count() as i64

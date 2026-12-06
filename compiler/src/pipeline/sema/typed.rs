@@ -66,6 +66,8 @@ pub enum CallKind {
     FnValue,
     /// `xs.map(f)` and the other list methods.
     ListMethod(ListMethod),
+    /// `s.contains(x)` and the other `str` methods.
+    StrMethod(StrMethod),
     /// `v.encode()` on a `Json` value of this type: the JSON text.
     /// The span of the `names=` value (typed in `expr_types`), if given.
     JsonEncode(Type, Option<Span>),
@@ -86,6 +88,15 @@ pub enum ListMethod {
     Any,
     All,
     Find,
+}
+
+/// The methods of `str`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StrMethod {
+    Contains,
+    StartsWith,
+    EndsWith,
+    Lower,
 }
 
 /// What a member name refers to: a field name in an access, a constructor

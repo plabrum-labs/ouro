@@ -1,0 +1,6 @@
+def main() -> None:
+    start = DateTime.of(2026, 1, 1, 0, 0, 0, 0)
+    if start is None:
+        return
+    print(now() > start)
+    print(str(now()).endswith("Z"))

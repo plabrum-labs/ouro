@@ -4,7 +4,7 @@ error: a `str` has no method `split`
  3 |     parts = text.split(" ")
    |                  ^^^^^
    |
-   = note: Ouro has no methods on built-in types; call the function `split(s, sep)`
+   = note: `str` has the methods `contains`, `startswith`, `endswith` and `lower`; for this, call the function `split(s, sep)`
 
 error: a `str` has no method `join`
   --> tests/fixtures/strings/fail/py_method_str.ouro:5:15
@@ -12,7 +12,7 @@ error: a `str` has no method `join`
  5 |     print("-".join(parts))
    |               ^^^^
    |
-   = note: Ouro has no methods on built-in types; call the function `join(parts, sep)`
+   = note: `str` has the methods `contains`, `startswith`, `endswith` and `lower`; for this, call the function `join(parts, sep)`
 
 error: a `str` has no method `strip`
   --> tests/fixtures/strings/fail/py_method_str.ouro:6:16
@@ -20,7 +20,7 @@ error: a `str` has no method `strip`
  6 |     print(text.strip())
    |                ^^^^^
    |
-   = note: Ouro has no methods on built-in types; call the function `strip(s)`
+   = note: `str` has the methods `contains`, `startswith`, `endswith` and `lower`; for this, call the function `strip(s)`
 
 error: a `str` has no method `upper`
   --> tests/fixtures/strings/fail/py_method_str.ouro:7:16
@@ -28,5 +28,5 @@ error: a `str` has no method `upper`
  7 |     print(text.upper())
    |                ^^^^^
    |
-   = note: Ouro has no methods on built-in types
+   = note: `str` has the methods `contains`, `startswith`, `endswith` and `lower`
 
