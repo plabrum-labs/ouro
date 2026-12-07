@@ -385,6 +385,11 @@ impl Gen<'_> {
                         && crate::constructs::orm::codegen::is_orm_stub(&decl.name.name)
                     {
                         self.orm_stub(decl);
+                    } else if res.modules[m].library
+                        && res.modules[m].name == "json"
+                        && crate::constructs::json::value::is_value_stub(&decl.name.name)
+                    {
+                        self.json_value_stub(decl);
                     } else {
                         self.decl(decl);
                     }

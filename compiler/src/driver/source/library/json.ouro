@@ -1,4 +1,4 @@
-# JSON support: the error a failed decode raises.
+# JSON support: the error a failed decode raises, and JSON values.
 #
 # `Json` is a built-in contract exported from this module. The compiler
 # generates `encode` and `decode` for a record or enum that implements it.
@@ -20,3 +20,138 @@ record ValidationError implements Json:
 enum Names:
     AsWritten
     Camel
+
+
+# Any JSON value; an object keeps its members in the order written.
+enum JsonValue:
+    Null
+    Bool(value: bool)
+    Int(value: int)
+    Float(value: float)
+    Text(value: str)
+    Array(items: list[JsonValue])
+    Object(members: list[tuple[str, JsonValue]])
+
+    def as_bool(self) -> bool | None:
+        match self:
+            case Bool(value):
+                return value
+            case _:
+                return None
+
+    def as_int(self) -> int | None:
+        match self:
+            case Int(value):
+                return value
+            case _:
+                return None
+
+    def as_float(self) -> float | None:
+        match self:
+            case Float(value):
+                return value
+            case Int(value):
+                return float(value)
+            case _:
+                return None
+
+    def as_str(self) -> str | None:
+        match self:
+            case Text(value):
+                return value
+            case _:
+                return None
+
+    def as_array(self) -> list[JsonValue] | None:
+        match self:
+            case Array(items):
+                return items
+            case _:
+                return None
+
+    def as_object(self) -> list[tuple[str, JsonValue]] | None:
+        match self:
+            case Object(members):
+                return members
+            case _:
+                return None
+
+    def is_null(self) -> bool:
+        match self:
+            case Null:
+                return True
+            case _:
+                return False
+
+    def kind(self) -> str:
+        match self:
+            case Null:
+                return "null"
+            case Bool(_):
+                return "a boolean"
+            case Int(_):
+                return "a number"
+            case Float(_):
+                return "a number"
+            case Text(_):
+                return "a string"
+            case Array(_):
+                return "an array"
+            case Object(_):
+                return "an object"
+
+
+# The problems found while decoding, collected so none is lost.
+record Problems:
+    items: list[Problem]
+
+
+def problems_at(path: str, message: str) -> Problems:
+    return Problems(items=[Problem(path=path, message=message)])
+
+
+# The problems of every part that has some, in order; None when none has.
+def join_problems(parts: list[Problems | None]) -> Problems | None:
+    start: list[Problem] = []
+    items = parts.fold(start, fn(acc, part) => acc + _items_of(part))
+    if len(items) == 0:
+        return None
+    return Problems(items=items)
+
+
+def _items_of(part: Problems | None) -> list[Problem]:
+    if part is None:
+        return []
+    return part.items
+
+
+# The path of the member `key` of the value at `path`.
+def at(path: str, key: str) -> str:
+    if path == "":
+        return key
+    return f"{path}.{key}"
+
+
+# One problem for each member of `members` whose key isn't in `known`.
+def unknown_keys(members: list[tuple[str, JsonValue]], known: list[str], path: str) -> Problems | None:
+    keys = members.map(_key_of)
+    unknown = keys.filter(fn(k) => k not in known)
+    return join_problems(unknown.map(fn(k) => problems_at(at(path, k), "unknown field")))
+
+
+def _key_of(member: tuple[str, JsonValue]) -> str:
+    match member:
+        case (key, _):
+            return key
+
+
+# The value `text` writes.
+def parse(text: str) -> JsonValue raises ValidationError:
+    # The compiler writes this body.
+    raise ValidationError(problems=[])
+
+
+# The text of `value`.
+def render(value: JsonValue) -> str:
+    # The compiler writes this body.
+    return ""

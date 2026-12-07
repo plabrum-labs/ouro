@@ -16,3 +16,4 @@ pub mod lsp;
 pub(crate) mod names;
 #[cfg(test)]
 mod tests;
+pub(crate) mod value;

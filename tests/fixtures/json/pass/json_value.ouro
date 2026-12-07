@@ -1,0 +1,62 @@
+from json import (
+    JsonValue,
+    Problems,
+    ValidationError,
+    at,
+    join_problems,
+    parse,
+    problems_at,
+    render,
+    unknown_keys,
+)
+
+
+def show_problems(found: Problems | None) -> None:
+    if found is None:
+        print("no problems")
+    else:
+        _ = [print(f"{p.path}: {p.message}") for p in found.items]
+
+
+def members_of(v: JsonValue) -> list[tuple[str, JsonValue]]:
+    found = v.as_object()
+    if found is None:
+        return []
+    return found
+
+
+def describe(member: tuple[str, JsonValue]) -> None:
+    match member:
+        case (key, x):
+            print(f"{key}: {x.kind()}")
+
+
+def main() -> None:
+    try:
+        v = parse(
+            '{"name": "ouro", "tags": [1, 2.5, "x", null, true], "nested": {"a": 1}}',
+        )
+        print(render(v))
+        members = members_of(v)
+        _ = [describe(m) for m in members]
+        print(v.as_array() is None)
+        print(v.is_null())
+        print(JsonValue.Int(3).as_int())
+        print(JsonValue.Int(3).as_float())
+        print(JsonValue.Float(1.5).as_int())
+        print(JsonValue.Text("hi").as_str())
+        print(JsonValue.Bool(True).as_bool())
+        print(render(JsonValue.Array([JsonValue.Null, JsonValue.Text('a"b')])))
+        show_problems(unknown_keys(members, ["name", "tags"], ""))
+        show_problems(unknown_keys(members, ["name", "tags", "nested"], "root"))
+        print(at("", "a"))
+        print(at("a", "b"))
+        show_problems(
+            join_problems(
+                [None, problems_at("a", "bad"), None, problems_at("b.c", "worse")],
+            ),
+        )
+        show_problems(join_problems([None, None]))
+        _ = parse("[1, 2")
+    except ValidationError as e:
+        _ = [print(f"[{p.path}] {p.message}") for p in e.problems]
