@@ -1,6 +1,5 @@
 //! Contracts for types: a record that implements one gets a copy of each
-//! default hook it doesn't write itself, with `Self` made the record and
-//! `[... for f in fields(Self)]` unrolled into one element per field.
+//! default hook it doesn't write itself, with `Self` made the record.
 
 use std::collections::{HashMap, HashSet};
 
@@ -123,27 +122,16 @@ impl Expander<'_> {
             .into_iter()
             .map(|s| self.fresh(if prelude { at } else { s }))
             .collect();
-        let fields: Vec<(String, Span)> = record
-            .members
-            .iter()
-            .filter_map(|m| match m {
-                Member::Field(f) => Some((f.name.name.clone(), f.span)),
-                _ => None,
-            })
-            .collect();
         let tparams: Vec<String> = record
             .type_params
             .iter()
             .map(|p| p.name.name.clone())
             .collect();
-        let mut errs: Vec<(i64, String)> = Vec::new();
         let mut cx = Subst {
             record: &record.name.name,
             record_span: record.name.span,
             tparams: &tparams,
-            fields: &fields,
             spans: &mut spans,
-            errs: &mut errs,
             next_mark: &mut self.next_mark,
         };
         cx.node(&mut node);
@@ -156,15 +144,6 @@ impl Expander<'_> {
                 contract: true,
             };
             self.expansions.insert(*s, x);
-        }
-        let note = format!(
-            "in the default `{}` of `{contract}`, for `{}`",
-            hook.name.name, record.name.name
-        );
-        for (at_node, msg) in errs {
-            let span = spans.get(at_node as usize).copied().unwrap_or(at);
-            self.diags
-                .push(Diagnostic::error(span, msg).with_note(note.clone()));
         }
         let mut dec = Dec {
             spans: &spans,
@@ -194,24 +173,8 @@ struct Subst<'a> {
     record: &'a str,
     record_span: Span,
     tparams: &'a [String],
-    fields: &'a [(String, Span)],
     spans: &'a mut Vec<Span>,
-    errs: &'a mut Vec<(i64, String)>,
     next_mark: &'a mut u32,
-}
-
-fn is_name(n: Option<&Node>, text: &str) -> bool {
-    n.is_some_and(|n| n.kind == "name" && n.text == text)
-}
-
-/// `fields(Self)`, `type_name(Self)`: a call of `func` on `Self`.
-fn on_self(n: &Node, func: &str) -> bool {
-    n.kind == "call"
-        && n.children.len() == 2
-        && is_name(n.children.first(), func)
-        && n.children[1].kind == "arg"
-        && n.children[1].text.is_empty()
-        && is_name(n.children[1].children.first(), "Self")
 }
 
 impl Subst<'_> {
@@ -233,76 +196,8 @@ impl Subst<'_> {
                 .collect();
             return;
         }
-        if on_self(n, "type_name") {
-            *n = Node::leaf("str", self.record, n.at);
-            return;
-        }
-        if n.kind == "comp" && n.children.len() == 2 {
-            let clause = &n.children[1];
-            if clause.kind == "comp_for"
-                && clause
-                    .children
-                    .first()
-                    .is_some_and(|c| on_self(c, "fields"))
-            {
-                let var = clause.text.clone();
-                let elem = n.children[0].clone();
-                let mut items = Vec::new();
-                for (name, span) in self.fields {
-                    let mut copy = elem.clone();
-                    let at = self.at(*span);
-                    self.field(&mut copy, &var, name, at);
-                    self.node(&mut copy);
-                    items.push(copy);
-                }
-                *n = Node::new("list", "", items, n.at);
-                return;
-            }
-        }
-        if on_self(n, "fields") {
-            self.errs.push((
-                n.at,
-                "`fields(Self)` is only unrolled as the list of a comprehension, as in `[f.name for f in fields(Self)]`".into(),
-            ));
-            return;
-        }
         for c in &mut n.children {
             self.node(c);
-        }
-    }
-
-    /// Inside the element for field `name`: `f.name` is its name and
-    /// `f.get(x)` is `x.<name>`.
-    fn field(&mut self, n: &mut Node, var: &str, name: &str, at: i64) {
-        if n.kind == "field" && n.text == "name" && is_name(n.children.first(), var) {
-            *n = Node::leaf("str", name, at);
-            return;
-        }
-        if n.kind == "call"
-            && n.children.len() == 2
-            && n.children[0].kind == "field"
-            && n.children[0].text == "get"
-            && is_name(n.children[0].children.first(), var)
-            && n.children[1].kind == "arg"
-        {
-            let mut value = n.children[1]
-                .children
-                .first()
-                .cloned()
-                .unwrap_or_else(|| Node::leaf("absent", "", n.at));
-            self.field(&mut value, var, name, at);
-            *n = Node::new("field", name, vec![value], at);
-            return;
-        }
-        if n.kind == "name" && n.text == var {
-            self.errs.push((
-                n.at,
-                format!("`{var}` can only be used as `{var}.name` or `{var}.get(value)`"),
-            ));
-            return;
-        }
-        for c in &mut n.children {
-            self.field(c, var, name, at);
         }
     }
 

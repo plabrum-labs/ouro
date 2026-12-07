@@ -1,0 +1,13 @@
+# An enum that implements `Show` prints its case, and a payload like a record's fields.
+
+
+enum Shape implements Show:
+    Dot
+    Circle(r: int)
+    Rect(w: int, h: int, label: str)
+
+
+def main() -> None:
+    print(Shape.Dot.show())
+    print(Shape.Circle(r=2).show())
+    print(Shape.Rect(w=3, h=4, label="box").show())

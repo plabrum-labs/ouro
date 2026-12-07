@@ -229,6 +229,13 @@ impl Gen<'_> {
         self.line("        _ => ::std::option::Option::None,");
         self.line("    }");
         self.line("}");
+        if shipped {
+            self.line("");
+            self.line("pub fn has_macro(name: &str) -> bool {");
+            let names: Vec<String> = macros.iter().map(|(n, _)| str_lit(n)).collect();
+            self.line(&format!("    matches!(name, {})", names.join(" | ")));
+            self.line("}");
+        }
         if !shipped {
             self.line("");
             self.line("fn __serve() { ::ouro_rt::macros::serve(expand) }");

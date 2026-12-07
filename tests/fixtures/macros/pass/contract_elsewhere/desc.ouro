@@ -1,7 +1,8 @@
 contract Describe:
+    def label(self) -> str
+
     def describe(self) -> str:
-        parts = [f.name + "=" + str(f.get(self)) for f in fields(Self)]
-        return type_name(Self) + " " + tag(parts)
+        return "P " + tag([self.label(), "!"])
 
     def again(self) -> Self:
         return self

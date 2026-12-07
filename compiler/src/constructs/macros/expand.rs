@@ -108,6 +108,7 @@ pub(crate) struct Expander<'a> {
 pub(crate) struct LibMacro {
     pub module: usize,
     pub file: FileId,
+    pub builtin: bool,
 }
 
 impl Expander<'_> {
@@ -138,6 +139,7 @@ impl Expander<'_> {
         self.has_macro(t, word).then(|| LibMacro {
             module: t,
             file: self.infos[t].file,
+            builtin: false,
         })
     }
 
@@ -205,6 +207,28 @@ impl Expander<'_> {
         enc: &mut Enc,
         use_span: Span,
     ) -> Option<Ran> {
+        if lib.builtin {
+            let Expander {
+                runner,
+                done,
+                infos,
+                cur,
+                ..
+            } = self;
+            let mut definition =
+                |asked: Node| super::collect::definition(done, infos, *cur, enc, &asked);
+            let derive = node
+                .children
+                .get(13)
+                .is_some_and(|f| f.kind == "form_head" && f.text == "derive");
+            return match runner.run_builtin(&word.name, node, derive, &mut definition) {
+                Ok(ran) => Some(ran),
+                Err(e) => {
+                    self.diags.push(Diagnostic::error(use_span, e));
+                    None
+                }
+            };
+        }
         let key = self.infos[lib.module].name.clone();
         if !self.runner.has_library(&key) {
             let rust = self.library_rust(lib.module);
@@ -318,7 +342,7 @@ impl Expander<'_> {
     }
 
     fn builtin(&mut self, name: &str, node: Node, use_span: Span) -> Option<Ran> {
-        match self.runner.run_builtin(name, node) {
+        match self.runner.run_builtin(name, node, false, &mut |n: Node| n) {
             Ok(ran) => Some(ran),
             Err(e) => {
                 self.diags.push(Diagnostic::error(use_span, e));

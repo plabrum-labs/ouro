@@ -87,9 +87,16 @@ impl Runner {
         }
     }
 
-    pub(crate) fn run_builtin(&mut self, name: &str, node: Node) -> Result<Ran, String> {
+    pub(crate) fn run_builtin(
+        &mut self,
+        name: &str,
+        node: Node,
+        derive: bool,
+        definition: &mut dyn FnMut(Node) -> Node,
+    ) -> Result<Ran, String> {
         ouro_rt::macros::set_counter(self.counter);
-        let out = ouro_builtins::expand(name, node);
+        let out =
+            ouro_rt::macros::with_host(definition, derive, || ouro_builtins::expand(name, node));
         self.counter = ouro_rt::macros::counter();
         let collected = ouro_rt::macros::take_collected();
         match out {

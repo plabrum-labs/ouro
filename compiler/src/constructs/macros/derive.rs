@@ -11,10 +11,10 @@ impl Expander<'_> {
     fn macro_in(&self, m: usize, name: &str) -> Option<LibMacro> {
         self.lib_macro(m, name).or_else(|| {
             let shipped = self.infos[m].file == PRELUDE_FILE;
-            let t = self.infos.iter().position(|i| i.name == "macros")?;
-            (shipped && self.has_macro(t, name)).then(|| LibMacro {
-                module: t,
-                file: self.infos[t].file,
+            (shipped && ouro_builtins::has_macro(name)).then_some(LibMacro {
+                module: m,
+                file: PRELUDE_FILE,
+                builtin: true,
             })
         })
     }
@@ -39,7 +39,10 @@ impl Expander<'_> {
             .iter()
             .filter(|d| d.head == DeclHead::Contract)
             .filter_map(|d| d.derive.clone())
-            .filter_map(|w| Some((w.clone(), self.macro_in(self.cur, &w.name)?.module)))
+            .filter_map(|w| {
+                let lib = self.macro_in(self.cur, &w.name)?;
+                (!lib.builtin).then(|| (w.clone(), lib.module))
+            })
             .collect();
         for (w, module) in own {
             self.macro_uses.push((w.span, module, w.name));
@@ -123,7 +126,14 @@ impl Expander<'_> {
             op_span: None,
             contract: false,
         };
-        let made = self.decode(&enc, at, x, Some(lib.file), ran, |dec, n| dec.decls(n));
+        let made = self.decode(
+            &enc,
+            at,
+            x,
+            (!lib.builtin).then_some(lib.file),
+            ran,
+            |dec, n| dec.decls(n),
+        );
         if self.diags.len() > errors {
             self.derive_failed.insert(decls[i].name.name.clone());
         }

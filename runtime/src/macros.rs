@@ -438,6 +438,23 @@ pub fn definition(name: Node) -> Node {
     }
 }
 
+/// Run `run` with `host` answering `definition`, and `derive` set as a served derive's flag is.
+pub fn with_host<R>(
+    host: &mut dyn FnMut(Node) -> Node,
+    derive: bool,
+    run: impl FnOnce() -> R,
+) -> R {
+    let boxed: Box<dyn FnMut(Node) -> Node + '_> = Box::new(host);
+    // The host is removed again before `with_host` returns, so it never outlives `host`.
+    let boxed: Host = unsafe { std::mem::transmute(boxed) };
+    HOST.with(|h| *h.borrow_mut() = Some(boxed));
+    KEEP_TOP.with(|k| k.set(derive));
+    let out = run();
+    HOST.with(|h| *h.borrow_mut() = None);
+    KEEP_TOP.with(|k| k.set(false));
+    out
+}
+
 /// `collect(target, item)`: add `item` to the compile-time list of `target`.
 pub fn collect(target: Node, item: Node) {
     let item = placed(item, target.at);

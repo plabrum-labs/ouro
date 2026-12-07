@@ -5,6 +5,9 @@ record P implements Describe:
     x: int
     y: int
 
+    def label(self) -> str:
+        return str(self.x + self.y)
+
 
 def main() -> None:
     print(P(x=1, y=2).again().describe())

@@ -371,3 +371,76 @@ macro elif(use: Use) -> Syntax:
             {..use.body}
         else:
             {..use.rest}
+
+
+private def absent(at: int) -> Syntax:
+    return Syntax(kind=Kind.Absent, text="", children=[], at=at)
+
+
+private def fstr_lit(text: str) -> Syntax:
+    return Syntax(kind=Kind.FstrLit, text=text, children=[], at=-1)
+
+
+private def fstr_expr(x: Syntax) -> Syntax:
+    return Syntax(kind=Kind.FstrExpr, text="", children=[x, absent(-1)], at=-1)
+
+
+private def shown(name: str, fields: list[Field], bind: str) -> Syntax:
+    first = fields[0] except: return Syntax(kind=Kind.Fstr, text="", children=[fstr_lit(name + "()")], at=-1)
+    parts = [
+        p
+        for f in fields
+        for p in [
+            fstr_lit((name + "(" if f.name == first.name else ", ") + f.name + "="),
+            fstr_expr(value_of(f, bind)),
+        ]
+    ]
+    return Syntax(kind=Kind.Fstr, text="", children=parts + [fstr_lit(")")], at=-1)
+
+
+private def value_of(f: Field, bind: str) -> Syntax:
+    if bind == "":
+        return quote: self.{f.name}
+    return Syntax(kind=Kind.Name, text=bind + f.name, children=[], at=-1)
+
+
+private def show_arm(v: Variant) -> Syntax:
+    if len(v.fields) == 0:
+        return quote:
+            case {v.name}:
+                return {v.name}
+    binds = ["v_" + f.name for f in v.fields]
+    text = shown(v.name, v.fields, "v_")
+    arm = quote:
+        case {v.name}:
+            return {text}
+    pargs = [
+        Syntax(kind=Kind.Parg, text="", children=[Syntax(kind=Kind.PBind, text=b, children=[], at=-1)], at=-1)
+        for b in binds
+    ]
+    pattern = Syntax(
+        kind=Kind.PCtor,
+        text=v.name,
+        children=[absent(-1), Syntax(kind=Kind.Pargs, text="", children=pargs, at=-1)],
+        at=-1,
+    )
+    return Syntax(kind=Kind.Case, text="", children=[pattern, part(arm, 1), part(arm, 2)], at=-1)
+
+
+# `contract Show(derive=show_derive)`: `Point(x=1, y=2)` for a record, the
+# case name (with its payload the same way) for an enum.
+macro show_derive(use: Use) -> Syntax | None:
+    d = definition(use.on)
+    if len([m for m in d.methods if m.name == "show"]) > 0:
+        return None
+    if d.variants is not None:
+        arms = [show_arm(v) for v in d.variants]
+        return quote:
+            def show(self) -> str:
+                match self:
+                    {..arms}
+    fields = d.fields except: return error(use.on, "`Show` is for records and enums")
+    text = shown(d.name, fields, "")
+    return quote:
+        def show(self) -> str:
+            return {text}

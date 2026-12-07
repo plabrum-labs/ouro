@@ -11,6 +11,5 @@ enum Outcome:
 
 
 # A value written out with its type and fields: `Point(x=1, y=2)`.
-contract Show:
-    def show(self) -> str:
-        return type_name(Self) + "(" + join([f"{f.name}={f.get(self)}" for f in fields(Self)], ", ") + ")"
+contract Show(derive=show_derive):
+    def show(self) -> str

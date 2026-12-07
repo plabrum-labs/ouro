@@ -208,6 +208,13 @@ fn expand(rows: &[Row]) -> Vec<Row> {
     out
 }
 
+/// `subs` with exactly `n` columns: a pattern of the wrong arity is reported elsewhere.
+fn fit(subs: &[P], n: usize) -> Vec<P> {
+    let mut v: Vec<P> = subs.iter().take(n).cloned().collect();
+    v.resize(n, P::Wild);
+    v
+}
+
 fn wilds(n: usize) -> Vec<P> {
     vec![P::Wild; n]
 }
@@ -218,7 +225,7 @@ fn specialize(rows: &[Row], ctor: &Ctor, arity: usize) -> Vec<Row> {
     rows.iter()
         .filter_map(|row| match &row[0] {
             P::Ctor(c, subs) if c == ctor => {
-                let mut r = subs.clone();
+                let mut r = fit(subs, arity);
                 r.extend_from_slice(&row[1..]);
                 Some(r)
             }
@@ -269,8 +276,8 @@ pub fn useful(env: &Env, rows: &[Row], q: &[P], tys: &[Type]) -> bool {
         }),
         P::Ctor(c, subs) => {
             let ftys = env.field_types(c, &tys[0]);
-            let spec = specialize(&rows, c, subs.len());
-            let mut q2 = subs.clone();
+            let spec = specialize(&rows, c, ftys.len());
+            let mut q2 = fit(subs, ftys.len());
             q2.extend_from_slice(&q[1..]);
             let mut t2 = ftys;
             t2.extend_from_slice(rest_tys);
