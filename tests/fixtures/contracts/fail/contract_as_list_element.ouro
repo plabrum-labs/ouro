@@ -1,0 +1,6 @@
+contract Named:
+    def label(self) -> str
+
+
+def count(xs: list[Named]) -> int:
+    return 0

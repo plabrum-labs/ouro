@@ -64,6 +64,97 @@ impl Gen<'_> {
         }
     }
 
+    pub(crate) fn contract_trait(&self, id: DefId) -> String {
+        let name = &self.typed.types[id.0 as usize].name;
+        let m = self.typed.res.type_module(id);
+        item_path(self.typed, m, &mangle("k", name))
+    }
+
+    fn trait_sig(&self, cid: DefId, h: &crate::pipeline::sema::info::HookInfo) -> String {
+        let typed = self.typed;
+        let sig = typed.sigs[h.func.0 as usize]
+            .as_ref()
+            .expect("a checked hook has a signature");
+        let me = Type::Param(
+            crate::pipeline::sema::types::TypeParamId(u32::MAX),
+            "__Self".into(),
+        );
+        let ty =
+            |t: &Type| rust_type(&t.replace_named(cid, &me), typed).replace("t___Self", "Self");
+        let selfish = sig.params.first().is_some_and(|p| p.name == "self");
+        let params: Vec<String> = sig
+            .params
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let t = if i == 0 && selfish {
+                    "Self".to_string()
+                } else {
+                    ty(&p.ty)
+                };
+                format!("{}: {t}", mangle("v", &p.name))
+            })
+            .collect();
+        let ret = ty(&sig.ret);
+        let ret = if sig.raises.is_empty() {
+            ret
+        } else {
+            format!("::std::result::Result<{ret}, crate::__Raised>")
+        };
+        format!(
+            "fn {}({}) -> {ret}",
+            mangle("f", &h.name),
+            params.join(", ")
+        )
+    }
+
+    /// A contract for types: a trait with one associated function per hook.
+    pub(crate) fn type_contract_trait(&mut self, id: DefId) {
+        let typed = self.typed;
+        let info = typed.contract(id).expect("a contract");
+        let name = &typed.types[id.0 as usize].name;
+        self.line(&format!("pub(crate) trait {}: Sized {{", mangle("k", name)));
+        for h in &info.hooks {
+            let sig = self.trait_sig(id, h);
+            self.line(&format!("    {sig};"));
+        }
+        self.line("}");
+    }
+
+    /// `impl Trait for Record`, forwarding each hook to the record's method.
+    pub(crate) fn type_contract_impls(&mut self, id: DefId, rec: &str, params: &str, args: &str) {
+        let typed = self.typed;
+        let decl = typed.res.type_decl(self.module, id);
+        for target in decl.relation.iter().flat_map(|r| r.targets()) {
+            let crate::pipeline::ast::TypeExprKind::Name { name, .. } = &target.kind else {
+                continue;
+            };
+            let Some(cid) = typed.res.type_named(target.span.file, &name.name) else {
+                continue;
+            };
+            let cdecl = typed.res.type_decl(self.module, cid);
+            if !crate::constructs::macros::unroll::is_type_contract(cdecl) {
+                continue;
+            }
+            let info = typed.contract(cid).expect("a contract");
+            self.line(&format!(
+                "impl{params} {} for {rec}{args} {{",
+                self.contract_trait(cid)
+            ));
+            for h in &info.hooks {
+                let sig = self.trait_sig(cid, h);
+                let sigp = typed.sigs[h.func.0 as usize].as_ref().expect("a signature");
+                let call: Vec<String> = sigp.params.iter().map(|p| mangle("v", &p.name)).collect();
+                self.line(&format!(
+                    "    {sig} {{ <Self>::{}({}) }}",
+                    mangle("f", &h.name),
+                    call.join(", ")
+                ));
+            }
+            self.line("}");
+        }
+    }
+
     /// An implementation: its hooks as functions taking the contract value
     /// first, a function `i_X` that builds the contract value, and for a
     /// `posting` the function `p_X` behind `X.descriptor`.

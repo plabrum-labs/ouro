@@ -482,6 +482,7 @@ pub fn resolve(program: &Program) -> (Resolution, Vec<Diagnostic>) {
         res: Resolution::default(),
         diags: Vec::new(),
         self_contract: None,
+        tparam_names: Vec::new(),
         scopes: Vec::new(),
         expired: Vec::new(),
         func: FuncId(0),
@@ -510,6 +511,8 @@ struct Resolver<'a> {
     diags: Vec<Diagnostic>,
     /// The contract whose default hook is being resolved: `Self` names it.
     self_contract: Option<DefId>,
+    /// Type parameters of the current function and its record: `T.hook(...)`.
+    tparam_names: Vec<String>,
     /// Local scopes of the current function, innermost last.
     scopes: Vec<Vec<(String, LocalId)>>,
     /// Bindings of blocks and comprehensions that have ended, in the

@@ -307,6 +307,15 @@ impl Checker<'_> {
             );
             return optional(Type::DateTime);
         }
+        if let ExprKind::Name(tn) = &sb.kind {
+            if !self.typed.res.uses.contains_key(&sb.span) {
+                if let Some((_, pty)) = self.tparams.iter().rev().find(|(n, _)| n == tn) {
+                    let pty = pty.clone();
+                    self.typed.expr_types.insert(base.span, Type::Error);
+                    return self.bound_hook_call(call, base, name, args, &pty, false);
+                }
+            }
+        }
         // `Record.m(x, ...)`: the receiver is the first argument.
         let on_type = match &strip_parens(base).kind {
             ExprKind::Name(_) => match self.typed.res.uses.get(&strip_parens(base).span) {
@@ -373,6 +382,9 @@ impl Checker<'_> {
                     }
                     Type::Named(id, ..) if self.is_orm_type(*id, "MappedQuery") => {
                         return self.mapped_query_call(&bt, name, args);
+                    }
+                    Type::Param(..) => {
+                        return self.bound_hook_call(call, base, name, args, &bt, true);
                     }
                     Type::Named(id, _, targs) if self.typed.contract(*id).is_some() => {
                         let (id, targs) = (*id, targs.clone());
@@ -522,13 +534,19 @@ impl Checker<'_> {
             .calls
             .insert(call.span, CallKind::Method { func: f, receiver });
         let fname = format!("{tname}.{n}");
-        let params = if receiver {
-            &sig.params[1..]
-        } else {
-            &sig.params[..]
-        };
+        let map = self.typed.types[id.0 as usize].instance(&inst);
+        let all: Vec<ParamSig> = sig
+            .params
+            .iter()
+            .map(|p| ParamSig {
+                ty: p.ty.subst(&map),
+                ..p.clone()
+            })
+            .collect();
+        let params = if receiver { &all[1..] } else { &all[..] };
+        self.contract_args_hold(name, id, &inst);
         self.args(call, &fname, Some(decl.name.span), params, args, &mut None);
-        sig.ret
+        sig.ret.subst(&map)
     }
 
     /// `Record(field=...)`, `Wrapper(value)`, or a type alias (an error).

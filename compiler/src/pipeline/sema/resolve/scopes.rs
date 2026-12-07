@@ -9,6 +9,17 @@ impl<'a> Resolver<'a> {
         self.self_contract = self.res.func_locs[self.func.0 as usize]
             .owner
             .filter(|&o| self.res.type_decl(self.module, o).head == DeclHead::Contract);
+        let owner = self.res.func_locs[self.func.0 as usize].owner;
+        self.tparam_names = decl
+            .type_params
+            .iter()
+            .chain(
+                owner
+                    .iter()
+                    .flat_map(|&o| &self.res.type_decl(self.module, o).type_params),
+            )
+            .map(|p| p.name.name.clone())
+            .collect();
         for param in decl.params.iter().flatten() {
             // A form's setting is evaluated with the parameters before it in
             // scope, and is not a name of its own.

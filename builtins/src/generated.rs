@@ -316,6 +316,10 @@ pub(crate) mod m2__prelude_ {
         c_Ok,
         c_Failed,
     }
+    
+    pub(crate) trait k_Show: Sized {
+        fn f_show(v_self: Self) -> ::ouro_rt::Str;
+    }
 }
 
 fn __kind_to(k: &crate::m0_macros::e_Kind) -> &'static str {

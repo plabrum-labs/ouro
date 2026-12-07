@@ -1,0 +1,16 @@
+error: `T` has no hook `label`
+  --> tests/fixtures/contracts/fail/contract_bound_missing.ouro:6:14
+   |
+ 6 |     return x.label()
+   |              ^^^^^
+   |
+   = note: a generic type only has the hooks of its bound, as in `T: Contract`
+
+error: `T` has no hook `name`
+   --> tests/fixtures/contracts/fail/contract_bound_missing.ouro:10:14
+    |
+ 10 |     return x.name()
+    |              ^^^^
+    |
+    = note: a generic type only has the hooks of its bound, as in `T: Contract`
+

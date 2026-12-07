@@ -255,19 +255,33 @@ pub(crate) fn generic_params(
             } else {
                 ""
             };
+            let traits: String = typed
+                .param_contracts
+                .get(&p.id)
+                .into_iter()
+                .flatten()
+                .map(|&c| format!(" + {}", contract_trait_path(typed, c)))
+                .collect();
             match (bounds, p.eq, p.ord) {
                 (false, ..) => n,
                 (true, true, _) => {
-                    format!("{n}: Clone + PartialEq + 'static + ::ouro_rt::Nullable{err}")
+                    format!("{n}: Clone + PartialEq + 'static + ::ouro_rt::Nullable{err}{traits}")
                 }
                 (true, false, true) => format!(
-                    "{n}: Clone + PartialOrd + ::ouro_rt::Show + 'static + ::ouro_rt::Nullable{err}"
+                    "{n}: Clone + PartialOrd + ::ouro_rt::Show + 'static + ::ouro_rt::Nullable{err}{traits}"
                 ),
-                (true, false, false) => format!("{n}: Clone + 'static + ::ouro_rt::Nullable{err}"),
+                (true, false, false) => {
+                    format!("{n}: Clone + 'static + ::ouro_rt::Nullable{err}{traits}")
+                }
             }
         })
         .collect();
     format!("<{}>", parts.join(", "))
+}
+
+fn contract_trait_path(typed: &Typed, id: DefId) -> String {
+    let name = &typed.types[id.0 as usize].name;
+    item_path(typed, typed.res.type_module(id), &mangle("k", name))
 }
 
 /// Whether `id` is the `Query` record of the shipped `orm` module, which is

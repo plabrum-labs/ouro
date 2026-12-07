@@ -1,0 +1,14 @@
+error: `Plain` can't be used for `T`, which must implement `Named`
+   --> tests/fixtures/contracts/fail/contract_bound_unmet.ouro:22:20
+    |
+ 22 |     print(describe(Plain(n=1)))
+    |                    ^^^^^^^^^^ `describe` needs `T: Named`, but this is `Plain`
+    |
+    = note: declare it as `record Plain implements Named:`
+
+error: `int` can't be used for `T`, which must implement `Named`
+   --> tests/fixtures/contracts/fail/contract_bound_unmet.ouro:23:20
+    |
+ 23 |     print(describe(3))
+    |                    ^ `describe` needs `T: Named`, but this is `int`
+

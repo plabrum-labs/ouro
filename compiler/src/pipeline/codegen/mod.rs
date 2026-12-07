@@ -414,6 +414,8 @@ impl Gen<'_> {
                         .map(|t| DefId(t as u32))
                         .expect("every contract and module has an id");
                     if crate::constructs::macros::unroll::is_type_contract(decl) {
+                        self.line("");
+                        self.type_contract_trait(id);
                         continue;
                     }
                     self.line("");
@@ -517,9 +519,9 @@ impl Gen<'_> {
     }
 
     /// A record's methods and properties: associated functions of `r`.
-    pub(crate) fn methods(&mut self, r: &str, funcs: &[(String, FuncId)]) {
+    pub(crate) fn methods(&mut self, r: &str, funcs: &[(String, FuncId)], gen: (&str, &str)) {
         let typed = self.typed;
-        self.line(&format!("impl {r} {{"));
+        self.line(&format!("impl{} {r}{} {{", gen.0, gen.1));
         self.indent += 1;
         for (i, &(_, f)) in funcs.iter().enumerate() {
             if i > 0 {

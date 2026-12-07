@@ -1,0 +1,12 @@
+error: `int` can't be used for `T`, which must implement `Named`
+   --> tests/fixtures/contracts/fail/contract_generic_record_arg.ouro:25:30
+    |
+ 25 |     print(describe(Box(inner=3)))
+    |                              ^ `Box` needs `T: Named`, but this is `int`
+
+error: `str` can't be used for `T`, which must implement `Named`
+   --> tests/fixtures/contracts/fail/contract_generic_record_arg.ouro:26:21
+    |
+ 26 |     print(Box(inner="a").label())
+    |                     ^^^ `Box` needs `T: Named`, but this is `str`
+

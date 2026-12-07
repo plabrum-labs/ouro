@@ -1,0 +1,8 @@
+error: `Named` is a contract for types, and can't be used as a type yet
+  --> tests/fixtures/contracts/fail/contract_as_list_element.ouro:5:20
+   |
+ 5 | def count(xs: list[Named]) -> int:
+   |                    ^^^^^
+   |
+   = note: call its hooks on a value whose record implements it
+

@@ -1,0 +1,10 @@
+contract Named:
+    def label(self) -> str
+
+
+def describe[T](x: T) -> str:
+    return x.label()
+
+
+def other[T: Named](x: T) -> str:
+    return x.name()

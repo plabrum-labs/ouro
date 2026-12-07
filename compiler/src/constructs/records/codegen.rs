@@ -16,7 +16,7 @@ impl Gen<'_> {
             if !info.funcs.is_empty() {
                 let r = mangle("r", name);
                 self.line(&format!("pub(crate) struct {r};"));
-                self.methods(&r, &info.funcs);
+                self.methods(&r, &info.funcs, ("", ""));
             }
             return;
         }
@@ -53,7 +53,9 @@ impl Gen<'_> {
         }
         self.line("}");
         if !info.funcs.is_empty() {
-            self.methods(&r, &info.funcs);
+            let bounded = generic_params(params, true, typed);
+            self.methods(&r, &info.funcs, (&bounded, &gen));
+            self.type_contract_impls(id, &r, &bounded, &gen);
         }
     }
 

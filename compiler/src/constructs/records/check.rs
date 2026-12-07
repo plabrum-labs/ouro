@@ -82,7 +82,12 @@ impl Checker<'_> {
                 }
                 Member::Const(_) => {}
                 Member::Decl(d) => {
-                    if !decl.type_params.is_empty() {
+                    let contract_record = decl
+                        .relation
+                        .iter()
+                        .flat_map(|r| r.targets())
+                        .any(|t| self.type_contract_named(t).is_some());
+                    if !decl.type_params.is_empty() && !contract_record {
                         self.err(Diagnostic::error(
                             d.name.span,
                             format!(

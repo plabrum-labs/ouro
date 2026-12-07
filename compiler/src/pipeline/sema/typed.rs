@@ -67,6 +67,14 @@ pub enum CallKind {
     /// `rule.hook(args)`, `X.hook(args)` (a default `X` doesn't override)
     /// or `Self.hook(args)`: the call goes through the contract value.
     Hook,
+    /// `x.hook(args)` with `x: T`, or `T.hook(args)`, through the bound
+    /// `T: contract`.
+    BoundHook {
+        hook: FuncId,
+        contract: DefId,
+        tparam: String,
+        receiver: bool,
+    },
     /// `f(x)` where `f` is a function value (a local, a field, a call
     /// result).
     FnValue,
@@ -156,6 +164,7 @@ pub struct Typed {
     pub param_eq: HashSet<TypeParamId>,
     /// Generic parameters declared `T: Ord`.
     pub param_ord: HashSet<TypeParamId>,
+    pub param_contracts: HashMap<TypeParamId, Vec<DefId>>,
     /// The type arguments each generic call or construction was
     /// instantiated with, keyed by the call's span.
     pub instances: HashMap<Span, Vec<Type>>,

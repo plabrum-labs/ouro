@@ -74,14 +74,15 @@ impl Checker<'_> {
             let mut ok = !decl.header_error;
             let tparams = self.declare_tparams(decl, false);
             let tmark = self.tparams.len();
+            self.push_owner_tparams(f);
             self.push_tparams(&tparams);
             let mut params: Vec<ParamSig> = Vec::new();
             for (j, p) in decl.params.iter().flatten().enumerate() {
                 let is_self = owner.is_some() && j == 0 && p.name.name == "self";
                 let ty = match (&p.ty, owner) {
-                    (None, Some(r)) => self.named_type(r),
+                    (None, Some(r)) => self.self_type(r),
                     (Some(t), Some(r)) if is_self => {
-                        let ty = self.named_type(r);
+                        let ty = self.self_type(r);
                         let record = &self.typed.types[r.0 as usize].name;
                         self.err(
                             Diagnostic::error(t.span, "`self` is written without a type")
@@ -183,12 +184,38 @@ impl Checker<'_> {
         }
     }
 
+    pub(crate) fn push_owner_tparams(&mut self, f: FuncId) {
+        let Some(o) = self.typed.res.func_locs[f.0 as usize].owner else {
+            return;
+        };
+        let params = self.typed.types[o.0 as usize].params.clone();
+        if self.typed.any_record(o).is_some() {
+            self.push_tparams(&params);
+        }
+    }
+
+    pub(crate) fn self_type(&mut self, r: crate::pipeline::sema::types::DefId) -> Type {
+        let info = &self.typed.types[r.0 as usize];
+        match &info.kind {
+            TypeKind::Record(_) if !info.params.is_empty() => Type::Named(
+                r,
+                info.name.as_str().into(),
+                info.params
+                    .iter()
+                    .map(|p| Type::Param(p.id, p.name.as_str().into()))
+                    .collect(),
+            ),
+            _ => self.named_type(r),
+        }
+    }
+
     pub(crate) fn decl(&mut self, id: FuncId, decl: &Decl) {
         self.check_lends_placement(id, decl);
         if decl.head == DeclHead::Form && !crate::constructs::orm::resolve::is_model(decl) {
             self.form_decl(id, decl);
         }
         let mark = self.tparams.len();
+        self.push_owner_tparams(id);
         if let Some(Some(sig)) = self.typed.sigs.get(id.0 as usize) {
             let tps = sig.tparams.clone();
             self.push_tparams(&tps);
@@ -651,6 +678,24 @@ impl Checker<'_> {
                 }
                 self.err(d);
                 ok = false;
+            }
+        }
+        for p in &inf.params {
+            let Some((_, t)) = map.iter().find(|(id, _)| *id == p.id) else {
+                continue;
+            };
+            let cs = self.typed.param_contracts.get(&p.id).cloned();
+            for c in cs.into_iter().flatten() {
+                if !self.implements_contract(t, c) {
+                    let at = inf
+                        .bound
+                        .iter()
+                        .find(|b| b.id == p.id)
+                        .and_then(|b| b.at)
+                        .unwrap_or(call.span);
+                    self.contract_bound_error(at, t, &p.name, what, c);
+                    ok = false;
+                }
             }
         }
         ok.then_some(args)

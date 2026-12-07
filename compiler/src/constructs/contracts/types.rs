@@ -6,7 +6,8 @@ use crate::constructs::macros::unroll::{is_type_contract, takes_self};
 use crate::driver::diag::Diagnostic;
 use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
-use crate::pipeline::sema::info::FuncSig;
+use crate::pipeline::sema::info::{FuncSig, ParamSig};
+use crate::pipeline::sema::typed::{CallKind, MemberRef};
 use crate::pipeline::sema::types::*;
 
 /// `a` (from the contract, where `Named(contract)` is `Self`) and `b` (from
@@ -46,6 +47,172 @@ impl Checker<'_> {
         }
         let id = self.typed.res.type_named(t.span.file, &name.name)?;
         is_type_contract(self.typed.res.type_decl(self.module, id)).then_some(id)
+    }
+
+    pub(crate) fn bound_hook_call(
+        &mut self,
+        call: &Expr,
+        base: &Expr,
+        name: &Ident,
+        args: &[Arg],
+        param: &Type,
+        receiver: bool,
+    ) -> Type {
+        let Type::Param(pid, pname) = param else {
+            return Type::Error;
+        };
+        let n = &name.name;
+        let found = self
+            .typed
+            .param_contracts
+            .get(pid)
+            .into_iter()
+            .flatten()
+            .find_map(|&c| {
+                let h = self
+                    .typed
+                    .contract(c)?
+                    .hooks
+                    .iter()
+                    .find(|h| h.name == *n)?;
+                Some((c, h.func))
+            });
+        let Some((cid, hook)) = found else {
+            let mut d = Diagnostic::error(name.span, format!("`{pname}` has no hook `{n}`"));
+            d = d.with_note(format!(
+                "a generic type only has the hooks of its bound, as in `{pname}: Contract`"
+            ));
+            self.err(d);
+            self.synth_args(args);
+            return Type::Error;
+        };
+        let Some(sig) = self.typed.sigs[hook.0 as usize].clone() else {
+            self.synth_args(args);
+            return Type::Error;
+        };
+        self.typed
+            .member_refs
+            .insert(name.span, MemberRef::Func(hook));
+        let decl = self.typed.res.func_decl(self.module, hook);
+        let selfish = sig.params.first().is_some_and(|p| p.name == "self");
+        if receiver && !selfish {
+            let b = self.short(base, "x");
+            self.err(
+                Diagnostic::error(
+                    name.span,
+                    format!("`{n}` takes no `self`, so it can't be called on a value"),
+                )
+                .with_note(format!("call it on the type parameter: `{pname}.{n}(...)`")),
+            );
+            let _ = b;
+            self.synth_args(args);
+            return Type::Error;
+        }
+        let params: Vec<ParamSig> = sig
+            .params
+            .iter()
+            .enumerate()
+            .map(|(i, p)| ParamSig {
+                name: p.name.clone(),
+                span: p.span,
+                ty: if i == 0 && selfish {
+                    param.clone()
+                } else {
+                    p.ty.replace_named(cid, param)
+                },
+            })
+            .collect();
+        self.typed.calls.insert(
+            call.span,
+            CallKind::BoundHook {
+                hook,
+                contract: cid,
+                tparam: pname.to_string(),
+                receiver,
+            },
+        );
+        let fname = format!("{pname}.{n}");
+        let rest = if receiver { &params[1..] } else { &params[..] };
+        self.args(call, &fname, Some(decl.name.span), rest, args, &mut None);
+        sig.ret.replace_named(cid, param)
+    }
+
+    pub(crate) fn implements_contract(&self, t: &Type, c: DefId) -> bool {
+        match t {
+            Type::Error => true,
+            Type::Param(p, _) => self
+                .typed
+                .param_contracts
+                .get(p)
+                .is_some_and(|cs| cs.contains(&c)),
+            Type::Named(id, _, args) => {
+                let decl = self.typed.res.type_decl(self.module, *id);
+                decl.head == DeclHead::Record
+                    && decl
+                        .relation
+                        .iter()
+                        .flat_map(|r| r.targets())
+                        .any(|t| self.type_contract_named(t) == Some(c))
+                    && args.iter().all(|a| self.implements_contract(a, c))
+            }
+            _ => false,
+        }
+    }
+
+    pub(crate) fn contract_bound_error(
+        &mut self,
+        at: crate::driver::span::Span,
+        t: &Type,
+        param: &str,
+        what: &str,
+        c: DefId,
+    ) {
+        let cname = self.typed.types[c.0 as usize].name.clone();
+        let mut d = Diagnostic::error(
+            at,
+            format!("`{t}` can't be used for `{param}`, which must implement `{cname}`"),
+        )
+        .with_primary_label(format!(
+            "`{what}` needs `{param}: {cname}`, but this is `{t}`"
+        ));
+        if let Type::Named(id, rn, args) = t {
+            if self.typed.record(*id).is_some() {
+                d = if args.is_empty() {
+                    d.with_note(format!("declare it as `record {rn} implements {cname}:`"))
+                } else {
+                    d.with_note(format!(
+                        "`{rn}` implements `{cname}` only when its type arguments do"
+                    ))
+                };
+            }
+        }
+        self.err(d);
+    }
+
+    pub(crate) fn contract_args_hold(&mut self, at: &Ident, record: DefId, args: &[Type]) {
+        let decl = self.typed.res.type_decl(self.module, record);
+        let cs: Vec<DefId> = decl
+            .relation
+            .iter()
+            .flat_map(|r| r.targets())
+            .filter_map(|t| self.type_contract_named(t))
+            .collect();
+        for c in cs {
+            for a in args {
+                if !self.implements_contract(a, c) {
+                    let rn = self.typed.types[record.0 as usize].name.clone();
+                    let cn = self.typed.types[c.0 as usize].name.clone();
+                    self.err(
+                        Diagnostic::error(
+                            at.span,
+                            format!("`{a}` doesn't implement `{cn}`, which `{rn}` needs of its type arguments"),
+                        )
+                        .with_note(format!("`{rn}` implements `{cn}` only when its type arguments do")),
+                    );
+                    return;
+                }
+            }
+        }
     }
 
     pub(crate) fn is_static_hook(&self, record: DefId, name: &str) -> bool {

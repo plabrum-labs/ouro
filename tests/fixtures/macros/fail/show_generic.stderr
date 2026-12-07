@@ -1,11 +1,3 @@
-error: methods on a generic record aren't supported yet: `Box` is generic
-  --> tests/fixtures/macros/fail/show_generic.ouro:4:26
-   |
- 4 | record Box[T] implements Show:
-   |                          ^^^^
-   |
-   = note: from the default in `Show`, in the prelude
-
 error: a `T` value can't be formatted in an f-string
   --> tests/fixtures/macros/fail/show_generic.ouro:5:5
    |

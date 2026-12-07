@@ -403,6 +403,29 @@ impl Gen<'_> {
                     self.failing(span, v)
                 }
             }
+            CallKind::BoundHook {
+                hook,
+                contract,
+                tparam,
+                receiver,
+            } => {
+                let sig = self.typed.sigs[hook.0 as usize].clone().unwrap();
+                let name = &self.typed.res.func_decl(self.module, hook).name.name;
+                let callee = format!(
+                    "<{} as {}>::{}",
+                    mangle("t", &tparam),
+                    self.contract_trait(contract),
+                    mangle("f", name)
+                );
+                let ExprKind::Field { base, .. } = &func.kind else {
+                    unreachable!("a bound hook call's callee is a field access")
+                };
+                let skip = usize::from(receiver);
+                let names: Vec<&str> = sig.params[skip..].iter().map(|p| p.name.as_str()).collect();
+                let recv = receiver.then(|| self.expr(base));
+                let v = self.ordered_call(&callee, recv, &names, args, None);
+                self.failing(span, v)
+            }
             CallKind::ImplHook(f) => {
                 let sig = self.typed.sigs[f.0 as usize].clone().unwrap();
                 let owner = self.typed.res.func_locs[f.0 as usize]

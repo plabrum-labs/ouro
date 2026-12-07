@@ -209,6 +209,7 @@ impl<'a> Resolver<'a> {
                 };
                 match found {
                     Some(res) => self.record_use(e.span, res),
+                    None if self.tparam_names.contains(name) => {}
                     None => self.unknown(name, e.span),
                 }
             }

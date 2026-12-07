@@ -1,0 +1,27 @@
+contract Named:
+    def label(self) -> str
+
+
+record P implements Named:
+    n: int
+
+    def label(self) -> str:
+        return f"p{self.n}"
+
+
+record Box[T] implements Named:
+    inner: T
+
+    def label(self) -> str:
+        return "box(" + self.inner.label() + ")"
+
+
+def describe[T: Named](x: T) -> str:
+    return x.label()
+
+
+def main() -> None:
+    print(describe(P(n=1)))
+    print(describe(Box(inner=P(n=2))))
+    print(describe(Box(inner=Box(inner=P(n=3)))))
+    print(Box(inner=P(n=4)).label())

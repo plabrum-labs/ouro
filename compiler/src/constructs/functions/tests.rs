@@ -202,7 +202,7 @@ fn generic_bounds() {
         );
     assert_eq!(
         diags("def eq[T: Hash](a: T) -> T:\n    return a\n"),
-        ["the only bounds that exist are `Eq` and `Ord`"]
+        ["the only bounds that exist are `Eq`, `Ord` and contracts for types"]
     );
     // A record that isn't `Eq` doesn't satisfy `Eq`, an `Eq` one does.
     let decls = "record A:\n    n: int\n\nrecord B implements Eq:\n    n: int\n\ndef eq[T: Eq](a: T, b: T) -> bool:\n    return a == b\n\n";

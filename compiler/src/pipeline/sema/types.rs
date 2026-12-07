@@ -268,6 +268,30 @@ impl Type {
         }
     }
 
+    /// `with` wherever the declaration `id` (a contract's `Self`) appears.
+    pub fn replace_named(&self, id: DefId, with: &Type) -> Type {
+        let go = |t: &Type| t.replace_named(id, with);
+        match self {
+            Type::Named(d, ..) if *d == id => with.clone(),
+            Type::Optional(t) => optional(go(t)),
+            Type::List(t) => Type::List(Box::new(go(t))),
+            Type::Tuple(ts) => Type::Tuple(ts.iter().map(go).collect()),
+            Type::Named(d, n, args) => Type::Named(*d, n.clone(), args.iter().map(go).collect()),
+            Type::Fn {
+                params,
+                ret,
+                raises,
+                lends,
+            } => Type::func(
+                params.iter().map(go).collect(),
+                go(ret),
+                raises.iter().map(go).collect(),
+            )
+            .with_lends(*lends),
+            _ => self.clone(),
+        }
+    }
+
     /// Whether substituting `map` would nest an optional inside an optional
     /// somewhere codegen can't convert. A `T | None` that is a field, a
     /// parameter, a result or a list or tuple element is converted between

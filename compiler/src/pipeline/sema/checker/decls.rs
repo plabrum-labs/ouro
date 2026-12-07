@@ -149,6 +149,7 @@ impl Checker<'_> {
             }
             let mut eq = false;
             let mut ord = false;
+            let mut contract = None;
             if let Some(b) = &p.bound {
                 match &b.kind {
                     TypeExprKind::Name { name, args } if name.name == "Eq" && args.is_empty() => {
@@ -158,9 +159,15 @@ impl Checker<'_> {
                         ord = true;
                     }
                     TypeExprKind::Error => {}
+                    _ if self.type_contract_named(b).is_some() => {
+                        contract = self.type_contract_named(b);
+                    }
                     _ => self.err(
-                        Diagnostic::error(b.span, "the only bounds that exist are `Eq` and `Ord`")
-                            .with_note(format!("write `{0}: Eq` or `{0}: Ord`", p.name.name)),
+                        Diagnostic::error(
+                            b.span,
+                            "the only bounds that exist are `Eq`, `Ord` and contracts for types",
+                        )
+                        .with_note(format!("write `{0}: Eq` or `{0}: Ord`", p.name.name)),
                     ),
                 }
                 if is_type {
@@ -175,6 +182,7 @@ impl Checker<'_> {
                     );
                     eq = false;
                     ord = false;
+                    contract = None;
                 }
             }
             let id = TypeParamId(self.next_param);
@@ -184,6 +192,16 @@ impl Checker<'_> {
             }
             if ord {
                 self.typed.param_ord.insert(id);
+            }
+            if let Some(c) = contract {
+                self.typed.param_contracts.entry(id).or_default().push(c);
+            }
+            if is_type && decl.head == DeclHead::Record {
+                for target in decl.relation.iter().flat_map(|r| r.targets()) {
+                    if let Some(c) = self.type_contract_named(target) {
+                        self.typed.param_contracts.entry(id).or_default().push(c);
+                    }
+                }
             }
             out.push(TypeParamInfo {
                 id,
