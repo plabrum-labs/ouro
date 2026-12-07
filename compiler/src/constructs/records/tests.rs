@@ -196,11 +196,11 @@ fn records_are_nominal() {
 fn record_declarations() {
     assert_eq!(
         diags("record R implements Eq:\n    a: float\n    b: int\n"),
-        ["`R` can't implement `Eq`, because field `a` isn't `Eq`"]
+        ["`==` doesn't work on `float`"]
     );
     assert_eq!(
         diags("record S:\n    a: int\n\nrecord R implements Eq:\n    s: S | None\n"),
-        ["`R` can't implement `Eq`, because field `s` isn't `Eq`"]
+        ["`==` doesn't work on `S | None`"]
     );
     ok("record S implements Eq:\n    a: int\n\nrecord R implements Eq:\n    s: S | None\n    i: Id\n\nrecord Id(str)\n");
     assert_eq!(
@@ -284,7 +284,7 @@ def f(c: Cents) -> int:
 ");
     assert_eq!(
         diags("record F(float) implements Eq\n"),
-        ["`F` can't implement `Eq`, because `float` isn't `Eq`"]
+        ["`==` doesn't work on `float`"]
     );
     assert_eq!(
         diags("record V(int):\n    def value(self) -> int:\n        return 1\n"),

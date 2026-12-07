@@ -63,7 +63,8 @@ impl Expander<'_> {
                     continue;
                 };
                 let made = self.run_derive(decls, i, &word, &lib, target.span);
-                for m in made {
+                for mut m in made {
+                    self_to_type(&mut m, &decls[i]);
                     let written = decls[i]
                         .members
                         .iter()
@@ -146,5 +147,50 @@ impl Expander<'_> {
             ));
         }
         defs
+    }
+}
+
+fn self_to_type(def: &mut Decl, ty: &Decl) {
+    for p in def.params.iter_mut().flatten() {
+        if let Some(t) = &mut p.ty {
+            self_in(t, ty);
+        }
+    }
+    if let Some(t) = &mut def.ret {
+        self_in(t, ty);
+    }
+}
+
+fn self_in(t: &mut TypeExpr, ty: &Decl) {
+    match &mut t.kind {
+        TypeExprKind::Name { name, args } if name.name == "Self" && args.is_empty() => {
+            let at = |n: &str| Ident {
+                name: n.to_string(),
+                span: t.span,
+            };
+            let targs = ty
+                .type_params
+                .iter()
+                .map(|p| TypeExpr {
+                    kind: TypeExprKind::Name {
+                        name: at(&p.name.name),
+                        args: Vec::new(),
+                    },
+                    span: t.span,
+                })
+                .collect();
+            t.kind = TypeExprKind::Name {
+                name: at(&ty.name.name),
+                args: targs,
+            };
+        }
+        TypeExprKind::Name { args, .. } => args.iter_mut().for_each(|a| self_in(a, ty)),
+        TypeExprKind::Union(ts) => ts.iter_mut().for_each(|a| self_in(a, ty)),
+        TypeExprKind::Paren(inner) => self_in(inner, ty),
+        TypeExprKind::Fn { params, ret, .. } => {
+            params.iter_mut().for_each(|a| self_in(a, ty));
+            self_in(ret, ty);
+        }
+        _ => {}
     }
 }

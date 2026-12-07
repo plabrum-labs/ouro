@@ -2,17 +2,13 @@ use crate::pipeline::codegen::*;
 use crate::pipeline::sema::types::{DefId, Type};
 
 impl Gen<'_> {
-    /// An enum: a wrapper around an `Rc` of the Rust enum (with
-    /// `PartialEq` when it implements `Eq`).
+    /// An enum: a wrapper around an `Rc` of the Rust enum (`PartialEq` calls
+    /// its `eq` when it implements `Eq`).
     pub(crate) fn enum_decl(&mut self, id: DefId) {
         let typed = self.typed;
         let name = &typed.types[id.0 as usize].name;
         let info = typed.enum_info(id).expect("an enum");
-        let derive = if info.eq {
-            "#[derive(Clone, PartialEq)]"
-        } else {
-            "#[derive(Clone)]"
-        };
+        let derive = "#[derive(Clone)]";
         let (e, d) = (mangle("e", name), mangle("d", name));
         let params = &typed.types[id.0 as usize].params;
         let (decl_gen, use_gen) = (
@@ -49,8 +45,30 @@ impl Gen<'_> {
         self.line("}");
         if !info.funcs.is_empty() {
             let bounded = generic_params(params, true, typed);
-            self.methods(&e, &info.funcs, (&bounded, &decl_gen));
-            self.type_contract_impls(id, &e, &bounded, &decl_gen);
+            let eq_params: Vec<_> = params
+                .iter()
+                .cloned()
+                .map(|mut p| {
+                    p.eq = true;
+                    p
+                })
+                .collect();
+            let eq_bounded = generic_params(&eq_params, true, typed);
+            let (eq_funcs, others): (Vec<_>, Vec<_>) = info
+                .funcs
+                .iter()
+                .cloned()
+                .partition(|(n, _)| info.eq && n == "eq");
+            if !others.is_empty() {
+                self.methods(&e, &others, (&bounded, &decl_gen));
+            }
+            if !eq_funcs.is_empty() {
+                self.methods(&e, &eq_funcs, (&eq_bounded, &decl_gen));
+            }
+            self.type_contract_impls(id, &e, (&bounded, &eq_bounded), &decl_gen);
+            if info.eq {
+                self.partial_eq_impl(&e, &eq_bounded, &decl_gen);
+            }
         }
     }
 

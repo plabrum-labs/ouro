@@ -58,7 +58,7 @@ fn enum_declarations() {
     );
     assert_eq!(
         diags("enum E implements Eq:\n    A(x: float)\n"),
-        ["`E` can't implement `Eq`, because field `x` of `A` isn't `Eq`"]
+        ["`==` doesn't work on `float`"]
     );
     assert_eq!(
         diags("enum E implements Ord:\n    A\n"),

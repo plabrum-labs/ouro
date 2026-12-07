@@ -1,11 +1,9 @@
-error: `Measurement` can't implement `Eq`, because field `weight` isn't `Eq`
-  --> tests/fixtures/records/fail/record_eq_non_eq_field.ouro:1:20
-   |
- 1 | record Measurement implements Eq:
-   |                    ^^^^^^^^^^^^^
+error: `==` doesn't work on `float`
+  --> tests/fixtures/records/fail/record_eq_non_eq_field.ouro:3:5
    |
  3 |     weight: float
-   |     ------ `weight` is `float`
+   |     ^^^^^^^^^^^^^
    |
-   = note: `float` isn't `Eq`, because `nan == nan` is false
+   = note: `float` values can't be compared for equality, because `nan == nan` is false
+   = note: compare with `<` or `>`, or check that the difference is within a tolerance, as in `a - b < 0.001 and b - a < 0.001`
 

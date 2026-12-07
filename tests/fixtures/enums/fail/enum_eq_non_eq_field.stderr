@@ -1,0 +1,9 @@
+error: `==` doesn't work on `float`
+  --> tests/fixtures/enums/fail/enum_eq_non_eq_field.ouro:3:11
+   |
+ 3 |     Value(amount: float)
+   |           ^^^^^^^^^^^^^
+   |
+   = note: `float` values can't be compared for equality, because `nan == nan` is false
+   = note: compare with `<` or `>`, or check that the difference is within a tolerance, as in `a - b < 0.001 and b - a < 0.001`
+

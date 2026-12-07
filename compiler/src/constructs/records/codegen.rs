@@ -5,8 +5,8 @@ use crate::pipeline::codegen::{
 use crate::pipeline::sema::types::{DefId, Type};
 
 impl Gen<'_> {
-    /// A record's structs (with `PartialEq` when it implements `Eq`) and an
-    /// `impl` holding its methods and properties.
+    /// A record's structs (`PartialEq` calls its `eq` when it implements
+    /// `Eq`) and an `impl` holding its methods and properties.
     pub(crate) fn record(&mut self, id: DefId) {
         let typed = self.typed;
         let name = &typed.types[id.0 as usize].name;
@@ -20,11 +20,7 @@ impl Gen<'_> {
             }
             return;
         }
-        let derive = if info.eq {
-            "#[derive(Clone, PartialEq)]"
-        } else {
-            "#[derive(Clone)]"
-        };
+        let derive = "#[derive(Clone)]";
         let (r, d) = (mangle("r", name), mangle("d", name));
         let params = &typed.types[id.0 as usize].params;
         let gen = generic_params(params, false, typed);
@@ -54,8 +50,30 @@ impl Gen<'_> {
         self.line("}");
         if !info.funcs.is_empty() {
             let bounded = generic_params(params, true, typed);
-            self.methods(&r, &info.funcs, (&bounded, &gen));
-            self.type_contract_impls(id, &r, &bounded, &gen);
+            let eq_params: Vec<_> = params
+                .iter()
+                .cloned()
+                .map(|mut p| {
+                    p.eq = true;
+                    p
+                })
+                .collect();
+            let eq_bounded = generic_params(&eq_params, true, typed);
+            let (eq_funcs, others): (Vec<_>, Vec<_>) = info
+                .funcs
+                .iter()
+                .cloned()
+                .partition(|(n, _)| info.eq && n == "eq");
+            if !others.is_empty() {
+                self.methods(&r, &others, (&bounded, &gen));
+            }
+            if !eq_funcs.is_empty() {
+                self.methods(&r, &eq_funcs, (&eq_bounded, &gen));
+            }
+            self.type_contract_impls(id, &r, (&bounded, &eq_bounded), &gen);
+            if info.eq {
+                self.partial_eq_impl(&r, &eq_bounded, &gen);
+            }
         }
     }
 

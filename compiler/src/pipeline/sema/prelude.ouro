@@ -1,6 +1,6 @@
 # The prelude: names that are in scope in every Ouro file.
 #
-# It holds `Outcome` and `Show`.
+# It holds `Outcome`, `Show` and `Eq`.
 # (`Result`, `Ok` and `Err` don't exist in Ouro: a function lists what it
 # can raise with `raises`.)
 
@@ -13,3 +13,8 @@ enum Outcome:
 # A value written out with its type and fields: `Point(x=1, y=2)`.
 contract Show(derive=show_derive):
     def show(self) -> str
+
+
+# `==` on a record or enum: the fields are equal, or the case and payloads are.
+contract Eq(derive=eq_derive):
+    def eq(self, other: Self) -> bool

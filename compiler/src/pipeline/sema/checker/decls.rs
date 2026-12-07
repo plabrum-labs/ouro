@@ -117,12 +117,10 @@ impl Checker<'_> {
             let decl = self.typed.res.type_decl(module, id);
             match decl.head {
                 DeclHead::Record => {
-                    self.check_eq(id, decl);
                     self.check_size(id);
                     self.check_json(id, decl);
                 }
                 DeclHead::Enum => {
-                    self.check_enum_eq(id, decl);
                     self.check_json(id, decl);
                 }
                 _ => {}
@@ -198,7 +196,8 @@ impl Checker<'_> {
             }
             if is_type && decl.head == DeclHead::Record {
                 for target in decl.relation.iter().flat_map(|r| r.targets()) {
-                    if let Some(c) = self.type_contract_named(target) {
+                    let is_eq = matches!(&target.kind, TypeExprKind::Name { name, .. } if name.name == "Eq");
+                    if let Some(c) = self.type_contract_named(target).filter(|_| !is_eq) {
                         self.typed.param_contracts.entry(id).or_default().push(c);
                     }
                 }
@@ -286,6 +285,14 @@ impl Checker<'_> {
         decl: &Decl,
         noun: &str,
     ) -> (bool, Option<DefId>, Option<DefId>) {
+        let eq = decl.relation.iter().flat_map(|r| r.targets()).any(|t| {
+            matches!(&t.kind, TypeExprKind::Name { name, args } if name.name == "Eq" && args.is_empty())
+        });
+        let (_, invalid, json) = self.relation_other(decl, noun);
+        (eq, invalid, json)
+    }
+
+    fn relation_other(&mut self, decl: &Decl, noun: &str) -> (bool, Option<DefId>, Option<DefId>) {
         let Some(rel) = &decl.relation else {
             return (false, None, None);
         };
@@ -294,9 +301,6 @@ impl Checker<'_> {
         };
         let is_record = noun == "record";
         match &target.kind {
-            TypeExprKind::Name { name, args } if name.name == "Eq" && args.is_empty() => {
-                (true, None, None)
-            }
             TypeExprKind::Name { name, args }
                 if is_record && name.name == "Checked" && args.is_empty() =>
             {
@@ -370,64 +374,6 @@ impl Checker<'_> {
             )
             .with_note(note),
         );
-    }
-
-    /// `implements Eq` needs every field to be `Eq`.
-    pub(crate) fn check_eq(&mut self, id: DefId, decl: &Decl) {
-        let Some(rel) = &decl.relation else { return };
-        let Some(info) = self.typed.any_record(id) else {
-            return;
-        };
-        if !info.eq {
-            return;
-        }
-        let name = &decl.name.name;
-        // A record that wraps a value is `Eq` when the value is.
-        if let Some(base) = &info.base {
-            if !self.typed.is_eq(base) {
-                let mut d = Diagnostic::error(
-                    rel.span,
-                    format!("`{name}` can't implement `Eq`, because `{base}` isn't `Eq`"),
-                );
-                if base.without_none() == &Type::Float {
-                    d = d.with_note("`float` isn't `Eq`, because `nan == nan` is false");
-                }
-                self.err(d);
-            }
-            return;
-        }
-        let bad: Vec<FieldInfo> = info
-            .fields
-            .iter()
-            .filter(|f| !self.typed.is_eq(&f.ty))
-            .cloned()
-            .collect();
-        for f in bad {
-            let mut d = Diagnostic::error(
-                rel.span,
-                format!(
-                    "`{name}` can't implement `Eq`, because field `{}` isn't `Eq`",
-                    f.name
-                ),
-            )
-            .with_label(f.span, format!("`{}` is `{}`", f.name, f.ty));
-            let inner = f.ty.without_none();
-            match inner {
-                Type::Float => {
-                    d = d.with_note("`float` isn't `Eq`, because `nan == nan` is false");
-                }
-                _ if contains_fn(&f.ty) => {
-                    d = d.with_note(FN_EQ_NOTE);
-                }
-                Type::Named(r, rn, ..) if self.typed.record(*r).is_some() => {
-                    d = d.with_note(format!(
-                        "`{rn}` doesn't implement `Eq`; declare it as `record {rn} implements Eq:`"
-                    ));
-                }
-                _ => {}
-            }
-            self.err(d);
-        }
     }
 
     /// A generic record or enum used with an optional type argument where

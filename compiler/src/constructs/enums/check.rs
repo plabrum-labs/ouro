@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::ast::*;
+use crate::pipeline::sema::checker::strip_parens;
 use crate::pipeline::sema::checker::Checker;
-use crate::pipeline::sema::checker::{contains_fn, strip_parens, FN_EQ_NOTE};
 use crate::pipeline::sema::infer::Infer;
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::Res;
@@ -89,56 +89,6 @@ impl Checker<'_> {
         }
         (info.eq, _, info.json) = self.relation(decl, "enum");
         info
-    }
-
-    /// `implements Eq` on an enum needs every payload field to be `Eq`.
-    pub(crate) fn check_enum_eq(&mut self, id: DefId, decl: &Decl) {
-        let Some(rel) = &decl.relation else { return };
-        let Some(info) = self.typed.enum_info(id) else {
-            return;
-        };
-        if !info.eq {
-            return;
-        }
-        let name = &decl.name.name;
-        let mut bad: Vec<(String, FieldInfo)> = Vec::new();
-        for v in &info.variants {
-            for f in &v.fields {
-                if !self.typed.is_eq(&f.ty) {
-                    bad.push((v.name.clone(), f.clone()));
-                }
-            }
-        }
-        for (case, f) in bad {
-            let mut d = Diagnostic::error(
-                rel.span,
-                format!(
-                    "`{name}` can't implement `Eq`, because field `{}` of `{case}` isn't `Eq`",
-                    f.name
-                ),
-            )
-            .with_label(f.span, format!("`{}` is `{}`", f.name, f.ty));
-            match f.ty.without_none() {
-                Type::Float => {
-                    d = d.with_note("`float` isn't `Eq`, because `nan == nan` is false");
-                }
-                _ if contains_fn(&f.ty) => {
-                    d = d.with_note(FN_EQ_NOTE);
-                }
-                Type::Named(r, rn, ..) if self.typed.record(*r).is_some() => {
-                    d = d.with_note(format!(
-                        "`{rn}` doesn't implement `Eq`; declare it as `record {rn} implements Eq:`"
-                    ));
-                }
-                Type::Named(r, rn, ..) if self.typed.enum_info(*r).is_some() => {
-                    d = d.with_note(format!(
-                        "`{rn}` doesn't implement `Eq`; declare it as `enum {rn} implements Eq:`"
-                    ));
-                }
-                _ => {}
-            }
-            self.err(d);
-        }
     }
 
     /// The enum `e` names, when `e` is a bare type name (`Shape` in

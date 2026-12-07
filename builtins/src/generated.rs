@@ -2,10 +2,10 @@
 pub(crate) mod m0_macros {
     pub(crate) const __FILE: &str = "<ouro>/macros.ouro";
     
-    #[derive(Clone, PartialEq)]
+    #[derive(Clone)]
     pub(crate) struct e_Kind(pub(crate) ::std::rc::Rc<d_Kind>);
     impl ::ouro_rt::Nullable for e_Kind {}
-    #[derive(Clone, PartialEq)]
+    #[derive(Clone)]
     pub(crate) enum d_Kind {
         c_Absent,
         c_Error,
@@ -105,6 +105,1571 @@ pub(crate) mod m0_macros {
         c_Macro,
         c_Args,
     }
+    impl e_Kind {
+        pub(crate) fn f_eq(v_self: crate::m0_macros::e_Kind, v_other: crate::m0_macros::e_Kind) -> bool {
+            let __t1 = v_self.clone();
+            '__m2: {
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Absent) {
+                    let __t3 = v_other.clone();
+                    '__m4: {
+                        if ::std::matches!(&*(__t3).0, crate::m0_macros::d_Kind::c_Absent) {
+                            return true;
+                            break '__m4;
+                        }
+                        if true {
+                            return false;
+                            break '__m4;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Error) {
+                    let __t5 = v_other.clone();
+                    '__m6: {
+                        if ::std::matches!(&*(__t5).0, crate::m0_macros::d_Kind::c_Error) {
+                            return true;
+                            break '__m6;
+                        }
+                        if true {
+                            return false;
+                            break '__m6;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Stmts) {
+                    let __t7 = v_other.clone();
+                    '__m8: {
+                        if ::std::matches!(&*(__t7).0, crate::m0_macros::d_Kind::c_Stmts) {
+                            return true;
+                            break '__m8;
+                        }
+                        if true {
+                            return false;
+                            break '__m8;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Decls) {
+                    let __t9 = v_other.clone();
+                    '__m10: {
+                        if ::std::matches!(&*(__t9).0, crate::m0_macros::d_Kind::c_Decls) {
+                            return true;
+                            break '__m10;
+                        }
+                        if true {
+                            return false;
+                            break '__m10;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Int) {
+                    let __t11 = v_other.clone();
+                    '__m12: {
+                        if ::std::matches!(&*(__t11).0, crate::m0_macros::d_Kind::c_Int) {
+                            return true;
+                            break '__m12;
+                        }
+                        if true {
+                            return false;
+                            break '__m12;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Float) {
+                    let __t13 = v_other.clone();
+                    '__m14: {
+                        if ::std::matches!(&*(__t13).0, crate::m0_macros::d_Kind::c_Float) {
+                            return true;
+                            break '__m14;
+                        }
+                        if true {
+                            return false;
+                            break '__m14;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Str) {
+                    let __t15 = v_other.clone();
+                    '__m16: {
+                        if ::std::matches!(&*(__t15).0, crate::m0_macros::d_Kind::c_Str) {
+                            return true;
+                            break '__m16;
+                        }
+                        if true {
+                            return false;
+                            break '__m16;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Bool) {
+                    let __t17 = v_other.clone();
+                    '__m18: {
+                        if ::std::matches!(&*(__t17).0, crate::m0_macros::d_Kind::c_Bool) {
+                            return true;
+                            break '__m18;
+                        }
+                        if true {
+                            return false;
+                            break '__m18;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_NoneLit) {
+                    let __t19 = v_other.clone();
+                    '__m20: {
+                        if ::std::matches!(&*(__t19).0, crate::m0_macros::d_Kind::c_NoneLit) {
+                            return true;
+                            break '__m20;
+                        }
+                        if true {
+                            return false;
+                            break '__m20;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Name) {
+                    let __t21 = v_other.clone();
+                    '__m22: {
+                        if ::std::matches!(&*(__t21).0, crate::m0_macros::d_Kind::c_Name) {
+                            return true;
+                            break '__m22;
+                        }
+                        if true {
+                            return false;
+                            break '__m22;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Fstr) {
+                    let __t23 = v_other.clone();
+                    '__m24: {
+                        if ::std::matches!(&*(__t23).0, crate::m0_macros::d_Kind::c_Fstr) {
+                            return true;
+                            break '__m24;
+                        }
+                        if true {
+                            return false;
+                            break '__m24;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_FstrLit) {
+                    let __t25 = v_other.clone();
+                    '__m26: {
+                        if ::std::matches!(&*(__t25).0, crate::m0_macros::d_Kind::c_FstrLit) {
+                            return true;
+                            break '__m26;
+                        }
+                        if true {
+                            return false;
+                            break '__m26;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_FstrExpr) {
+                    let __t27 = v_other.clone();
+                    '__m28: {
+                        if ::std::matches!(&*(__t27).0, crate::m0_macros::d_Kind::c_FstrExpr) {
+                            return true;
+                            break '__m28;
+                        }
+                        if true {
+                            return false;
+                            break '__m28;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Spec) {
+                    let __t29 = v_other.clone();
+                    '__m30: {
+                        if ::std::matches!(&*(__t29).0, crate::m0_macros::d_Kind::c_Spec) {
+                            return true;
+                            break '__m30;
+                        }
+                        if true {
+                            return false;
+                            break '__m30;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Call) {
+                    let __t31 = v_other.clone();
+                    '__m32: {
+                        if ::std::matches!(&*(__t31).0, crate::m0_macros::d_Kind::c_Call) {
+                            return true;
+                            break '__m32;
+                        }
+                        if true {
+                            return false;
+                            break '__m32;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Arg) {
+                    let __t33 = v_other.clone();
+                    '__m34: {
+                        if ::std::matches!(&*(__t33).0, crate::m0_macros::d_Kind::c_Arg) {
+                            return true;
+                            break '__m34;
+                        }
+                        if true {
+                            return false;
+                            break '__m34;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Field) {
+                    let __t35 = v_other.clone();
+                    '__m36: {
+                        if ::std::matches!(&*(__t35).0, crate::m0_macros::d_Kind::c_Field) {
+                            return true;
+                            break '__m36;
+                        }
+                        if true {
+                            return false;
+                            break '__m36;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Index) {
+                    let __t37 = v_other.clone();
+                    '__m38: {
+                        if ::std::matches!(&*(__t37).0, crate::m0_macros::d_Kind::c_Index) {
+                            return true;
+                            break '__m38;
+                        }
+                        if true {
+                            return false;
+                            break '__m38;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Paren) {
+                    let __t39 = v_other.clone();
+                    '__m40: {
+                        if ::std::matches!(&*(__t39).0, crate::m0_macros::d_Kind::c_Paren) {
+                            return true;
+                            break '__m40;
+                        }
+                        if true {
+                            return false;
+                            break '__m40;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Unary) {
+                    let __t41 = v_other.clone();
+                    '__m42: {
+                        if ::std::matches!(&*(__t41).0, crate::m0_macros::d_Kind::c_Unary) {
+                            return true;
+                            break '__m42;
+                        }
+                        if true {
+                            return false;
+                            break '__m42;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Binary) {
+                    let __t43 = v_other.clone();
+                    '__m44: {
+                        if ::std::matches!(&*(__t43).0, crate::m0_macros::d_Kind::c_Binary) {
+                            return true;
+                            break '__m44;
+                        }
+                        if true {
+                            return false;
+                            break '__m44;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_List) {
+                    let __t45 = v_other.clone();
+                    '__m46: {
+                        if ::std::matches!(&*(__t45).0, crate::m0_macros::d_Kind::c_List) {
+                            return true;
+                            break '__m46;
+                        }
+                        if true {
+                            return false;
+                            break '__m46;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Tuple) {
+                    let __t47 = v_other.clone();
+                    '__m48: {
+                        if ::std::matches!(&*(__t47).0, crate::m0_macros::d_Kind::c_Tuple) {
+                            return true;
+                            break '__m48;
+                        }
+                        if true {
+                            return false;
+                            break '__m48;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Comp) {
+                    let __t49 = v_other.clone();
+                    '__m50: {
+                        if ::std::matches!(&*(__t49).0, crate::m0_macros::d_Kind::c_Comp) {
+                            return true;
+                            break '__m50;
+                        }
+                        if true {
+                            return false;
+                            break '__m50;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_CompFor) {
+                    let __t51 = v_other.clone();
+                    '__m52: {
+                        if ::std::matches!(&*(__t51).0, crate::m0_macros::d_Kind::c_CompFor) {
+                            return true;
+                            break '__m52;
+                        }
+                        if true {
+                            return false;
+                            break '__m52;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_CompIf) {
+                    let __t53 = v_other.clone();
+                    '__m54: {
+                        if ::std::matches!(&*(__t53).0, crate::m0_macros::d_Kind::c_CompIf) {
+                            return true;
+                            break '__m54;
+                        }
+                        if true {
+                            return false;
+                            break '__m54;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Cond) {
+                    let __t55 = v_other.clone();
+                    '__m56: {
+                        if ::std::matches!(&*(__t55).0, crate::m0_macros::d_Kind::c_Cond) {
+                            return true;
+                            break '__m56;
+                        }
+                        if true {
+                            return false;
+                            break '__m56;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Lambda) {
+                    let __t57 = v_other.clone();
+                    '__m58: {
+                        if ::std::matches!(&*(__t57).0, crate::m0_macros::d_Kind::c_Lambda) {
+                            return true;
+                            break '__m58;
+                        }
+                        if true {
+                            return false;
+                            break '__m58;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Hole) {
+                    let __t59 = v_other.clone();
+                    '__m60: {
+                        if ::std::matches!(&*(__t59).0, crate::m0_macros::d_Kind::c_Hole) {
+                            return true;
+                            break '__m60;
+                        }
+                        if true {
+                            return false;
+                            break '__m60;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Quote) {
+                    let __t61 = v_other.clone();
+                    '__m62: {
+                        if ::std::matches!(&*(__t61).0, crate::m0_macros::d_Kind::c_Quote) {
+                            return true;
+                            break '__m62;
+                        }
+                        if true {
+                            return false;
+                            break '__m62;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_ErrorExpr) {
+                    let __t63 = v_other.clone();
+                    '__m64: {
+                        if ::std::matches!(&*(__t63).0, crate::m0_macros::d_Kind::c_ErrorExpr) {
+                            return true;
+                            break '__m64;
+                        }
+                        if true {
+                            return false;
+                            break '__m64;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_TName) {
+                    let __t65 = v_other.clone();
+                    '__m66: {
+                        if ::std::matches!(&*(__t65).0, crate::m0_macros::d_Kind::c_TName) {
+                            return true;
+                            break '__m66;
+                        }
+                        if true {
+                            return false;
+                            break '__m66;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_TNone) {
+                    let __t67 = v_other.clone();
+                    '__m68: {
+                        if ::std::matches!(&*(__t67).0, crate::m0_macros::d_Kind::c_TNone) {
+                            return true;
+                            break '__m68;
+                        }
+                        if true {
+                            return false;
+                            break '__m68;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_TUnion) {
+                    let __t69 = v_other.clone();
+                    '__m70: {
+                        if ::std::matches!(&*(__t69).0, crate::m0_macros::d_Kind::c_TUnion) {
+                            return true;
+                            break '__m70;
+                        }
+                        if true {
+                            return false;
+                            break '__m70;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_TFn) {
+                    let __t71 = v_other.clone();
+                    '__m72: {
+                        if ::std::matches!(&*(__t71).0, crate::m0_macros::d_Kind::c_TFn) {
+                            return true;
+                            break '__m72;
+                        }
+                        if true {
+                            return false;
+                            break '__m72;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_TParen) {
+                    let __t73 = v_other.clone();
+                    '__m74: {
+                        if ::std::matches!(&*(__t73).0, crate::m0_macros::d_Kind::c_TParen) {
+                            return true;
+                            break '__m74;
+                        }
+                        if true {
+                            return false;
+                            break '__m74;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_TError) {
+                    let __t75 = v_other.clone();
+                    '__m76: {
+                        if ::std::matches!(&*(__t75).0, crate::m0_macros::d_Kind::c_TError) {
+                            return true;
+                            break '__m76;
+                        }
+                        if true {
+                            return false;
+                            break '__m76;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Types) {
+                    let __t77 = v_other.clone();
+                    '__m78: {
+                        if ::std::matches!(&*(__t77).0, crate::m0_macros::d_Kind::c_Types) {
+                            return true;
+                            break '__m78;
+                        }
+                        if true {
+                            return false;
+                            break '__m78;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Raises) {
+                    let __t79 = v_other.clone();
+                    '__m80: {
+                        if ::std::matches!(&*(__t79).0, crate::m0_macros::d_Kind::c_Raises) {
+                            return true;
+                            break '__m80;
+                        }
+                        if true {
+                            return false;
+                            break '__m80;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Lends) {
+                    let __t81 = v_other.clone();
+                    '__m82: {
+                        if ::std::matches!(&*(__t81).0, crate::m0_macros::d_Kind::c_Lends) {
+                            return true;
+                            break '__m82;
+                        }
+                        if true {
+                            return false;
+                            break '__m82;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Let) {
+                    let __t83 = v_other.clone();
+                    '__m84: {
+                        if ::std::matches!(&*(__t83).0, crate::m0_macros::d_Kind::c_Let) {
+                            return true;
+                            break '__m84;
+                        }
+                        if true {
+                            return false;
+                            break '__m84;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Except) {
+                    let __t85 = v_other.clone();
+                    '__m86: {
+                        if ::std::matches!(&*(__t85).0, crate::m0_macros::d_Kind::c_Except) {
+                            return true;
+                            break '__m86;
+                        }
+                        if true {
+                            return false;
+                            break '__m86;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Return) {
+                    let __t87 = v_other.clone();
+                    '__m88: {
+                        if ::std::matches!(&*(__t87).0, crate::m0_macros::d_Kind::c_Return) {
+                            return true;
+                            break '__m88;
+                        }
+                        if true {
+                            return false;
+                            break '__m88;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_If) {
+                    let __t89 = v_other.clone();
+                    '__m90: {
+                        if ::std::matches!(&*(__t89).0, crate::m0_macros::d_Kind::c_If) {
+                            return true;
+                            break '__m90;
+                        }
+                        if true {
+                            return false;
+                            break '__m90;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Branch) {
+                    let __t91 = v_other.clone();
+                    '__m92: {
+                        if ::std::matches!(&*(__t91).0, crate::m0_macros::d_Kind::c_Branch) {
+                            return true;
+                            break '__m92;
+                        }
+                        if true {
+                            return false;
+                            break '__m92;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Pass) {
+                    let __t93 = v_other.clone();
+                    '__m94: {
+                        if ::std::matches!(&*(__t93).0, crate::m0_macros::d_Kind::c_Pass) {
+                            return true;
+                            break '__m94;
+                        }
+                        if true {
+                            return false;
+                            break '__m94;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_ExprStmt) {
+                    let __t95 = v_other.clone();
+                    '__m96: {
+                        if ::std::matches!(&*(__t95).0, crate::m0_macros::d_Kind::c_ExprStmt) {
+                            return true;
+                            break '__m96;
+                        }
+                        if true {
+                            return false;
+                            break '__m96;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Raise) {
+                    let __t97 = v_other.clone();
+                    '__m98: {
+                        if ::std::matches!(&*(__t97).0, crate::m0_macros::d_Kind::c_Raise) {
+                            return true;
+                            break '__m98;
+                        }
+                        if true {
+                            return false;
+                            break '__m98;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Try) {
+                    let __t99 = v_other.clone();
+                    '__m100: {
+                        if ::std::matches!(&*(__t99).0, crate::m0_macros::d_Kind::c_Try) {
+                            return true;
+                            break '__m100;
+                        }
+                        if true {
+                            return false;
+                            break '__m100;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_ExceptArm) {
+                    let __t101 = v_other.clone();
+                    '__m102: {
+                        if ::std::matches!(&*(__t101).0, crate::m0_macros::d_Kind::c_ExceptArm) {
+                            return true;
+                            break '__m102;
+                        }
+                        if true {
+                            return false;
+                            break '__m102;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Match) {
+                    let __t103 = v_other.clone();
+                    '__m104: {
+                        if ::std::matches!(&*(__t103).0, crate::m0_macros::d_Kind::c_Match) {
+                            return true;
+                            break '__m104;
+                        }
+                        if true {
+                            return false;
+                            break '__m104;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Case) {
+                    let __t105 = v_other.clone();
+                    '__m106: {
+                        if ::std::matches!(&*(__t105).0, crate::m0_macros::d_Kind::c_Case) {
+                            return true;
+                            break '__m106;
+                        }
+                        if true {
+                            return false;
+                            break '__m106;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Yield) {
+                    let __t107 = v_other.clone();
+                    '__m108: {
+                        if ::std::matches!(&*(__t107).0, crate::m0_macros::d_Kind::c_Yield) {
+                            return true;
+                            break '__m108;
+                        }
+                        if true {
+                            return false;
+                            break '__m108;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_With) {
+                    let __t109 = v_other.clone();
+                    '__m110: {
+                        if ::std::matches!(&*(__t109).0, crate::m0_macros::d_Kind::c_With) {
+                            return true;
+                            break '__m110;
+                        }
+                        if true {
+                            return false;
+                            break '__m110;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_StmtError) {
+                    let __t111 = v_other.clone();
+                    '__m112: {
+                        if ::std::matches!(&*(__t111).0, crate::m0_macros::d_Kind::c_StmtError) {
+                            return true;
+                            break '__m112;
+                        }
+                        if true {
+                            return false;
+                            break '__m112;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Block) {
+                    let __t113 = v_other.clone();
+                    '__m114: {
+                        if ::std::matches!(&*(__t113).0, crate::m0_macros::d_Kind::c_Block) {
+                            return true;
+                            break '__m114;
+                        }
+                        if true {
+                            return false;
+                            break '__m114;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_PWild) {
+                    let __t115 = v_other.clone();
+                    '__m116: {
+                        if ::std::matches!(&*(__t115).0, crate::m0_macros::d_Kind::c_PWild) {
+                            return true;
+                            break '__m116;
+                        }
+                        if true {
+                            return false;
+                            break '__m116;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_PBind) {
+                    let __t117 = v_other.clone();
+                    '__m118: {
+                        if ::std::matches!(&*(__t117).0, crate::m0_macros::d_Kind::c_PBind) {
+                            return true;
+                            break '__m118;
+                        }
+                        if true {
+                            return false;
+                            break '__m118;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_PLit) {
+                    let __t119 = v_other.clone();
+                    '__m120: {
+                        if ::std::matches!(&*(__t119).0, crate::m0_macros::d_Kind::c_PLit) {
+                            return true;
+                            break '__m120;
+                        }
+                        if true {
+                            return false;
+                            break '__m120;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_PNone) {
+                    let __t121 = v_other.clone();
+                    '__m122: {
+                        if ::std::matches!(&*(__t121).0, crate::m0_macros::d_Kind::c_PNone) {
+                            return true;
+                            break '__m122;
+                        }
+                        if true {
+                            return false;
+                            break '__m122;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_PCtor) {
+                    let __t123 = v_other.clone();
+                    '__m124: {
+                        if ::std::matches!(&*(__t123).0, crate::m0_macros::d_Kind::c_PCtor) {
+                            return true;
+                            break '__m124;
+                        }
+                        if true {
+                            return false;
+                            break '__m124;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Parg) {
+                    let __t125 = v_other.clone();
+                    '__m126: {
+                        if ::std::matches!(&*(__t125).0, crate::m0_macros::d_Kind::c_Parg) {
+                            return true;
+                            break '__m126;
+                        }
+                        if true {
+                            return false;
+                            break '__m126;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Pargs) {
+                    let __t127 = v_other.clone();
+                    '__m128: {
+                        if ::std::matches!(&*(__t127).0, crate::m0_macros::d_Kind::c_Pargs) {
+                            return true;
+                            break '__m128;
+                        }
+                        if true {
+                            return false;
+                            break '__m128;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_POr) {
+                    let __t129 = v_other.clone();
+                    '__m130: {
+                        if ::std::matches!(&*(__t129).0, crate::m0_macros::d_Kind::c_POr) {
+                            return true;
+                            break '__m130;
+                        }
+                        if true {
+                            return false;
+                            break '__m130;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_PAs) {
+                    let __t131 = v_other.clone();
+                    '__m132: {
+                        if ::std::matches!(&*(__t131).0, crate::m0_macros::d_Kind::c_PAs) {
+                            return true;
+                            break '__m132;
+                        }
+                        if true {
+                            return false;
+                            break '__m132;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_PParen) {
+                    let __t133 = v_other.clone();
+                    '__m134: {
+                        if ::std::matches!(&*(__t133).0, crate::m0_macros::d_Kind::c_PParen) {
+                            return true;
+                            break '__m134;
+                        }
+                        if true {
+                            return false;
+                            break '__m134;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_PTuple) {
+                    let __t135 = v_other.clone();
+                    '__m136: {
+                        if ::std::matches!(&*(__t135).0, crate::m0_macros::d_Kind::c_PTuple) {
+                            return true;
+                            break '__m136;
+                        }
+                        if true {
+                            return false;
+                            break '__m136;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_PList) {
+                    let __t137 = v_other.clone();
+                    '__m138: {
+                        if ::std::matches!(&*(__t137).0, crate::m0_macros::d_Kind::c_PList) {
+                            return true;
+                            break '__m138;
+                        }
+                        if true {
+                            return false;
+                            break '__m138;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_PError) {
+                    let __t139 = v_other.clone();
+                    '__m140: {
+                        if ::std::matches!(&*(__t139).0, crate::m0_macros::d_Kind::c_PError) {
+                            return true;
+                            break '__m140;
+                        }
+                        if true {
+                            return false;
+                            break '__m140;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Patterns) {
+                    let __t141 = v_other.clone();
+                    '__m142: {
+                        if ::std::matches!(&*(__t141).0, crate::m0_macros::d_Kind::c_Patterns) {
+                            return true;
+                            break '__m142;
+                        }
+                        if true {
+                            return false;
+                            break '__m142;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Rest) {
+                    let __t143 = v_other.clone();
+                    '__m144: {
+                        if ::std::matches!(&*(__t143).0, crate::m0_macros::d_Kind::c_Rest) {
+                            return true;
+                            break '__m144;
+                        }
+                        if true {
+                            return false;
+                            break '__m144;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Param) {
+                    let __t145 = v_other.clone();
+                    '__m146: {
+                        if ::std::matches!(&*(__t145).0, crate::m0_macros::d_Kind::c_Param) {
+                            return true;
+                            break '__m146;
+                        }
+                        if true {
+                            return false;
+                            break '__m146;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Params) {
+                    let __t147 = v_other.clone();
+                    '__m148: {
+                        if ::std::matches!(&*(__t147).0, crate::m0_macros::d_Kind::c_Params) {
+                            return true;
+                            break '__m148;
+                        }
+                        if true {
+                            return false;
+                            break '__m148;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Tparam) {
+                    let __t149 = v_other.clone();
+                    '__m150: {
+                        if ::std::matches!(&*(__t149).0, crate::m0_macros::d_Kind::c_Tparam) {
+                            return true;
+                            break '__m150;
+                        }
+                        if true {
+                            return false;
+                            break '__m150;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Tparams) {
+                    let __t151 = v_other.clone();
+                    '__m152: {
+                        if ::std::matches!(&*(__t151).0, crate::m0_macros::d_Kind::c_Tparams) {
+                            return true;
+                            break '__m152;
+                        }
+                        if true {
+                            return false;
+                            break '__m152;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Doc) {
+                    let __t153 = v_other.clone();
+                    '__m154: {
+                        if ::std::matches!(&*(__t153).0, crate::m0_macros::d_Kind::c_Doc) {
+                            return true;
+                            break '__m154;
+                        }
+                        if true {
+                            return false;
+                            break '__m154;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Private) {
+                    let __t155 = v_other.clone();
+                    '__m156: {
+                        if ::std::matches!(&*(__t155).0, crate::m0_macros::d_Kind::c_Private) {
+                            return true;
+                            break '__m156;
+                        }
+                        if true {
+                            return false;
+                            break '__m156;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Implements) {
+                    let __t157 = v_other.clone();
+                    '__m158: {
+                        if ::std::matches!(&*(__t157).0, crate::m0_macros::d_Kind::c_Implements) {
+                            return true;
+                            break '__m158;
+                        }
+                        if true {
+                            return false;
+                            break '__m158;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Members) {
+                    let __t159 = v_other.clone();
+                    '__m160: {
+                        if ::std::matches!(&*(__t159).0, crate::m0_macros::d_Kind::c_Members) {
+                            return true;
+                            break '__m160;
+                        }
+                        if true {
+                            return false;
+                            break '__m160;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Const) {
+                    let __t161 = v_other.clone();
+                    '__m162: {
+                        if ::std::matches!(&*(__t161).0, crate::m0_macros::d_Kind::c_Const) {
+                            return true;
+                            break '__m162;
+                        }
+                        if true {
+                            return false;
+                            break '__m162;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Variants) {
+                    let __t163 = v_other.clone();
+                    '__m164: {
+                        if ::std::matches!(&*(__t163).0, crate::m0_macros::d_Kind::c_Variants) {
+                            return true;
+                            break '__m164;
+                        }
+                        if true {
+                            return false;
+                            break '__m164;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Variant) {
+                    let __t165 = v_other.clone();
+                    '__m166: {
+                        if ::std::matches!(&*(__t165).0, crate::m0_macros::d_Kind::c_Variant) {
+                            return true;
+                            break '__m166;
+                        }
+                        if true {
+                            return false;
+                            break '__m166;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Fields) {
+                    let __t167 = v_other.clone();
+                    '__m168: {
+                        if ::std::matches!(&*(__t167).0, crate::m0_macros::d_Kind::c_Fields) {
+                            return true;
+                            break '__m168;
+                        }
+                        if true {
+                            return false;
+                            break '__m168;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Parens) {
+                    let __t169 = v_other.clone();
+                    '__m170: {
+                        if ::std::matches!(&*(__t169).0, crate::m0_macros::d_Kind::c_Parens) {
+                            return true;
+                            break '__m170;
+                        }
+                        if true {
+                            return false;
+                            break '__m170;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_FormHead) {
+                    let __t171 = v_other.clone();
+                    '__m172: {
+                        if ::std::matches!(&*(__t171).0, crate::m0_macros::d_Kind::c_FormHead) {
+                            return true;
+                            break '__m172;
+                        }
+                        if true {
+                            return false;
+                            break '__m172;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Def) {
+                    let __t173 = v_other.clone();
+                    '__m174: {
+                        if ::std::matches!(&*(__t173).0, crate::m0_macros::d_Kind::c_Def) {
+                            return true;
+                            break '__m174;
+                        }
+                        if true {
+                            return false;
+                            break '__m174;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Record) {
+                    let __t175 = v_other.clone();
+                    '__m176: {
+                        if ::std::matches!(&*(__t175).0, crate::m0_macros::d_Kind::c_Record) {
+                            return true;
+                            break '__m176;
+                        }
+                        if true {
+                            return false;
+                            break '__m176;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Property) {
+                    let __t177 = v_other.clone();
+                    '__m178: {
+                        if ::std::matches!(&*(__t177).0, crate::m0_macros::d_Kind::c_Property) {
+                            return true;
+                            break '__m178;
+                        }
+                        if true {
+                            return false;
+                            break '__m178;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Type) {
+                    let __t179 = v_other.clone();
+                    '__m180: {
+                        if ::std::matches!(&*(__t179).0, crate::m0_macros::d_Kind::c_Type) {
+                            return true;
+                            break '__m180;
+                        }
+                        if true {
+                            return false;
+                            break '__m180;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Value) {
+                    let __t181 = v_other.clone();
+                    '__m182: {
+                        if ::std::matches!(&*(__t181).0, crate::m0_macros::d_Kind::c_Value) {
+                            return true;
+                            break '__m182;
+                        }
+                        if true {
+                            return false;
+                            break '__m182;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Enum) {
+                    let __t183 = v_other.clone();
+                    '__m184: {
+                        if ::std::matches!(&*(__t183).0, crate::m0_macros::d_Kind::c_Enum) {
+                            return true;
+                            break '__m184;
+                        }
+                        if true {
+                            return false;
+                            break '__m184;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Contract) {
+                    let __t185 = v_other.clone();
+                    '__m186: {
+                        if ::std::matches!(&*(__t185).0, crate::m0_macros::d_Kind::c_Contract) {
+                            return true;
+                            break '__m186;
+                        }
+                        if true {
+                            return false;
+                            break '__m186;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Module) {
+                    let __t187 = v_other.clone();
+                    '__m188: {
+                        if ::std::matches!(&*(__t187).0, crate::m0_macros::d_Kind::c_Module) {
+                            return true;
+                            break '__m188;
+                        }
+                        if true {
+                            return false;
+                            break '__m188;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Posting) {
+                    let __t189 = v_other.clone();
+                    '__m190: {
+                        if ::std::matches!(&*(__t189).0, crate::m0_macros::d_Kind::c_Posting) {
+                            return true;
+                            break '__m190;
+                        }
+                        if true {
+                            return false;
+                            break '__m190;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Use) {
+                    let __t191 = v_other.clone();
+                    '__m192: {
+                        if ::std::matches!(&*(__t191).0, crate::m0_macros::d_Kind::c_Use) {
+                            return true;
+                            break '__m192;
+                        }
+                        if true {
+                            return false;
+                            break '__m192;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Macro) {
+                    let __t193 = v_other.clone();
+                    '__m194: {
+                        if ::std::matches!(&*(__t193).0, crate::m0_macros::d_Kind::c_Macro) {
+                            return true;
+                            break '__m194;
+                        }
+                        if true {
+                            return false;
+                            break '__m194;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                if ::std::matches!(&*(__t1).0, crate::m0_macros::d_Kind::c_Args) {
+                    let __t195 = v_other.clone();
+                    '__m196: {
+                        if ::std::matches!(&*(__t195).0, crate::m0_macros::d_Kind::c_Args) {
+                            return true;
+                            break '__m196;
+                        }
+                        if true {
+                            return false;
+                            break '__m196;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m2;
+                }
+                ::std::unreachable!();
+            };
+            ::std::unreachable!();
+        }
+    }
+    impl crate::m2__prelude_::k_Eq for e_Kind {
+        fn f_eq(v_self: Self, v_other: Self) -> bool { <Self>::f_eq(v_self, v_other) }
+    }
+    impl PartialEq for e_Kind { fn eq(&self, other: &Self) -> bool { <Self>::f_eq(self.clone(), other.clone()) } }
     
     #[derive(Clone)]
     pub(crate) struct r_Syntax(pub(crate) ::ouro_rt::Link<d_Syntax>);
@@ -388,16 +1953,22 @@ pub(crate) mod m0_macros {
         return crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: crate::m0_macros::e_Kind(::std::rc::Rc::new(crate::m0_macros::d_Kind::c_Name)), v_text: ::ouro_rt::str_concat(&v_bind.clone(), &(v_f.clone()).0.v_name.clone()), v_children: ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![]), v_at: (-1i64) }));
     }
     
+    pub(crate) fn f_with_pattern(v_arm: crate::m0_macros::r_Syntax, v_pattern: crate::m0_macros::r_Syntax) -> crate::m0_macros::r_Syntax {
+        return crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: crate::m0_macros::e_Kind(::std::rc::Rc::new(crate::m0_macros::d_Kind::c_Case)), v_text: ::ouro_rt::Str::from(""), v_children: ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![v_pattern.clone(), crate::m0_macros::f_part(v_arm.clone(), (1i64)), crate::m0_macros::f_part(v_arm.clone(), (2i64))]), v_at: (-1i64) }));
+    }
+    
+    pub(crate) fn f_ctor_pattern(v_v: crate::m0_macros::r_Variant, v_prefix: ::ouro_rt::Str) -> crate::m0_macros::r_Syntax {
+        let v_pargs: ::ouro_rt::List<crate::m0_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m0_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter((v_v.clone()).0.v_fields.clone()), { let v_prefix = v_prefix.clone(); move |v_f| crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: crate::m0_macros::e_Kind(::std::rc::Rc::new(crate::m0_macros::d_Kind::c_Parg)), v_text: ::ouro_rt::Str::from(""), v_children: ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: crate::m0_macros::e_Kind(::std::rc::Rc::new(crate::m0_macros::d_Kind::c_PBind)), v_text: ::ouro_rt::str_concat(&v_prefix.clone(), &(v_f.clone()).0.v_name.clone()), v_children: ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![]), v_at: (-1i64) }))]), v_at: (-1i64) })) }));
+        return crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: crate::m0_macros::e_Kind(::std::rc::Rc::new(crate::m0_macros::d_Kind::c_PCtor)), v_text: (v_v.clone()).0.v_name.clone(), v_children: ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![crate::m0_macros::f_absent((-1i64)), crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: crate::m0_macros::e_Kind(::std::rc::Rc::new(crate::m0_macros::d_Kind::c_Pargs)), v_text: ::ouro_rt::Str::from(""), v_children: v_pargs.clone(), v_at: (-1i64) }))]), v_at: (-1i64) }));
+    }
+    
     pub(crate) fn f_show_arm(v_v: crate::m0_macros::r_Variant) -> crate::m0_macros::r_Syntax {
         if (::ouro_rt::List::len(&(v_v.clone()).0.v_fields.clone()) == (0i64)) {
-            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9369), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -9402)], -9395)], -9395)], -9364), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
+            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10002), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -10035)], -10028)], -10028)], -9997), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
         }
-        let v_binds: ::ouro_rt::List<::ouro_rt::Str> = ::std::iter::Iterator::collect::<::ouro_rt::List<::ouro_rt::Str>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter((v_v.clone()).0.v_fields.clone()), { move |v_f| ::ouro_rt::str_concat(&::ouro_rt::Str::from("v_"), &(v_f.clone()).0.v_name.clone()) }));
         let v_text: crate::m0_macros::r_Syntax = crate::m0_macros::f_shown((v_v.clone()).0.v_name.clone(), (v_v.clone()).0.v_fields.clone(), ::ouro_rt::Str::from("v_"));
-        let v_arm: crate::m0_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9528), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -9557)], -9550)], -9550)], -9523), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_text.clone()))]));
-        let v_pargs: ::ouro_rt::List<crate::m0_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m0_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_binds.clone()), { move |v_b| crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: crate::m0_macros::e_Kind(::std::rc::Rc::new(crate::m0_macros::d_Kind::c_Parg)), v_text: ::ouro_rt::Str::from(""), v_children: ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: crate::m0_macros::e_Kind(::std::rc::Rc::new(crate::m0_macros::d_Kind::c_PBind)), v_text: v_b.clone(), v_children: ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![]), v_at: (-1i64) }))]), v_at: (-1i64) })) }));
-        let v_pattern: crate::m0_macros::r_Syntax = crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: crate::m0_macros::e_Kind(::std::rc::Rc::new(crate::m0_macros::d_Kind::c_PCtor)), v_text: (v_v.clone()).0.v_name.clone(), v_children: ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![crate::m0_macros::f_absent((-1i64)), crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: crate::m0_macros::e_Kind(::std::rc::Rc::new(crate::m0_macros::d_Kind::c_Pargs)), v_text: ::ouro_rt::Str::from(""), v_children: v_pargs.clone(), v_at: (-1i64) }))]), v_at: (-1i64) }));
-        return crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: crate::m0_macros::e_Kind(::std::rc::Rc::new(crate::m0_macros::d_Kind::c_Case)), v_text: ::ouro_rt::Str::from(""), v_children: ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![v_pattern.clone(), crate::m0_macros::f_part(v_arm.clone(), (1i64)), crate::m0_macros::f_part(v_arm.clone(), (2i64))]), v_at: (-1i64) }));
+        let v_arm: crate::m0_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10115), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -10144)], -10137)], -10137)], -10110), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_text.clone()))]));
+        return crate::m0_macros::f_with_pattern(v_arm.clone(), crate::m0_macros::f_ctor_pattern(v_v.clone(), ::ouro_rt::Str::from("v_")));
     }
     
     pub(crate) fn f_show_derive(v_use: crate::m0_macros::r_Use) -> ::std::option::Option<crate::m0_macros::r_Syntax> {
@@ -407,11 +1978,68 @@ pub(crate) mod m0_macros {
         }
         if (v_d.clone()).0.v_variants.clone().is_some() {
             let v_arms: ::ouro_rt::List<crate::m0_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m0_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter((v_d.clone()).0.v_variants.clone().unwrap()), { move |v_v| crate::m0_macros::f_show_arm(v_v.clone()) }));
-            return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "show", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10403)], -1), ::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -10412), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -10439), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -10465)], -10433)], -10433), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10394), ::std::vec![::ouro_rt::macros::Hole::Many((v_arms.clone()).as_slice().iter().map(crate::__Quote::node).collect())])));
+            return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "show", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10613)], -1), ::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -10622), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -10649), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -10675)], -10643)], -10643), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10604), ::std::vec![::ouro_rt::macros::Hole::Many((v_arms.clone()).as_slice().iter().map(crate::__Quote::node).collect())])));
         }
         let v_fields: ::ouro_rt::List<crate::m0_macros::r_Field> = match (v_d.clone()).0.v_fields.clone() { ::std::option::Option::Some(__ok) => __ok, ::std::option::Option::None => { return ::std::option::Option::Some(crate::m0_macros::f_error((v_use.clone()).0.v_on.clone(), ::ouro_rt::Str::from("`Show` is for records and enums")));  } };
         let v_text: crate::m0_macros::r_Syntax = crate::m0_macros::f_shown((v_d.clone()).0.v_name.clone(), v_fields.clone(), ::ouro_rt::Str::from(""));
-        return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "show", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10632)], -1), ::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -10641), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -10665)], -10658)], -10658), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10623), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_text.clone()))])));
+        return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "show", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10842)], -1), ::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -10851), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -10875)], -10868)], -10868), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10833), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_text.clone()))])));
+    }
+    
+    pub(crate) fn f_name_of(v_text: ::ouro_rt::Str) -> crate::m0_macros::r_Syntax {
+        return crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: crate::m0_macros::e_Kind(::std::rc::Rc::new(crate::m0_macros::d_Kind::c_Name)), v_text: v_text.clone(), v_children: ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![]), v_at: (-1i64) }));
+    }
+    
+    pub(crate) fn f_located(v_e: crate::m0_macros::r_Syntax, v_at: i64) -> crate::m0_macros::r_Syntax {
+        return crate::m0_macros::r_Syntax(::ouro_rt::Link::new(crate::m0_macros::d_Syntax { v_kind: (v_e.clone()).0.v_kind.clone(), v_text: (v_e.clone()).0.v_text.clone(), v_children: (v_e.clone()).0.v_children.clone(), v_at: v_at.clone() }));
+    }
+    
+    pub(crate) fn f_conj(v_es: ::ouro_rt::List<crate::m0_macros::r_Syntax>, v_i: i64) -> crate::m0_macros::r_Syntax {
+        let v_e: crate::m0_macros::r_Syntax = match ::ouro_rt::List::get(&v_es.clone(), v_i.clone()) { ::std::option::Option::Some(__ok) => __ok, ::std::option::Option::None => { return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("bool", "True", ::std::vec![], -11208), ::std::vec![]));  } };
+        if (::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 470, col: 10 }) == ::ouro_rt::List::len(&v_es.clone())) {
+            return v_e.clone();
+        }
+        let v_rest: crate::m0_macros::r_Syntax = crate::m0_macros::f_conj(v_es.clone(), ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 472, col: 23 }));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("cond", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -11300), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -11310), ::ouro_rt::macros::Node::new("bool", "False", ::std::vec![], -11319)], -11300), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_rest.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_e.clone()))]));
+    }
+    
+    pub(crate) fn f_otherwise() -> crate::m0_macros::r_Syntax {
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -11393), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("bool", "False", ::std::vec![], -11415)], -11408)], -11408)], -11388), ::std::vec![]));
+    }
+    
+    pub(crate) fn f_eq_arm(v_v: crate::m0_macros::r_Variant, v_several: bool) -> crate::m0_macros::r_Syntax {
+        let v_other: crate::m0_macros::r_Syntax = crate::m0_macros::f_otherwise();
+        if (::ouro_rt::List::len(&(v_v.clone()).0.v_fields.clone()) == (0i64)) {
+            let v_same: crate::m0_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11570), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("bool", "True", ::std::vec![], -11603)], -11596)], -11596)], -11565), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
+            let v_inner: ::ouro_rt::List<crate::m0_macros::r_Syntax> = (if v_several.clone() { ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![v_same.clone(), v_other.clone()]) } else { ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![v_same.clone()]) });
+            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11700), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "other", ::std::vec![], -11732), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -11759)], -11726)], -11726)], -11695), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::Many((v_inner.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
+        }
+        let v_conds: ::ouro_rt::List<crate::m0_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m0_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter((v_v.clone()).0.v_fields.clone()), { move |v_f| crate::m0_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -11806), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -11834)], -11806), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m0_macros::f_name_of(::ouro_rt::str_concat(&::ouro_rt::Str::from("a_"), &(v_f.clone()).0.v_name.clone())))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m0_macros::f_name_of(::ouro_rt::str_concat(&::ouro_rt::Str::from("b_"), &(v_f.clone()).0.v_name.clone()))))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone()) }));
+        let v_all_same: crate::m0_macros::r_Syntax = crate::m0_macros::f_conj(v_conds.clone(), (0i64));
+        let v_body: crate::m0_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -11966), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -11988)], -11981)], -11981)], -11961), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_all_same.clone()))]));
+        let v_same: crate::m0_macros::r_Syntax = crate::m0_macros::f_with_pattern(v_body.clone(), crate::m0_macros::f_ctor_pattern(v_v.clone(), ::ouro_rt::Str::from("b_")));
+        let v_inner: ::ouro_rt::List<crate::m0_macros::r_Syntax> = (if v_several.clone() { ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![v_same.clone(), v_other.clone()]) } else { ::ouro_rt::List::<crate::m0_macros::r_Syntax>::from_vec(::std::vec![v_same.clone()]) });
+        let v_outer: crate::m0_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -12133), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "other", ::std::vec![], -12154), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -12177)], -12148)], -12148)], -12128), ::std::vec![::ouro_rt::macros::Hole::Many((v_inner.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
+        return crate::m0_macros::f_with_pattern(v_outer.clone(), crate::m0_macros::f_ctor_pattern(v_v.clone(), ::ouro_rt::Str::from("a_")));
+    }
+    
+    pub(crate) fn f_eq_derive(v_use: crate::m0_macros::r_Use) -> ::std::option::Option<crate::m0_macros::r_Syntax> {
+        let v_d: crate::m0_macros::r_Definition = crate::m0_macros::f_definition((v_use.clone()).0.v_on.clone());
+        if (::ouro_rt::List::len(&::std::iter::Iterator::collect::<::ouro_rt::List<crate::m0_macros::r_Method>>(::std::iter::Iterator::map(::std::iter::Iterator::filter(::std::iter::IntoIterator::into_iter((v_d.clone()).0.v_methods.clone()), { move |v_m: &_| ((v_m.clone()).0.v_name.clone() == ::ouro_rt::Str::from("eq")) }), { move |v_m| v_m.clone() }))) > (0i64)) {
+            return { let _: () = (); ::std::option::Option::None };
+        }
+        if (v_d.clone()).0.v_variants.clone().is_some() {
+            let v_several: bool = (::ouro_rt::List::len(&(v_d.clone()).0.v_variants.clone().unwrap()) > (1i64));
+            let v_arms: ::ouro_rt::List<crate::m0_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m0_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter((v_d.clone()).0.v_variants.clone().unwrap()), { let v_several = v_several.clone(); move |v_v| crate::m0_macros::f_eq_arm(v_v.clone(), v_several.clone()) }));
+            return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "eq", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -12662), ::ouro_rt::macros::Node::new("param", "other", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -12675), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -12668)], -1), ::ouro_rt::macros::Node::new("t_name", "bool", ::std::vec![], -12684), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -12712), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -12738)], -12706)], -12706), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -12655), ::std::vec![::ouro_rt::macros::Hole::Many((v_arms.clone()).as_slice().iter().map(crate::__Quote::node).collect())])));
+        }
+        if (v_d.clone()).0.v_base.clone().is_some() {
+            let v_same: crate::m0_macros::r_Syntax = crate::m0_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("field", "value", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -12804)], -12804), ::ouro_rt::macros::Node::new("field", "value", ::std::vec![::ouro_rt::macros::Node::new("name", "other", ::std::vec![], -12818)], -12818)], -12804), ::std::vec![])), ((v_d.clone()).0.v_base.clone().unwrap()).0.v_at.clone());
+            return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "eq", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -12883), ::ouro_rt::macros::Node::new("param", "other", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -12896), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -12889)], -1), ::ouro_rt::macros::Node::new("t_name", "bool", ::std::vec![], -12905), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -12934)], -12927)], -12927), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -12876), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_same.clone()))])));
+        }
+        let v_fields: ::ouro_rt::List<crate::m0_macros::r_Field> = match (v_d.clone()).0.v_fields.clone() { ::std::option::Option::Some(__ok) => __ok, ::std::option::Option::None => { return ::std::option::Option::Some(crate::m0_macros::f_error((v_use.clone()).0.v_on.clone(), ::ouro_rt::Str::from("`Eq` is for records and enums")));  } };
+        let v_conds: ::ouro_rt::List<crate::m0_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m0_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_fields.clone()), { move |v_f| crate::m0_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("field", "{0}", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -13053)], -13053), ::ouro_rt::macros::Node::new("field", "{1}", ::std::vec![::ouro_rt::macros::Node::new("name", "other", ::std::vec![], -13070)], -13070)], -13053), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_name.clone()))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone()) }));
+        let v_all_same: crate::m0_macros::r_Syntax = crate::m0_macros::f_conj(v_conds.clone(), (0i64));
+        return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "eq", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -13179), ::ouro_rt::macros::Node::new("param", "other", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -13192), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -13185)], -1), ::ouro_rt::macros::Node::new("t_name", "bool", ::std::vec![], -13201), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -13226)], -13219)], -13219), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -13172), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_all_same.clone()))])));
     }
 }
 
@@ -433,6 +2061,10 @@ pub(crate) mod m2__prelude_ {
     
     pub(crate) trait k_Show: Sized {
         fn f_show(v_self: Self) -> ::ouro_rt::Str;
+    }
+    
+    pub(crate) trait k_Eq: Sized {
+        fn f_eq(v_self: Self, v_other: Self) -> bool;
     }
 }
 
@@ -683,10 +2315,11 @@ pub fn expand(name: &str, node: ::ouro_rt::macros::Node) -> ::std::option::Optio
         "or" => ::std::option::Option::Some(crate::__to_node(&crate::m0_macros::f_or(crate::m0_macros::f_use_of(crate::__from_node(node))))),
         "elif" => ::std::option::Option::Some(crate::__to_node(&crate::m0_macros::f_elif(crate::m0_macros::f_use_of(crate::__from_node(node))))),
         "show_derive" => ::std::option::Option::Some(match crate::m0_macros::f_show_derive(crate::m0_macros::f_use_of(crate::__from_node(node))) { Some(s) => crate::__to_node(&s), None => nothing() }),
+        "eq_derive" => ::std::option::Option::Some(match crate::m0_macros::f_eq_derive(crate::m0_macros::f_use_of(crate::__from_node(node))) { Some(s) => crate::__to_node(&s), None => nothing() }),
         _ => ::std::option::Option::None,
     }
 }
 
 pub fn has_macro(name: &str) -> bool {
-    matches!(name, "and" | "or" | "elif" | "show_derive")
+    matches!(name, "and" | "or" | "elif" | "show_derive" | "eq_derive")
 }

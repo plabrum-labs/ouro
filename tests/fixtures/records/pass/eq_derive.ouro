@@ -1,0 +1,28 @@
+# `implements Eq` writes `eq` from the fields, unless the record writes it.
+
+
+record Point implements Eq:
+    x: int
+    y: int
+
+
+record Page[T] implements Eq:
+    items: list[T]
+    next: int | None
+
+
+record Loose implements Eq:
+    id: int
+    note: str
+
+    def eq(self, other: Loose) -> bool:
+        return self.id == other.id
+
+
+def main() -> None:
+    print(Point(x=1, y=2) == Point(x=1, y=2), Point(x=1, y=2) != Point(x=1, y=3))
+    print(Point(x=1, y=2).eq(Point(x=1, y=2)))
+    print(Page(items=[1, 2], next=None) == Page(items=[1, 2], next=None))
+    print(Page(items=["a"], next=1) == Page(items=["a"], next=2))
+    print(Loose(id=1, note="a") == Loose(id=1, note="b"))
+    print(Point(x=1, y=2) in [Point(x=0, y=0), Point(x=1, y=2)])

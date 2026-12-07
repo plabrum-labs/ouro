@@ -189,7 +189,7 @@ impl Checker<'_> {
             return;
         };
         let params = self.typed.types[o.0 as usize].params.clone();
-        if self.typed.any_record(o).is_some() {
+        if self.typed.any_record(o).is_some() || self.typed.enum_info(o).is_some() {
             self.push_tparams(&params);
         }
     }
@@ -197,7 +197,7 @@ impl Checker<'_> {
     pub(crate) fn self_type(&mut self, r: crate::pipeline::sema::types::DefId) -> Type {
         let info = &self.typed.types[r.0 as usize];
         match &info.kind {
-            TypeKind::Record(_) if !info.params.is_empty() => Type::Named(
+            TypeKind::Record(_) | TypeKind::Enum(_) if !info.params.is_empty() => Type::Named(
                 r,
                 info.name.as_str().into(),
                 info.params

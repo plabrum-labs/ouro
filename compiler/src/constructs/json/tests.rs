@@ -109,8 +109,8 @@ fn own_encode_or_decode_is_rejected() {
 }
 
 #[test]
-fn json_is_the_records_only_contract() {
-    assert!(!json("record R implements Json, Eq:\n    a: int").is_empty());
+fn json_goes_with_eq() {
+    assert!(json("record R implements Json, Eq:\n    a: int").is_empty());
 }
 
 const USER: &str = "record User implements Json:\n    name: str\n\nrecord Plain:\n    n: int\n\nenum Kind implements Json:\n    A\n    B\n\nrecord Page[T] implements Json:\n    items: list[T]\n\n";

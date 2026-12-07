@@ -122,7 +122,13 @@ impl Gen<'_> {
     }
 
     /// `impl Trait for Record`, forwarding each hook to the record's method.
-    pub(crate) fn type_contract_impls(&mut self, id: DefId, rec: &str, params: &str, args: &str) {
+    pub(crate) fn type_contract_impls(
+        &mut self,
+        id: DefId,
+        rec: &str,
+        (params, eq_params): (&str, &str),
+        args: &str,
+    ) {
         let typed = self.typed;
         let decl = typed.res.type_decl(self.module, id);
         for target in decl.relation.iter().flat_map(|r| r.targets()) {
@@ -137,6 +143,7 @@ impl Gen<'_> {
                 continue;
             }
             let info = typed.contract(cid).expect("a contract");
+            let params = if name.name == "Eq" { eq_params } else { params };
             self.line(&format!(
                 "impl{params} {} for {rec}{args} {{",
                 self.contract_trait(cid)
@@ -153,6 +160,14 @@ impl Gen<'_> {
             }
             self.line("}");
         }
+    }
+
+    /// `==` on a record or enum that implements `Eq` calls its `eq`.
+    pub(crate) fn partial_eq_impl(&mut self, rec: &str, params: &str, args: &str) {
+        self.line(&format!(
+            "impl{params} PartialEq for {rec}{args} {{ fn eq(&self, other: &Self) -> bool {{ <Self>::{}(self.clone(), other.clone()) }} }}",
+            mangle("f", "eq")
+        ));
     }
 
     /// An implementation: its hooks as functions taking the contract value
