@@ -16,7 +16,7 @@ use crate::driver::source::{link, ModuleInfo, ParsedFile, Program, PRELUDE_FILE}
 use crate::driver::span::{FileId, SourceMap, Span};
 use crate::pipeline::ast::*;
 
-const MAX_DEPTH: usize = 64;
+pub(crate) const MAX_DEPTH: usize = 64;
 
 /// Expand every macro use in `program`. `root`: the directory that built
 /// macro libraries are kept under.
@@ -57,13 +57,14 @@ pub(crate) fn expand_with(
         prelude,
         macro_uses: std::mem::take(&mut program.macro_uses),
         derive_failed: HashSet::new(),
+        pending: HashSet::new(),
+        reading_deferred: false,
+        spill: Vec::new(),
     };
     for m in 0..x.infos.len() {
         x.cur = m;
         let mut out = Vec::new();
-        for d in x.originals[m].clone() {
-            x.top(d, &mut out, 0);
-        }
+        x.tops(m, &mut out);
         x.derive(&mut out);
         x.unroll(&mut out);
         for d in &mut out {
@@ -84,6 +85,14 @@ pub(crate) fn expand_with(
     x.diags
 }
 
+fn on_name(e: &Expr) -> Option<String> {
+    match &e.kind {
+        ExprKind::Name(n) => Some(n.clone()),
+        ExprKind::Field { name, .. } => Some(name.name.clone()),
+        _ => None,
+    }
+}
+
 pub(crate) struct Expander<'a> {
     pub map: Option<&'a SourceMap>,
     pub runner: &'a mut Runner,
@@ -101,6 +110,10 @@ pub(crate) struct Expander<'a> {
     pub prelude: Option<usize>,
     pub macro_uses: Vec<(Span, usize, String)>,
     pub derive_failed: HashSet<String>,
+    /// Values some unexpanded top-level use is `on`.
+    pub pending: HashSet<String>,
+    pub reading_deferred: bool,
+    pub spill: Vec<Decl>,
 }
 
 /// The module and file of a library macro.
@@ -145,12 +158,50 @@ impl Expander<'_> {
 
     // ----- declarations ----------------------------------------------------------
 
-    fn top(&mut self, d: Decl, out: &mut Vec<Decl>, depth: usize) {
+    /// The top-level uses of module `m`. One that reads a value uses `on`
+    /// by another waits until no other use `on` that value is left.
+    fn tops(&mut self, m: usize, out: &mut Vec<Decl>) {
+        let mut queue: std::collections::VecDeque<Decl> = self.originals[m].clone().into();
+        loop {
+            let before = queue.len();
+            let mut waiting: Vec<Decl> = Vec::new();
+            while let Some(d) = queue.pop_front() {
+                self.pending = queue
+                    .iter()
+                    .chain(&waiting)
+                    .filter_map(|x| x.on.as_ref().and_then(on_name))
+                    .collect();
+                if let Some(d) = self.top(d, out, 0) {
+                    waiting.push(d);
+                }
+                waiting.append(&mut self.spill);
+            }
+            if waiting.is_empty() {
+                return;
+            }
+            if waiting.len() >= before {
+                for d in &waiting {
+                    let word = d.form.as_ref().map_or(d.name.span, |f| f.word.span);
+                    self.diags.push(
+                        Diagnostic::error(
+                            word,
+                            "this use reads a compile-time list that other uses wait on",
+                        )
+                        .with_note("uses that read a list with `definition` wait for every use `on` it, so two of them can't wait on each other"),
+                    );
+                }
+                return;
+            }
+            queue = waiting.into();
+        }
+    }
+
+    fn top(&mut self, d: Decl, out: &mut Vec<Decl>, depth: usize) -> Option<Decl> {
         let word = match (&d.head, &d.form) {
             (DeclHead::Form, Some(f)) if !d.header_error => f.word.clone(),
             _ => {
                 out.push(d);
-                return;
+                return None;
             }
         };
         if let Some(lib) = self.lib_macro(self.cur, &word.name) {
@@ -161,12 +212,12 @@ impl Expander<'_> {
                     word.span,
                     format!("macro `{}` keeps making more macro uses", word.name),
                 ));
-                return;
+                return None;
             }
             let mut enc = Enc::user();
             let node = enc.decl(&d);
             let Some(ran) = self.run_lib(&lib, &word, node, &mut enc, d.span) else {
-                return;
+                return std::mem::take(&mut self.reading_deferred).then_some(d);
             };
             let x = Expansion {
                 macro_name: word.name.clone(),
@@ -177,9 +228,11 @@ impl Expander<'_> {
             };
             let made = self.decode(&enc, d.span, x, Some(lib.file), ran, |dec, n| dec.decls(n));
             for nd in made {
-                self.top(nd, out, depth + 1);
+                if let Some(nd) = self.top(nd, out, depth + 1) {
+                    self.spill.push(nd);
+                }
             }
-            return;
+            return None;
         }
         if self.has_macro(self.cur, &word.name) {
             self.diags.push(
@@ -194,9 +247,10 @@ impl Expander<'_> {
                     "a macro runs while its users compile, so it lives in a module they import",
                 ),
             );
-            return;
+            return None;
         }
         out.push(d);
+        None
     }
 
     pub(crate) fn run_lib(
@@ -213,15 +267,26 @@ impl Expander<'_> {
                 done,
                 infos,
                 cur,
+                contributions,
+                pending,
                 ..
             } = self;
-            let mut definition =
-                |asked: Node| super::collect::definition(done, infos, *cur, enc, &asked);
+            let mut reading = super::collect::Reading {
+                contributions,
+                pending,
+                deferred: false,
+            };
+            let mut definition = |asked: Node| {
+                super::collect::definition(done, infos, *cur, enc, &asked, &mut reading)
+            };
             let derive = node
                 .children
                 .get(13)
                 .is_some_and(|f| f.kind == "form_head" && f.text == "derive");
-            return match runner.run_builtin(&word.name, node, derive, &mut definition) {
+            let out = runner.run_builtin(&word.name, node, derive, &mut definition);
+            self.reading_deferred = reading.deferred;
+            return match out {
+                Ok(_) | Err(_) if self.reading_deferred => None,
                 Ok(ran) => Some(ran),
                 Err(e) => {
                     self.diags.push(Diagnostic::error(use_span, e));
@@ -239,11 +304,21 @@ impl Expander<'_> {
             done,
             infos,
             cur,
+            contributions,
+            pending,
             ..
         } = self;
+        let mut reading = super::collect::Reading {
+            contributions,
+            pending,
+            deferred: false,
+        };
         let mut definition =
-            |asked: Node| super::collect::definition(done, infos, *cur, enc, &asked);
-        match runner.run(&key, &word.name, node, &mut definition) {
+            |asked: Node| super::collect::definition(done, infos, *cur, enc, &asked, &mut reading);
+        let out = runner.run(&key, &word.name, node, &mut definition);
+        self.reading_deferred = reading.deferred;
+        match out {
+            Ok(_) | Err(_) if self.reading_deferred => None,
             Ok(ran) => Some(ran),
             Err(e) => {
                 self.diags.push(Diagnostic::error(use_span, e));
@@ -532,6 +607,7 @@ impl Expander<'_> {
                 *e = self.decode(&enc, e.span, x, None, ran, |dec, n| dec.expr(n));
             }
         }
+        self.expr_macro(e);
         match &mut e.kind {
             ExprKind::Call { func, args } => {
                 self.walk_expr(func);
@@ -539,7 +615,9 @@ impl Expander<'_> {
                     self.walk_expr(&mut a.value);
                 }
             }
-            ExprKind::Field { base: x, .. } | ExprKind::Paren(x) => self.walk_expr(x),
+            ExprKind::Field { base: x, .. } | ExprKind::Paren(x) | ExprKind::Spread(x) => {
+                self.walk_expr(x)
+            }
             ExprKind::Unary { operand, .. } => self.walk_expr(operand),
             ExprKind::Index { base: a, index: b } | ExprKind::Binary { lhs: a, rhs: b, .. } => {
                 self.walk_expr(a);

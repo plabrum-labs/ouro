@@ -177,13 +177,27 @@ impl Gen<'_> {
                 let Type::List(elem) = self.ty(e).clone() else {
                     unreachable!("a list literal's type is a list")
                 };
+                let rt = rust_type(&elem, self.typed);
+                if items.iter().any(|i| matches!(i.kind, ExprKind::Spread(_))) {
+                    let pushes: Vec<String> = items
+                        .iter()
+                        .map(|i| match &i.kind {
+                            ExprKind::Spread(x) => format!("__v.extend({});", self.expr(x)),
+                            _ => format!("__v.push({});", self.expr(i)),
+                        })
+                        .collect();
+                    return format!(
+                        "{{ let mut __v = ::std::vec::Vec::<{rt}>::new(); {} ::ouro_rt::List::<{rt}>::from_vec(__v) }}",
+                        pushes.join(" ")
+                    );
+                }
                 let vals: Vec<String> = items.iter().map(|i| self.expr(i)).collect();
                 format!(
-                    "::ouro_rt::List::<{}>::from_vec(::std::vec![{}])",
-                    rust_type(&elem, self.typed),
+                    "::ouro_rt::List::<{rt}>::from_vec(::std::vec![{}])",
                     vals.join(", ")
                 )
             }
+            ExprKind::Spread(_) => unreachable!("a spread is only in a list literal"),
             ExprKind::Tuple(items) => {
                 let vals: Vec<String> = items.iter().map(|i| self.expr(i)).collect();
                 format!("({},)", vals.join(", "))

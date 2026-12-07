@@ -809,6 +809,7 @@ impl<'a> Formatter<'a> {
                 |i| i.span,
                 |f, i| f.expr(i, i.span.end),
             ),
+            ExprKind::Spread(x) => group(vec![text("*"), self.expr(x, end)]),
             ExprKind::Tuple(items) => self.list(
                 "(",
                 ")",

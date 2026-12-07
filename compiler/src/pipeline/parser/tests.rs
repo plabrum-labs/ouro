@@ -22,6 +22,7 @@ fn sexpr(e: &Expr) -> String {
         ExprKind::Str(s) => format!("{s:?}"),
         ExprKind::Bool(b) => b.to_string(),
         ExprKind::None => "None".into(),
+        ExprKind::Spread(x) => format!("(spread {})", sexpr(x)),
         ExprKind::Name(n) => n.clone(),
         ExprKind::FStr(parts) => {
             let ps: Vec<String> = parts

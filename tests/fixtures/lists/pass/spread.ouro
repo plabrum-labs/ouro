@@ -1,0 +1,17 @@
+def head(xs: list[int]) -> list[int]:
+    return [0, *xs]
+
+
+def show(xs: list[int]) -> str:
+    return join([str(x) for x in xs], ",")
+
+
+def main() -> None:
+    xs = [1, 2]
+    ys = [3]
+    print(show([*xs, *ys]))
+    print(show([0, *xs, 9, *ys, *xs]))
+    print(show(head(xs)))
+    print(show([*xs]))
+    names = ["a", *["b"]]
+    print(names.fold("", fn(acc, n) => acc + n))

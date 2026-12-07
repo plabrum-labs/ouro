@@ -1,0 +1,34 @@
+from macros import Kind, Syntax, Use, error
+
+
+# `twice(e)`: the expression `e` evaluated twice and added.
+macro twice(use: Use) -> Syntax:
+    arg = use.args[0] except: return error(use.syntax, "`twice` needs one argument")
+    return quote: ({arg}) + ({arg})
+
+
+# `recv.where(cond)`: the source of `cond` as a string, so the macro
+# shows it got syntax and not a value.
+macro where(use: Use) -> Syntax:
+    cond = use.args[0] except: return error(use.syntax, "`where` needs a condition")
+    label = render(cond)
+    return quote: Filter(table={use.on}, text={label})
+
+
+macro scaled(use: Use) -> Syntax:
+    factor = use.setting("by") except: return error(use.syntax, "`scaled` needs `by=`")
+    arg = use.args[0] except: return error(use.syntax, "`scaled` needs one argument")
+    return quote: ({arg}) * {factor.value}
+
+
+def render(s: Syntax) -> str:
+    if s.kind == Kind.Binary:
+        left = s.children[0] except: return s.text
+        right = s.children[1] except: return s.text
+        return render(left) + " " + s.text + " " + render(right)
+    return s.text
+
+
+record Filter:
+    table: str
+    text: str

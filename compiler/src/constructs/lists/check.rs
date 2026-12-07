@@ -518,20 +518,14 @@ impl Checker<'_> {
             }
             return Type::Error;
         };
-        let mut acc = match &elem_hint {
-            Some(h) => self.synth_with(&items[first], h.clone()),
-            None => self.synth(&items[first]),
-        };
+        let mut acc = self.item_type(&items[first], &elem_hint);
         let mut tys = vec![Type::Error; items.len()];
         tys[first] = acc.clone();
         for (i, item) in items.iter().enumerate() {
             if i == first || is_empty_list(item) {
                 continue;
             }
-            let t = match &elem_hint {
-                Some(h) => self.synth_with(item, h.clone()),
-                None => self.synth(item),
-            };
+            let t = self.item_type(item, &elem_hint);
             match join(&acc, &t) {
                 Some(j) => acc = j,
                 None => {
@@ -555,11 +549,46 @@ impl Checker<'_> {
         for (item, t) in items.iter().zip(&tys) {
             if is_empty_list(item) {
                 self.synth_hinted(item, &acc);
+            } else if matches!(item.kind, ExprKind::Spread(_)) {
+                if *t != acc && !t.is_error() {
+                    self.err(
+                        Diagnostic::error(
+                            item.span,
+                            format!("this spreads `list[{t}]` into a `list[{acc}]`"),
+                        )
+                        .with_note("a spread must be a list of the list literal's element type"),
+                    );
+                    return Type::Error;
+                }
             } else if *t != acc {
                 self.typed.coercions.insert(item.span, acc.clone());
             }
         }
         Type::List(Box::new(acc))
+    }
+
+    fn item_type(&mut self, item: &Expr, hint: &Option<Type>) -> Type {
+        let ExprKind::Spread(inner) = &item.kind else {
+            return match hint {
+                Some(h) => self.synth_with(item, h.clone()),
+                None => self.synth(item),
+            };
+        };
+        let t = match hint {
+            Some(h) => self.synth_with(inner, Type::List(Box::new(h.clone()))),
+            None => self.synth(inner),
+        };
+        match t {
+            Type::List(elem) => *elem,
+            Type::Error => Type::Error,
+            other => {
+                self.err(
+                    Diagnostic::error(inner.span, format!("`*` needs a list, found `{other}`"))
+                        .with_primary_label(format!("this is `{other}`")),
+                );
+                Type::Error
+            }
+        }
     }
 
     /// `sum`, `max`, `min`: one list argument whose element type is in

@@ -1,0 +1,5 @@
+record Routes:
+    paths: list[str] = collected()
+
+
+routes = Routes()

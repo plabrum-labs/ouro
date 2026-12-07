@@ -59,7 +59,17 @@ impl Parser<'_> {
     pub(crate) fn list_or_comprehension(&mut self, start: usize) -> PResult<Expr> {
         let mut items = Vec::new();
         while !self.at(&T::RBracket) {
-            let item = self.expr()?;
+            let item = if self.at(&T::Star) {
+                let star = self.span().start;
+                self.bump();
+                let inner = self.expr()?;
+                Expr {
+                    kind: ExprKind::Spread(Box::new(inner)),
+                    span: self.since(star),
+                }
+            } else {
+                self.expr()?
+            };
             if items.is_empty() && self.at(&T::For) {
                 return self.comprehension(start, item);
             }

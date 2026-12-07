@@ -4720,8 +4720,17 @@
               "type": "SEQ",
               "members": [
                 {
-                  "type": "SYMBOL",
-                  "name": "expression"
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "expression"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "list_spread"
+                    }
+                  ]
                 },
                 {
                   "type": "REPEAT",
@@ -4733,8 +4742,17 @@
                         "value": ","
                       },
                       {
-                        "type": "SYMBOL",
-                        "name": "expression"
+                        "type": "CHOICE",
+                        "members": [
+                          {
+                            "type": "SYMBOL",
+                            "name": "expression"
+                          },
+                          {
+                            "type": "SYMBOL",
+                            "name": "list_spread"
+                          }
+                        ]
                       }
                     ]
                   }
@@ -4761,6 +4779,19 @@
         {
           "type": "STRING",
           "value": "]"
+        }
+      ]
+    },
+    "list_spread": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "*"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "expression"
         }
       ]
     },

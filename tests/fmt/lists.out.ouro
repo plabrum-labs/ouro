@@ -27,3 +27,4 @@ def main() -> None:
     e = []
     k = [x for x in items if x > 1]
     print(len(items), pairs, t, small, e, k)
+    spread = [0, *small, *k, 9]

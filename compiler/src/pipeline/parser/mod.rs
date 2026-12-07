@@ -152,6 +152,7 @@ fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
                 Node::Expr(e) => {
                     let kids: Vec<&Expr> = match &e.kind {
                         ExprKind::Paren(x)
+                        | ExprKind::Spread(x)
                         | ExprKind::Unary { operand: x, .. }
                         | ExprKind::Field { base: x, .. } => vec![x],
                         ExprKind::Binary { lhs, rhs, .. }

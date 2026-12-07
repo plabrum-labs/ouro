@@ -716,6 +716,8 @@ pub enum ExprKind {
     },
     /// `[a, b, c]`; empty for `[]`.
     List(Vec<Expr>),
+    /// `*xs` among a list literal's elements.
+    Spread(Box<Expr>),
     /// `(a, b)`: at least two elements.
     Tuple(Vec<Expr>),
     /// `[elem for x in xs if p for y in ys]`. The first clause is always a

@@ -32,6 +32,7 @@ const KINDS: &[&str] = &[
     "binary",
     "list",
     "tuple",
+    "spread",
     "comp",
     "comp_for",
     "comp_if",

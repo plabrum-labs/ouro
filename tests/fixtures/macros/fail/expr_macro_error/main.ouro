@@ -1,0 +1,5 @@
+from tools import positive
+
+
+def main() -> None:
+    print(positive(3 + 4))

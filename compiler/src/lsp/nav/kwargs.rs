@@ -170,6 +170,7 @@ pub(super) fn expr(e: &Expr, out: &mut Vec<KwArg>) {
                 }
             }
         }
+        ExprKind::Spread(x) => expr(x, out),
         ExprKind::List(items) | ExprKind::Tuple(items) => {
             for e in items {
                 expr(e, out);

@@ -16,7 +16,7 @@ pub(crate) fn expr_raises(e: &Expr, typed: &Typed) -> bool {
                 || go(func)
                 || args.iter().any(|a| go(&a.value))
         }
-        ExprKind::Field { base, .. } | ExprKind::Paren(base) => go(base),
+        ExprKind::Field { base, .. } | ExprKind::Paren(base) | ExprKind::Spread(base) => go(base),
         ExprKind::Unary { operand, .. } => go(operand),
         ExprKind::Index { base: a, index: b } | ExprKind::Binary { lhs: a, rhs: b, .. } => {
             go(a) || go(b)
@@ -76,7 +76,9 @@ pub(super) fn walk(e: &Expr, f: &mut dyn FnMut(&Expr)) {
                 walk(&a.value, f);
             }
         }
-        ExprKind::Field { base, .. } | ExprKind::Paren(base) => walk(base, f),
+        ExprKind::Field { base, .. } | ExprKind::Paren(base) | ExprKind::Spread(base) => {
+            walk(base, f)
+        }
         ExprKind::Unary { operand, .. } => walk(operand, f),
         ExprKind::Index { base: a, index: b } | ExprKind::Binary { lhs: a, rhs: b, .. } => {
             walk(a, f);
@@ -139,7 +141,7 @@ pub(super) fn local_uses(e: &Expr, typed: &Typed, out: &mut Vec<LocalId>) {
                 go(&a.value);
             }
         }
-        ExprKind::Field { base, .. } | ExprKind::Paren(base) => go(base),
+        ExprKind::Field { base, .. } | ExprKind::Paren(base) | ExprKind::Spread(base) => go(base),
         ExprKind::Unary { operand, .. } => go(operand),
         ExprKind::Index { base: a, index: b } | ExprKind::Binary { lhs: a, rhs: b, .. } => {
             go(a);

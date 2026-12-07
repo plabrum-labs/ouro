@@ -63,7 +63,14 @@ impl Checker<'_> {
             }
             (ExprKind::List(items), Type::List(elem)) => {
                 for item in items {
-                    self.check(item, elem, ctx);
+                    match &item.kind {
+                        ExprKind::Spread(inner) => {
+                            self.check(inner, target, ctx);
+                        }
+                        _ => {
+                            self.check(item, elem, ctx);
+                        }
+                    }
                 }
                 Some(target.clone())
             }
@@ -271,6 +278,14 @@ impl Checker<'_> {
             ExprKind::Bool(_) => Type::Bool,
             ExprKind::None => Type::None,
             ExprKind::Error => Type::Error,
+            ExprKind::Spread(inner) => {
+                self.synth(inner);
+                self.err(Diagnostic::error(
+                    e.span,
+                    "`*` spreads a list inside a list literal, as in `[a, *xs]`",
+                ));
+                Type::Error
+            }
             ExprKind::FStr(parts) => {
                 for p in parts {
                     if let FStrPart::Expr(x, spec) = p {

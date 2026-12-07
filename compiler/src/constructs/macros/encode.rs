@@ -232,6 +232,7 @@ impl Enc {
                 String::new(),
                 items.iter().map(|x| self.expr(x)).collect(),
             ),
+            ExprKind::Spread(x) => ("spread", String::new(), vec![self.expr(x)]),
             ExprKind::Tuple(items) => (
                 "tuple",
                 String::new(),
@@ -546,6 +547,37 @@ impl Enc {
             kids[slot::REST] = r;
         }
         self.node("use", name, span, kids)
+    }
+
+    /// The use of an expression macro: `name(args)` or `recv.name(args)`.
+    pub(crate) fn expr_use(
+        &mut self,
+        name: &str,
+        call: &Expr,
+        recv: Option<&Expr>,
+        args: &[Arg],
+    ) -> Node {
+        let mut kids: Vec<Node> = (0..slot::COUNT).map(|_| absent()).collect();
+        kids[slot::TPARAMS] = Node::new("tparams", "", Vec::new(), -1);
+        kids[slot::MEMBERS] = Node::new("members", "", Vec::new(), -1);
+        kids[slot::VARIANTS] = Node::new("variants", "", Vec::new(), -1);
+        if let Some(r) = recv {
+            kids[slot::ON] = self.expr(r);
+        }
+        let mut positional = Vec::new();
+        let mut settings = Vec::new();
+        for a in args {
+            let v = self.expr(&a.value);
+            match &a.name {
+                Some(n) => {
+                    settings.push(self.node("param", &n.name, a.value.span, vec![absent(), v]))
+                }
+                None => positional.push(v),
+            }
+        }
+        kids[slot::PARAMS] = Node::new("params", "", settings, -1);
+        kids[slot::ARGS] = Node::new("args", "", positional, -1);
+        self.node("use", name, call.span, kids)
     }
 
     pub(crate) fn decl(&mut self, d: &Decl) -> Node {

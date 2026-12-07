@@ -1,0 +1,8 @@
+from macros import Syntax, Use, error
+
+
+macro positive(use: Use) -> Syntax:
+    arg = use.args[0] except: return error(use.syntax, "`positive` needs one argument")
+    if arg.text != "7":
+        return error(arg, "`positive` takes the literal 7")
+    return arg

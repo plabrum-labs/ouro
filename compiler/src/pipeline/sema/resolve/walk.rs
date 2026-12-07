@@ -256,6 +256,7 @@ impl<'a> Resolver<'a> {
                     }
                 }
             }
+            ExprKind::Spread(x) => self.expr(x),
             ExprKind::List(items) | ExprKind::Tuple(items) => {
                 for e in items {
                     self.expr(e);

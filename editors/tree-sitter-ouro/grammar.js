@@ -817,7 +817,9 @@ module.exports = grammar({
     parenthesized_expression: $ => seq('(', $.expression, ')'),
 
     /** `[a, b, c]`, `[]`. */
-    list: $ => seq('[', commaSep($.expression), ']'),
+    list: $ => seq('[', commaSep(choice($.expression, $.list_spread)), ']'),
+
+    list_spread: $ => seq('*', $.expression),
 
     /** `(a, b)`: at least two elements. */
     tuple: $ => seq(

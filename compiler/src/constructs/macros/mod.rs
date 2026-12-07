@@ -13,6 +13,7 @@ pub(crate) mod decode;
 mod derive;
 pub(crate) mod encode;
 mod expand;
+mod expr_use;
 mod fmt;
 pub(crate) mod lsp;
 mod parse;
@@ -40,6 +41,7 @@ pub(crate) fn is_expr_kind(kind: &str) -> bool {
             | "unary"
             | "binary"
             | "list"
+            | "spread"
             | "tuple"
             | "comp"
             | "cond"

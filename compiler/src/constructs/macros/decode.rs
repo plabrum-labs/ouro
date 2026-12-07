@@ -272,6 +272,10 @@ impl Dec<'_> {
                 }
             }
             "list" => ExprKind::List(self.exprs(c)),
+            "spread" => {
+                let k = self.kid(n, 0, "a list")?;
+                ExprKind::Spread(Box::new(self.expr(k)))
+            }
             "tuple" => ExprKind::Tuple(self.exprs(c)),
             "comp" => {
                 let elem = Box::new({

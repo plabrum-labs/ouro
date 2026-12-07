@@ -1,0 +1,6 @@
+error: expected an expression, found `*`
+  --> tests/fixtures/lists/fail/spread_outside_list.ouro:3:11
+   |
+ 3 |     print(*xs)
+   |           ^
+

@@ -30,6 +30,7 @@ enum Kind implements Eq:
     Binary
     List
     Tuple
+    Spread
     Comp
     CompFor
     CompIf
@@ -212,6 +213,7 @@ record Definition:
     params: list[Param]
     returns: Syntax | None
     body: list[Syntax]
+    init: Syntax | None
     syntax: Syntax
 
 
@@ -326,6 +328,7 @@ private def definition_of(d: Syntax) -> Definition:
         params=params_of(d),
         returns=given(part(d, 3)),
         body=statements(part(d, 10)),
+        init=given(part(d, 8)),
         syntax=d,
     )
 

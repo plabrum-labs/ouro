@@ -31,16 +31,22 @@ fn module_imported(infos: &[ModuleInfo], m: usize, dotted: &str) -> Option<usize
         })
 }
 
-/// The code of the declaration `asked` names, as module `m` sees it. Only
-/// modules `m` imports are expanded already, so only they can be read.
-pub(crate) fn definition(
+type Contribution = (usize, Expr, Expr, crate::driver::span::Span);
+
+/// What `definition` knows about the use that asked: the contributions so
+/// far, and the names of values with unexpanded uses `on` them.
+pub(crate) struct Reading<'a> {
+    pub contributions: &'a [Contribution],
+    pub pending: &'a std::collections::HashSet<String>,
+    pub deferred: bool,
+}
+
+fn locate(
     done: &[Vec<Decl>],
     infos: &[ModuleInfo],
     m: usize,
-    enc: &mut Enc,
     asked: &Node,
-) -> Node {
-    let error = |msg: String| Node::new("error", &msg, vec![asked.clone()], asked.at);
+) -> Result<(usize, String), String> {
     let found = match asked.kind.as_str() {
         "name" => imported(infos, m, &asked.text)
             .or_else(|| {
@@ -55,24 +61,143 @@ pub(crate) fn definition(
             .filter(|b| b.kind == "name")
             .and_then(|b| module_imported(infos, m, &b.text))
             .map(|t| (t, asked.text.clone())),
-        _ => return error("`definition` needs a name, as in `definition(use.on)`".into()),
+        _ => return Err("`definition` needs a name, as in `definition(use.on)`".into()),
     };
-    let Some((t, name)) = found else {
-        return error(format!(
+    found.ok_or_else(|| {
+        format!(
             "`definition` reads declarations of imported modules, and `{}` isn't imported here",
             asked.text
-        ));
+        )
+    })
+}
+
+fn record_in<'a>(
+    done: &'a [Vec<Decl>],
+    infos: &[ModuleInfo],
+    m: usize,
+    name: &str,
+) -> Option<&'a Decl> {
+    let find = |t: usize| {
+        done.get(t)?
+            .iter()
+            .find(|d| d.head == DeclHead::Record && d.name.name == name)
     };
-    match done
+    find(m).or_else(|| find(imported(infos, m, name)?))
+}
+
+fn collected_field(record: Option<&Decl>) -> Vec<String> {
+    record
+        .map(|r| {
+            r.members
+                .iter()
+                .filter_map(|mem| match mem {
+                    Member::Field(f) if f.default.as_ref().is_some_and(is_collected) => {
+                        Some(f.name.name.clone())
+                    }
+                    _ => None,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn value_in(
+    done: &[Vec<Decl>],
+    infos: &[ModuleInfo],
+    m: usize,
+    target: &Expr,
+) -> Option<(usize, usize)> {
+    let (t, name) = match &target.kind {
+        ExprKind::Name(n) => {
+            if let Some(i) = done.get(m).and_then(|ds| {
+                ds.iter()
+                    .position(|d| d.head == DeclHead::Value && d.name.name == *n)
+            }) {
+                return Some((m, i));
+            }
+            (imported(infos, m, n)?, n.clone())
+        }
+        ExprKind::Field { base, name } => match &base.kind {
+            ExprKind::Name(b) => (module_imported(infos, m, b)?, name.name.clone()),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let i = done
+        .get(t)?
+        .iter()
+        .position(|d| d.head == DeclHead::Value && d.name.name == name)?;
+    Some((t, i))
+}
+
+/// The code of the declaration `asked` names, as module `m` sees it. Only
+/// modules `m` imports are expanded already, so only they can be read. A
+/// value whose record has a `collected()` field comes with what was
+/// collected into it so far, unless uses `on` it are still unexpanded.
+pub(crate) fn definition(
+    done: &[Vec<Decl>],
+    infos: &[ModuleInfo],
+    m: usize,
+    enc: &mut Enc,
+    asked: &Node,
+    reading: &mut Reading,
+) -> Node {
+    let error = |msg: String| Node::new("error", &msg, vec![asked.clone()], asked.at);
+    let (t, name) = match locate(done, infos, m, asked) {
+        Ok(found) => found,
+        Err(msg) => return error(msg),
+    };
+    let Some(i) = done
         .get(t)
-        .and_then(|ds| ds.iter().find(|d| d.name.name == name))
-    {
-        Some(d) => enc.decl(d),
-        None => error(format!(
+        .and_then(|ds| ds.iter().position(|d| d.name.name == name))
+    else {
+        return error(format!(
             "module `{}` has no declaration `{name}`",
             infos[t].name
-        )),
+        ));
+    };
+    let d = &done[t][i];
+    let field = d
+        .init
+        .as_ref()
+        .filter(|_| d.head == DeclHead::Value)
+        .and_then(callee_name)
+        .and_then(
+            |r| match &collected_field(record_in(done, infos, t, r))[..] {
+                [f] => Some(f.clone()),
+                _ => None,
+            },
+        );
+    let Some(field) = field else {
+        return enc.decl(d);
+    };
+    if reading.pending.contains(&name) {
+        reading.deferred = true;
+        return error(format!("`{name}` is still being collected into"));
     }
+    let items: Vec<Expr> = reading
+        .contributions
+        .iter()
+        .filter(|(cm, target, ..)| value_in(done, infos, *cm, target) == Some((t, i)))
+        .map(|(_, _, item, _)| item.clone())
+        .collect();
+    let mut d = d.clone();
+    if let Some(Expr {
+        kind: ExprKind::Call { args, .. },
+        span,
+    }) = &mut d.init
+    {
+        let span = *span;
+        args.push(Arg {
+            name: Some(Ident { name: field, span }),
+            value: Expr {
+                kind: ExprKind::List(items),
+                span,
+            },
+            span,
+        });
+    }
+    enc.decl(&d)
 }
 
 fn is_collected(e: &Expr) -> bool {
@@ -91,38 +216,8 @@ fn callee_name(e: &Expr) -> Option<&str> {
 }
 
 impl Expander<'_> {
-    /// The top-level value `target` names in module `m`: its module and index.
     fn value_named(&self, m: usize, target: &Expr) -> Option<(usize, usize)> {
-        let (t, name) = match &target.kind {
-            ExprKind::Name(n) => {
-                if let Some(i) = self.done[m]
-                    .iter()
-                    .position(|d| d.head == DeclHead::Value && d.name.name == *n)
-                {
-                    return Some((m, i));
-                }
-                (imported(&self.infos, m, n)?, n.clone())
-            }
-            ExprKind::Field { base, name } => match &base.kind {
-                ExprKind::Name(b) => (module_imported(&self.infos, m, b)?, name.name.clone()),
-                _ => return None,
-            },
-            _ => return None,
-        };
-        let i = self.done[t]
-            .iter()
-            .position(|d| d.head == DeclHead::Value && d.name.name == name)?;
-        Some((t, i))
-    }
-
-    fn record_named(&self, m: usize, name: &str) -> Option<&Decl> {
-        let find = |t: usize| {
-            self.done
-                .get(t)?
-                .iter()
-                .find(|d| d.head == DeclHead::Record && d.name.name == name)
-        };
-        find(m).or_else(|| find(imported(&self.infos, m, name)?))
+        value_in(&self.done, &self.infos, m, target)
     }
 
     pub(crate) fn collect(&mut self) {
@@ -168,20 +263,8 @@ impl Expander<'_> {
             return;
         };
         let name_span = value.name.span;
-        let record = callee_name(&init).and_then(|n| self.record_named(m, n));
-        let fields: Vec<String> = record
-            .map(|r| {
-                r.members
-                    .iter()
-                    .filter_map(|mem| match mem {
-                        Member::Field(f) if f.default.as_ref().is_some_and(is_collected) => {
-                            Some(f.name.name.clone())
-                        }
-                        _ => None,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        let record = callee_name(&init).and_then(|n| record_in(&self.done, &self.infos, m, n));
+        let fields = collected_field(record);
         let [field] = &fields[..] else {
             let msg = if fields.is_empty() {
                 "macros add to this value, but the record it builds has no `collected()` field"
