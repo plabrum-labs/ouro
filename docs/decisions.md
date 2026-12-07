@@ -98,17 +98,19 @@ Clojure, Rust proc macros, serde, axum.
 
     ```python
     contract Json(derive=json_derive):
-        def to_json(self) -> JsonValue
-        def from_json(value: JsonValue, path: str) -> Self | Problems
+        def to_json(self, names: Names) -> JsonValue
+        def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]
 
-        def encode(self) -> str:
-            return render(self.to_json())
+        def encode(self, names: Names) -> str:
+            return render(self.to_json(names))
 
-        def decode(text: str) -> Self raises ValidationError:
-            result = Self.from_json(parse(text), "")
-            if result is Problems:
-                raise ValidationError(problems=result.items)
-            return result
+        def decode(text: str, names: Names) -> Self raises ValidationError:
+            decoded: Decoded[Self] = Self.from_json(parse(text), "", names)
+            match decoded:
+                case Value(value):
+                    return value
+                case Failed(found):
+                    raise ValidationError(problems=found.items)
     ```
 
     The derived `from_json` decodes each field into a local whose type is
@@ -117,22 +119,21 @@ Clojure, Rust proc macros, serde, axum.
     `list[Tag].from_json(...)`):
 
     ```python
-    def from_json(value: JsonValue, path: str) -> Self | Problems:
+    def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]:
         obj = value.as_object()
         if obj is None:
-            return Problems.at(path, "expected an object")
-        handle: Handle | Problems = field(obj, "handle", path)
-        tags: list[Tag] | Problems = field_or(obj, "tags", path, [])
-        if unknown_keys(obj, ["handle", "tags"], path) is Problems or handle is Problems or tags is Problems:
-            return Problems.join([unknown_keys(obj, ["handle", "tags"], path), handle, tags])
-        return Self(handle=handle, tags=tags)
+            return Decoded.Failed(problems_at(path, "expected an object"))
+        handle: Decoded[Handle] = field(obj, "handle", path, names)
+        tags: Decoded[list[Tag]] = field_or(obj, "tags", path, names, [])
+        ...
+        return Decoded.Value(Self(handle=handle.value, tags=tags.value))
     ```
 
     `field[T: Json]` and `field_or` are generic std functions that call
     `T.from_json`. Every problem is collected before failing, and nothing is
     mutated. A field's check (`Checked`) runs once its field has decoded, and
     the record's own check after construction. Wire names
-    (`names=Names.Camel`) are a parameter of `from_json`. `Json` for `int`,
+    (`names=Names.Camel`) are a parameter of every hook. `Json` for `int`,
     `str`, `list[T]` and the other built-in types is written by hand in std;
     until step 4 makes them library records, the compiler provides those
     implementations.
@@ -236,6 +237,8 @@ Clojure, Rust proc macros, serde, axum.
        (`list[{t}]`). Then hooks without `self`, contracts for types as
        bounds, `quote` as an expression, `definition(...).methods` and
        `contract X(derive=m)`.
+       **Done** (2026-12-07; calls made are listed under "Calls made while
+       building 2a").
      - **2b, web, ORM and dependencies:** first the Rust escape hatch
        (`rust.T` and `rust_call`, see below), with the SQLite and HTTP glue
        the compiler writes today moved into the runtime crate behind named
@@ -391,6 +394,31 @@ Clojure, Rust proc macros, serde, axum.
       statements in `use.body`.
     - Holes can't yet stand for a type (`list[{t}]`); they can for the
       names of `def`, `record`, `enum`, `type` and `contract`.
+  - **Calls made while building 2a** (2026-12-07, need Phil's review):
+    - Unions are only `T | None`, so `from_json` returns the library enum
+      `Decoded[T]` (`Value(T)`, `Failed(Problems)`), not `Self | Problems`.
+      `Problems.at` and `join` are the free functions `problems_at` and
+      `join_problems`: a plain record can't have static methods.
+    - A contract is a contract for types when at least one hook takes `self`.
+    - A generic record implements a contract for types when every type
+      parameter does. Record and enum type parameters can't carry bounds.
+    - `==` on a type that implements `Eq` goes through a Rust `PartialEq`
+      impl that calls `eq`. `T: Eq` bounds still lower to `PartialEq`.
+    - Enums can carry methods and implement contracts for types.
+    - Shipped derives run from the prebuilt built-ins, the prelude's
+      included. A derived top-level `def` keeps its name.
+    - `names` is a keyword-only last parameter of `encode`, `decode` and the
+      hooks. Contract hooks have no parameter defaults, so the compiler fills
+      in `Names.AsWritten` when a call leaves it out.
+    - `Json` for the built-in types is written by hand in `json.ouro` and
+      linked by a table in `constructs/json/link.rs`, until step 4.
+    - A trap in library JSON code reports the user's call site, through a
+      thread-local caller location. The hidden location parameter replaces it
+      when `rust_call` arrives.
+    - Errors inside derived code are dropped when the program has an error
+      of its own.
+    - A `Checked` wrapper nested as a generic argument (`Page[Handle]`) isn't
+      checked on decode.
 
 - **The Rust escape hatch is only `rust.T` types and `rust_call("path", ...)`**
   into the runtime crate (agreed 2026-12-07). There is no inline Rust text,

@@ -338,10 +338,11 @@ module by module in dependency order, until no macro use is left:
 - `a and b`, `a or b`, and an `if` with `elif`s, which the `and`, `or` and
   `elif` macros of the shipped `macros` module turn into conditionals and
   nested `if`s (they need no import);
-- records that implement a contract for types: each default hook they don't
-  write is copied in, with `Self` made the record and
-  `[e for f in fields(Self)]` unrolled into one element per field
-  (`unroll.rs`).
+- records and enums that implement a contract for types: each default hook
+  they don't write is copied in with `Self` made the type, and when the
+  contract names `derive=m`, the macro `m` runs with `use.on` set to the type
+  and the `def`s it returns become methods (`derive.rs`, `unroll.rs`). A
+  method written by hand is listed in `definition(X).methods` and skipped.
 
 ### What a macro author sees
 
@@ -659,9 +660,10 @@ non-empty. Code: `compiler/src/constructs/lending/`.
   wraps a value, `R` is an empty struct and `self_` has the erased base type.
 - `replace(r, f=v)` becomes a struct literal that clones every field except
   the replaced ones.
-- `implements Eq` adds `#[derive(PartialEq)]` to `RData`, which gives value
-  equality. For generic records it adds `impl<T: PartialEq> PartialEq`, which
-  gives conditional equality.
+- `implements Eq` adds `impl PartialEq for R` whose `eq` calls the type's
+  `eq` method, which the `Eq` derive macro writes. That gives `==`. For
+  generic records the impl has `T: PartialEq` bounds, which gives conditional
+  equality. Enums do the same.
 - A record that implements `Checked` runs its `check` on every build. A
   constructor, wrap or `replace` lowers to
   `{ let t = <build>; <Record>::check(t.clone()).map(move |_| t) }`, passed
@@ -729,6 +731,18 @@ static functions, because those cannot be passed around as values. Instead:
   `Self.other_hook(args)` lowers to `(this.other_hook)(this, args)`, and
   `Self.id` lowers to `this.id.clone()`. That is how a default reaches the
   current implementation.
+- A **contract for types** (a contract with at least one hook that takes
+  `self`, such as `Eq`, `Show` and `Json`) is not a value. It becomes a Rust
+  trait `k_Name: Sized` with one associated function per hook, and each
+  record or enum that implements it gets `impl k_Name for R` forwarding every
+  hook to the type's method. A hook without `self` (`from_json`, `decode`) is
+  a static function of the trait, called on `Self` or on a bounded type
+  parameter: `T.from_json(...)` lowers to `<T as k_Name>::f_from_json(...)`.
+  A generic record implements the trait when every type parameter does.
+  Records and enums can have methods and implement these contracts; record
+  and enum type parameters can't carry bounds.
+- A bound on a contract for types (`[T: Json]`) is a Rust trait bound. It
+  also adds `Clone`, like the other bounds.
 - **Bounds** (`[T: Eq]`) become Rust bounds (`T: PartialEq + Clone`). Every
   generic parameter also gets `Clone`, because generated code clones freely.
 - Contract values are never `Eq`. The checker rejects `==` on them, so no
@@ -736,23 +750,27 @@ static functions, because those cannot be passed around as values. Instead:
 
 ### `Json`
 
-`implements Json` generates nothing at the declaration. Each `v.encode()` and
-`X.decode(text)` call registers its concrete type, and at the end of codegen
-`constructs/json/` writes the generated module `crate::__json`: one
-`__json_enc_N` and one `__json_dec_N` per type reached, following fields
-recursively (records, enums, lists, optionals, wraps). A generic record is
-written once per concrete type. The runtime side is `ouro_rt::json`: a parser
-that keeps number text (so `1.0` isn't an `int`), a writer, a `Problems`
-collector that tracks the path, and decoders for the scalar types.
+`Json` is a contract for types in the shipped `json` module
+(`contract Json(derive=json_derive)`): `to_json` and `from_json` are derived,
+`encode` and `decode` are default hooks. `json_derive` is an Ouro macro in the
+`macros` module. From a record's fields it writes `to_json`, and a
+`from_json` that decodes each field into a typed local, collects every
+problem, then builds `Self(...)`. A wrap decodes its base and runs its
+`check`; an enum becomes a `match` over its cases. `from_json` returns the
+library enum `Decoded[T]`. `names` (`Names.AsWritten` or `Names.Camel`) is a
+keyword-only last parameter, and a call that leaves it out gets
+`Names.AsWritten` from the compiler.
 
-Every generated function takes a `__camel: bool` parameter and passes it down. Where a field's two wire names differ, it picks between two string literals (`if __camel { "likeCount" } else { "like_count" }`), so nothing is renamed at runtime. A call's `names=` becomes `matches!(e, Names::Camel)`, or `false` when absent.
+`Json` for `int`, `str`, `list[T]`, optionals, dates and the other built-in
+types is hand-written in `json.ouro` (`*_to_json`, `*_from_json`).
+`constructs/json/link.rs` links them to the contract with a table. `JsonValue`
+and `Problems` are Ouro too; `parse` and `render` have bodies the compiler
+writes (`constructs/json/value.rs`) over `ouro_rt::json`, which parses (number
+text is kept, so `1.0` isn't an `int`) and writes.
 
-A decoder walks the parsed value and records every problem instead of
-stopping. A wrap decodes its base, then runs its `check`, and an `Invalid`
-becomes a problem at that path. The entry function `__json_decode_N` returns
-`Err` with a `ValidationError` built from the collected problems, so it joins
-the same raise path as any `raises` call. Encoding a NaN or infinite float
-traps.
+A trap in that code (encoding a NaN or infinite float) is reported at the
+user's `encode` call: the call is wrapped in `ouro_rt::json::enter` and
+`leave`, which set a thread-local caller location.
 
 ### `posting` and descriptors (milestone 3)
 

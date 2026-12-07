@@ -1177,7 +1177,7 @@ error: `Handle("Root!")` fails its check: must match [a-z0-9_]+
 
 ### JSON
 
-`implements Json` asks the compiler to generate `encode` and a strict `decode` for a record or enum. `Json`, `ValidationError` and `Problem` come from the built-in `json` module.
+`implements Json` derives `encode` and a strict `decode` for a record or enum. `Json`, `ValidationError` and `Problem` come from the built-in `json` module.
 
 ```ouro
 from json import Json, ValidationError

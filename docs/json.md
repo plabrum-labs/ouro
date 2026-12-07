@@ -1,12 +1,12 @@
 # JSON: Records on the Wire
 
-Status: `Json`, `encode`, strict `decode` and wire names (`Names.Camel`) are built (OURO-19, OURO-20). Everything else here is a sketch, and the syntax is provisional.
+Status: `Json`, `encode`, strict `decode` and wire names (`Names.Camel`) are built (OURO-19, OURO-20), and `Json` is a derive macro over a contract (2a, 2026-12-07). Everything else here is a sketch, and the syntax is provisional.
 
 This is Ouro's small version of pydantic. It replaces the `schema` form that `web-forms.md` sketched. There is no schema form: a schema is a record that implements `Json`, and a rule on a value lives in the value's type.
 
 ## Goals
 
-- **No new declaration.** Records, single-value records and contracts already exist. Encoding is a contract the compiler generates, the way it generates `==` for `implements Eq`.
+- **No new declaration.** Records, single-value records and contracts already exist. `Json` is a contract with a derive macro, written in Ouro, like `Eq` and `Show`.
 - **Checked once, at the edge.** A value that has been decoded or constructed is valid. Code that receives a `Handle` never checks it again.
 - **Rules are ordinary code.** A rule is a function that raises. Rules combine by calling them in order, and a rule used in many places is a type used in many places.
 - **Strict decoding.** Nothing is coerced. Every problem in a request is reported at once.
@@ -25,12 +25,13 @@ record NewUser implements Json:
     tags: list[Tag] = []
 ```
 
-`implements Json` gives the record two things:
+`Json` is a contract with the hooks `to_json` and `from_json`, and `encode` and `decode` written once on top of them. `implements Json` runs the contract's derive macro, which writes the two hooks from the fields. A hook written by hand is kept. The record gets:
 
 | Generated | Does |
 |---|---|
 | `NewUser.decode(text)` | Parses JSON text into a `NewUser`. Raises `ValidationError`. |
 | `user.encode()` | Returns JSON text. |
+| `user.to_json()`, `NewUser.from_json(value, path)` | The hooks: a `JsonValue` out, a `Decoded[NewUser]` (the value, or every problem) in. |
 
 Every field's type must be `Json` too. If one isn't, the compiler says so at the declaration, the same way it does for `Eq`:
 
