@@ -159,7 +159,18 @@ Clojure, Rust proc macros, serde, axum.
      compile-time lists and `fields(T)`. Done when `and`, `or` and `elif`
      are prelude macros, a user macro in a test library works, and `Eq` or
      `Show` is derived with `fields(Self)`.
+     **Done** (squash-merged 2026-12-07).
   2. `Json` and the other derives, then the web, ORM and dependency macros.
+     Proposed split, with a review between the parts:
+     - **2a, derives:** `Json`, `Eq` and `Hash` as contract defaults with
+       `fields(Self)`. Starts with two items held back from step 1: narrowing
+       on an attribute (`if rec.fields is None:`) and holes that stand for a
+       type (`list[{t}]`).
+     - **2b, web, ORM and dependencies:** `action`, `ActionGroup`, `detail`,
+       `listing`, `router` (with `*xs` in list literals), `model`, `where` as
+       an expression macro (library macros inside expressions), and
+       `dependency` matched by name. Then delete the compiler-known web, ORM,
+       deps and guards code and rewrite chirp.
   3. `posting`.
   4. The Rust escape hatch, then the primitive types (`bool`, `int`, `float`,
      `str`, `list`, dates, regex) move into std Ouro. This is the largest
