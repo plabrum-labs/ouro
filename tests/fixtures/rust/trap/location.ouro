@@ -1,0 +1,6 @@
+from ouro_testlib_rust import count_nonneg_via, count_value
+
+
+def main() -> None:
+    print("start")
+    print(count_value(count_nonneg_via(-1)))

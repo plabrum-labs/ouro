@@ -1,0 +1,8 @@
+error: unknown Rust type `rust.Bogus`
+  --> tests/fixtures/rust/fail/unknown_name.ouro:1:14
+   |
+ 1 | record Count(rust.Bogus)
+   |              ^^^^^^^^^^
+   |
+   = note: the runtime provides: i64, f64, bool, String, Vec
+

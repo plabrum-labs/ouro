@@ -395,6 +395,7 @@ module.exports = grammar({
     _primary_type: $ => choice(
       alias($.identifier, $.type_identifier),
       $.generic_type,
+      $.rust_type,
       $.none,
       $.function_type,
       $.parenthesized_type,
@@ -423,6 +424,14 @@ module.exports = grammar({
     generic_type: $ => seq(
       field('name', alias($.identifier, $.type_identifier)),
       field('arguments', $.type_arguments),
+    ),
+
+    /** `rust.Name` or `rust.Name[T, ...]`: a Rust type from the runtime crate. */
+    rust_type: $ => seq(
+      field('namespace', alias('rust', $.namespace)),
+      '.',
+      field('name', alias($.identifier, $.type_identifier)),
+      optional(field('arguments', $.type_arguments)),
     ),
 
     type_arguments: $ => seq('[', commaSep1($._type), ']'),

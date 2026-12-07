@@ -1,0 +1,2 @@
+record Count(rust.i64)
+record Names(rust.Vec[rust.String])

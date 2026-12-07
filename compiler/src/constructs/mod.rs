@@ -39,6 +39,8 @@ pub mod operators;
 pub mod orm;
 /// Records and single-value records (`record X(base)`).
 pub mod records;
+/// `rust.T` types from the runtime crate, for shipped library modules.
+pub mod rust;
 /// Strings: `str`, literals and quoting, f-strings and format specs.
 pub mod strings;
 /// Web forms: `group`, `detail`, `listing` and `action` declarations.

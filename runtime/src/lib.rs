@@ -21,6 +21,7 @@ pub mod orm;
 #[cfg(feature = "orm")]
 pub mod orm_query;
 mod regex;
+pub mod rust;
 pub mod server;
 mod show;
 mod strings;

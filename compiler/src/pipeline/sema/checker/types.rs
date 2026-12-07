@@ -28,6 +28,9 @@ impl Checker<'_> {
                 Type::func(ps, r, rs).with_lends(lends.is_some())
             }
             TypeExprKind::Name { name, args } => {
+                if name.name.starts_with(crate::constructs::rust::PREFIX) {
+                    return self.lower_rust(t, name, args, quiet);
+                }
                 match name.name.as_str() {
                     "list" | "tuple" => return self.lower_container(t, name, args, quiet),
                     _ => {}

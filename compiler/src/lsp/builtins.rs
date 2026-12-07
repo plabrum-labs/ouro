@@ -125,6 +125,10 @@ pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
             &["strip(s: str) -> str"],
             "Removes leading and trailing whitespace.",
         ),
+        Builtin::RustCall => (
+            &["rust_call(path: str, ...) -> T"],
+            "Calls the runtime function `ouro_rt::<path>`. Shipped library modules only.",
+        ),
         Builtin::Now => (
             &["now() -> DateTime"],
             "The current time in UTC.",

@@ -495,7 +495,12 @@ impl<'a> Resolver<'a> {
         candidates.extend(scope.own.keys().map(String::as_str));
         candidates.extend(scope.imported.keys().map(String::as_str));
         candidates.extend(scope.builtin_imported.keys().map(String::as_str));
-        candidates.extend(Builtin::ALL.iter().map(|b| b.name()));
+        candidates.extend(
+            Builtin::ALL
+                .iter()
+                .filter(|b| **b != Builtin::RustCall)
+                .map(|b| b.name()),
+        );
         candidates.extend(["True", "False", "None"]);
         did_you_mean(name, candidates)
     }

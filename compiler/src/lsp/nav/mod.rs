@@ -102,6 +102,7 @@ pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
         }
     }
     names.extend(a.typed.type_refs.keys());
+    names.extend(a.typed.rust_refs.keys());
     names.extend(a.typed.member_refs.keys());
     // `X.descriptor` of a `posting X`: the whole expression.
     names.extend(a.typed.accesses.iter().filter_map(|(s, acc)| {

@@ -58,6 +58,8 @@ pub enum Type {
     Named(DefId, Arc<str>, Vec<Type>),
     /// A generic parameter, with its name for messages.
     Param(TypeParamId, Arc<str>),
+    /// `rust.Name[T, ...]`: an opaque Rust type from the runtime crate.
+    Rust(Arc<str>, Vec<Type>),
     /// `fn(A, B) -> R raises E`. `raises` is kept sorted and deduplicated
     /// (build it with [`Type::func`]); `None` never appears in it.
     /// `Type::Error` in `raises` means "not known yet" (an inference hole).
@@ -146,7 +148,7 @@ impl Type {
             Type::Param(..) => false,
             Type::Optional(t) | Type::List(t) => t.is_closed(),
             Type::Tuple(ts) => ts.iter().all(Type::is_closed),
-            Type::Named(_, _, args) => args.iter().all(Type::is_closed),
+            Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().all(Type::is_closed),
             Type::Fn {
                 params,
                 ret,
@@ -165,7 +167,7 @@ impl Type {
     pub fn depth(&self) -> usize {
         1 + match self {
             Type::Optional(t) | Type::List(t) => t.depth(),
-            Type::Tuple(ts) | Type::Named(_, _, ts) => {
+            Type::Tuple(ts) | Type::Named(_, _, ts) | Type::Rust(_, ts) => {
                 ts.iter().map(Type::depth).max().unwrap_or(0)
             }
             Type::Fn { params, ret, .. } => params
@@ -215,7 +217,7 @@ impl Type {
             | Type::DateTime
             | Type::None
             | Type::Error => true,
-            Type::Float | Type::Fn { .. } => false,
+            Type::Float | Type::Fn { .. } | Type::Rust(..) => false,
             Type::Optional(t) | Type::List(t) => t.is_eq(named, param),
             Type::Tuple(ts) => ts.iter().all(|t| t.is_eq(named, param)),
             // Conditional `Eq`: `Page[T]` is `Eq` when `T` is.
@@ -253,6 +255,9 @@ impl Type {
             Type::Named(id, n, args) => {
                 Type::Named(*id, n.clone(), args.iter().map(|t| t.subst(map)).collect())
             }
+            Type::Rust(n, args) => {
+                Type::Rust(n.clone(), args.iter().map(|t| t.subst(map)).collect())
+            }
             Type::Fn {
                 params,
                 ret,
@@ -277,6 +282,7 @@ impl Type {
             Type::List(t) => Type::List(Box::new(go(t))),
             Type::Tuple(ts) => Type::Tuple(ts.iter().map(go).collect()),
             Type::Named(d, n, args) => Type::Named(*d, n.clone(), args.iter().map(go).collect()),
+            Type::Rust(n, args) => Type::Rust(n.clone(), args.iter().map(go).collect()),
             Type::Fn {
                 params,
                 ret,
@@ -317,7 +323,9 @@ impl Type {
             }
             Type::List(t) => t.collapses_at(map, in_arg),
             Type::Tuple(ts) => ts.iter().any(|t| t.collapses_at(map, in_arg)),
-            Type::Named(_, _, args) => args.iter().any(|t| t.collapses_at(map, true)),
+            Type::Named(_, _, args) | Type::Rust(_, args) => {
+                args.iter().any(|t| t.collapses_at(map, true))
+            }
             Type::Fn { params, ret, .. } => params
                 .iter()
                 .chain([&**ret])
@@ -332,7 +340,7 @@ impl Type {
             Type::Param(id, _) => *id == p,
             Type::Optional(t) | Type::List(t) => t.mentions(p),
             Type::Tuple(ts) => ts.iter().any(|t| t.mentions(p)),
-            Type::Named(_, _, args) => args.iter().any(|t| t.mentions(p)),
+            Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().any(|t| t.mentions(p)),
             Type::Fn {
                 params,
                 ret,
@@ -369,7 +377,7 @@ impl Type {
             Type::Error => true,
             Type::Optional(t) | Type::List(t) => t.has_error(),
             Type::Tuple(ts) => ts.iter().any(Type::has_error),
-            Type::Named(_, _, args) => args.iter().any(Type::has_error),
+            Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().any(Type::has_error),
             Type::Fn {
                 params,
                 ret,
@@ -390,7 +398,7 @@ impl Type {
             Type::Param(..) => true,
             Type::Optional(t) | Type::List(t) => t.has_params(),
             Type::Tuple(ts) => ts.iter().any(Type::has_params),
-            Type::Named(_, _, args) => args.iter().any(Type::has_params),
+            Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().any(Type::has_params),
             Type::Fn {
                 params,
                 ret,
@@ -603,6 +611,14 @@ impl fmt::Display for Type {
                 Ok(())
             }
             Type::Param(_, name) => f.write_str(name),
+            Type::Rust(name, args) => {
+                write!(f, "rust.{name}")?;
+                if !args.is_empty() {
+                    let shown: Vec<String> = args.iter().map(Type::to_string).collect();
+                    write!(f, "[{}]", shown.join(", "))?;
+                }
+                Ok(())
+            }
             Type::Error => f.write_str("<unknown>"),
         }
     }

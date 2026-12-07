@@ -1,0 +1,5 @@
+record Count(rust.i64)
+
+
+def main() -> None:
+    print("unreachable")

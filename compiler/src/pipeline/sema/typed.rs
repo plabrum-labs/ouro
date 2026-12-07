@@ -129,6 +129,12 @@ pub struct Typed {
     pub types: Vec<TypeInfo>,
     /// Each type name in an annotation that names a declared type.
     pub type_refs: HashMap<Span, DefId>,
+    /// Each `rust.T` annotation, with the type it names.
+    pub rust_refs: HashMap<Span, Type>,
+    /// Library functions that take a hidden trailing location.
+    pub loc_fns: HashSet<FuncId>,
+    /// Direct calls inside library functions: (caller, callee).
+    pub lib_calls: Vec<(FuncId, FuncId)>,
     /// Each field access (`ExprKind::Field`), keyed by its span.
     pub accesses: HashMap<Span, Access>,
     /// Constructor, wrapping, method and `replace` calls, keyed by the span
@@ -315,7 +321,7 @@ impl Typed {
         match t {
             Type::Int | Type::Float | Type::Str | Type::Bool | Type::Date | Type::DateTime => true,
             Type::Error | Type::Param(..) => true,
-            Type::None | Type::Tuple(_) | Type::Fn { .. } => false,
+            Type::None | Type::Tuple(_) | Type::Fn { .. } | Type::Rust(..) => false,
             Type::Optional(t) | Type::List(t) => self.is_json(t),
             Type::Named(id, _, args) => {
                 let own = match &self.types[id.0 as usize].kind {

@@ -31,6 +31,9 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
     if let Some(f) = crate::constructs::orm::lsp::describe(a, span) {
         return f;
     }
+    if let Some(f) = crate::constructs::rust::lsp::describe(a, span) {
+        return f;
+    }
     if let Some(f) = crate::constructs::deps::lsp::describe(a, span) {
         return f;
     }

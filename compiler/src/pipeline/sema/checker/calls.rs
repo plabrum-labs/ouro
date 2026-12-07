@@ -54,6 +54,7 @@ impl Checker<'_> {
             }
             Some(Res::Func(id)) => {
                 self.typed.expr_types.insert(func.span, Type::Error);
+                self.note_lib_call(call.span, id);
                 let module = self.module;
                 let decl = self.typed.res.func_decl(module, id);
                 if decl.head == DeclHead::Macro {
@@ -130,6 +131,9 @@ impl Checker<'_> {
             }
             Some(Res::Builtin(b)) => {
                 self.typed.expr_types.insert(func.span, Type::Error);
+                if b == Builtin::RustCall {
+                    self.cur_hint = hint;
+                }
                 self.builtin_call(call, b, args)
             }
             Some(Res::Value(f)) => {

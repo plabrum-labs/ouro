@@ -74,6 +74,7 @@
 ; Types
 
 (type_identifier) @type
+(rust_type namespace: (namespace) @namespace)
 
 (record_definition name: (type_identifier) @type.definition)
 (type_alias name: (type_identifier) @type.definition)

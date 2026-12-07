@@ -113,6 +113,7 @@ pub fn check<'a>(
     let mut error_types: Vec<Type> = c.error_set.iter().cloned().collect();
     error_types.sort_by_key(|t| (t.def_id(), t.to_string()));
     c.typed.error_types = error_types;
+    c.close_loc_fns();
     (c.typed, c.diags)
 }
 

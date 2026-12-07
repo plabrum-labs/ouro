@@ -30,6 +30,10 @@ impl Gen<'_> {
                 let t = rust_type(&p.ty, self.typed);
                 format!("{mutable}{}: {t}", mangle("v", &p.name))
             }))
+            .chain(
+                self.needs_loc(self.func)
+                    .then(|| "__loc: &::ouro_rt::Loc".to_string()),
+            )
             .collect();
         let fallible = !sig.raises.is_empty();
         let ret = self.web_body_ret(&sig.ret);
@@ -162,6 +166,12 @@ impl Gen<'_> {
             Some(Res::Func(id)) => {
                 if pass_with {
                     self.extra_arg = Some("__with".to_string());
+                } else if self.needs_loc(id) {
+                    self.extra_arg = Some(if self.needs_loc(self.func) {
+                        "__loc".to_string()
+                    } else {
+                        self.loc(call.span)
+                    });
                 }
                 let sig = self.typed.sigs[id.0 as usize].clone().unwrap();
                 let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();

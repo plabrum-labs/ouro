@@ -44,6 +44,9 @@ impl Parser<'_> {
                     span: t.span,
                 })
             }
+            T::Name(n) if n == "rust" && matches!(self.peek_nth(1), T::Dot) => {
+                self.rust_type_atom()
+            }
             T::Name(n) => {
                 let t = self.bump();
                 let name = Ident {

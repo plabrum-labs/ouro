@@ -179,3 +179,22 @@ record Handle(str):
     value: (type_identifier)
     body: (record_body
       doc: (docstring))))
+
+================================================================================
+Rust types
+================================================================================
+
+record Names(rust.Vec[rust.String])
+
+--------------------------------------------------------------------------------
+
+(module
+  (record_definition
+    name: (type_identifier)
+    value: (rust_type
+      namespace: (namespace)
+      name: (type_identifier)
+      arguments: (type_arguments
+        (rust_type
+          namespace: (namespace)
+          name: (type_identifier))))))

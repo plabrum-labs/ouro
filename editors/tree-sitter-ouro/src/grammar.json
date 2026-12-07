@@ -2258,6 +2258,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "rust_type"
+        },
+        {
+          "type": "SYMBOL",
           "name": "none"
         },
         {
@@ -2449,6 +2453,57 @@
             "type": "SYMBOL",
             "name": "type_arguments"
           }
+        }
+      ]
+    },
+    "rust_type": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "namespace",
+          "content": {
+            "type": "ALIAS",
+            "content": {
+              "type": "STRING",
+              "value": "rust"
+            },
+            "named": true,
+            "value": "namespace"
+          }
+        },
+        {
+          "type": "STRING",
+          "value": "."
+        },
+        {
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "identifier"
+            },
+            "named": true,
+            "value": "type_identifier"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "arguments",
+              "content": {
+                "type": "SYMBOL",
+                "name": "type_arguments"
+              }
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         }
       ]
     },

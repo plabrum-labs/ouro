@@ -1,0 +1,5 @@
+record Count(rust.Bogus)
+
+
+def main() -> None:
+    print("unreachable")

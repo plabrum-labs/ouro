@@ -40,6 +40,7 @@ pub fn rust_type(t: &Type, typed: &Typed) -> String {
             }
         },
         Type::Param(_, name) => mangle("t", name),
+        Type::Rust(..) => crate::constructs::rust::rust_type(t, &|a| rust_type(a, typed)),
         Type::Fn {
             params, ret, lends, ..
         } => format!("::ouro_rt::Func<{}>", fn_dyn(params, ret, *lends, typed)),
