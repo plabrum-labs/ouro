@@ -37,6 +37,29 @@ Source of truth: `docs/decisions.md`, "A small compiler; the rest is Ouro"; `doc
 11. Json as a derive: `json_derive` for records, one-value records (Checked included), generics, enums with payloads, `names`; `contract Json(derive=json_derive)` with `to_json`, `from_json`, `encode`, `decode`; link built-in impls; remove resolver-provided `Json` and `json/check.rs` diagnostics; old codegen becomes a private legacy-web helper; port `tests/fixtures/json/`. Files: `library/{macros,json}.ouro`, `constructs/json/*`, `sema/resolve/imports.rs`, `constructs/web/codegen.rs`. Check: `just builtins` twice, `just fixtures json && just fixtures web && just test-guide`.
 12. 2a docs: `decisions.md` (2a done, calls for review), `json.md`, `architecture.md`, `judgment-calls.md`, guide JSON section if output changed. Check: `just test-guide`.
 
+## Remaining work, regrouped (2026-12-07)
+
+The original steps 13 to 46 are kept below for detail; they are carried out in these larger groups, one commit each.
+
+Fixtures: port behaviours, not files. Each rule in `web-forms.md`, `serve.md` and `orm.md` (each setting, hook, compile error and trap) gets one fixture; chirp and the serve test cover how pieces fit. Before deleting old fixtures, list any rule only they cover and port just those.
+
+- G1 (13-14) escape hatch: `rust.T` and `rust_call`.
+- G2 (15-17) rename legacy modules; SQLite and HTTP glue into the runtime.
+- G3 (18-20) `*xs` in list literals, expression macros, reading compile-time lists.
+- G4 (21-22) `deps` library; ORM sessions, models, writes.
+- G5 (23-24) ORM queries.
+- G6 (25-27) `web`: router, `detail`, dependencies by name, app scope, guards.
+- G7 (28-29) `ActionGroup`, `action`, `listing`.
+- G8 (30-32) port notes_api and the serve test, rewrite chirp, rewrite the guide sections.
+- G9 (33-35) delete legacy code and fixtures; 2b docs.
+- G10 (36-38) `posting`.
+- G11 (39-41) operator contracts, `Iterable`, implicit `core`.
+- G12 (42) `bool`, `int`, `float`.
+- G13 (42) `str`, `list`.
+- G14 (43-46) dates, regex, Json for primitives, step 4 docs.
+
+## Original step detail
+
 ## 2b: escape hatch, then web, ORM and dependencies
 
 13. `rust.Name[T, ...]` types (shipped modules only), `record X(rust.T)` lowered to the bare value; re-exports in `runtime/src/rust.rs`. Files: `constructs/rust/*`, `library/ouro_testlib_rust.ouro`, `tests/fixtures/rust/`. Check: `just test-construct rust && just grammar`.
