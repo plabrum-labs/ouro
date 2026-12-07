@@ -26,3 +26,8 @@ macro typed(use: Use) -> Syntax:
         def get(x:{t})->{t}:
             y:{t}=x
             return y
+macro rebuild(use: Use) -> Syntax:
+    args=[quote:{f.name}=x.{ f.name } for f in fields]
+    pairs = [quote:({f.name},x.{f.name}) for f in fields]
+    pick=(quote:x.{f.name}) if c else (quote:0)
+    return quote:  {use.on}( {..args} )

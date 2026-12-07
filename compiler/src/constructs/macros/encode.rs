@@ -142,6 +142,12 @@ impl Enc {
         Node::new(kind, text, children, at)
     }
 
+    pub(crate) fn arg(&mut self, a: &Arg) -> Node {
+        let name = a.name.as_ref().map_or(String::new(), |n| n.name.clone());
+        let v = self.expr(&a.value);
+        self.node("arg", &name, a.span, vec![v])
+    }
+
     fn opt<T>(&mut self, x: &Option<T>, f: impl FnOnce(&mut Self, &T) -> Node) -> Node {
         match x {
             Some(x) => f(self, x),
@@ -187,9 +193,7 @@ impl Enc {
             ExprKind::Call { func, args } => {
                 let mut kids = vec![self.expr(func)];
                 for a in args {
-                    let name = a.name.as_ref().map_or(String::new(), |n| n.name.clone());
-                    let v = self.expr(&a.value);
-                    kids.push(self.node("arg", &name, a.span, vec![v]));
+                    kids.push(self.arg(a));
                 }
                 ("call", String::new(), kids)
             }

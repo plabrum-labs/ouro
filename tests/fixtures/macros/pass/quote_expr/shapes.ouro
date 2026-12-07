@@ -1,0 +1,4 @@
+record Point:
+    label: str
+    x: int
+    y: int

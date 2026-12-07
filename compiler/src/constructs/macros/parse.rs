@@ -1,7 +1,7 @@
 use crate::driver::span::Span;
 use crate::pipeline::ast::*;
 use crate::pipeline::lexer::TokenKind as T;
-use crate::pipeline::parser::{PResult, Parser};
+use crate::pipeline::parser::{PResult, Parser, Recover};
 
 const DECL_WORDS: &[&str] = &[
     "record", "enum", "type", "contract", "module", "macro", "private",
@@ -89,6 +89,9 @@ impl Parser<'_> {
 
     fn quote_body(&mut self) -> PResult<QuoteBody> {
         if !(self.at(&T::Newline) && self.peek_nth(1) == &T::Indent) {
+            if self.keyword_arg_ahead() {
+                return Ok(QuoteBody::Arg(self.quote_arg()?));
+            }
             return Ok(QuoteBody::Expr(self.expr()?));
         }
         let decls_next = match self.peek_nth(2) {
@@ -130,6 +133,41 @@ impl Parser<'_> {
         };
         self.line_ended = true;
         Ok(body)
+    }
+
+    fn keyword_arg_ahead(&self) -> bool {
+        match self.peek() {
+            T::Name(_) => self.peek_nth(1) == &T::Assign,
+            T::LBrace => {
+                let mut depth = 0usize;
+                for (i, t) in self.tokens[self.pos..].iter().enumerate() {
+                    match &t.kind {
+                        T::LBrace => depth += 1,
+                        T::RBrace => {
+                            depth -= 1;
+                            if depth == 0 {
+                                return self.peek_nth(i + 1) == &T::Assign;
+                            }
+                        }
+                        T::Newline | T::Eof => return false,
+                        _ => {}
+                    }
+                }
+                false
+            }
+            _ => false,
+        }
+    }
+
+    fn quote_arg(&mut self) -> PResult<Arg> {
+        let name = self.decl_name("a name").ok_or(Recover)?;
+        self.expect(&T::Assign, "`=` after the argument's name")?;
+        let value = self.expr()?;
+        Ok(Arg {
+            span: name.span.to(value.span),
+            name: Some(name),
+            value,
+        })
     }
 
     /// `{x}` or `{..xs}` in a quote: its number, and its span.
@@ -193,12 +231,17 @@ impl Parser<'_> {
         if self.peek_nth(1) != &T::Colon || self.in_header {
             return false;
         }
+        let starts_line = self.pos == 0
+            || matches!(
+                self.tokens[self.pos - 1].kind,
+                T::Newline | T::Indent | T::Dedent
+            );
         let mut depth = 0usize;
         for t in &self.tokens[self.pos + 2..] {
             match &t.kind {
                 T::LParen | T::LBracket | T::LBrace => depth += 1,
                 T::RParen | T::RBracket | T::RBrace => depth = depth.saturating_sub(1),
-                T::Assign if depth == 0 => return false,
+                T::Assign if depth == 0 && starts_line => return false,
                 T::Newline | T::Indent | T::Eof => return true,
                 _ => {}
             }

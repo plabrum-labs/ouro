@@ -356,6 +356,22 @@ fn put_holes(n: Node, holes: &[Hole]) -> Vec<Node> {
             None => Vec::new(),
         };
     }
+    if n.kind == "arg" && n.text.is_empty() && n.children.len() == 1 && n.children[0].kind == "hole"
+    {
+        let at = n.at;
+        let Node { mut children, .. } = n;
+        let filled = put_holes(children.remove(0), holes);
+        return filled
+            .into_iter()
+            .map(|v| {
+                if v.kind == "arg" {
+                    v
+                } else {
+                    Node::new("arg", "", vec![v], at)
+                }
+            })
+            .collect();
+    }
     // A hole on its own line is in a statement's place.
     if n.kind == "expr_stmt" && n.children.len() == 1 && n.children[0].kind == "hole" {
         let at = n.at;

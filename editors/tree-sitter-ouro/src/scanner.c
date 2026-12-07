@@ -157,7 +157,7 @@ static bool scan_docstring(TSLexer *lexer) {
 }
 
 /* A `=` outside brackets and strings before the end of the line: then
- * `quote: str = "hi"` is a binding, not a quote. */
+ * `quote: str = "hi"` at the start of a line is a binding, not a quote. */
 static bool binds_on_line(TSLexer *lexer) {
   int depth = 0;
   int32_t prev = 0;
@@ -193,7 +193,9 @@ static bool binds_on_line(TSLexer *lexer) {
 /* `quote:`. A block quote (`quote:` ending the line) only goes after
  * `return` or `x =`, so in `if price > quote:` neither token is valid and
  * `quote` is a name. */
-static bool scan_quote(TSLexer *lexer, const bool *valid_symbols) {
+static bool scan_quote(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+  uint32_t indent = scanner->indents.size > 0 ? *array_back(&scanner->indents) : 0;
+  bool starts_line = lexer->get_column(lexer) <= indent;
   const char *word = "quote";
   for (const char *c = word; *c; c++) {
     if (lexer->lookahead != *c) {
@@ -223,7 +225,7 @@ static bool scan_quote(TSLexer *lexer, const bool *valid_symbols) {
     lexer->result_symbol = QUOTE_BLOCK_START;
     return true;
   }
-  if (!ends_line && valid_symbols[QUOTE_START] && !binds_on_line(lexer)) {
+  if (!ends_line && valid_symbols[QUOTE_START] && !(starts_line && binds_on_line(lexer))) {
     lexer->result_symbol = QUOTE_START;
     return true;
   }
@@ -310,7 +312,7 @@ bool tree_sitter_ouro_external_scanner_scan(void *payload, TSLexer *lexer,
 
   if (!found_end_of_line && !error_recovery_mode &&
       (valid_symbols[QUOTE_START] || valid_symbols[QUOTE_BLOCK_START]) && lexer->lookahead == 'q') {
-    return scan_quote(lexer, valid_symbols);
+    return scan_quote(scanner, lexer, valid_symbols);
   }
 
   if (first_comment_indent_length == -1 && !error_recovery_mode && valid_symbols[DOCSTRING] &&

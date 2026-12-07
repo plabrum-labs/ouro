@@ -286,3 +286,58 @@ def main() -> None:
             (lambda_parameter
               (identifier))
             (identifier)))))))
+
+================================================================================
+Quoted expressions in lists, with keyword arguments and name holes
+================================================================================
+
+macro args(use: Use) -> Syntax:
+    items = [quote: {f.name}=self.{f.name} for f in fields]
+    one = quote: n=1
+    return quote: Self({..items})
+
+--------------------------------------------------------------------------------
+
+(module
+  (macro_definition
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        name: (identifier)
+        type: (type_identifier)))
+    return_type: (type_identifier)
+    body: (block
+      (binding
+        name: (identifier)
+        value: (list_comprehension
+          body: (quote
+            (quote_start)
+            body: (keyword_argument
+              name: (hole
+                value: (attribute
+                  object: (identifier)
+                  attribute: (identifier)))
+              value: (attribute
+                object: (identifier)
+                attribute: (hole
+                  value: (attribute
+                    object: (identifier)
+                    attribute: (identifier))))))
+          (for_in_clause
+            left: (identifier)
+            right: (identifier))))
+      (binding
+        name: (identifier)
+        value: (quote
+          (quote_start)
+          body: (keyword_argument
+            name: (identifier)
+            value: (integer))))
+      (return_statement
+        value: (quote
+          (quote_start)
+          body: (call
+            function: (identifier)
+            arguments: (argument_list
+              (hole
+                value: (identifier)))))))))

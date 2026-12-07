@@ -8,6 +8,16 @@ impl Formatter<'_> {
         self.quote_holes.push(q.holes.clone());
         let doc = match &q.body {
             QuoteBody::Expr(e) => Doc::Concat(vec![text("quote: "), self.expr(e, end)]),
+            QuoteBody::Arg(a) => {
+                let name = a.name.as_ref().map(|n| self.name_text(n));
+                let value = self.expr(&a.value, end);
+                Doc::Concat(vec![
+                    text("quote: "),
+                    name.unwrap_or_else(|| text("")),
+                    text("="),
+                    value,
+                ])
+            }
             QuoteBody::Stmts(stmts) => {
                 let mut out = vec![text("quote:")];
                 let block = Block {

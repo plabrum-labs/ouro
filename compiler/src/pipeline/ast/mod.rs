@@ -755,6 +755,7 @@ pub struct Quote {
 #[derive(Clone, Debug, PartialEq)]
 pub enum QuoteBody {
     Expr(Expr),
+    Arg(Arg),
     Stmts(Vec<Stmt>),
     Decls(Vec<Decl>),
 }

@@ -514,7 +514,17 @@ module.exports = grammar({
     ),
 
     /** `quote: e`, code as a value, with `{e}` and `{..es}` holes. */
-    quote: $ => seq($.quote_start, field('body', $.expression)),
+    quote: $ => seq(
+      $.quote_start,
+      field('body', choice($.expression, alias($.quote_argument, $.keyword_argument))),
+    ),
+
+    /** `quote: name=value` or `quote: {n}=value`, an argument for a call. */
+    quote_argument: $ => seq(
+      field('name', choice($.identifier, $.hole)),
+      '=',
+      field('value', $.expression),
+    ),
 
 
     hole: $ => seq('{', optional('..'), field('value', $.expression), '}'),
@@ -841,7 +851,7 @@ module.exports = grammar({
     attribute: $ => prec(PREC.call, seq(
       field('object', $._primary_expression),
       '.',
-      field('attribute', $.identifier),
+      field('attribute', choice($.identifier, $.hole)),
     )),
 
     subscript: $ => prec(PREC.call, seq(

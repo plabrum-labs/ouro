@@ -12,6 +12,7 @@ pub(crate) fn template(q: &Quote) -> Node {
     let mut enc = Enc::template();
     match &q.body {
         QuoteBody::Expr(e) => enc.expr(e),
+        QuoteBody::Arg(a) => enc.arg(a),
         QuoteBody::Stmts(stmts) if stmts.len() == 1 => enc.stmt(&stmts[0]),
         QuoteBody::Stmts(stmts) => {
             let kids = stmts.iter().map(|s| enc.stmt(s)).collect();

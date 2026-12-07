@@ -48,18 +48,27 @@ impl Parser<'_> {
                 }
                 T::Dot => {
                     self.bump();
-                    let T::Name(n) = self.peek().clone() else {
-                        return Err(self.expected("a field name after `.`"));
+                    let name = if self.at(&T::LBrace) && !self.quotes.is_empty() {
+                        let (i, span) = self.hole()?;
+                        Ident {
+                            name: format!("{{{i}}}"),
+                            span,
+                        }
+                    } else {
+                        let T::Name(n) = self.peek().clone() else {
+                            return Err(self.expected("a field name after `.`"));
+                        };
+                        let t = self.bump();
+                        Ident {
+                            name: n,
+                            span: t.span,
+                        }
                     };
-                    let t = self.bump();
                     let span = self.since(e.span.start);
                     e = Expr {
                         kind: ExprKind::Field {
                             base: Box::new(e),
-                            name: Ident {
-                                name: n,
-                                span: t.span,
-                            },
+                            name,
                         },
                         span,
                     };

@@ -748,7 +748,8 @@ impl<'a> Formatter<'a> {
                 Doc::Concat(vec![func, args])
             }
             ExprKind::Field { base, name } => {
-                Doc::Concat(vec![self.expr(base, end), text("."), text(&name.name)])
+                let base = self.expr(base, end);
+                Doc::Concat(vec![base, text("."), self.name_text(name)])
             }
             ExprKind::Index { base, index } => {
                 let base = self.expr(base, end);
