@@ -107,3 +107,39 @@ fn bad_handles() {
     assert!(try_begin(12345).is_err());
     assert!(try_exec(12345, "SELECT 1", &[]).is_err());
 }
+
+#[test]
+fn glue_round_trips_a_row() {
+    let loc = crate::Loc {
+        file: "t",
+        line: 1,
+        col: 1,
+    };
+    let db = connect_at(":memory:".to_string(), &loc);
+    exec_db_at(
+        db,
+        "CREATE TABLE t (id INTEGER PRIMARY KEY, n INTEGER NOT NULL, s TEXT, f REAL)".to_string(),
+        vec![],
+        &loc,
+    );
+    let s = begin_at(db, &loc);
+    let row = insert_at(
+        s,
+        "INSERT INTO t (n, s, f) VALUES (?1, ?2, ?3) RETURNING id, n, s, f".to_string(),
+        vec![
+            value_bool(true),
+            value_text("hi".to_string()),
+            value_float(1.5),
+        ],
+        &loc,
+    );
+    assert_eq!(row_int(row.clone(), 1), 1);
+    assert!(row_bool(row.clone(), 1));
+    assert_eq!(row_text(row.clone(), 2), "hi");
+    assert_eq!(row_float(row, 3), 1.5);
+    assert_eq!(
+        query_at(s, "SELECT id FROM t".to_string(), vec![], &loc).len(),
+        1
+    );
+    rollback_at(s, &loc);
+}

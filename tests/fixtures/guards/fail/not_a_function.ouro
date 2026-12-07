@@ -1,5 +1,5 @@
 from json import Json
-from web import Router, group, action
+from legacy_web import Router, group, action
 
 
 record Out implements Json:

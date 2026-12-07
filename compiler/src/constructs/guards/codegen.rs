@@ -13,7 +13,7 @@ impl Gen<'_> {
             .map(|i| crate::pipeline::sema::types::DefId(i as u32))
             .find(|&d| {
                 self.typed.types[d.0 as usize].name == "Guard"
-                    && self.typed.res.modules[self.typed.res.type_module(d)].name == "web"
+                    && self.typed.res.modules[self.typed.res.type_module(d)].name == "legacy_web"
             })
             .expect("a program with guards has the web module");
         self.build(id, &[format!("{}: {}i64", mangle("v", "_id"), f.0)], &[])

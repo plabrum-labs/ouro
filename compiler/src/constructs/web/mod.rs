@@ -9,7 +9,7 @@
 //! A form parameter whose type doesn't implement `Json` is a dependency, not
 //! decoded: `constructs/deps/` resolves it from the `dependencies=` lists of the
 //! Router, group and member, and codegen creates it per request with reverse
-//! cleanup. A request using `orm.session` runs in one transaction. A group's
+//! cleanup. A request using `legacy_orm.session` runs in one transaction. A group's
 //! `load=` takes dependency parameters, then the id last.
 //!
 //! A listing may return a query (`session.query(M).map(f)`). `listing.rs`

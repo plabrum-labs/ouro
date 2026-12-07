@@ -65,7 +65,7 @@ pub fn describe(a: &Analysis, span: Span) -> Option<Found> {
                 .res
                 .modules
                 .iter()
-                .find(|m| m.library && m.name == "orm");
+                .find(|m| m.library && m.name == "legacy_orm");
             return found(
                 "form model (from orm)\n\nDeclares a table in SQLite: a record whose fields are its columns, and an id type of its own. Write `model User(table=\"users\"):` and an `id: UserId` field; `UserId` is declared by the model."
                     .to_string(),
@@ -249,7 +249,7 @@ fn session_hover(a: &Analysis, span: Span) -> Option<Found> {
         .find(|(i, t)| {
             t.name == "Session" && {
                 let module = &a.typed.res.modules[a.typed.res.type_module(DefId(*i as u32))];
-                module.library && module.name == "orm"
+                module.library && module.name == "legacy_orm"
             }
         })
         .map(|(_, t)| t.span);

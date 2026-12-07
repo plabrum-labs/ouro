@@ -42,7 +42,11 @@ struct Member {
 impl Gen<'_> {
     /// The index of the shipped `web` module, if the program has it.
     fn web_module(&self) -> Option<usize> {
-        self.typed.res.modules.iter().position(|m| m.name == "web")
+        self.typed
+            .res
+            .modules
+            .iter()
+            .position(|m| m.name == "legacy_web")
     }
 
     /// A type declared in the `web` module.

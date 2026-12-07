@@ -67,8 +67,8 @@ impl Checker<'_> {
         let keys: Vec<(usize, FuncId)> = self.typed.deps.plans.keys().copied().collect();
         let library = Library {
             validation: self.library_record("json", "ValidationError"),
-            unavailable: self.library_record("web", "ActionUnavailable"),
-            disabled: self.library_record("web", "ActionDisabled"),
+            unavailable: self.library_record("legacy_web", "ActionUnavailable"),
+            disabled: self.library_record("legacy_web", "ActionDisabled"),
         };
         for (site, m) in keys {
             let list = self.member_errors(site, m, &library);

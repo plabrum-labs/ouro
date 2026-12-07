@@ -23,7 +23,7 @@ fn errors(src: &str) -> Vec<String> {
         .collect()
 }
 
-const HEAD: &str = "from deps import dependency, Scope\nfrom json import Json\n\n\nrecord Pool:\n    n: int\n\n\nrecord Busy implements Json:\n    status: int = 503\n\n\nrecord Plain:\n    n: int\n\n\n";
+const HEAD: &str = "from legacy_deps import dependency, Scope\nfrom json import Json\n\n\nrecord Pool:\n    n: int\n\n\nrecord Busy implements Json:\n    status: int = 503\n\n\nrecord Plain:\n    n: int\n\n\n";
 const MAIN: &str = "\n\ndef main() -> None:\n    print(\"hi\")\n";
 
 fn with(deps: &str) -> Vec<String> {
@@ -62,7 +62,7 @@ dependency plain() -> Plain:
 
 #[test]
 fn name_is_a_dependency_value() {
-    let src = "dependency pool() -> Pool:\n    return Pool(n=1)\n\n\ndef f() -> deps.Dependency:\n    return pool\n";
+    let src = "dependency pool() -> Pool:\n    return Pool(n=1)\n\n\ndef f() -> legacy_deps.Dependency:\n    return pool\n";
     let bad = with(src);
     assert!(!bad.iter().any(|m| m.contains("Dependency")), "{bad:?}");
 }
@@ -127,7 +127,7 @@ fn body_follows_the_function_rules() {
     assert_eq!(bad[1], "`yield` only works in a function declared `lends`");
 }
 
-const WEB: &str = "from deps import dependency, Scope\nfrom json import Json\nfrom web import group, action, Router\n\n\nrecord Pool:\n    n: int\n\n\nrecord Conn:\n    n: int\n\n\nrecord Out implements Json:\n    id: int\n\n\ndependency pool() -> Pool:\n    return Pool(n=1)\n\n\ndependency conn(p: Pool) -> Conn:\n    return Conn(n=p.n)\n\n\ngroup things(path=\"/things\")\n\n\n";
+const WEB: &str = "from legacy_deps import dependency, Scope\nfrom json import Json\nfrom legacy_web import group, action, Router\n\n\nrecord Pool:\n    n: int\n\n\nrecord Conn:\n    n: int\n\n\nrecord Out implements Json:\n    id: int\n\n\ndependency pool() -> Pool:\n    return Pool(n=1)\n\n\ndependency conn(p: Pool) -> Conn:\n    return Conn(n=p.n)\n\n\ngroup things(path=\"/things\")\n\n\n";
 
 fn web(rest: &str) -> Vec<String> {
     errors(&format!("{WEB}{rest}{MAIN}"))

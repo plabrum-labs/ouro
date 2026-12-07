@@ -1,5 +1,5 @@
 from json import Json, Names
-from web import Request, Router, group, listing, handle
+from legacy_web import Request, Router, group, listing, handle
 
 
 record Item implements Json:

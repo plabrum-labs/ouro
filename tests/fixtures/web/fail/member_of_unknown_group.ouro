@@ -1,4 +1,4 @@
-from web import group, action
+from legacy_web import group, action
 
 
 group posts(path="/posts")

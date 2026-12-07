@@ -77,7 +77,7 @@ Details and list items carry which of the group's actions apply to each object, 
 ## Pages
 
 ```python
-from web.ui import page, Html, boundary, action_form, action_button, list_view, go
+from legacy_web.ui import page, Html, boundary, action_form, action_button, list_view, go
 from chirp.posts import posts
 from chirp.schemas import RepliesQuery
 from chirp.ui.parts import shell, post_card
@@ -205,7 +205,7 @@ Built-in components (`row`, `button`, `card`, `dialog`, the form widgets, `list_
 ## The client entry
 
 ```python
-from web.ui import Client
+from legacy_web.ui import Client
 from chirp.ui.pages import home, explore, post, user_page
 
 CLIENT = Client(pages=[home, explore, post, user_page])

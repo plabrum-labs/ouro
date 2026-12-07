@@ -234,7 +234,7 @@ dependency pool(scope=Scope.App) -> Pool:
 dependency conn(p: Pool) -> Pool lends raises Busy:
     _ = yield p
 
-app = Router(groups=[posts], dependencies=[pool, orm.session])
+app = Router(groups=[posts], dependencies=[pool, legacy_orm.session])
 
 --------------------------------------------------------------------------------
 

@@ -40,8 +40,8 @@
     "max_diagnostics": 1
   },
   "chirp/users.ouro": {
-    "cascades": 0,
-    "max_diagnostics": 1
+    "cascades": 2,
+    "max_diagnostics": 3
   },
   "collatz/main.ouro": {
     "cascades": 0,

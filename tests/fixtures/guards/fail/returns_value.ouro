@@ -1,5 +1,5 @@
 from json import Json
-from web import Request, Router, group, action
+from legacy_web import Request, Router, group, action
 
 
 record Nope implements Json:

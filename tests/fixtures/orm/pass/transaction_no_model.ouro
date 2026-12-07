@@ -1,4 +1,4 @@
-from orm import Database, Session, transaction
+from legacy_orm import Database, Session, transaction
 
 
 def _run(db: Database) -> int:

@@ -1,4 +1,4 @@
-from orm import Database, connect, create_tables, transaction, model
+from legacy_orm import Database, connect, create_tables, transaction, model
 
 
 record Boom:

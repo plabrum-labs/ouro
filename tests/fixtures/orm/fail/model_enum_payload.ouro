@@ -1,4 +1,4 @@
-from orm import model
+from legacy_orm import model
 enum Shape:
     Dot
     Circle(r: float)

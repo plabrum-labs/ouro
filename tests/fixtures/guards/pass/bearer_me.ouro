@@ -1,7 +1,7 @@
 # The sign-in shape: a dependency reads the bearer token, a guard asks for it.
-from deps import dependency
+from legacy_deps import dependency
 from json import Json
-from web import Request, Router, group, action, handle
+from legacy_web import Request, Router, group, action, handle
 
 
 record Me:

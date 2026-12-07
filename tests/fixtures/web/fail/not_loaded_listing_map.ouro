@@ -1,8 +1,8 @@
 from json import Json
-import orm
-from deps import dependency, Scope
-from orm import DatabaseUrl, Session, model
-from web import group, listing
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import DatabaseUrl, Session, model
+from legacy_web import group, listing
 
 
 model Author(table="authors"):
@@ -21,7 +21,7 @@ record PostOut implements Json:
     author: str
 
 
-group posts(path="/posts", dependencies=[db_url, orm.database, orm.session])
+group posts(path="/posts", dependencies=[db_url, legacy_orm.database, legacy_orm.session])
 
 
 listing posts(session: Session, sort=[Post.title]) -> list[PostOut]:

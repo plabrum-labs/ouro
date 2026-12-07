@@ -1,4 +1,4 @@
-from orm import Session, Query
+from legacy_orm import Session, Query
 from models import User, Post, Follow, Like, UserId, PostId
 from schemas import PostNotFound, UserNotFound
 

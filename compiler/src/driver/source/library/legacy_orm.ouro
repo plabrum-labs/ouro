@@ -73,7 +73,7 @@ record Desc[T]:
     _column: T
 
 
-from deps import dependency, Scope
+from legacy_deps import dependency, Scope
 
 
 record DatabaseUrl(str)

@@ -1,5 +1,5 @@
-from orm import Session
-from web import group, detail, listing, action
+from legacy_orm import Session
+from legacy_web import group, detail, listing, action
 
 
 record Post:

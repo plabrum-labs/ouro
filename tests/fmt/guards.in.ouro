@@ -1,4 +1,4 @@
-from web import Router
+from legacy_web import Router
 
 group items(path="/items",guards=[audit,extra])
 

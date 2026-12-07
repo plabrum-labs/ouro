@@ -81,7 +81,7 @@ const MAIN: &str = "\n\ndef main() -> None:\n    print(\"hi\")\n";
 #[test]
 fn imported_group_and_member_resolve() {
     let src = format!(
-        "from web import group, action\n\n\ndef get(id: int) -> int:\n    return id\n\n\ngroup posts(path=\"/posts\", load=get)\n\naction posts.delete(post) -> None:\n    print(post)\n{MAIN}"
+        "from legacy_web import group, action\n\n\ndef get(id: int) -> int:\n    return id\n\n\ngroup posts(path=\"/posts\", load=get)\n\naction posts.delete(post) -> None:\n    print(post)\n{MAIN}"
     );
     let diags = check(&src);
     assert!(diags.is_empty(), "{:?}", messages(&diags));
@@ -90,7 +90,7 @@ fn imported_group_and_member_resolve() {
 #[test]
 fn group_binds_a_group_value() {
     let src = format!(
-        "from web import group, Router\n\n\ngroup posts(path=\"/posts\")\n\nrouter = Router(groups=[posts])\n{MAIN}"
+        "from legacy_web import group, Router\n\n\ngroup posts(path=\"/posts\")\n\nrouter = Router(groups=[posts])\n{MAIN}"
     );
     let diags = check(&src);
     assert!(diags.is_empty(), "{:?}", messages(&diags));
@@ -109,7 +109,7 @@ fn unimported_form_word_is_an_error() {
 #[test]
 fn unknown_form_word_suggests_the_closest() {
     let src = format!(
-        "from web import detail\n\n\ndetial posts.show(post) -> str:\n    return \"\"\n{MAIN}"
+        "from legacy_web import detail\n\n\ndetial posts.show(post) -> str:\n    return \"\"\n{MAIN}"
     );
     let diags = check(&src);
     assert_eq!(
@@ -122,7 +122,7 @@ fn unknown_form_word_suggests_the_closest() {
 #[test]
 fn member_of_unknown_group_is_an_error() {
     let src = format!(
-        "from web import action\n\n\naction posts.delete(post) -> None:\n    return None\n{MAIN}"
+        "from legacy_web import action\n\n\naction posts.delete(post) -> None:\n    return None\n{MAIN}"
     );
     let diags = check(&src);
     assert_eq!(
@@ -138,7 +138,7 @@ fn form_word_from_another_module_is_not_a_form() {
     assert!(!diags.is_empty());
 }
 
-const PRELUDE: &str = "from json import Json\nfrom web import group, detail, listing, action\n\n\nrecord Out implements Json:\n    id: int\n\n\nrecord Plain:\n    id: int\n\n\ndef get(id: int) -> Out:\n    return Out(id=id)\n\n\ngroup posts(path=\"/posts\", load=get)\n\n";
+const PRELUDE: &str = "from json import Json\nfrom legacy_web import group, detail, listing, action\n\n\nrecord Out implements Json:\n    id: int\n\n\nrecord Plain:\n    id: int\n\n\ndef get(id: int) -> Out:\n    return Out(id=id)\n\n\ngroup posts(path=\"/posts\", load=get)\n\n";
 
 fn with_prelude(forms: &str) -> Vec<String> {
     let diags = check(&format!("{PRELUDE}{forms}{MAIN}"));
@@ -180,9 +180,9 @@ fn members_are_unique() {
     assert_eq!(bad, vec!["`posts` already has a member named `a`"]);
 }
 
-const SESSION_PRELUDE: &str = "import orm\nfrom deps import dependency, Scope\nfrom json import Json\nfrom orm import DatabaseUrl, Session\nfrom web import Router, group, detail, listing, action\n\n\nrecord Out implements Json:\n    id: int\n\n\ndependency url(scope=Scope.App) -> DatabaseUrl:\n    return DatabaseUrl(\":memory:\")\n\n\ndef get(session: Session, id: int) -> Out:\n    return Out(id=id)\n\n\ngroup posts(path=\"/posts\", load=get)\n\n";
+const SESSION_PRELUDE: &str = "import legacy_orm\nfrom legacy_deps import dependency, Scope\nfrom json import Json\nfrom legacy_orm import DatabaseUrl, Session\nfrom legacy_web import Router, group, detail, listing, action\n\n\nrecord Out implements Json:\n    id: int\n\n\ndependency url(scope=Scope.App) -> DatabaseUrl:\n    return DatabaseUrl(\":memory:\")\n\n\ndef get(session: Session, id: int) -> Out:\n    return Out(id=id)\n\n\ngroup posts(path=\"/posts\", load=get)\n\n";
 
-const SESSION_MAIN: &str = "\n\ndef main() -> None:\n    router = Router(groups=[posts], dependencies=[url, orm.database, orm.session])\n    print(router.names is None)\n";
+const SESSION_MAIN: &str = "\n\ndef main() -> None:\n    router = Router(groups=[posts], dependencies=[url, legacy_orm.database, legacy_orm.session])\n    print(router.names is None)\n";
 
 #[test]
 fn session_is_a_dependency_of_forms_and_load() {

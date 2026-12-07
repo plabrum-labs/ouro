@@ -614,3 +614,18 @@ fn decode_date_filter(
         Filter::Date(s, f)
     })
 }
+
+/// The request headers as the `(name, value)` list of a `Request`.
+pub fn header_pairs(headers: &[(String, String)]) -> crate::List<(crate::Str, crate::Str)> {
+    crate::List::from_vec(
+        headers
+            .iter()
+            .map(|(k, v)| (crate::Str::from(k.as_str()), crate::Str::from(v.as_str())))
+            .collect(),
+    )
+}
+
+/// The status and body the server writes for a `Response`; a status outside `u16` becomes 500.
+pub fn response_parts(status: i64, body: &str) -> (u16, String) {
+    (u16::try_from(status).unwrap_or(500), body.to_string())
+}

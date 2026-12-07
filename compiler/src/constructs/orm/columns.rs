@@ -39,7 +39,9 @@ impl Checker<'_> {
     /// Whether `id` is the record `name` of the shipped `orm` module.
     pub(crate) fn is_orm_type(&self, id: DefId, name: &str) -> bool {
         let module = &self.typed.res.modules[self.typed.res.type_module(id)];
-        module.library && module.name == "orm" && self.typed.types[id.0 as usize].name == name
+        module.library
+            && module.name == "legacy_orm"
+            && self.typed.types[id.0 as usize].name == name
     }
 
     /// `Query` and `Desc`: records nobody builds or reads directly.

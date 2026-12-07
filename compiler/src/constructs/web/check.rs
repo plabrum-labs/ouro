@@ -110,7 +110,7 @@ pub fn form_diagnostics(decls: &[Decl], scope: &ModScope) -> Vec<Diagnostic> {
 fn unknown_word(word: &Ident, scope: &ModScope) -> Diagnostic {
     if word.name == MODEL_WORD {
         return Diagnostic::error(word.span, "`model` is a form, but it is not imported")
-            .with_note("add `from orm import model`");
+            .with_note("add `from legacy_orm import model`");
     }
     let message = if is_form_word(&word.name) {
         format!("`{}` is a form, but it is not imported", word.name)
@@ -119,12 +119,14 @@ fn unknown_word(word: &Ident, scope: &ModScope) -> Diagnostic {
     };
     let mut d = Diagnostic::error(word.span, message);
     if is_form_word(&word.name) {
-        d = d.with_note(format!("add `from web import {}`", word.name));
+        d = d.with_note(format!("add `from legacy_web import {}`", word.name));
     } else if let Some(s) = did_you_mean(&word.name, FORM_WORDS) {
         d = if scope.forms.contains(&s) {
             d.with_note(format!("did you mean `{s}`?"))
         } else {
-            d.with_note(format!("did you mean `{s}`? add `from web import {s}`"))
+            d.with_note(format!(
+                "did you mean `{s}`? add `from legacy_web import {s}`"
+            ))
         };
     } else {
         d = d.with_note(format!("the forms are {}", FORM_WORDS.join(", ")));

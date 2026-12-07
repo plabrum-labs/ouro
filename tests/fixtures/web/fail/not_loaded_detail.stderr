@@ -4,7 +4,7 @@ error: `post.author` isn't loaded
  46 |     return PostOut(title=post.title, author=post.author.name)
     |                                                  ^^^^^^ `posts` reads `post.author`
     |
- 42 | group posts(path="/posts", load=get_post, dependencies=[db_url, orm.database, orm.session])
+ 42 | group posts(path="/posts", load=get_post, dependencies=[db_url, legacy_orm.database, legacy_orm.session])
     |                                 -------- these `Post` rows come from `get_post`
     |
  36 |     found = session.query(Post).where(Post.id == id).first()

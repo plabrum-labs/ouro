@@ -1,8 +1,8 @@
 from json import Json
-import orm
-from deps import dependency, Scope
-from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
-from web import Request, Router, group, listing, handle
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import DatabaseUrl, Session, connect, create_tables, model, transaction
+from legacy_web import Request, Router, group, listing, handle
 
 
 enum Status:
@@ -157,7 +157,10 @@ def main() -> None:
             status=Status.Draft,
             reply_to=None,
         )
-    router = Router(groups=[posts], dependencies=[db_url, orm.database, orm.session])
+    router = Router(
+        groups=[posts],
+        dependencies=[db_url, legacy_orm.database, legacy_orm.session],
+    )
     q = "/posts/query"
     print("-- none")
     show(router, q, "{}")

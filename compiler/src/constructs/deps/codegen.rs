@@ -1,6 +1,6 @@
 //! `impl Gen` for dependencies: a `dependency` becomes a function (a lending
 //! one through `lending_decl`), an app-scoped one also gets an accessor that
-//! caches its value in a `thread_local!`, and a dependency name used as a
+//! caches its value in the runtime's `AppScope`, and a dependency name used as a
 //! value becomes a `Dependency` holding its id. `web_dependencies` writes the
 //! code that creates a handler's dependencies in plan order.
 //!
@@ -37,7 +37,8 @@ impl Gen<'_> {
             .expect("a checked dependency has a signature");
         let name = &decl.name.name;
         let at = self.loc(decl.span);
-        let (cell, get) = (mangle("sd", name), mangle("cd", name));
+        let get = mangle("cd", name);
+        let key = format!("concat!(module_path!(), \"::{name}\")");
         let t = rust_type(&sig.ret, self.typed);
         let params: Vec<String> = sig
             .params
@@ -54,11 +55,6 @@ impl Gen<'_> {
                 "match {call} {{ ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(_) => ::ouro_rt::trap(\"the app-scoped dependency `{name}` raised while it was being created\", {at}) }}"
             )
         };
-        self.line("thread_local! {");
-        self.line(&format!(
-            "    static {cell}: ::std::cell::OnceCell<{t}> = const {{ ::std::cell::OnceCell::new() }};"
-        ));
-        self.line("}");
         // Where `serve` reports a startup failure of this dependency.
         self.line("#[allow(dead_code)]");
         self.line(&format!(
@@ -68,7 +64,7 @@ impl Gen<'_> {
         // `serve` creates a lender's value and stores it here.
         self.line("#[allow(dead_code)]");
         self.line(&format!(
-            "pub(crate) fn {set}(__value: {t}) {{ {cell}.with(|c| {{ let _ = c.set(__value); }}); }}"
+            "pub(crate) fn {set}(__value: {t}) {{ ::ouro_rt::scope::app_put({key}, __value); }}"
         ));
         self.line(&format!(
             "pub(crate) fn {get}({}) -> {t} {{",
@@ -76,11 +72,11 @@ impl Gen<'_> {
         ));
         if sig.lends {
             self.line(&format!(
-                "    {cell}.with(|c| c.get().cloned()).unwrap_or_else(|| ::ouro_rt::trap(\"the app-scoped `{name}` lends, so only `serve` can create it\", {at}))"
+                "    ::ouro_rt::scope::app_get::<{t}>({key}).unwrap_or_else(|| ::ouro_rt::trap(\"the app-scoped `{name}` lends, so only `serve` can create it\", {at}))"
             ));
         } else {
             self.line(&format!(
-                "    {cell}.with(|c| c.get_or_init(|| {call}).clone())"
+                "    ::ouro_rt::scope::app_get_or_init::<{t}>({key}, || {call})"
             ));
         }
         self.line("}");

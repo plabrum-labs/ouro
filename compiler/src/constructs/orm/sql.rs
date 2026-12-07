@@ -176,7 +176,7 @@ impl SqlCx<'_> {
     fn is_query(&self, e: &Expr) -> bool {
         matches!(self.type_of(e), Some(Type::Named(id, ..)) if {
             let module = &self.typed.res.modules[self.typed.res.type_module(*id)];
-            module.library && module.name == "orm" && self.typed.types[id.0 as usize].name == "Query"
+            module.library && module.name == "legacy_orm" && self.typed.types[id.0 as usize].name == "Query"
         })
     }
 

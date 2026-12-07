@@ -1,5 +1,5 @@
 //! Dependencies: the `dependency` form from the `deps` library
-//! (`from deps import dependency`), with `Scope` and `Dependency`.
+//! (`from legacy_deps import dependency`), with `Scope` and `Dependency`.
 //!
 //! A dependency is a form whose parameters are its own dependencies and whose
 //! return type is what it provides. See "Dependencies" in `docs/decisions.md`

@@ -1,8 +1,8 @@
 from json import Json
-import orm
-from deps import dependency, Scope
-from orm import Database, DatabaseUrl, Session, connect, create_tables, model, transaction
-from web import Request, Router, group, detail, action, handle
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import Database, DatabaseUrl, Session, connect, create_tables, model, transaction
+from legacy_web import Request, Router, group, detail, action, handle
 
 
 model Team(table="teams"):
@@ -39,7 +39,7 @@ def get_post(session: Session, id: PostId) -> Post raises NotFound:
     return found
 
 
-group posts(path="/posts", load=get_post, dependencies=[db_url, orm.database, orm.session])
+group posts(path="/posts", load=get_post, dependencies=[db_url, legacy_orm.database, legacy_orm.session])
 
 
 detail posts(post) -> PostOut:

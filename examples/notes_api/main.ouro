@@ -1,5 +1,5 @@
 from notes import notes
-from web import Request, Router, handle
+from legacy_web import Request, Router, handle
 
 
 def show(router: Router, method: str, path: str, body: str) -> None:

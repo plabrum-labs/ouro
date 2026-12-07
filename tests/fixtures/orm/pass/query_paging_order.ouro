@@ -1,4 +1,4 @@
-from orm import connect, create_tables, transaction, model
+from legacy_orm import connect, create_tables, transaction, model
 
 
 model Score(table="scores"):

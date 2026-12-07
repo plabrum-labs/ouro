@@ -1,6 +1,6 @@
 # `available=` and `disabled=` are enforced after the guards.
 from json import Json
-from web import Request, Router, group, detail, action, handle
+from legacy_web import Request, Router, group, detail, action, handle
 
 
 record Item:

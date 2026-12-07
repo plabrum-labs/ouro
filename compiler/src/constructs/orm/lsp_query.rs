@@ -129,7 +129,7 @@ fn method_text(op: QueryOp, m: &str) -> (String, &'static str) {
 fn query_decl(a: &Analysis) -> Option<Span> {
     a.typed.types.iter().enumerate().find_map(|(i, t)| {
         let module = &a.typed.res.modules[a.typed.res.type_module(DefId(i as u32))];
-        (t.name == "Query" && module.library && module.name == "orm").then_some(t.span)
+        (t.name == "Query" && module.library && module.name == "legacy_orm").then_some(t.span)
     })
 }
 

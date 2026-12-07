@@ -1,4 +1,4 @@
-from orm import connect, create_tables, transaction, model, Session
+from legacy_orm import connect, create_tables, transaction, model, Session
 
 
 enum Role implements Eq:

@@ -1,4 +1,4 @@
-from orm import model, Session
+from legacy_orm import model, Session
 model User(table="users"):
     id: UserId
     age: int

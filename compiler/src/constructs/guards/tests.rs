@@ -22,7 +22,7 @@ fn errors(src: &str) -> Vec<String> {
         .collect()
 }
 
-const HEAD: &str = "from json import Json\nfrom web import Request, Router, group, action\n\n\nrecord Denied implements Json:\n    status: int = 401\n\n\nrecord Out implements Json:\n    ok: bool\n\n\ngroup things(path=\"/things\")\n\n\n";
+const HEAD: &str = "from json import Json\nfrom legacy_web import Request, Router, group, action\n\n\nrecord Denied implements Json:\n    status: int = 401\n\n\nrecord Out implements Json:\n    ok: bool\n\n\ngroup things(path=\"/things\")\n\n\n";
 
 fn with(rest: &str) -> Vec<String> {
     errors(&format!("{HEAD}{rest}"))
@@ -167,7 +167,7 @@ fn error_lists(src: &str) -> Vec<Vec<String>> {
     lists.into_iter().map(|(_, _, l)| l).collect()
 }
 
-const ERRORS_HEAD: &str = "from json import Json\nfrom web import Request, Router, group, action\n\n\nrecord Denied implements Json:\n    status: int = 401\n\n\nrecord Banned implements Json:\n    status: int = 403\n\n\nrecord Conflict implements Json:\n    status: int = 409\n\n\nrecord Out implements Json:\n    ok: bool\n\n\ngroup things(path=\"/things\")\n\n\n";
+const ERRORS_HEAD: &str = "from json import Json\nfrom legacy_web import Request, Router, group, action\n\n\nrecord Denied implements Json:\n    status: int = 401\n\n\nrecord Banned implements Json:\n    status: int = 403\n\n\nrecord Conflict implements Json:\n    status: int = 409\n\n\nrecord Out implements Json:\n    ok: bool\n\n\ngroup things(path=\"/things\")\n\n\n";
 
 #[test]
 fn the_list_has_guards_handler_and_settings_sorted() {

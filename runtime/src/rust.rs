@@ -6,6 +6,12 @@ pub type String = std::string::String;
 pub type i64 = core::primitive::i64;
 pub type f64 = core::primitive::f64;
 pub type bool = core::primitive::bool;
+pub use crate::scope::AppScope;
+
+#[cfg(feature = "orm")]
+pub use crate::orm::{Row, Value};
+#[cfg(feature = "orm")]
+pub use crate::orm_glue::{Connection, Session};
 
 pub fn count_from(n: i64) -> i64 {
     n

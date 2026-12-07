@@ -376,12 +376,12 @@ impl Gen<'_> {
                     self.func = f;
                     if decl.head == DeclHead::Value {
                         self.value(decl);
-                    } else if res.modules[m].name == "web" && decl.name.name == "handle" {
+                    } else if res.modules[m].name == "legacy_web" && decl.name.name == "handle" {
                         self.web_handle(decl);
-                    } else if res.modules[m].name == "web" && decl.name.name == "serve" {
+                    } else if res.modules[m].name == "legacy_web" && decl.name.name == "serve" {
                         self.web_serve(decl);
                     } else if res.modules[m].library
-                        && res.modules[m].name == "orm"
+                        && res.modules[m].name == "legacy_orm"
                         && crate::constructs::orm::codegen::is_orm_stub(&decl.name.name)
                     {
                         self.orm_stub(decl);

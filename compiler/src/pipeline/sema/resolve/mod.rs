@@ -282,13 +282,13 @@ pub struct ModScope {
     pub json: Option<DefId>,
     /// Alongside `json`: the `Names` enum of the same module.
     pub json_names: Option<DefId>,
-    /// Form words brought in by `from web import group` (the shipped `web`
+    /// Form words brought in by `from legacy_web import group` (the shipped `web`
     /// module).
     pub forms: std::collections::HashSet<String>,
     /// Alongside `forms`: the `Group` record of the `web` module, the type
     /// of a `group` declaration.
     pub web_group: Option<DefId>,
-    /// Brought in by `from deps import dependency`: the `Dependency` record
+    /// Brought in by `from legacy_deps import dependency`: the `Dependency` record
     /// of the `deps` module, the type of a `dependency` declaration's name.
     pub dependency_type: Option<DefId>,
     /// Names of built-in modules brought in by `from math import exp`.

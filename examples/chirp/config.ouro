@@ -1,5 +1,5 @@
-from deps import Scope, dependency
-from orm import DatabaseUrl
+from legacy_deps import Scope, dependency
+from legacy_orm import DatabaseUrl
 
 
 dependency database_url(scope=Scope.App) -> DatabaseUrl:

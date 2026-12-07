@@ -1,5 +1,5 @@
 //! ORM models: `model User(table="users"):` with a body of record fields, from
-//! the `orm` library (`from orm import model`).
+//! the `orm` library (`from legacy_orm import model`).
 //!
 //! The syntax is a form declaration (`DeclHead::Form`, see `constructs/web`)
 //! whose head word is `model`. The settings (`table="users"`) are the form's

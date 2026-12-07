@@ -1832,7 +1832,7 @@ fn web_forms_hover_and_definition() {
     std::fs::create_dir_all(&dir).unwrap();
     let text = "\
 from json import Json
-from web import group, detail, listing, action
+from legacy_web import group, detail, listing, action
 
 record Post implements Json:
     title: str
@@ -1867,7 +1867,7 @@ action posts.purge(disabled=None) -> None:
         "{h}"
     );
     let (file, _, _, _) = def_at(&mut c, &uri, text, "detail posts", 0);
-    assert_eq!(file, "web.ouro");
+    assert_eq!(file, "legacy_web.ouro");
     // Members: kind, endpoint and signature.
     let h = hover(&mut c, "delete", 0);
     assert!(
@@ -1907,11 +1907,11 @@ fn web_forms_session_hover() {
     let dir = std::env::temp_dir().join(format!("ouro-lsp-web-session-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let text = "\
-import orm
-from deps import dependency, Scope
+import legacy_orm
+from legacy_deps import dependency, Scope
 from json import Json
-from orm import DatabaseUrl, Session, model
-from web import group, detail, action
+from legacy_orm import DatabaseUrl, Session, model
+from legacy_web import group, detail, action
 
 dependency db_url(scope=Scope.App) -> DatabaseUrl:
     return DatabaseUrl(\":memory:\")
@@ -1926,7 +1926,7 @@ record ItemOut implements Json:
 def get_item(session: Session, id: ItemId) -> Item:
     return session.query(Item).where(Item.id == id).first().unwrap()
 
-group items(path=\"/items\", load=get_item, dependencies=[db_url, orm.database, orm.session])
+group items(path=\"/items\", load=get_item, dependencies=[db_url, legacy_orm.database, legacy_orm.session])
 
 detail items(item, session: Session) -> ItemOut:
     return ItemOut(name=item.name)
@@ -1944,7 +1944,7 @@ action items.touch(item) -> None:
     let h = hover(&mut c, "items(item, session", 0);
     assert!(
         h.contains("session: Session")
-            && h.contains("`session` comes from the dependency `orm.session`."),
+            && h.contains("`session` comes from the dependency `legacy_orm.session`."),
         "{h}"
     );
     let h = hover(&mut c, "touch", 0);
@@ -1961,17 +1961,17 @@ fn dependency_hover_and_definition() {
     let dir = std::env::temp_dir().join(format!("ouro-lsp-deps-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let text = "\
-import orm
-from deps import dependency, Scope
-from orm import DatabaseUrl
-from web import Router
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import DatabaseUrl
+from legacy_web import Router
 
 dependency db_url(scope=Scope.App) -> DatabaseUrl:
     \"\"\"Where the data lives.\"\"\"
     return DatabaseUrl(\":memory:\")
 
 def main() -> None:
-    _app = Router(groups=[], dependencies=[db_url, orm.database, orm.session])
+    _app = Router(groups=[], dependencies=[db_url, legacy_orm.database, legacy_orm.session])
 ";
     let path = dir.join("main.ouro");
     std::fs::write(&path, text).unwrap();
@@ -1985,7 +1985,7 @@ def main() -> None:
         "{h}"
     );
     let (file, _, _, _) = def_at(&mut c, &uri, text, "dependency db_url", 0);
-    assert_eq!(file, "deps.ouro");
+    assert_eq!(file, "legacy_deps.ouro");
     let h = hover(&mut c, "db_url(", 0);
     assert!(
         h.contains("dependency db_url() -> DatabaseUrl")
@@ -2007,9 +2007,9 @@ def main() -> None:
         "{h}"
     );
     let (file, _, _, _) = def_at(&mut c, &uri, text, "session]", 0);
-    assert_eq!(file, "orm.ouro");
+    assert_eq!(file, "legacy_orm.ouro");
     let (file, _, _, _) = def_at(&mut c, &uri, text, "database,", 0);
-    assert_eq!(file, "orm.ouro");
+    assert_eq!(file, "legacy_orm.ouro");
     std::fs::remove_dir_all(dir).ok();
 }
 
@@ -2045,7 +2045,7 @@ def run() -> int:
     );
 }
 
-const ORM: &str = "from orm import connect, create_tables, transaction, model
+const ORM: &str = "from legacy_orm import connect, create_tables, transaction, model
 
 
 model Author(table=\"authors\"):
@@ -2082,7 +2082,7 @@ fn orm_models_hover_and_definition() {
 
     let word = hover_at(&mut c, uri, ORM, "model Author", 0);
     assert!(word.contains("form model (from orm)"), "{word}");
-    assert_eq!(def_at(&mut c, uri, ORM, "model Author", 0).0, "orm.ouro");
+    assert_eq!(def_at(&mut c, uri, ORM, "model Author", 0).0, "legacy_orm.ouro");
 
     let model = hover_at(&mut c, uri, ORM, "Post, author_id", 0);
     assert!(
@@ -2134,10 +2134,10 @@ fn orm_models_hover_and_definition() {
         delete.contains("def delete(self, row: Post) -> None"),
         "{delete}"
     );
-    assert_eq!(def_at(&mut c, uri, ORM, "add(Post", 0).0, "orm.ouro");
+    assert_eq!(def_at(&mut c, uri, ORM, "add(Post", 0).0, "legacy_orm.ouro");
 }
 
-const ORM_QUERY: &str = "from orm import connect, create_tables, transaction, model
+const ORM_QUERY: &str = "from legacy_orm import connect, create_tables, transaction, model
 
 
 model Author(table=\"authors\"):
@@ -2257,14 +2257,14 @@ fn orm_queries_hover_and_definition() {
         def_at(&mut c, uri, ORM_QUERY, "author.name", 0),
         ("orm_query_nav.ouro".into(), 10, 4, 10)
     );
-    // Query methods go to `Query` in orm.ouro.
-    assert_eq!(def_at(&mut c, uri, ORM_QUERY, "all()", 0).0, "orm.ouro");
+    // Query methods go to `Query` in legacy_orm.ouro.
+    assert_eq!(def_at(&mut c, uri, ORM_QUERY, "all()", 0).0, "legacy_orm.ouro");
 }
 
-/// `Query` in a type annotation hovers and goes to `orm.ouro`.
+/// `Query` in a type annotation hovers and goes to `legacy_orm.ouro`.
 #[test]
 fn orm_query_type_definition() {
-    let src = "from orm import Query, model
+    let src = "from legacy_orm import Query, model
 
 
 model Post(table=\"posts\"):
@@ -2280,12 +2280,12 @@ def f(q: Query[Post]) -> Query[Post]:
     let uri = "file:///tmp/orm_query_type.ouro";
     c.open(uri, src);
     assert!(c.diagnostics(uri).is_empty());
-    assert_eq!(def_at(&mut c, uri, src, "Query[Post])", 0).0, "orm.ouro");
-    assert_eq!(def_at(&mut c, uri, src, "Query,", 0).0, "orm.ouro");
+    assert_eq!(def_at(&mut c, uri, src, "Query[Post])", 0).0, "legacy_orm.ouro");
+    assert_eq!(def_at(&mut c, uri, src, "Query,", 0).0, "legacy_orm.ouro");
     assert!(hover_at(&mut c, uri, src, "Query[Post])", 0).contains("Query"));
 }
 
-const ORM_LOAD: &str = "from orm import connect, create_tables, transaction, model
+const ORM_LOAD: &str = "from legacy_orm import connect, create_tables, transaction, model
 
 
 model Team(table=\"teams\"):
@@ -2360,10 +2360,10 @@ fn orm_load_hover_and_definition() {
 
 const LISTING_QUERY: &str = "\
 from json import Json
-import orm
-from deps import dependency, Scope
-from orm import DatabaseUrl, Session, model
-from web import group, listing
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import DatabaseUrl, Session, model
+from legacy_web import group, listing
 
 model Author(table=\"authors\"):
     id: AuthorId
@@ -2384,7 +2384,7 @@ def to_out(p: Post) -> Out:
     return Out(title=p.title)
 
 
-group posts(path=\"/posts\", dependencies=[db_url, orm.database, orm.session])
+group posts(path=\"/posts\", dependencies=[db_url, legacy_orm.database, legacy_orm.session])
 
 
 listing posts(session: Session, sort=[Post.title.desc, Post.author.handle]) -> list[Out]:
@@ -2427,10 +2427,10 @@ fn listing_query_hover_and_definition() {
 
 const LISTING_SEARCH: &str = "\
 from json import Json
-import orm
-from deps import dependency, Scope
-from orm import DatabaseUrl, Session, model
-from web import group, listing
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import DatabaseUrl, Session, model
+from legacy_web import group, listing
 
 model Author(table=\"authors\"):
     id: AuthorId
@@ -2451,7 +2451,7 @@ def to_out(p: Post) -> Out:
     return Out(title=p.title)
 
 
-group posts(path=\"/posts\", dependencies=[db_url, orm.database, orm.session])
+group posts(path=\"/posts\", dependencies=[db_url, legacy_orm.database, legacy_orm.session])
 
 
 listing posts(session: Session, search=[Post.title, Post.author.handle]) -> list[Out]:
@@ -2491,10 +2491,10 @@ fn listing_search_hover_and_definition() {
 
 const LISTING_FILTERS: &str = "\
 from json import Json
-import orm
-from deps import dependency, Scope
-from orm import DatabaseUrl, Session, model
-from web import group, listing
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import DatabaseUrl, Session, model
+from legacy_web import group, listing
 
 model Author(table=\"authors\"):
     id: AuthorId
@@ -2516,7 +2516,7 @@ def to_out(p: Post) -> Out:
     return Out(text=p.text)
 
 
-group posts(path=\"/posts\", dependencies=[db_url, orm.database, orm.session])
+group posts(path=\"/posts\", dependencies=[db_url, legacy_orm.database, legacy_orm.session])
 
 
 listing posts(session: Session, filters=[Post.text, Post.posted_at, Post.author.handle]) -> list[Out]:
@@ -2556,7 +2556,7 @@ fn listing_filters_hover_and_definition() {
 
 const GUARDS_HOVER: &str = "\
 from json import Json
-from web import Request, Router, group, action
+from legacy_web import Request, Router, group, action
 
 
 record Denied implements Json:
@@ -2639,7 +2639,7 @@ fn serve_hover() {
     let mut c = Client::start();
     c.initialize();
     let uri = "file:///tmp/serve_hover.ouro";
-    let text = "from web import Router, serve\n\nAPP = Router(groups=[])\n\ndef main() -> None:\n    serve(APP, port=0)\n";
+    let text = "from legacy_web import Router, serve\n\nAPP = Router(groups=[])\n\ndef main() -> None:\n    serve(APP, port=0)\n";
     c.open(uri, text);
     c.diagnostics(uri);
     let h = hover_at(&mut c, uri, text, "serve(APP", 0);

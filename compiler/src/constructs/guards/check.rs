@@ -18,7 +18,7 @@ impl Checker<'_> {
             .map(|i| crate::pipeline::sema::types::DefId(i as u32))
             .find(|&d| {
                 self.typed.types[d.0 as usize].name == "Guard"
-                    && self.typed.res.modules[self.typed.res.type_module(d)].name == "web"
+                    && self.typed.res.modules[self.typed.res.type_module(d)].name == "legacy_web"
             })?;
         Some(self.named_type(id))
     }

@@ -1,8 +1,8 @@
-from deps import dependency
+from legacy_deps import dependency
 from models import User, UserId
-from orm import Session, model
+from legacy_orm import Session, model
 from schemas import Unauthorized
-from web import Request
+from legacy_web import Request
 
 
 model Token(table="tokens"):

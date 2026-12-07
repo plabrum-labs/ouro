@@ -1,4 +1,4 @@
-from orm import connect, create_tables, transaction, model, Session, Query
+from legacy_orm import connect, create_tables, transaction, model, Session, Query
 
 
 model User(table="users"):

@@ -4,5 +4,5 @@ error: unknown Rust type `rust.Bogus`
  1 | record Count(rust.Bogus)
    |              ^^^^^^^^^^
    |
-   = note: the runtime provides: i64, f64, bool, String, Vec
+   = note: the runtime provides: i64, f64, bool, String, Vec, Connection, Session, Row, Value, AppScope
 

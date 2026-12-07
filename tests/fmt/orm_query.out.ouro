@@ -1,4 +1,4 @@
-from orm import Session, model
+from legacy_orm import Session, model
 
 model Post(table="posts"):
     id: PostId

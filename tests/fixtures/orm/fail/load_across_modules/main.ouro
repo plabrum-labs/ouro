@@ -1,7 +1,7 @@
 import dao
 import transformers
 from models import Post, Team, User
-from orm import connect, create_tables, transaction
+from legacy_orm import connect, create_tables, transaction
 
 
 def main() -> None:

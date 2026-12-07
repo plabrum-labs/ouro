@@ -51,7 +51,7 @@ pub fn describe(a: &Analysis, span: Span) -> Option<Found> {
                 .res
                 .modules
                 .iter()
-                .find(|m| m.library && m.name == "deps");
+                .find(|m| m.library && m.name == "legacy_deps");
             return Some(Found {
                 span,
                 hover: Some(format!("form dependency (from deps)\n\n{WORD_DOC}")),
@@ -119,7 +119,7 @@ pub fn hover(a: &Analysis, f: FuncId) -> Option<String> {
 
 /// One line per dependency parameter of member `f`: where its value comes
 /// from, by the first Router call that serves the member. A dependency of
-/// another module is written with its module (`orm.session`).
+/// another module is written with its module (`legacy_orm.session`).
 pub fn parameter_notes(a: &Analysis, f: FuncId, decl: &Decl) -> Vec<String> {
     let Some(sig) = a.typed.sigs[f.0 as usize].as_ref() else {
         return Vec::new();

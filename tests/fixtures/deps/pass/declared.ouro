@@ -1,5 +1,5 @@
 # Dependencies can be declared in a plain program; nothing uses them yet.
-from deps import dependency, Scope
+from legacy_deps import dependency, Scope
 from json import Json
 
 

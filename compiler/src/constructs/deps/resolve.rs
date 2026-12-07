@@ -437,7 +437,8 @@ impl Checker<'_> {
 pub(crate) fn is_request(typed: &Typed, ty: &Type) -> bool {
     match ty {
         Type::Named(id, name, _) => {
-            &**name == "Request" && typed.res.modules[typed.res.type_module(*id)].name == "web"
+            &**name == "Request"
+                && typed.res.modules[typed.res.type_module(*id)].name == "legacy_web"
         }
         _ => false,
     }

@@ -56,7 +56,10 @@ pub fn describe(a: &Analysis, span: Span) -> Option<Found> {
             })
         };
         if span == form.word.span {
-            let web = res.modules.iter().find(|m| m.library && m.name == "web");
+            let web = res
+                .modules
+                .iter()
+                .find(|m| m.library && m.name == "legacy_web");
             return found(
                 format!("form {word} (from web)\n\n{}", word_doc(word)),
                 web.map(|m| Span::point(m.file, 0)),

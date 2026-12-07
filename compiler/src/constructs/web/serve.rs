@@ -32,14 +32,14 @@ impl Gen<'_> {
             mangle("v", &sig.params[1].name),
         );
         let request = self.web_type("Request");
-        let response_ok = "(::std::primitive::u16::try_from(__r.0.v_status).unwrap_or(500), __r.0.v_body.to_string())";
+        let response_ok = "::ouro_rt::web::response_parts(__r.0.v_status, &__r.0.v_body)";
         let build = self.build(
             request,
             &[
                 "v_method: ::ouro_rt::Str::from(__m)".to_string(),
                 "v_path: ::ouro_rt::Str::from(__p)".to_string(),
                 "v_body: ::ouro_rt::Str::from(__b)".to_string(),
-                "v_headers: ::ouro_rt::List::from_vec(__h.iter().map(|(__k, __v)| (::ouro_rt::Str::from(__k.as_str()), ::ouro_rt::Str::from(__v.as_str()))).collect())".to_string(),
+                "v_headers: ::ouro_rt::web::header_pairs(__h)".to_string(),
             ],
             &[],
         );
@@ -109,7 +109,7 @@ impl Gen<'_> {
             .res
             .modules
             .iter()
-            .any(|m| m.name == "web" && m.library)
+            .any(|m| m.name == "legacy_web" && m.library)
     }
 
     fn emit_serve_site(&mut self, site: usize) {

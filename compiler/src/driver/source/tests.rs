@@ -14,10 +14,10 @@ fn library_finds_ouro_testlib() {
 
 #[test]
 fn library_has_orm() {
-    let src = library::source("orm").expect("orm is embedded");
+    let src = library::source("legacy_orm").expect("orm is embedded");
     assert!(src.contains("def transaction"));
     assert!(src.contains("record Database"));
-    assert!(library::names().contains(&"orm"));
+    assert!(library::names().contains(&"legacy_orm"));
 }
 
 #[test]

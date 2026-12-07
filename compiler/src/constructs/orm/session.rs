@@ -38,7 +38,9 @@ impl Checker<'_> {
     /// Whether `id` is the `Session` of the shipped `orm` module.
     pub(crate) fn is_orm_session(&self, id: DefId) -> bool {
         let module = &self.typed.res.modules[self.typed.res.type_module(id)];
-        module.library && module.name == "orm" && self.typed.types[id.0 as usize].name == "Session"
+        module.library
+            && module.name == "legacy_orm"
+            && self.typed.types[id.0 as usize].name == "Session"
     }
 
     /// `session.<op>(args)`.

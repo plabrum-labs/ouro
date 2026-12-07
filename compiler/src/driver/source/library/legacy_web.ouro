@@ -4,7 +4,7 @@
 # `handle`, which routes a `Request` to the endpoints of a `Router`'s groups.
 # A `group` declaration is a value of type `Group`.
 
-from deps import Dependency
+from legacy_deps import Dependency
 from json import Json, Names
 
 

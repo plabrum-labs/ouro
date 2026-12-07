@@ -1,8 +1,8 @@
-from web import group, detail, listing, action
+from legacy_web import group, detail, listing, action
 import auth
 import config
-import orm
-from orm import Session
+import legacy_orm
+from legacy_orm import Session
 from auth import Me
 import dao
 import transformers
@@ -12,7 +12,12 @@ from schemas import UserListQuery, UserSchema, UserItemSchema, CannotFollowSelf
 group users(
     path="/users",
     load=dao.get_user,
-    dependencies=[config.database_url, orm.database, orm.session, auth.me],
+    dependencies=[
+        config.database_url,
+        legacy_orm.database,
+        legacy_orm.session,
+        auth.me,
+    ],
     guards=[auth.signed_in],
 )
 

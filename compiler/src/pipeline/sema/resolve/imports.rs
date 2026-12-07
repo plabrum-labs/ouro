@@ -53,18 +53,18 @@ impl<'a> Resolver<'a> {
                                 continue;
                             }
                         }
-                        // `from web import group`: a form word, only from
+                        // `from legacy_web import group`: a form word, only from
                         // the shipped `web` module.
-                        // `from orm import model`: the `model` form, only
+                        // `from legacy_orm import model`: the `model` form, only
                         // from the shipped `orm` module.
-                        if name.name == MODEL_WORD && self.is_library(target, "orm") {
+                        if name.name == MODEL_WORD && self.is_library(target, "legacy_orm") {
                             if self.check_import_name(m, name, None) {
                                 self.res.scopes[m].forms.insert(name.name.clone());
                             }
                             continue;
                         }
-                        // `from deps import dependency`: only from `deps`.
-                        if name.name == DEPENDENCY_WORD && self.is_library(target, "deps") {
+                        // `from legacy_deps import dependency`: only from `deps`.
+                        if name.name == DEPENDENCY_WORD && self.is_library(target, "legacy_deps") {
                             if self.check_import_name(m, name, None) {
                                 self.res.scopes[m].forms.insert(name.name.clone());
                                 if let Some(&Item::Type(d)) =
@@ -75,7 +75,7 @@ impl<'a> Resolver<'a> {
                             }
                             continue;
                         }
-                        if is_form_word(&name.name) && self.is_library(target, "web") {
+                        if is_form_word(&name.name) && self.is_library(target, "legacy_web") {
                             if self.check_import_name(m, name, None) {
                                 self.res.scopes[m].forms.insert(name.name.clone());
                                 if let Some(&Item::Type(g)) =

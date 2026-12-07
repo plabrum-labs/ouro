@@ -1,7 +1,7 @@
 from json import Json
-import orm
-from deps import dependency, Scope
-from orm import (
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import (
     Database,
     DatabaseUrl,
     Session,
@@ -10,7 +10,7 @@ from orm import (
     model,
     transaction,
 )
-from web import Request, Router, group, detail, action, handle
+from legacy_web import Request, Router, group, detail, action, handle
 
 
 model Team(table="teams"):
@@ -69,6 +69,9 @@ def main() -> None:
         team = session.add(Team, name="core")
         ann = session.add(User, name="ann", team_id=team.id)
         _ = session.add(Post, author_id=ann.id, title="hello")
-    router = Router(groups=[posts], dependencies=[db_url, orm.database, orm.session])
+    router = Router(
+        groups=[posts],
+        dependencies=[db_url, legacy_orm.database, legacy_orm.session],
+    )
     r = handle(router, Request(method="GET", path="/posts/1", body=""))
     print(f"{r.status} {r.body}")

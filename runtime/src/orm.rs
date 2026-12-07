@@ -18,11 +18,12 @@
 
 use crate::{trap, Loc};
 use rusqlite::types::{ToSql, ToSqlOutput, ValueRef};
-use rusqlite::Connection;
+use rusqlite::Connection as Sqlite;
 use std::cell::RefCell;
 
 // Generated code names these as `ouro_rt::orm::...`, which also tells the
 // build to turn the `orm` feature on.
+pub use crate::orm_glue::*;
 pub use crate::orm_query::{Frag, Mapped, Query};
 
 /// A SQL parameter or column. `bool` is stored as `Int` 0/1.
@@ -46,7 +47,7 @@ impl ToSql for Value {
 }
 
 struct Db {
-    conn: Connection,
+    conn: Sqlite,
     /// The path it was opened with, so a second `connect` finds it.
     path: String,
     /// The open session on this db, if any.
@@ -98,7 +99,7 @@ pub fn try_connect(path: &str) -> Result<i64, String> {
     if let Some(i) = known {
         return Ok(i64::try_from(i).unwrap_or(i64::MAX));
     }
-    let conn = Connection::open(path).map_err(|e| format!("can't open `{path}`: {e}"))?;
+    let conn = Sqlite::open(path).map_err(|e| format!("can't open `{path}`: {e}"))?;
     conn.execute_batch("PRAGMA foreign_keys = ON")
         .map_err(|e| err(&e))?;
     run(|reg| {
@@ -404,6 +405,7 @@ impl<T> Loaded<T> {
 }
 
 /// One result row, read front to back by the generated decoders.
+#[derive(Clone)]
 pub struct Row {
     vals: Vec<Value>,
     pos: usize,

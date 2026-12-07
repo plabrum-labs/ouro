@@ -1,5 +1,5 @@
 from models import Post
-from orm import Query, Session
+from legacy_orm import Query, Session
 
 
 def replies(session: Session, prefix: str) -> Query[Post]:

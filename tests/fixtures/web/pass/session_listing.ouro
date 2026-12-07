@@ -1,8 +1,8 @@
 from json import Json
-import orm
-from deps import dependency, Scope
-from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
-from web import Request, Router, group, listing, handle
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import DatabaseUrl, Session, connect, create_tables, model, transaction
+from legacy_web import Request, Router, group, listing, handle
 
 
 model Item(table="items"):
@@ -47,7 +47,10 @@ def main() -> None:
         _ = session.add(Item, name="apple")
         _ = session.add(Item, name="avocado")
         _ = session.add(Item, name="plum")
-    router = Router(groups=[items], dependencies=[db_url, orm.database, orm.session])
+    router = Router(
+        groups=[items],
+        dependencies=[db_url, legacy_orm.database, legacy_orm.session],
+    )
     show(router, "/items/query", "")
     show(router, "/items/query", '{"limit": 1}')
     show(router, "/items/named/query", '{"prefix": "a"}')

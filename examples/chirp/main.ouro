@@ -1,8 +1,8 @@
 from app import APP
 from auth import Token
 from models import Follow, Like, Post, User
-from orm import connect, create_tables, transaction
-from web import Request, handle
+from legacy_orm import connect, create_tables, transaction
+from legacy_web import Request, handle
 
 
 ALICE: str = "alice-secret"

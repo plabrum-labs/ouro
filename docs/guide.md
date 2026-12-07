@@ -1334,7 +1334,7 @@ The `web` library adds four declarations that turn functions into JSON endpoints
 
 ```ouro
 from json import Json
-from web import Request, Router, group, detail, listing, action, handle
+from legacy_web import Request, Router, group, detail, listing, action, handle
 
 
 record Note:
@@ -1436,9 +1436,9 @@ A `dependency` (from `deps`) is a form that makes a value for the endpoints that
 A dependency that needs cleanup lends its value (`-> T lends`). The code after `yield` runs when the request ends, in reverse order of creation, and receives an `Outcome`: `Failed` if something raised, `Ok` otherwise (a returned error record is `Ok`). Dependencies are created only after the request has decoded, so a 404 or 422 creates nothing.
 
 ```ouro
-from deps import dependency
+from legacy_deps import dependency
 from json import Json
-from web import Request, Router, group, action, handle
+from legacy_web import Request, Router, group, action, handle
 
 
 record Outer:
@@ -1513,14 +1513,14 @@ close outer failed
 
 #### Sessions in forms
 
-A form parameter typed `Session` isn't decoded from the body; it is a dependency, which the Router lists: `Router(..., dependencies=[db_url, orm.database, orm.session])`, where `db_url` is an app-scoped `dependency` that returns the `DatabaseUrl`. A request that uses a session runs in one transaction: it commits when the request succeeds (a returned error record counts) and rolls back when something raises. A group's `load` takes its dependencies first, then the id.
+A form parameter typed `Session` isn't decoded from the body; it is a dependency, which the Router lists: `Router(..., dependencies=[db_url, legacy_orm.database, legacy_orm.session])`, where `db_url` is an app-scoped `dependency` that returns the `DatabaseUrl`. A request that uses a session runs in one transaction: it commits when the request succeeds (a returned error record counts) and rolls back when something raises. A group's `load` takes its dependencies first, then the id.
 
 ```ouro
 from json import Json
-import orm
-from deps import dependency, Scope
-from orm import DatabaseUrl, Session, connect, create_tables, model
-from web import Request, Router, group, detail, action, handle
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import DatabaseUrl, Session, connect, create_tables, model
+from legacy_web import Request, Router, group, detail, action, handle
 
 
 model Note(table="notes"):
@@ -1577,7 +1577,7 @@ def show(router: Router, method: str, path: str, body: str) -> None:
 def main() -> None:
     db = connect(":memory:")
     create_tables(db)
-    router = Router(groups=[notes], dependencies=[db_url, orm.database, orm.session])
+    router = Router(groups=[notes], dependencies=[db_url, legacy_orm.database, legacy_orm.session])
     show(router, "POST", "/notes/actions/create", '{"text": "hi"}')
     show(router, "POST", "/notes/1/actions/fail", "")
     show(router, "GET", "/notes/1", "")
@@ -1597,10 +1597,10 @@ A listing body may return a query instead of a list. Write `session.query(Post).
 
 ```ouro
 from json import Json
-import orm
-from deps import dependency, Scope
-from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
-from web import Request, Router, group, listing, handle
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import DatabaseUrl, Session, connect, create_tables, model, transaction
+from legacy_web import Request, Router, group, listing, handle
 
 
 model Post(table="posts"):
@@ -1641,7 +1641,7 @@ def main() -> None:
         _ = session.add(Post, title="b", rank=None)
         _ = session.add(Post, title="a", rank=2)
         _ = session.add(Post, title="c", rank=1)
-    router = Router(groups=[posts], dependencies=[db_url, orm.database, orm.session])
+    router = Router(groups=[posts], dependencies=[db_url, legacy_orm.database, legacy_orm.session])
     show(router, '{"limit": 2}')
     show(router, '{"sorts": [{"column": "title", "direction": "desc"}], "limit": 1}')
     show(router, '{"sorts": [{"column": "rank"}]}')
@@ -1661,10 +1661,10 @@ A request can only sort by a column listed in `sort=`, and a bad one is a 422 th
 
 ```ouro
 from json import Json
-import orm
-from deps import dependency, Scope
-from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
-from web import Request, Router, group, listing, handle
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import DatabaseUrl, Session, connect, create_tables, model, transaction
+from legacy_web import Request, Router, group, listing, handle
 
 
 model Post(table="posts"):
@@ -1709,7 +1709,7 @@ def main() -> None:
         _ = session.add(Post, title="Hello world", body=None)
         _ = session.add(Post, title="other", body="none")
         _ = session.add(Post, title="say hello", body="HELLO")
-    router = Router(groups=[posts], dependencies=[db_url, orm.database, orm.session])
+    router = Router(groups=[posts], dependencies=[db_url, legacy_orm.database, legacy_orm.session])
     show(router, "/posts/query", '{"search": "hello"}')
     show(router, "/posts/query", '{"search": ""}')
     show(router, "/posts/plain/query", '{"search": "hello"}')
@@ -1727,10 +1727,10 @@ def main() -> None:
 
 ```ouro
 from json import Json
-import orm
-from deps import dependency, Scope
-from orm import DatabaseUrl, Session, connect, create_tables, model, transaction
-from web import Request, Router, group, listing, handle
+import legacy_orm
+from legacy_deps import dependency, Scope
+from legacy_orm import DatabaseUrl, Session, connect, create_tables, model, transaction
+from legacy_web import Request, Router, group, listing, handle
 
 
 model Post(table="posts"):
@@ -1775,7 +1775,7 @@ def main() -> None:
         _ = session.add(Post, title="Alpha", rank=1, note=None)
         _ = session.add(Post, title="beta", rank=2, note="x")
         _ = session.add(Post, title="Gamma", rank=3, note="y")
-    router = Router(groups=[posts], dependencies=[db_url, orm.database, orm.session])
+    router = Router(groups=[posts], dependencies=[db_url, legacy_orm.database, legacy_orm.session])
     show(router, '{"filters": [{"type": "range", "column": "rank", "start": 2}]}')
     show(router, '{"filters": [{"type": "null", "column": "note", "is_null": true}]}')
     show(router, '{"filters": [{"type": "range", "column": "title", "start": 2}]}')
@@ -1799,7 +1799,7 @@ layer runs once, at the outermost.
 ```ouro
 # Guards add up: the Router's run first, then the group's, then the member's.
 from json import Json
-from web import Request, Router, group, action, handle
+from legacy_web import Request, Router, group, action, handle
 
 
 record Out implements Json:
@@ -1863,9 +1863,9 @@ implement `Json` and have a `status`.
 
 ```ouro
 # The sign-in shape: a dependency reads the bearer token, a guard asks for it.
-from deps import dependency
+from legacy_deps import dependency
 from json import Json
-from web import Request, Router, group, action, handle
+from legacy_web import Request, Router, group, action, handle
 
 
 record Me:
@@ -2129,7 +2129,7 @@ used where a `PostId` is expected. `session.add`, `session.update` and
 rather than changing the old one.
 
 ```ouro
-from orm import connect, create_tables, transaction, model
+from legacy_orm import connect, create_tables, transaction, model
 
 
 model User(table="users"):
@@ -2158,7 +2158,7 @@ raises. A field typed as another model is a relationship, stored as an
 loads it (see "Loading relationships"). Defaults may be any expression, such as `now()`.
 
 ```ouro
-from orm import connect, create_tables, transaction, model
+from legacy_orm import connect, create_tables, transaction, model
 
 
 model Author(table="authors"):
@@ -2201,7 +2201,7 @@ not a value. Anywhere else it is a compile error. Building a query changes
 nothing, so a query can be kept and extended.
 
 ```ouro
-from orm import connect, create_tables, transaction, model
+from legacy_orm import connect, create_tables, transaction, model
 
 
 model Post(table="posts"):
@@ -2251,7 +2251,7 @@ ordinary Ouro, evaluated first. That makes an optional filter one line:
 `x is None or ...` drops the clause when `x` is `None`.
 
 ```ouro
-from orm import connect, create_tables, transaction, model, Session
+from legacy_orm import connect, create_tables, transaction, model, Session
 
 
 model Post(table="posts"):
@@ -2302,7 +2302,7 @@ instead of whole rows, and `in` accepts a `select` as a subquery. Call `select`
 last.
 
 ```ouro
-from orm import connect, create_tables, transaction, model
+from legacy_orm import connect, create_tables, transaction, model
 
 
 model Author(table="authors"):
@@ -2360,7 +2360,7 @@ and return how many rows changed. `update` takes field values, which may use
 the model's own columns.
 
 ```ouro
-from orm import connect, create_tables, transaction, model
+from legacy_orm import connect, create_tables, transaction, model
 
 
 model Post(table="posts"):
@@ -2416,7 +2416,7 @@ more paths, and a path can go further: `.load(Post.author.team)`. Every step
 must be a relationship, and `.load` goes before `select`.
 
 ```ouro
-from orm import connect, create_tables, transaction, model
+from legacy_orm import connect, create_tables, transaction, model
 
 
 model Author(table="authors"):

@@ -1,6 +1,6 @@
-from deps import dependency,Scope
-from web import Router
-import orm
+from legacy_deps import dependency,Scope
+from legacy_web import Router
+import legacy_orm
 
 dependency   pool( scope = Scope.App )->Pool:
     """The shared pool."""
@@ -14,6 +14,6 @@ dependency conn(p:Pool)->Conn   lends   raises Busy:
 dependency   clock()->Clock:
     return Clock()
 
-app = Router(groups=[posts],dependencies=[pool,orm.session,conn])
+app = Router(groups=[posts],dependencies=[pool,legacy_orm.session,conn])
 
-big = Router(groups=[posts,comments,users],dependencies=[pool,orm.session,orm.database,conn,clock,current_user])
+big = Router(groups=[posts,comments,users],dependencies=[pool,legacy_orm.session,legacy_orm.database,conn,clock,current_user])

@@ -1,5 +1,5 @@
 from json import Json, Names
-from web import Request, Router, group, detail, action, handle
+from legacy_web import Request, Router, group, detail, action, handle
 
 
 record Note:

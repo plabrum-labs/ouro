@@ -169,6 +169,6 @@ impl Checker<'_> {
     /// Whether `id` is the `Router` record of the shipped `web` module.
     pub(crate) fn is_web_router(&self, id: crate::pipeline::sema::types::DefId) -> bool {
         self.typed.types[id.0 as usize].name == "Router"
-            && self.typed.res.modules[self.typed.res.type_module(id)].name == "web"
+            && self.typed.res.modules[self.typed.res.type_module(id)].name == "legacy_web"
     }
 }

@@ -1,5 +1,5 @@
 from json import Json
-from web import group, detail, listing, action
+from legacy_web import group, detail, listing, action
 
 
 record Post:

@@ -107,7 +107,14 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 /// Whether the generated program uses the `orm` runtime module, which needs
 /// the runtime's `orm` feature (and so builds SQLite).
 fn uses_orm(rust_src: &str) -> bool {
-    rust_src.contains("ouro_rt::orm::")
+    const PATHS: [&str; 5] = [
+        "ouro_rt::orm::",
+        "ouro_rt::rust::Connection",
+        "ouro_rt::rust::Session",
+        "ouro_rt::rust::Row",
+        "ouro_rt::rust::Value",
+    ];
+    PATHS.iter().any(|p| rust_src.contains(p))
 }
 
 fn manifest(package: &str, orm: bool) -> String {

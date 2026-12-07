@@ -294,5 +294,5 @@ pub(crate) fn is_orm_query(typed: &Typed, id: DefId) -> bool {
 /// Whether `id` is the record `name` of the shipped `orm` module.
 fn is_orm_named(typed: &Typed, id: DefId, name: &str) -> bool {
     let module = &typed.res.modules[typed.res.type_module(id)];
-    module.library && module.name == "orm" && typed.types[id.0 as usize].name == name
+    module.library && module.name == "legacy_orm" && typed.types[id.0 as usize].name == name
 }

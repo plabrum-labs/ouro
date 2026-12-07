@@ -1,5 +1,5 @@
 from notes import notes
-from web import Router, serve
+from legacy_web import Router, serve
 
 
 APP = Router(groups=[notes])
