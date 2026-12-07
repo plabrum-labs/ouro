@@ -26,3 +26,15 @@ screen home(path="home"):
 
 record P implements Show, Eq:
     x: int
+
+
+macro typed(use: Use) -> Syntax:
+    t = use.args[0]
+    return quote:
+        record Holder:
+            item: {t}
+            all: list[{t}]
+            maybe: {t} | None
+        def get(x: {t}) -> {t}:
+            y: {t} = x
+            return y

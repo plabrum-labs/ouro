@@ -323,6 +323,7 @@ impl Enc {
                 ("t_fn", String::new(), vec![ps, r, l, x])
             }
             TypeExprKind::Paren(x) => ("t_paren", String::new(), vec![self.ty(x)]),
+            TypeExprKind::Hole(i) => ("t_hole", i.to_string(), Vec::new()),
             TypeExprKind::Error => ("t_error", String::new(), Vec::new()),
         };
         let n = Node::new(kind, &text, children, at);

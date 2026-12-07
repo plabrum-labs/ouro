@@ -580,6 +580,10 @@ impl<'a> Formatter<'a> {
                 out
             }
             TypeExprKind::Paren(inner) => format!("({})", self.type_text(inner)),
+            TypeExprKind::Hole(i) => match self.quote_holes.last().and_then(|h| h.get(*i)) {
+                Some(h) => format!("{{{}}}", self.slice(h.expr.span)),
+                None => self.slice(t.span).to_string(),
+            },
             TypeExprKind::Error => self.slice(t.span).to_string(),
         }
     }

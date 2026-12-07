@@ -7,7 +7,7 @@ impl Checker<'_> {
     /// that already have a syntax error).
     pub(crate) fn lower(&mut self, t: &TypeExpr, quiet: bool) -> Type {
         match &t.kind {
-            TypeExprKind::Error => Type::Error,
+            TypeExprKind::Error | TypeExprKind::Hole(_) => Type::Error,
             TypeExprKind::None => Type::None,
             TypeExprKind::Paren(inner) => self.lower(inner, quiet),
             TypeExprKind::Fn {

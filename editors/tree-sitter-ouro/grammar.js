@@ -394,6 +394,7 @@ module.exports = grammar({
       $.none,
       $.function_type,
       $.parenthesized_type,
+      $.hole,
     ),
 
     /** `fn(A, B) -> R raises E`: `raises` belongs to the nearest `fn`. */

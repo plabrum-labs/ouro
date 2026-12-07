@@ -59,6 +59,13 @@ impl Parser<'_> {
                     span: self.since(t.span.start),
                 })
             }
+            T::LBrace if !self.quotes.is_empty() => {
+                let (i, span) = self.hole()?;
+                Ok(TypeExpr {
+                    kind: TypeExprKind::Hole(i),
+                    span,
+                })
+            }
             T::Fn => self.nested(|p| p.fn_type()),
             T::LParen => {
                 let open = self.bump();

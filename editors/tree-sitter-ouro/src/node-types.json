@@ -371,6 +371,10 @@
             "named": true
           },
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "none",
             "named": true
           },
@@ -743,6 +747,10 @@
             "named": true
           },
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "none",
             "named": true
           },
@@ -905,6 +913,10 @@
           },
           {
             "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "hole",
             "named": true
           },
           {
@@ -1333,6 +1345,10 @@
             "named": true
           },
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "none",
             "named": true
           },
@@ -1461,6 +1477,10 @@
           },
           {
             "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "hole",
             "named": true
           },
           {
@@ -1660,6 +1680,10 @@
             "named": true
           },
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "none",
             "named": true
           },
@@ -1728,6 +1752,10 @@
           },
           {
             "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "hole",
             "named": true
           },
           {
@@ -1859,6 +1887,10 @@
             "named": true
           },
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "none",
             "named": true
           },
@@ -1935,6 +1967,10 @@
             "named": true
           },
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "none",
             "named": true
           },
@@ -1981,6 +2017,10 @@
             "named": true
           },
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "none",
             "named": true
           },
@@ -2009,6 +2049,10 @@
         },
         {
           "type": "generic_type",
+          "named": true
+        },
+        {
+          "type": "hole",
           "named": true
         },
         {
@@ -2263,6 +2307,10 @@
             "named": true
           },
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "none",
             "named": true
           },
@@ -2481,6 +2529,10 @@
             "named": true
           },
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "none",
             "named": true
           },
@@ -2534,6 +2586,10 @@
           },
           {
             "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "hole",
             "named": true
           },
           {
@@ -2716,6 +2772,10 @@
           },
           {
             "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "hole",
             "named": true
           },
           {
@@ -3050,6 +3110,10 @@
             "named": true
           },
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "none",
             "named": true
           },
@@ -3183,6 +3247,10 @@
           "named": true
         },
         {
+          "type": "hole",
+          "named": true
+        },
+        {
           "type": "none",
           "named": true
         },
@@ -3313,6 +3381,10 @@
             "named": true
           },
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "none",
             "named": true
           },
@@ -3376,6 +3448,10 @@
           },
           {
             "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "hole",
             "named": true
           },
           {
@@ -3448,6 +3524,10 @@
           },
           {
             "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "hole",
             "named": true
           },
           {
@@ -3536,6 +3616,10 @@
           },
           {
             "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "hole",
             "named": true
           },
           {
@@ -3650,6 +3734,10 @@
           },
           {
             "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "hole",
             "named": true
           },
           {
@@ -3968,6 +4056,10 @@
             "named": true
           },
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "none",
             "named": true
           },
@@ -4004,6 +4096,10 @@
           "named": true
         },
         {
+          "type": "hole",
+          "named": true
+        },
+        {
           "type": "none",
           "named": true
         },
@@ -4036,6 +4132,10 @@
           },
           {
             "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "hole",
             "named": true
           },
           {
@@ -4123,6 +4223,10 @@
         },
         {
           "type": "generic_type",
+          "named": true
+        },
+        {
+          "type": "hole",
           "named": true
         },
         {

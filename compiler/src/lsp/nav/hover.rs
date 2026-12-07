@@ -36,6 +36,7 @@ pub(super) fn type_text(t: &TypeExpr) -> String {
             out
         }
         TypeExprKind::Paren(inner) => format!("({})", type_text(inner)),
+        TypeExprKind::Hole(_) => "{...}".into(),
         TypeExprKind::Error => "...".into(),
     }
 }

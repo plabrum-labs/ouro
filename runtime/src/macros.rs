@@ -330,10 +330,26 @@ fn placed(mut v: Node, at: i64) -> Node {
     v
 }
 
+/// A value put in a type's place: a `str` names a type, a name is one.
+fn as_type(v: Node) -> Node {
+    match v.kind.as_str() {
+        "str" | "name" => Node::new("t_name", &v.text, Vec::new(), v.at),
+        _ => v,
+    }
+}
+
 /// `n` with its holes filled: one node, or (for a spliced hole) several.
 fn put_holes(n: Node, holes: &[Hole]) -> Vec<Node> {
-    if n.kind == "hole" {
+    if n.kind == "hole" || n.kind == "t_hole" {
         let at = n.at;
+        if n.kind == "t_hole" {
+            let one = |v: &Node| as_type(placed(v.clone(), at));
+            return match n.text.parse::<usize>().ok().and_then(|i| holes.get(i)) {
+                Some(Hole::One(v)) => vec![one(v)],
+                Some(Hole::Many(vs)) => vs.iter().map(one).collect(),
+                None => Vec::new(),
+            };
+        }
         return match n.text.parse::<usize>().ok().and_then(|i| holes.get(i)) {
             Some(Hole::One(v)) => vec![placed(v.clone(), at)],
             Some(Hole::Many(vs)) => vs.iter().map(|v| placed(v.clone(), at)).collect(),

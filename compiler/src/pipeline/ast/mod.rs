@@ -308,6 +308,8 @@ pub enum TypeExprKind {
     },
     /// `( T )`, kept so the formatter can preserve parentheses.
     Paren(Box<TypeExpr>),
+    /// `{t}` or `{..ts}` inside a `quote:`: hole `.0` of the innermost quote.
+    Hole(usize),
     Error,
 }
 

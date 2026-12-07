@@ -1,0 +1,40 @@
+from macros import Syntax, Use, definition, error
+
+
+# `wrap Name on T`: a record with fields of `T`, and functions over it.
+macro wrap(use: Use) -> Syntax:
+    n = use.name
+    t = use.on
+    if t is None:
+        return error(None, "`wrap` needs a type")
+    return quote:
+        record {n}:
+            item: {t}
+            all: list[{t}]
+            maybe: {t} | None
+
+        def {"pair_" + n}(x: {t}) -> list[{t}]:
+            copy: {t} = x
+            return [copy, x]
+
+        def {"first_" + n}(xs: list[{t}]) -> {t} | None:
+            return xs[0]
+
+
+# `identity f on R`: `f` takes and returns the type of the first field of `R`.
+macro identity(use: Use) -> Syntax:
+    fields = definition(use.on).fields
+    if fields is None:
+        return error(use.on, "`identity` needs a record")
+    f = fields[0] except: return error(use.on, "`identity` needs a field")
+    return quote:
+        def {use.name}(x: {f.type}) -> {f.type}:
+            return x
+
+
+# `counter Name`: a record with a field typed by a name given as a `str`.
+macro counter(use: Use) -> Syntax:
+    kind = "int"
+    return quote:
+        record {use.name}:
+            n: {kind}
