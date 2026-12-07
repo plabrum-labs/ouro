@@ -91,35 +91,58 @@ Clojure, Rust proc macros, serde, axum.
     field.
   - Enums use the same macro, which reads the variants from `definition(...)`
     and generates `match` arms. Nothing new is needed in the compiler.
-  - `Json`, `Eq`, `Hash` and `Show` all work this way. `Eq` keeps its
-    compiler links to `==`, `in` and bounds, which belong to the contract,
-    not the derive.
-  - `Json` has three derived hooks and two written once:
+  - `Json`, `Eq` and `Show` all work this way. `Eq` keeps its compiler links
+    to `==`, `in` and bounds, which belong to the contract, not the derive.
+    There is no `Hash` until Ouro has dicts or sets (2026-12-07).
+  - `Json` has two derived hooks and two written once:
 
     ```python
     contract Json(derive=json_derive):
         def to_json(self) -> JsonValue
-        def problems(value: JsonValue, path: str) -> list[Problem]
-        def from_valid(value: JsonValue) -> Self   # only after problems() is empty
+        def from_json(value: JsonValue, path: str) -> Self | Problems
 
         def encode(self) -> str:
             return render(self.to_json())
 
         def decode(text: str) -> Self raises ValidationError:
-            value = parse(text)
-            found = Self.problems(value, "")
-            if found:
-                raise ValidationError(problems=found)
-            return Self.from_valid(value)
+            result = Self.from_json(parse(text), "")
+            if result is Problems:
+                raise ValidationError(problems=result.items)
+            return result
     ```
 
-    Decoding is two passes, so it needs no mutation: `problems` collects every
-    problem, then `from_valid` builds the value from JSON already known to be
-    valid. `Json` for `int`, `str`, `list[T]` and the other built-in types is
-    written by hand in std.
-  - This needs: hooks without `self`, called on the type (`T.problems(...)`);
-    holes that stand for a type (`{f.type}.problems(...)`); `quote` as an
-    expression; and `definition(...).methods`.
+    The derived `from_json` decodes each field into a local whose type is
+    written in a type position, and the field's decoder is found by inference
+    from that type, so no type is written where an expression goes (no
+    `list[Tag].from_json(...)`):
+
+    ```python
+    def from_json(value: JsonValue, path: str) -> Self | Problems:
+        obj = value.as_object()
+        if obj is None:
+            return Problems.at(path, "expected an object")
+        handle: Handle | Problems = field(obj, "handle", path)
+        tags: list[Tag] | Problems = field_or(obj, "tags", path, [])
+        if unknown_keys(obj, ["handle", "tags"], path) is Problems or handle is Problems or tags is Problems:
+            return Problems.join([unknown_keys(obj, ["handle", "tags"], path), handle, tags])
+        return Self(handle=handle, tags=tags)
+    ```
+
+    `field[T: Json]` and `field_or` are generic std functions that call
+    `T.from_json`. Every problem is collected before failing, and nothing is
+    mutated. A field's check (`Checked`) runs once its field has decoded, and
+    the record's own check after construction. Wire names
+    (`names=Names.Camel`) are a parameter of `from_json`. `Json` for `int`,
+    `str`, `list[T]` and the other built-in types is written by hand in std;
+    until step 4 makes them library records, the compiler provides those
+    implementations.
+  - This needs: hooks without `self`, called on `Self` or a type parameter
+    (`T.from_json(...)`), never on a written-out type; holes that stand for a
+    type (`{f.type}`, in type positions); `quote` as an expression; and
+    `definition(...).methods`.
+  - Contracts for types are bounds (`T: Json`), not values (`list[Json]` stays
+    out), and a generic record implements one when its type arguments do
+    (`list[T]` is `Json` when `T` is), checked per concrete type (2026-12-07).
   - The `fields(Self)` unrolling and `type_name(Self)` from step 1 are removed
     once `Show` moves to a derive macro.
 - **Primitive types are library records over Rust, Mojo style.** For example,
@@ -206,17 +229,21 @@ Clojure, Rust proc macros, serde, axum.
      **Done** (squash-merged 2026-12-07).
   2. `Json` and the other derives, then the web, ORM and dependency macros.
      Proposed split, with a review between the parts:
-     - **2a, derives:** `Json`, `Eq`, `Hash` and `Show` as derive macros on
-       their contracts (see "Deriving is a macro on top of a contract"). Starts
+     - **2a, derives:** `Json`, `Eq` and `Show` as derive macros on their
+       contracts (see "Deriving is a macro on top of a contract"). Starts
        with two items held back from step 1: narrowing on an attribute
        (`if rec.fields is None:`) and holes that stand for a type
-       (`list[{t}]`). Then hooks without `self`, `quote` as an expression,
-       `definition(...).methods` and `contract X(derive=m)`.
+       (`list[{t}]`). Then hooks without `self`, contracts for types as
+       bounds, `quote` as an expression, `definition(...).methods` and
+       `contract X(derive=m)`.
      - **2b, web, ORM and dependencies:** `action`, `ActionGroup`, `detail`,
        `listing`, `router` (with `*xs` in list literals), `model`, `where` as
        an expression macro (library macros inside expressions), and
        `dependency` matched by name. Then delete the compiler-known web, ORM,
-       deps and guards code and rewrite chirp.
+       deps and guards code and rewrite chirp. The ORM's check for reading
+       a relationship that wasn't loaded (OURO-26) and the per-endpoint error
+       lists on hover (OURO-33) are dropped, not ported (2026-12-07): reading
+       an unloaded relationship becomes a runtime error.
   3. `posting`.
   4. The Rust escape hatch, then the primitive types (`bool`, `int`, `float`,
      `str`, `list`, dates, regex) move into std Ouro. This is the largest
@@ -361,11 +388,23 @@ Clojure, Rust proc macros, serde, axum.
     - Holes can't yet stand for a type (`list[{t}]`); they can for the
       names of `def`, `record`, `enum`, `type` and `contract`.
 
+- **The Rust escape hatch is only `rust.T` types and `rust_call("path", ...)`**
+  into the runtime crate (agreed 2026-12-07). There is no inline Rust text,
+  and only shipped std libraries may use it for now. The runtime crate becomes
+  the Rust half of std.
+  - A Rust type is `rust.<Name>[T, ...]`, limited to names the runtime crate
+    re-exports: `record list[T](rust.Vec[T])`.
+  - `rust_call("module::fn", args...)` takes its result type from the
+    declared return type of the Ouro function that calls it.
+- **Operators and `for` reach library types through contracts** (agreed
+  2026-12-07). One contract per operator family, with plain method names:
+  `Add`, `Sub`, `Mul`, `Div`, `Neg`, `Ord`, `Eq` and `Index`, for example
+  `def add(self, other: Self) -> Self`. `Iterable[T]` is
+  `def items(self) -> rust.Iter[T]`, an iterator from the runtime, so `for`
+  and comprehensions compile as they do today.
+
 **Proposed**
 
-- **The Rust escape hatch is only `rust.T` types and `rust_call("path", ...)`**
-  into the runtime crate. There is no inline Rust text, and only shipped std
-  libraries may use it for now. The runtime crate becomes the Rust half of std.
 - **`tuple` may stay compiler-known** until generics can take any number of
   type parameters.
 
