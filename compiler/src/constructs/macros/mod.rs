@@ -1,6 +1,7 @@
 //! Macros: `macro` declarations, `quote:` with `{x}` and `{..xs}` holes,
 //! the expand stage that runs them, compile-time lists (`collected()`), and
-//! contracts for types with `fields(Self)` unrolled into each record.
+//! contracts for types with `fields(Self)` unrolled into each record, and
+//! `contract C(derive=m)`, which calls `m` for each type that implements `C`.
 //!
 //! Decisions: "A small compiler; the rest is Ouro" in `docs/decisions.md`.
 //! Fixtures: `tests/fixtures/macros/`.
@@ -9,6 +10,7 @@ pub(crate) mod check;
 mod codegen;
 mod collect;
 pub(crate) mod decode;
+mod derive;
 pub(crate) mod encode;
 mod expand;
 mod fmt;

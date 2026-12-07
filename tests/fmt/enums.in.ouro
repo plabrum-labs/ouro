@@ -19,3 +19,14 @@ def   contains[ T:Eq ](xs: list[T], x: T) -> bool:
     return   False
 def swap[A,B](p: Pair[A,B]) -> Pair[B,A]:
     return Pair(first=p.second,second=p.first)
+
+
+enum Light:
+    Red
+    Green
+    def next(self)->Light:
+        match self:
+            case Red:
+                return Light.Green
+            case Green:
+                return Light.Red

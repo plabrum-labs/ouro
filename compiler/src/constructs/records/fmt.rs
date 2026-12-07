@@ -10,6 +10,10 @@ impl Formatter<'_> {
         let mut out = vec![text(d.head.as_str()), text(" "), name];
         out.push(self.type_params(d));
         self.last_end = d.name.span.end;
+        if let Some(m) = &d.derive {
+            out.push(text(format!("(derive={})", m.name)));
+            self.last_end = m.span.end + 1;
+        }
         if let (DeclHead::Record, Some(base)) = (d.head, &d.value) {
             out.push(text("("));
             out.push(self.type_expr(base));

@@ -119,6 +119,28 @@ impl Parser<'_> {
                     self.arms_until_dedent(arms);
                 }
                 T::Name(w) if w == "case" => arms.push(self.arm()),
+                T::LBrace if !self.quotes.is_empty() => match self.hole() {
+                    Ok((i, span)) => arms.push(MatchArm {
+                        pattern: Pattern {
+                            kind: PatternKind::Ctor {
+                                name: Ident {
+                                    name: format!("{{{i}}}"),
+                                    span,
+                                },
+                                targs: None,
+                                args: None,
+                            },
+                            span,
+                        },
+                        guard: None,
+                        body: Block {
+                            stmts: Vec::new(),
+                            span,
+                        },
+                        span,
+                    }),
+                    Err(Recover) => self.skip_stmt(),
+                },
                 _ => {
                     let _ = self
                         .error_here("expected `case` here: a `match` contains only `case` arms");
@@ -302,6 +324,27 @@ impl Parser<'_> {
                 self.bump();
                 return Ok(Pattern {
                     kind,
+                    span: self.since(span.start),
+                });
+            }
+            T::LBrace if !self.quotes.is_empty() => {
+                let (i, hspan) = self.hole()?;
+                let name = Ident {
+                    name: format!("{{{i}}}"),
+                    span: hspan,
+                };
+                let args = if self.at(&T::LParen) {
+                    self.bump();
+                    Some(self.nested(|p| p.pattern_args())?)
+                } else {
+                    None
+                };
+                return Ok(Pattern {
+                    kind: PatternKind::Ctor {
+                        name,
+                        targs: None,
+                        args,
+                    },
                     span: self.since(span.start),
                 });
             }

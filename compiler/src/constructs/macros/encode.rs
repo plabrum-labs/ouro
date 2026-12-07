@@ -54,7 +54,8 @@ pub(crate) mod slot {
     pub const ON: usize = 14;
     pub const ARGS: usize = 15;
     pub const REST: usize = 16;
-    pub const COUNT: usize = 17;
+    pub const DERIVE: usize = 17;
+    pub const COUNT: usize = 18;
 }
 
 pub(crate) fn decl_kind(head: DeclHead) -> &'static str {
@@ -140,6 +141,16 @@ impl Enc {
     pub(crate) fn node(&mut self, kind: &str, text: &str, span: Span, children: Vec<Node>) -> Node {
         let at = self.at(span);
         Node::new(kind, text, children, at)
+    }
+
+    pub(crate) fn arm(&mut self, a: &MatchArm) -> Node {
+        if let Some(i) = a.hole() {
+            return self.node("hole", &i.to_string(), a.span, Vec::new());
+        }
+        let p = self.pattern(&a.pattern);
+        let g = self.opt(&a.guard, |s, g| s.expr(g));
+        let b = self.block(&a.body);
+        self.node("case", "", a.span, vec![p, g, b])
     }
 
     pub(crate) fn arg(&mut self, a: &Arg) -> Node {
@@ -406,10 +417,7 @@ impl Enc {
             StmtKind::Match { scrutinee, arms } => {
                 let mut kids = vec![self.expr(scrutinee)];
                 for a in arms {
-                    let p = self.pattern(&a.pattern);
-                    let g = self.opt(&a.guard, |s, g| s.expr(g));
-                    let b = self.block(&a.body);
-                    kids.push(self.node("case", "", a.span, vec![p, g, b]));
+                    kids.push(self.arm(a));
                 }
                 ("match", String::new(), kids)
             }
@@ -598,6 +606,9 @@ impl Enc {
         kids.push(self.opt(&d.on, |s, e| s.expr(e)));
         kids.push(Node::new("args", "", Vec::new(), -1));
         kids.push(absent());
+        kids.push(self.opt(&d.derive, |s, m| {
+            s.node("derive", &m.name, m.span, Vec::new())
+        }));
         let n = Node::new(decl_kind(d.head), &d.name.name, kids, at);
         self.save(&n, start, || Ast::Decl(Box::new(d.clone())));
         n

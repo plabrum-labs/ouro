@@ -56,6 +56,7 @@ pub(crate) fn expand_with(
         cur: 0,
         prelude,
         macro_uses: std::mem::take(&mut program.macro_uses),
+        derive_failed: HashSet::new(),
     };
     for m in 0..x.infos.len() {
         x.cur = m;
@@ -63,6 +64,7 @@ pub(crate) fn expand_with(
         for d in x.originals[m].clone() {
             x.top(d, &mut out, 0);
         }
+        x.derive(&mut out);
         x.unroll(&mut out);
         for d in &mut out {
             x.walk_decl(d);
@@ -98,13 +100,14 @@ pub(crate) struct Expander<'a> {
     pub cur: usize,
     pub prelude: Option<usize>,
     pub macro_uses: Vec<(Span, usize, String)>,
+    pub derive_failed: HashSet<String>,
 }
 
 /// The module and file of a library macro.
 #[derive(Clone)]
-struct LibMacro {
-    module: usize,
-    file: FileId,
+pub(crate) struct LibMacro {
+    pub module: usize,
+    pub file: FileId,
 }
 
 impl Expander<'_> {
@@ -124,13 +127,13 @@ impl Expander<'_> {
             })
     }
 
-    fn has_macro(&self, m: usize, name: &str) -> bool {
+    pub(crate) fn has_macro(&self, m: usize, name: &str) -> bool {
         self.originals[m]
             .iter()
             .any(|d| d.head == DeclHead::Macro && d.name.name == name)
     }
 
-    fn lib_macro(&self, m: usize, word: &str) -> Option<LibMacro> {
+    pub(crate) fn lib_macro(&self, m: usize, word: &str) -> Option<LibMacro> {
         let t = self.imported_from(m, word)?;
         self.has_macro(t, word).then(|| LibMacro {
             module: t,
@@ -194,7 +197,7 @@ impl Expander<'_> {
         out.push(d);
     }
 
-    fn run_lib(
+    pub(crate) fn run_lib(
         &mut self,
         lib: &LibMacro,
         word: &Ident,
@@ -276,7 +279,7 @@ impl Expander<'_> {
         ))
     }
 
-    fn decode<T>(
+    pub(crate) fn decode<T>(
         &mut self,
         enc: &Enc,
         use_span: Span,

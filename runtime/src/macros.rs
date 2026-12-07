@@ -116,6 +116,8 @@ thread_local! {
     static COUNTER: Cell<i64> = const { Cell::new(1) };
     /// What macros added to compile-time lists during this call.
     static COLLECTED: RefCell<Vec<(Node, Node)>> = const { RefCell::new(Vec::new()) };
+    /// A derive's defs become methods and keep their names.
+    static KEEP_TOP: Cell<bool> = const { Cell::new(false) };
     static HOST: RefCell<Option<Host>> = const { RefCell::new(None) };
 }
 
@@ -154,7 +156,7 @@ pub fn fill(template: Node, holes: Vec<Hole>) -> Node {
         vec![&mut t]
     };
     for d in top {
-        if matches!(d.kind.as_str(), "def" | "value") {
+        if matches!(d.kind.as_str(), "def" | "value") && !KEEP_TOP.with(|k| k.get()) {
             d.text = h.bind(&d.text);
         }
     }
@@ -467,6 +469,11 @@ pub fn serve(expand: fn(&str, Node) -> Option<Node>) {
         }
         set_counter(req.at);
         let use_node = req.children.into_iter().next().expect("one child");
+        let derive = use_node
+            .children
+            .get(13)
+            .is_some_and(|f| f.kind == "form_head" && f.text == "derive");
+        KEEP_TOP.with(|k| k.set(derive));
         let out = expand(&req.text, use_node)
             .unwrap_or_else(|| Node::leaf("error", &format!("no macro named `{}`", req.text), 0));
         let collected = take_collected()

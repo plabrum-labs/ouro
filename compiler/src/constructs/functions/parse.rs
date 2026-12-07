@@ -75,8 +75,8 @@ impl Parser<'_> {
                 }
                 continue;
             }
-            // A method's `self` is written without a type.
-            if member
+            // A method's `self` is written without a type, in a quote too.
+            if (member || !self.quotes.is_empty())
                 && matches!(self.hooks, HookCtx::None | HookCtx::Contract)
                 && params.is_empty()
                 && n == "self"

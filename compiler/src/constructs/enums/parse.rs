@@ -63,19 +63,25 @@ impl Parser<'_> {
         }
         self.bump();
         let mut variants = Vec::new();
+        let mut members = Vec::new();
         let nested = self.nested(|p| {
-            p.variants_until_dedent(&mut variants);
+            p.variants_until_dedent(&mut variants, &mut members);
             Ok(())
         });
         if nested.is_err() {
             self.skip_rest_of_block();
         }
         decl.variants = variants;
+        decl.members = members;
         Ok(())
     }
 
     /// Enum variants until the `Dedent` closing the body, which is consumed.
-    pub(crate) fn variants_until_dedent(&mut self, variants: &mut Vec<Variant>) {
+    pub(crate) fn variants_until_dedent(
+        &mut self,
+        variants: &mut Vec<Variant>,
+        members: &mut Vec<Member>,
+    ) {
         loop {
             match self.peek().clone() {
                 T::Dedent => {
@@ -89,7 +95,12 @@ impl Parser<'_> {
                 T::Indent => {
                     self.bump();
                     let _ = self.error_here("unexpected indentation");
-                    self.variants_until_dedent(variants);
+                    self.variants_until_dedent(variants, members);
+                }
+                T::Def => {
+                    if let Some(d) = self.def(DeclHead::Def, true) {
+                        members.push(Member::Decl(d));
+                    }
                 }
                 T::Name(_) => {
                     if let Some(v) = self.variant() {

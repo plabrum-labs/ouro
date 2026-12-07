@@ -398,7 +398,10 @@ impl Checker<'_> {
                     {
                         return self.json_encode_call(call, callee, &bt, args);
                     }
-                    Type::Named(id, _, targs) if self.typed.any_record(*id).is_some() => {
+                    Type::Named(id, _, targs)
+                        if self.typed.any_record(*id).is_some()
+                            || self.typed.member_func(*id, n).is_some() =>
+                    {
                         inst = targs.clone();
                         (*id, true)
                     }
@@ -447,15 +450,16 @@ impl Checker<'_> {
             self.synth_args(args);
             return Type::Error;
         }
-        let Some(record) = self.typed.any_record(id) else {
+        let record = self.typed.any_record(id);
+        if record.is_none() && self.typed.enum_info(id).is_none() {
             self.err(Diagnostic::error(
                 name.span,
                 format!("the type alias `{tname}` has no methods"),
             ));
             self.synth_args(args);
             return Type::Error;
-        };
-        if let Some(i) = record.fields.iter().position(|f| f.name == *n) {
+        }
+        if let Some(i) = record.and_then(|r| r.fields.iter().position(|f| f.name == *n)) {
             self.typed
                 .member_refs
                 .insert(name.span, MemberRef::Field(id, i));

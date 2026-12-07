@@ -255,6 +255,7 @@ impl Parser<'_> {
             header_error: false,
             form: None,
             on: None,
+            derive: None,
             span: head_span,
         }
     }

@@ -6,6 +6,7 @@ use crate::constructs::macros::unroll::{is_type_contract, takes_self};
 use crate::driver::diag::Diagnostic;
 use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
+use crate::pipeline::sema::info::TypeKind;
 use crate::pipeline::sema::info::{FuncSig, ParamSig};
 use crate::pipeline::sema::typed::{CallKind, MemberRef};
 use crate::pipeline::sema::types::*;
@@ -147,7 +148,7 @@ impl Checker<'_> {
                 .is_some_and(|cs| cs.contains(&c)),
             Type::Named(id, _, args) => {
                 let decl = self.typed.res.type_decl(self.module, *id);
-                decl.head == DeclHead::Record
+                matches!(decl.head, DeclHead::Record | DeclHead::Enum)
                     && decl
                         .relation
                         .iter()
@@ -251,7 +252,7 @@ impl Checker<'_> {
                     );
                 }
             }
-            if decl.head == DeclHead::Record {
+            if matches!(decl.head, DeclHead::Record | DeclHead::Enum) {
                 self.overrides(id, decl);
             }
         }
@@ -315,12 +316,6 @@ impl Checker<'_> {
         let mut builtin: Option<&TypeExpr> = None;
         for target in rel.targets() {
             if self.type_contract_named(target).is_some() {
-                if noun != "record" {
-                    self.err(Diagnostic::error(
-                        target.span,
-                        "only records implement contracts for types",
-                    ));
-                }
                 continue;
             }
             if let Some(first) = builtin {
@@ -343,8 +338,10 @@ impl Checker<'_> {
         let Some(rel) = &decl.relation else {
             return;
         };
-        let Some(info) = self.typed.any_record(id).cloned() else {
-            return;
+        let funcs = match &self.typed.types[id.0 as usize].kind {
+            TypeKind::Record(r) => r.funcs.clone(),
+            TypeKind::Enum(e) => e.funcs.clone(),
+            _ => return,
         };
         let params = &self.typed.types[id.0 as usize].params;
         let me = Type::Named(
@@ -363,7 +360,7 @@ impl Checker<'_> {
                 continue;
             };
             for hook in &cinfo.hooks {
-                let Some(&(_, f)) = info.funcs.iter().find(|(n, _)| *n == hook.name) else {
+                let Some(&(_, f)) = funcs.iter().find(|(n, _)| *n == hook.name) else {
                     continue;
                 };
                 let (Some(want), Some(got)) = (

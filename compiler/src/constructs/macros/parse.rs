@@ -94,6 +94,16 @@ impl Parser<'_> {
             }
             return Ok(QuoteBody::Expr(self.expr()?));
         }
+        if matches!(self.peek_nth(2), T::Name(w) if w == "case") {
+            self.bump();
+            self.bump();
+            let arm = self.arm();
+            if self.at(&T::Dedent) {
+                self.bump();
+            }
+            self.line_ended = true;
+            return Ok(QuoteBody::Arm(Box::new(arm)));
+        }
         let decls_next = match self.peek_nth(2) {
             T::Def => true,
             T::Name(w) => {

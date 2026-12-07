@@ -47,6 +47,11 @@ impl Gen<'_> {
             }
         }
         self.line("}");
+        if !info.funcs.is_empty() {
+            let bounded = generic_params(params, true, typed);
+            self.methods(&e, &info.funcs, (&bounded, &decl_gen));
+            self.type_contract_impls(id, &e, &bounded, &decl_gen);
+        }
     }
 
     /// `e_E(Rc::new(d_E::c_Case { fields }))`.

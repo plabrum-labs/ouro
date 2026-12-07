@@ -36,6 +36,17 @@ impl Formatter<'_> {
             items.push(Doc::HardLine);
             items.push(self.variant(v));
         }
+        for (i, m) in d.members.iter().enumerate() {
+            let Member::Decl(md) = m else { continue };
+            self.leading(md.span.start, &mut items, &mut first);
+            if !first {
+                items.push(Doc::HardLine);
+            }
+            first = false;
+            items.push(Doc::HardLine);
+            let next = d.members.get(i + 1).map_or(limit, |n| n.span().start);
+            items.push(self.decl(md, next));
+        }
         self.trailing_block_comments(header_col, limit, &mut items);
         out.push(Doc::Indent(items));
         Doc::Concat(out)

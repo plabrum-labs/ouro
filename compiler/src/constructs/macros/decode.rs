@@ -973,6 +973,10 @@ impl Dec<'_> {
             });
         }
         d.on = self.opt(&k[slot::ON], |s, e| Ok(s.expr(e))).ok().flatten();
+        let derive = &k[slot::DERIVE];
+        if derive.kind == "derive" {
+            d.derive = Some(self.ident(&derive.text, derive.at));
+        }
         Some(d)
     }
 }

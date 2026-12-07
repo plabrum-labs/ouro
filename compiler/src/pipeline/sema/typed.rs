@@ -391,10 +391,11 @@ impl Typed {
 
     /// The method or property `name` of record `id`.
     pub fn member_func(&self, id: DefId, name: &str) -> Option<FuncId> {
-        self.any_record(id)?
-            .funcs
-            .iter()
-            .find(|(n, _)| n == name)
-            .map(|&(_, f)| f)
+        let funcs = match &self.types[id.0 as usize].kind {
+            TypeKind::Record(r) => &r.funcs,
+            TypeKind::Enum(e) => &e.funcs,
+            _ => return None,
+        };
+        funcs.iter().find(|(n, _)| n == name).map(|&(_, f)| f)
     }
 }

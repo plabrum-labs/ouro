@@ -42,7 +42,13 @@ pub(crate) fn definition(
 ) -> Node {
     let error = |msg: String| Node::new("error", &msg, vec![asked.clone()], asked.at);
     let found = match asked.kind.as_str() {
-        "name" => imported(infos, m, &asked.text).map(|t| (t, asked.text.clone())),
+        "name" => imported(infos, m, &asked.text)
+            .or_else(|| {
+                done.get(m)
+                    .filter(|ds| ds.iter().any(|d| d.name.name == asked.text))
+                    .map(|_| m)
+            })
+            .map(|t| (t, asked.text.clone())),
         "field" => asked
             .children
             .first()

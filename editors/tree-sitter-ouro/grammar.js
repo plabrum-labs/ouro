@@ -197,9 +197,13 @@ module.exports = grammar({
       'contract',
       field('name', choice(alias($.identifier, $.type_identifier), $.hole)),
       optional(field('type_parameters', $.type_parameters)),
+      optional($.derive_clause),
       ':',
       field('body', $.contract_body),
     ),
+
+    /** `(derive=macro)` after a contract's name. */
+    derive_clause: $ => seq('(', 'derive', '=', field('macro', $.identifier), ')'),
 
     contract_body: $ => seq($._indent, repeat1($._contract_member), $._dedent),
 
@@ -316,7 +320,7 @@ module.exports = grammar({
       field('body', $.enum_body),
     ),
 
-    enum_body: $ => seq($._indent, repeat1($.enum_case), $._dedent),
+    enum_body: $ => seq($._indent, repeat1(choice($.enum_case, $.function_definition)), $._dedent),
 
     /** `Empty` or `Circle(radius: int, ...)`. */
     enum_case: $ => seq(
@@ -496,8 +500,11 @@ module.exports = grammar({
 
     quote_block: $ => seq(
       alias($._quote_block_start, $.quote_start),
-      field('body', choice($.block, alias($.quote_declarations, $.block))),
+      field('body', choice($.block, alias($.quote_declarations, $.block), alias($.quote_arm, $.block))),
     ),
+
+    /** A `case` arm, for splicing into a `match`. */
+    quote_arm: $ => seq($._indent, $.case_clause, $._dedent),
 
     /** Declarations that start with a keyword, so they can't be statements. */
     quote_declarations: $ => seq(
@@ -598,7 +605,7 @@ module.exports = grammar({
       field('body', $.match_body),
     ),
 
-    match_body: $ => seq($._indent, repeat1($.case_clause), $._dedent),
+    match_body: $ => seq($._indent, repeat1(choice($.case_clause, seq($.hole, $._newline))), $._dedent),
 
     case_clause: $ => seq(
       'case',
@@ -631,6 +638,7 @@ module.exports = grammar({
     // highlight query tells them apart).
     _closed_pattern: $ => choice(
       $.identifier,
+      $.hole,
       $.integer,
       $.float,
       $.negative_pattern,
@@ -652,7 +660,7 @@ module.exports = grammar({
      */
     constructor_pattern: $ => choice(
       seq(
-        field('name', $.identifier),
+        field('name', choice($.identifier, $.hole)),
         optional(field('type_arguments', $.type_arguments)),
         field('arguments', $.pattern_arguments),
       ),

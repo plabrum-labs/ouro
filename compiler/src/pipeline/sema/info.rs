@@ -162,6 +162,7 @@ pub struct RecordInfo {
 #[derive(Clone, Debug, Default)]
 pub struct EnumInfo {
     pub variants: Vec<VariantInfo>,
+    pub funcs: Vec<(String, FuncId)>,
     /// Declared `implements Eq`.
     pub eq: bool,
     /// Declared `implements Json`: the built-in contract.

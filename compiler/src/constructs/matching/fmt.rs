@@ -28,7 +28,10 @@ impl Formatter<'_> {
             first = false;
             items.push(Doc::HardLine);
             let next = arms.get(i + 1).map_or(limit, |n| n.span.start);
-            items.push(self.arm(arm, next));
+            match arm.hole() {
+                Some(i) => items.push(self.hole(i)),
+                None => items.push(self.arm(arm, next)),
+            }
         }
         self.trailing_block_comments(col, limit, &mut items);
         out.push(Doc::Indent(items));
@@ -53,6 +56,16 @@ impl Formatter<'_> {
     pub(crate) fn pattern(&mut self, p: &Pattern) -> Doc {
         if self.has_comment_in(p.span) {
             return self.raw(p.span);
+        }
+        if let PatternKind::Ctor {
+            name,
+            targs: None,
+            args: None,
+        } = &p.kind
+        {
+            if ident_hole(&name.name).is_some() {
+                return self.name_text(name);
+            }
         }
         text(self.pattern_text(p))
     }

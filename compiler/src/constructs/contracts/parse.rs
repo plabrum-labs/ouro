@@ -49,6 +49,23 @@ impl Parser<'_> {
                 if self.at(&T::LBracket) {
                     self.type_params(decl)?;
                 }
+                if self.at(&T::LParen) {
+                    self.bump();
+                    if !matches!(self.peek(), T::Name(w) if w == "derive") {
+                        return Err(self.expected("`derive=` in the contract's parentheses"));
+                    }
+                    self.bump();
+                    self.expect(&T::Assign, "`=` after `derive`")?;
+                    let T::Name(n) = self.peek().clone() else {
+                        return Err(self.expected("a macro name after `derive=`"));
+                    };
+                    let t = self.bump();
+                    decl.derive = Some(Ident {
+                        name: n,
+                        span: t.span,
+                    });
+                    self.expect(&T::RParen, "`)` after the derive macro")?;
+                }
             }
             DeclHead::Module => {
                 if matches!(self.peek(), T::Name(w) if w == "implements") {

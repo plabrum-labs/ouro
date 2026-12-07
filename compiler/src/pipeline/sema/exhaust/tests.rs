@@ -36,6 +36,7 @@ fn env() -> Vec<TypeInfo> {
                     )],
                 ),
             ],
+            funcs: Vec::new(),
             eq: false,
             json: None,
         }),

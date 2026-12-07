@@ -18,6 +18,10 @@ impl Formatter<'_> {
                     value,
                 ])
             }
+            QuoteBody::Arm(arm) => {
+                let arm = self.arm(arm, end);
+                Doc::Concat(vec![text("quote:"), Doc::Indent(vec![Doc::HardLine, arm])])
+            }
             QuoteBody::Stmts(stmts) => {
                 let mut out = vec![text("quote:")];
                 let block = Block {

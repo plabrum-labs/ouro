@@ -341,3 +341,113 @@ macro args(use: Use) -> Syntax:
             arguments: (argument_list
               (hole
                 value: (identifier)))))))))
+
+================================================================================
+A contract that names its derive macro
+================================================================================
+
+contract Describe(derive=describe_derive):
+    def describe(self) -> str
+
+--------------------------------------------------------------------------------
+
+(module
+  (contract_definition
+    name: (type_identifier)
+    (derive_clause
+      macro: (identifier))
+    body: (contract_body
+      (function_signature
+        name: (identifier)
+        parameters: (parameters
+          (parameter
+            name: (identifier)))
+        return_type: (type_identifier)))))
+
+================================================================================
+Enum methods, and a quoted case arm spliced into a match
+================================================================================
+
+enum Light:
+    Red
+
+    def next(self) -> Light:
+        return Light.Red
+
+def arm(v: Variant) -> Syntax:
+    return quote:
+        case {v.name}:
+            return 1
+
+def whole(arms: list[Syntax]) -> Syntax:
+    return quote:
+        def describe(self) -> str:
+            match self:
+                {..arms}
+
+--------------------------------------------------------------------------------
+
+(module
+  (enum_definition
+    (type_identifier)
+    (enum_body
+      (enum_case
+        (identifier))
+      (function_definition
+        (identifier)
+        (parameters
+          (parameter
+            (identifier)))
+        (type_identifier)
+        (block
+          (return_statement
+            (attribute
+              (identifier)
+              (identifier)))))))
+  (function_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (return_quote
+        (quote_block
+          (quote_start)
+          (block
+            (case_clause
+              (hole
+                (attribute
+                  (identifier)
+                  (identifier)))
+              (block
+                (return_statement
+                  (integer)))))))))
+  (function_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (type_identifier)))))
+    (type_identifier)
+    (block
+      (return_quote
+        (quote_block
+          (quote_start)
+          (block
+            (function_definition
+              (identifier)
+              (parameters
+                (parameter
+                  (identifier)))
+              (type_identifier)
+              (block
+                (match_statement
+                  (identifier)
+                  (match_body
+                    (hole
+                      (identifier))))))))))))

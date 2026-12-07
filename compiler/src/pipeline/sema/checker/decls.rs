@@ -96,7 +96,7 @@ impl Checker<'_> {
                 info.base = base;
                 self.typed.types[i].kind = TypeKind::Record(info);
             } else if decl.head == DeclHead::Enum {
-                let info = self.enum_info(decl);
+                let info = self.enum_info(decl, self.typed.res.type_decls[i], &members);
                 self.typed.types[i].kind = TypeKind::Enum(info);
             } else if decl.head == DeclHead::Contract {
                 let info = self.contract_info(decl, self.typed.res.type_decls[i], &members);

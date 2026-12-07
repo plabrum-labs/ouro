@@ -59,7 +59,10 @@ impl Expander<'_> {
                 }
             }
         }
-        for d in decls.iter_mut().filter(|d| d.head == DeclHead::Record) {
+        for d in decls
+            .iter_mut()
+            .filter(|d| matches!(d.head, DeclHead::Record | DeclHead::Enum))
+        {
             let Some(rel) = d.relation.clone() else {
                 continue;
             };
@@ -85,6 +88,9 @@ impl Expander<'_> {
                         continue;
                     }
                     if hook.body.is_none() {
+                        if self.derive_failed.contains(&d.name.name) {
+                            continue;
+                        }
                         self.diags.push(
                             Diagnostic::error(
                                 target.span,

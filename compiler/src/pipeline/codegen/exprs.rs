@@ -248,9 +248,14 @@ impl Gen<'_> {
         let record = &self.typed.types[owner.0 as usize].name;
         let name = &self.typed.res.func_decl(self.module, f).name.name;
         let m = self.typed.res.type_module(owner);
+        let prefix = if self.typed.enum_info(owner).is_some() {
+            "e"
+        } else {
+            "r"
+        };
         format!(
             "{}::{}",
-            item_path(self.typed, m, &mangle("r", record)),
+            item_path(self.typed, m, &mangle(prefix, record)),
             mangle("f", name)
         )
     }

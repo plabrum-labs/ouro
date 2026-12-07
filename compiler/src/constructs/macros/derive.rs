@@ -1,0 +1,140 @@
+use super::decode::Expansion;
+use super::encode::Enc;
+use super::expand::{Expander, LibMacro};
+use crate::driver::diag::Diagnostic;
+use crate::driver::source::PRELUDE_FILE;
+use crate::driver::span::Span;
+use crate::pipeline::ast::*;
+use crate::pipeline::parser::Parser;
+
+impl Expander<'_> {
+    fn macro_in(&self, m: usize, name: &str) -> Option<LibMacro> {
+        self.lib_macro(m, name).or_else(|| {
+            let shipped = self.infos[m].file == PRELUDE_FILE;
+            let t = self.infos.iter().position(|i| i.name == "macros")?;
+            (shipped && self.has_macro(t, name)).then(|| LibMacro {
+                module: t,
+                file: self.infos[t].file,
+            })
+        })
+    }
+
+    fn derive_of(&self, contract: &str) -> Option<(Ident, LibMacro)> {
+        let m = self.cur;
+        [Some(m), self.imported_from(m, contract), self.prelude]
+            .into_iter()
+            .flatten()
+            .find_map(|t| {
+                let d = self.originals[t]
+                    .iter()
+                    .find(|d| d.head == DeclHead::Contract && d.name.name == contract)?;
+                let word = d.derive.clone()?;
+                let lib = self.macro_in(t, &word.name)?;
+                Some((word, lib))
+            })
+    }
+
+    pub(crate) fn derive(&mut self, decls: &mut [Decl]) {
+        let own: Vec<(Ident, usize)> = decls
+            .iter()
+            .filter(|d| d.head == DeclHead::Contract)
+            .filter_map(|d| d.derive.clone())
+            .filter_map(|w| Some((w.clone(), self.macro_in(self.cur, &w.name)?.module)))
+            .collect();
+        for (w, module) in own {
+            self.macro_uses.push((w.span, module, w.name));
+        }
+        for i in 0..decls.len() {
+            if !matches!(decls[i].head, DeclHead::Record | DeclHead::Enum) {
+                continue;
+            }
+            let Some(rel) = decls[i].relation.clone() else {
+                continue;
+            };
+            for target in rel.targets() {
+                let TypeExprKind::Name { name, args } = &target.kind else {
+                    continue;
+                };
+                let Some((word, lib)) = self.derive_of(&name.name).filter(|_| args.is_empty())
+                else {
+                    continue;
+                };
+                let made = self.run_derive(decls, i, &word, &lib, target.span);
+                for m in made {
+                    let written = decls[i]
+                        .members
+                        .iter()
+                        .any(|x| matches!(x, Member::Decl(f) if f.name.name == m.name.name));
+                    if !written {
+                        decls[i].members.push(Member::Decl(m));
+                    }
+                }
+            }
+        }
+    }
+
+    fn run_derive(
+        &mut self,
+        decls: &[Decl],
+        i: usize,
+        word: &Ident,
+        lib: &LibMacro,
+        at: Span,
+    ) -> Vec<Decl> {
+        let ty = decls[i].name.name.clone();
+        let mut u = Parser::empty_decl(
+            DeclHead::Form,
+            at,
+            Ident {
+                name: ty.clone(),
+                span: at,
+            },
+        );
+        u.span = at;
+        u.on = Some(Expr {
+            kind: ExprKind::Name(ty),
+            span: at,
+        });
+        let marker = Ident {
+            name: "derive".into(),
+            span: at,
+        };
+        u.form = Some(FormHead {
+            word: marker,
+            path: ModPath {
+                parts: vec![word.clone()],
+                span: at,
+            },
+        });
+        let mut enc = Enc::user();
+        let node = enc.decl(&u);
+        self.done.push(decls.to_vec());
+        let errors = self.diags.len();
+        let ran = self.run_lib(lib, word, node, &mut enc, at);
+        self.done.pop();
+        let Some(ran) = ran else {
+            self.derive_failed.insert(decls[i].name.name.clone());
+            return Vec::new();
+        };
+        let x = Expansion {
+            macro_name: word.name.clone(),
+            code: None,
+            at_use: None,
+            op_span: None,
+            contract: false,
+        };
+        let made = self.decode(&enc, at, x, Some(lib.file), ran, |dec, n| dec.decls(n));
+        if self.diags.len() > errors {
+            self.derive_failed.insert(decls[i].name.name.clone());
+        }
+        let (defs, others): (Vec<Decl>, Vec<Decl>) =
+            made.into_iter().partition(|d| d.head == DeclHead::Def);
+        for d in others {
+            self.diags.push(Diagnostic::error(
+                d.span,
+                format!("the derive macro `{}` returns `def`s only", word.name),
+            ));
+        }
+        defs
+    }
+}

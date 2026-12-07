@@ -7,15 +7,20 @@ use crate::pipeline::sema::checker::Checker;
 use crate::pipeline::sema::checker::{contains_fn, strip_parens, FN_EQ_NOTE};
 use crate::pipeline::sema::infer::Infer;
 use crate::pipeline::sema::info::*;
-use crate::pipeline::sema::resolve::did_you_mean;
 use crate::pipeline::sema::resolve::Res;
+use crate::pipeline::sema::resolve::{did_you_mean, FuncId};
 use crate::pipeline::sema::typed::{Access, CallKind, MemberRef};
 use crate::pipeline::sema::types::{DefId, Type};
 
 impl Checker<'_> {
     /// The cases of an enum, with their payload fields, and whether it
     /// declares `implements Eq`.
-    pub(crate) fn enum_info(&mut self, decl: &Decl) -> EnumInfo {
+    pub(crate) fn enum_info(
+        &mut self,
+        decl: &Decl,
+        index: usize,
+        members: &HashMap<(usize, usize), FuncId>,
+    ) -> EnumInfo {
         let mut info = EnumInfo::default();
         let mut seen: HashMap<&str, Span> = HashMap::new();
         for v in &decl.variants {
@@ -62,6 +67,25 @@ impl Checker<'_> {
                 fields,
                 broken: v.broken,
             });
+        }
+        for (m, member) in decl.members.iter().enumerate() {
+            let Member::Decl(d) = member else { continue };
+            if let Some(first) = seen.get(d.name.name.as_str()) {
+                self.err(
+                    Diagnostic::error(
+                        d.name.span,
+                        format!(
+                            "`{}` is already declared in `{}`",
+                            d.name.name, decl.name.name
+                        ),
+                    )
+                    .with_label(*first, "first declared here"),
+                );
+                continue;
+            }
+            if let Some(&f) = members.get(&(index, m)) {
+                info.funcs.push((d.name.name.clone(), f));
+            }
         }
         (info.eq, _, info.json) = self.relation(decl, "enum");
         info

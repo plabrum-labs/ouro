@@ -166,6 +166,8 @@ pub struct Decl {
     pub form: Option<FormHead>,
     /// The `x` of a macro use `word name on x`.
     pub on: Option<Expr>,
+    /// The macro of `contract C(derive=m):`.
+    pub derive: Option<Ident>,
     pub span: Span,
 }
 
@@ -756,6 +758,7 @@ pub struct Quote {
 pub enum QuoteBody {
     Expr(Expr),
     Arg(Arg),
+    Arm(Box<MatchArm>),
     Stmts(Vec<Stmt>),
     Decls(Vec<Decl>),
 }
@@ -766,6 +769,20 @@ pub struct Hole {
     pub expr: Expr,
     pub splice: bool,
     pub span: Span,
+}
+
+impl MatchArm {
+    /// `{..arms}` in a quote's `match`: the hole it stands for.
+    pub fn hole(&self) -> Option<usize> {
+        match &self.pattern.kind {
+            PatternKind::Ctor {
+                name,
+                targs: None,
+                args: None,
+            } if self.body.stmts.is_empty() => ident_hole(&name.name),
+            _ => None,
+        }
+    }
 }
 
 /// The hole a name in a quote stands for: `{2}` is hole 2.

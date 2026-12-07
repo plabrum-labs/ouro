@@ -15,3 +15,7 @@ posting Rule( Invoice ):
     id = "rule"
     def entries(invoice):
         return []
+
+
+contract Describe( derive = describe_derive ):
+    def describe(self)->str
