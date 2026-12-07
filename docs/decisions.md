@@ -71,13 +71,57 @@ Clojure, Rust proc macros, serde, axum.
   check answers the reason `serve.md` gave for rejecting Litestar's string
   keys. It replaces matching by type (OURO-32), so the users router can take
   both `target: User` (the object) and `user: User` (the signed-in user).
-- **Deriving is not a macro** (Mojo, Zig, Nim's `fieldPairs`, Haskell's
-  `Generic`). A contract's default hooks loop over the type's fields at
-  compile time: `for f in fields(Self):` is unrolled once per field. So
-  `record X implements Json` stays as it is, and writing a hook by hand
-  overrides the default. `Json`, `Eq`, `Hash` and `Show` all work this way.
-  Default hooks are expanded per implementing type; mutually recursive types
-  may need one hand-written hook (Mojo has the same limit).
+- **Deriving is a macro on top of a contract** (serde; changed 2026-12-07).
+  This replaces "deriving is not a macro" (default hooks unrolled with
+  `fields(Self)`). Mojo, Zig and Nim build a decoded value by assigning its
+  fields one at a time. Ouro has no mutation, so `decode` couldn't be written
+  as a default hook. A macro can write out `Self(a=..., b=...)` in full.
+  - A contract names its derive macro: `contract Json(derive=json_derive):`.
+    `record X implements Json` is unchanged. When a record implements a
+    contract that names a derive, the compiler calls the macro with
+    `use.on = X`, splices the `def`s it returns into the record as methods,
+    then checks `implements` as for any contract.
+  - The contract stays a type-system fact (bounds, dispatch). Only the code
+    for each type comes from the macro. Hooks that don't read fields are
+    ordinary default hooks, written once.
+  - A hook written by hand overrides the derived one: `definition(X).methods`
+    lists those already written, and the macro skips them.
+  - A field whose type doesn't implement the contract fails to type-check in
+    the generated call (`Email.problems(...)`), and the error maps back to the
+    field.
+  - Enums use the same macro, which reads the variants from `definition(...)`
+    and generates `match` arms. Nothing new is needed in the compiler.
+  - `Json`, `Eq`, `Hash` and `Show` all work this way. `Eq` keeps its
+    compiler links to `==`, `in` and bounds, which belong to the contract,
+    not the derive.
+  - `Json` has three derived hooks and two written once:
+
+    ```python
+    contract Json(derive=json_derive):
+        def to_json(self) -> JsonValue
+        def problems(value: JsonValue, path: str) -> list[Problem]
+        def from_valid(value: JsonValue) -> Self   # only after problems() is empty
+
+        def encode(self) -> str:
+            return render(self.to_json())
+
+        def decode(text: str) -> Self raises ValidationError:
+            value = parse(text)
+            found = Self.problems(value, "")
+            if found:
+                raise ValidationError(problems=found)
+            return Self.from_valid(value)
+    ```
+
+    Decoding is two passes, so it needs no mutation: `problems` collects every
+    problem, then `from_valid` builds the value from JSON already known to be
+    valid. `Json` for `int`, `str`, `list[T]` and the other built-in types is
+    written by hand in std.
+  - This needs: hooks without `self`, called on the type (`T.problems(...)`);
+    holes that stand for a type (`{f.type}.problems(...)`); `quote` as an
+    expression; and `definition(...).methods`.
+  - The `fields(Self)` unrolling and `type_name(Self)` from step 1 are removed
+    once `Show` moves to a derive macro.
 - **Primitive types are library records over Rust, Mojo style.** For example,
   `record bool(rust.bool)` and `record int(rust.i64)`, with operator methods
   whose bodies call the runtime crate. A one-field record compiles to the bare
@@ -93,7 +137,7 @@ Clojure, Rust proc macros, serde, axum.
     so the compiler knows which library type a literal or a condition has, but
     not how it works;
   - compile-time evaluation: macros, `quote`, reading another declaration's
-    code, compile-time lists, and `fields(T)` for default hooks;
+    code, compile-time lists, and calling a contract's derive macro;
   - the Rust escape hatch;
   - generating Rust, the build driver, diagnostics and the language server.
 - **Compile-time lists** (Nim's compile-time variables). A macro can append
@@ -162,10 +206,12 @@ Clojure, Rust proc macros, serde, axum.
      **Done** (squash-merged 2026-12-07).
   2. `Json` and the other derives, then the web, ORM and dependency macros.
      Proposed split, with a review between the parts:
-     - **2a, derives:** `Json`, `Eq` and `Hash` as contract defaults with
-       `fields(Self)`. Starts with two items held back from step 1: narrowing
-       on an attribute (`if rec.fields is None:`) and holes that stand for a
-       type (`list[{t}]`).
+     - **2a, derives:** `Json`, `Eq`, `Hash` and `Show` as derive macros on
+       their contracts (see "Deriving is a macro on top of a contract"). Starts
+       with two items held back from step 1: narrowing on an attribute
+       (`if rec.fields is None:`) and holes that stand for a type
+       (`list[{t}]`). Then hooks without `self`, `quote` as an expression,
+       `definition(...).methods` and `contract X(derive=m)`.
      - **2b, web, ORM and dependencies:** `action`, `ActionGroup`, `detail`,
        `listing`, `router` (with `*xs` in list literals), `model`, `where` as
        an expression macro (library macros inside expressions), and
