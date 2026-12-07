@@ -236,7 +236,11 @@ Clojure, Rust proc macros, serde, axum.
        (`list[{t}]`). Then hooks without `self`, contracts for types as
        bounds, `quote` as an expression, `definition(...).methods` and
        `contract X(derive=m)`.
-     - **2b, web, ORM and dependencies:** `action`, `ActionGroup`, `detail`,
+     - **2b, web, ORM and dependencies:** first the Rust escape hatch
+       (`rust.T` and `rust_call`, see below), with the SQLite and HTTP glue
+       the compiler writes today moved into the runtime crate behind named
+       functions, so the libraries are plain Ouro from the start (moved here
+       from step 4, 2026-12-07). Then `action`, `ActionGroup`, `detail`,
        `listing`, `router` (with `*xs` in list literals), `model`, `where` as
        an expression macro (library macros inside expressions), and
        `dependency` matched by name. Then delete the compiler-known web, ORM,
@@ -245,9 +249,9 @@ Clojure, Rust proc macros, serde, axum.
        lists on hover (OURO-33) are dropped, not ported (2026-12-07): reading
        an unloaded relationship becomes a runtime error.
   3. `posting`.
-  4. The Rust escape hatch, then the primitive types (`bool`, `int`, `float`,
-     `str`, `list`, dates, regex) move into std Ouro. This is the largest
-     move.
+  4. The primitive types (`bool`, `int`, `float`, `str`, `list`, dates,
+     regex) move into std Ouro over the escape hatch from 2b. This is the
+     largest move.
 - **Step 1 in detail** (2026-12-06):
   - A new `expand` stage runs after modules and before resolve. It runs each
     macro, splices its result, and repeats until no macro uses are left.
