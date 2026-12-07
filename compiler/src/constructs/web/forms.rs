@@ -309,10 +309,9 @@ impl Checker<'_> {
                     }
                 }
                 Some(t) => {
-                    let ty = self.lower(t, false);
                     // Any other type that isn't `Json` is a dependency: found
                     // in `resolve_dependencies`.
-                    ty
+                    self.lower(t, false)
                 }
             };
             params.push(ParamSig {
