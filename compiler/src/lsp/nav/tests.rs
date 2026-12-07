@@ -570,3 +570,24 @@ fn hover_shows_docstrings_on_records_and_fields() {
         Some("record Invoice implements Eq")
     );
 }
+
+#[test]
+fn hover_on_a_narrowed_attribute_shows_the_narrowed_type() {
+    let src = "\
+record Doc:
+    title: str | None
+
+def f(d: Doc) -> str:
+    if d.title is None:
+        return \"\"
+    return d.title
+";
+    assert_eq!(
+        hover_at(src, "title is", 0, 0).as_deref(),
+        Some("title: str | None")
+    );
+    assert_eq!(
+        hover_at(src, "title\n", 0, 0).as_deref(),
+        Some("title: str")
+    );
+}

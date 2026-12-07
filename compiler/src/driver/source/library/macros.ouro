@@ -295,8 +295,7 @@ macro or(use: Use) -> Syntax:
 
 # `elif c: body` and what follows it, as the `else` of the `if` before.
 macro elif(use: Use) -> Syntax:
-    rest = use.rest
-    if rest is None:
+    if use.rest is None:
         return quote:
             if {use.args[0]}:
                 {..use.body}
@@ -304,4 +303,4 @@ macro elif(use: Use) -> Syntax:
         if {use.args[0]}:
             {..use.body}
         else:
-            {..rest}
+            {..use.rest}

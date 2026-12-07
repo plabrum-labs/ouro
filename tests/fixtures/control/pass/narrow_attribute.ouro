@@ -1,0 +1,35 @@
+record Doc:
+    title: str | None
+    body: str | None = None
+
+
+record Page:
+    doc: Doc
+    note: str | None = None
+
+
+def title_of(d: Doc) -> str:
+    if d.title is None:
+        return "untitled"
+    return d.title + "!"
+
+
+def either(d: Doc) -> str:
+    if d.title is not None:
+        return d.title
+    else:
+        return "none"
+
+
+def nested(p: Page) -> int:
+    if p.doc.body is None:
+        return 0
+    return len(p.doc.body)
+
+
+def main() -> None:
+    a = Doc(title="a", body="xyz")
+    b = Doc(title=None)
+    print(title_of(a), title_of(b))
+    print(either(a), either(b))
+    print(nested(Page(doc=a)), nested(Page(doc=b)))

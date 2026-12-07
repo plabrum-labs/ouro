@@ -93,7 +93,19 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
         return f;
     }
     if let Some(&m) = a.typed.member_refs.get(&span) {
-        return member(a, m, span);
+        let found = member(a, m, span);
+        if let MemberRef::Field(t, i) = m {
+            if let (Some(field), Some(ty)) = (
+                a.typed.record(t).and_then(|r| r.fields.get(i)),
+                narrowed_field(a, span),
+            ) {
+                return Found {
+                    hover: binding(&field.name, &ty),
+                    ..found
+                };
+            }
+        }
+        return found;
     }
     // A declaration's own name.
     if let Some(f) = (0..res.func_locs.len())
@@ -377,4 +389,13 @@ pub(super) fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
         hover: with_doc(hover, decl.doc.as_ref()),
         definition: Some(info.span),
     }
+}
+
+fn narrowed_field(a: &Analysis, name: Span) -> Option<Type> {
+    let access = a
+        .typed
+        .unwraps
+        .iter()
+        .find(|s| s.file == name.file && s.end == name.end && s.start < name.start)?;
+    a.typed.expr_types.get(access).cloned()
 }
