@@ -56,7 +56,8 @@ fn library_modules_parse_and_import_only_internal_and_library_modules() {
                     || t.contains("ouro_macros")
                     || t.contains("json")
                     || t.contains("orm")
-                    || t.contains("deps"),
+                    || t.contains("deps")
+                    || t.contains("checks"),
                 "{n} has an import line: {line}"
             );
         }

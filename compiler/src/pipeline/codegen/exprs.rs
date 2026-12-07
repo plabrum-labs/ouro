@@ -278,20 +278,18 @@ impl Gen<'_> {
         self.typed.instances.get(&span).cloned().unwrap_or_default()
     }
 
-    /// The Rust `bool` for the `names=` argument of a generated `encode` or
-    /// `decode` call: `false` when absent.
-    fn json_names_arg(&mut self, names: Option<Span>, args: &[Arg]) -> String {
-        let found = names.and(
-            args.iter()
-                .find(|a| a.name.as_ref().is_some_and(|n| n.name == "names")),
-        );
-        match found {
-            Some(a) => {
-                let e = self.expr(&a.value);
-                self.json_camel_of(&e)
-            }
-            None => "false".to_string(),
+    /// A call that left out `names` passes `Names.AsWritten` after its other
+    /// arguments.
+    fn default_names_arg(&mut self, span: Span) {
+        if !self.typed.default_names.contains(&span) {
+            return;
         }
+        let names = self
+            .typed
+            .res
+            .library_item("json", "Names")
+            .expect("`names` was checked against `Names`");
+        self.extra_arg = Some(self.build_variant(names, 0, &[], &[]));
     }
 
     /// Construction, wrapping a value, method calls and `replace`.
@@ -303,24 +301,6 @@ impl Gen<'_> {
         args: &[Arg],
     ) -> String {
         match kind {
-            CallKind::JsonEncode(t, names) => {
-                let ExprKind::Field { base, .. } = &func.kind else {
-                    unreachable!("`encode` is called on a value")
-                };
-                let recv = self.expr(base);
-                let loc = self.loc(span);
-                let camel = self.json_names_arg(names, args);
-                self.json_encode_call(&t, &recv, &loc, &camel)
-            }
-            CallKind::JsonDecode(t, names) => {
-                let is_names = |a: &Arg| a.name.as_ref().is_some_and(|n| n.name == "names");
-                let text_arg = args.iter().position(|a| !is_names(a)).unwrap_or(0);
-                let names_first = args.iter().position(is_names).is_some_and(|i| i < text_arg);
-                let text = self.expr(&args[text_arg].value);
-                let camel = self.json_names_arg(names, args);
-                let call = self.json_decode_call(&t, &text, &camel, names_first);
-                self.failing(span, call)
-            }
             CallKind::Wrap(id) => {
                 let built = self.expr(&args[0].value);
                 self.checked_value(id, span, built)
@@ -400,11 +380,15 @@ impl Gen<'_> {
                     let names: Vec<&str> =
                         sig.params[1..].iter().map(|p| p.name.as_str()).collect();
                     let recv = self.expr(base);
+                    self.default_names_arg(span);
                     let v = self.ordered_call(&callee, Some(recv), &names, args, None);
+                    let v = self.at_caller(f, span, v);
                     self.failing(span, v)
                 } else {
                     let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
+                    self.default_names_arg(span);
                     let v = self.ordered_call(&callee, None, &names, args, None);
+                    let v = self.at_caller(f, span, v);
                     self.failing(span, v)
                 }
             }
@@ -428,7 +412,9 @@ impl Gen<'_> {
                 let skip = usize::from(receiver);
                 let names: Vec<&str> = sig.params[skip..].iter().map(|p| p.name.as_str()).collect();
                 let recv = receiver.then(|| self.expr(base));
+                self.default_names_arg(span);
                 let v = self.ordered_call(&callee, recv, &names, args, None);
+                let v = self.at_caller(hook, span, v);
                 self.failing(span, v)
             }
             CallKind::ImplHook(f) => {

@@ -430,6 +430,19 @@ impl Resolution {
             .position(|m| m.library && m.name == "macros")
     }
 
+    /// The type `name` of the shipped library module `module`, if the program
+    /// has it.
+    pub fn library_item(&self, module: &str, name: &str) -> Option<DefId> {
+        let m = self
+            .modules
+            .iter()
+            .position(|m| m.library && m.name == module)?;
+        match self.scopes[m].own.get(name)? {
+            Item::Type(id) => Some(*id),
+            _ => None,
+        }
+    }
+
     /// The prelude's module, if the program has one.
     pub fn prelude(&self) -> Option<usize> {
         self.modules

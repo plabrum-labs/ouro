@@ -350,7 +350,15 @@ impl Checker<'_> {
         for (i, a) in positional.iter().enumerate() {
             match params.get(i) {
                 Some(p) => {
-                    self.arg(&a.value, p, fname, infer);
+                    if i + 1 == params.len() && self.takes_names(fname, params) {
+                        self.err(
+                            Diagnostic::error(a.span, "`names` is passed by keyword")
+                                .with_note("write `names=...`"),
+                        );
+                        self.synth(&a.value);
+                    } else {
+                        self.arg(&a.value, p, fname, infer);
+                    }
                     filled[i] = Some(a.span);
                 }
                 None => {
@@ -406,10 +414,14 @@ impl Checker<'_> {
                 }
             }
         }
+        let names_default = self.leaves_out_names(fname, params, &filled);
+        if names_default {
+            self.typed.default_names.insert(call.span);
+        }
         let missing: Vec<String> = params
             .iter()
             .zip(&filled)
-            .filter(|(_, f)| f.is_none())
+            .filter(|(p, f)| f.is_none() && !(names_default && p.name == "names"))
             .map(|(p, _)| format!("`{}`", p.name))
             .collect();
         if !missing.is_empty() && !suppress_missing {
@@ -427,6 +439,23 @@ impl Checker<'_> {
                 .with_note(format!("`{fname}` takes `({sig})`"));
             self.err(with_def(d));
         }
+    }
+
+    /// A call of `encode` or `decode` (`Json`'s hooks) that leaves out the
+    /// last parameter, `names: Names`: it is `Names.AsWritten`.
+    fn takes_names(&self, fname: &str, params: &[ParamSig]) -> bool {
+        let Some(names) = self.typed.res.library_item("json", "Names") else {
+            return false;
+        };
+        (fname.ends_with("encode") || fname.ends_with("decode"))
+            && params.last().is_some_and(|p| {
+                p.name == "names" && matches!(&p.ty, Type::Named(id, ..) if *id == names)
+            })
+    }
+
+    fn leaves_out_names(&self, fname: &str, params: &[ParamSig], filled: &[Option<Span>]) -> bool {
+        let last = params.len().wrapping_sub(1);
+        self.takes_names(fname, params) && filled.get(last).is_some_and(Option::is_none)
     }
 
     /// Check one argument against a parameter. With an inference context,

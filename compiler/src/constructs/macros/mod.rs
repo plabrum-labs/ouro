@@ -47,6 +47,20 @@ pub(crate) fn is_expr_kind(kind: &str) -> bool {
     )
 }
 
+/// Drop errors in derived code while the program has an error of its own:
+/// they follow from it, as `check` failing makes the derive's `try` wrong.
+pub fn drop_derived_cascades(
+    diags: &mut Vec<crate::driver::diag::Diagnostic>,
+    expansions: &std::collections::HashMap<crate::driver::span::Span, Expansion>,
+) {
+    let derived = |d: &crate::driver::diag::Diagnostic| {
+        expansions.get(&d.span).is_some_and(|x| x.at_use.is_some())
+    };
+    if diags.iter().any(|d| d.is_error() && !derived(d)) {
+        diags.retain(|d| !derived(d));
+    }
+}
+
 /// Connect each error in code a macro made with the other end: the use,
 /// or the macro code.
 pub fn label_expansions(

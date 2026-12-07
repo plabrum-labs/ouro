@@ -54,14 +54,17 @@ fn not_available_without_import() {
 #[test]
 fn field_must_be_json() {
     let src = "record User:\n    name: str\n\nrecord NewUser implements Json:\n    name: str\n    author: User\n";
-    assert_eq!(json(src), ["`NewUser` can't implement `Json`"]);
+    assert_eq!(
+        json(src),
+        ["`User` can't be used for `T`, which must implement `Json`"]
+    );
     assert_eq!(
         json("record R implements Json:\n    a: int\n    b: list[str | None]\n    c: tuple[int, int]\n"),
-        ["`R` can't implement `Json`"]
+        ["`tuple[int, int]` can't be used for `T`, which must implement `Json`"]
     );
     assert_eq!(
         json("record R implements Json:\n    f: fn(int) -> int\n"),
-        ["`R` can't implement `Json`"]
+        ["`fn(int) -> int` can't be used for `T`, which must implement `Json`"]
     );
 }
 
@@ -75,14 +78,14 @@ fn nested_json_types_pass() {
 fn wrapped_value_must_be_json() {
     assert_eq!(
         json("record Pair(tuple[int, int]) implements Json"),
-        ["`Pair` can't implement `Json`"]
+        ["`tuple[int, int]` can't be used for `T`, which must implement `Json`"]
     );
     pass(&format!(
         "{HEAD}record Name(str)\n\nrecord R implements Json:\n    n: Name\n\ndef main() -> None:\n    pass\n"
     ));
     assert_eq!(
         json("record Bag(tuple[int, int])\n\nrecord R implements Json:\n    b: Bag"),
-        ["`R` can't implement `Json`"]
+        ["`Bag` can't be used for `T`, which must implement `Json`"]
     );
 }
 
@@ -90,7 +93,7 @@ fn wrapped_value_must_be_json() {
 fn enum_payload_must_be_json() {
     assert_eq!(
         json("record User:\n    n: str\n\nenum E implements Json:\n    A(u: User)\n    B(n: int)"),
-        ["`E` can't implement `Json`"]
+        ["`User` can't be used for `T`, which must implement `Json`"]
     );
 }
 
@@ -98,11 +101,11 @@ fn enum_payload_must_be_json() {
 fn own_encode_or_decode_is_rejected() {
     assert_eq!(
         json("record R implements Json:\n    a: int\n\n    def encode(self) -> str:\n        return \"\""),
-        ["`R` implements `Json`, so `encode` is generated"]
+        ["`encode` must have the signature of the hook in `Json`"]
     );
     assert_eq!(
         json("record R implements Json:\n    a: int\n\n    def decode(self) -> str:\n        return \"\""),
-        ["`R` implements `Json`, so `decode` is generated"]
+        ["`decode` must have the signature of the hook in `Json`"]
     );
     // Without `Json` the names are free.
     pass("record R:\n    a: int\n\n    def encode(self) -> str:\n        return \"\"\n\ndef main() -> None:\n    pass\n");
@@ -152,11 +155,11 @@ fn non_json_receiver_is_an_error() {
     let head = format!("from json import Json\n\n{USER}");
     assert_eq!(
         project(&format!("{head}def f(p: Plain) -> str:\n    return p.encode()\n\ndef main() -> None:\n    pass\n")),
-        ["`Plain` isn't `Json`"]
+        ["`Plain` has no method `encode`"]
     );
     assert_eq!(
         project(&format!("{head}def f(t: str) -> None:\n    p = Plain.decode(t)\n\ndef main() -> None:\n    pass\n")),
-        ["`Plain` isn't `Json`"]
+        ["`Plain` has no method `decode`"]
     );
 }
 
@@ -166,12 +169,12 @@ fn generic_argument_must_be_json() {
     let d = project(&format!("{head}def f(p: Page[Plain]) -> str:\n    return p.encode()\n\ndef main() -> None:\n    pass\n"));
     assert_eq!(
         d,
-        ["`Page[Plain]` isn't `Json`, because `Plain` isn't `Json`"]
+        ["`Plain` doesn't implement `Json`, which `Page` needs of its type arguments"]
     );
     let d = project(&format!("{head}def f(t: str) -> None raises ValidationError:\n    p: Page[Plain] = Page.decode(t)\n\ndef main() -> None:\n    pass\n"));
     assert_eq!(
         d,
-        ["`Page[Plain]` isn't `Json`, because `Plain` isn't `Json`"]
+        ["`Plain` doesn't implement `Json`, which `Page` needs of its type arguments"]
     );
     let d = project(&format!("{head}def f(t: str) -> None raises ValidationError:\n    p = Page.decode(t)\n\ndef main() -> None:\n    pass\n"));
     assert_eq!(d, ["can't tell which `Page` to decode"]);
@@ -197,7 +200,10 @@ fn type_parameter_is_an_error_at_the_call() {
     let d = project(&format!(
         "{head}def f[T](p: Page[T]) -> str:\n    return p.encode()\n\ndef main() -> None:\n    pass\n"
     ));
-    assert_eq!(d, ["can't encode or decode `Page[T]` here"]);
+    assert_eq!(
+        d,
+        ["`T` doesn't implement `Json`, which `Page` needs of its type arguments"]
+    );
 }
 
 #[test]

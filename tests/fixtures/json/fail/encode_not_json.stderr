@@ -1,8 +1,9 @@
-error: `Plain` isn't `Json`
-  --> tests/fixtures/json/fail/encode_not_json.ouro:9:11
+error: `Plain` has no method `encode`
+  --> tests/fixtures/json/fail/encode_not_json.ouro:9:13
    |
  9 |     print(p.encode())
-   |           ^^^^^^^^
+   |             ^^^^^^
    |
-   = note: declare it as `implements Json` to use `encode` and `decode`
+ 3 | record Plain:
+   |        ----- `Plain` is declared here
 

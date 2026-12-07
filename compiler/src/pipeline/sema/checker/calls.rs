@@ -330,11 +330,7 @@ impl Checker<'_> {
             _ => None,
         };
         if let Some(id) = on_type {
-            if n == "decode" && self.typed.member_func(id, n).is_none() {
-                self.typed.expr_types.insert(base.span, Type::Error);
-                return self.json_decode_call(call, callee, id, args, call_hint);
-            }
-            if self.typed.enum_info(id).is_some() {
+            if self.typed.enum_info(id).is_some() && self.typed.member_func(id, n).is_none() {
                 self.typed.expr_types.insert(base.span, Type::Error);
                 return self.variant_call(call, id, name, args, call_hint, None);
             }
@@ -389,14 +385,6 @@ impl Checker<'_> {
                     Type::Named(id, _, targs) if self.typed.contract(*id).is_some() => {
                         let (id, targs) = (*id, targs.clone());
                         return self.hook_call(call, base, name, args, id, &targs);
-                    }
-                    Type::Named(id, ..)
-                        if n == "encode"
-                            && (self.typed.any_record(*id).is_some()
-                                || self.typed.enum_info(*id).is_some())
-                            && self.typed.member_func(*id, n).is_none() =>
-                    {
-                        return self.json_encode_call(call, callee, &bt, args);
                     }
                     Type::Named(id, _, targs)
                         if self.typed.any_record(*id).is_some()
@@ -537,6 +525,32 @@ impl Checker<'_> {
         self.typed
             .calls
             .insert(call.span, CallKind::Method { func: f, receiver });
+        if !receiver && inst.is_empty() {
+            if let Some(h) = &call_hint {
+                inst = self.targs_from_hint(id, &sig.ret, h);
+            }
+            let params = self.typed.types[id.0 as usize].params.clone();
+            let own = self
+                .typed
+                .res
+                .modules
+                .iter()
+                .any(|m| m.library && m.file == call.span.file);
+            if !own
+                && inst.is_empty()
+                && !params.is_empty()
+                && Infer::new(params).mentions(&sig.ret)
+            {
+                self.err(
+                    Diagnostic::error(call.span, format!("can't tell which `{tname}` to {n}"))
+                        .with_note(format!(
+                            "annotate the result, as in `x: {tname}[int] = {tname}.{n}(...)`"
+                        )),
+                );
+                self.synth_args(args);
+                return Type::Error;
+            }
+        }
         let fname = format!("{tname}.{n}");
         let map = self.typed.types[id.0 as usize].instance(&inst);
         let all: Vec<ParamSig> = sig
@@ -551,6 +565,28 @@ impl Checker<'_> {
         self.contract_args_hold(name, id, &inst);
         self.args(call, &fname, Some(decl.name.span), params, args, &mut None);
         sig.ret.subst(&map)
+    }
+
+    /// The type arguments of generic record `id` that make `ret` (a static
+    /// method's result) the expected type `hint`: `p: Page[User] =
+    /// Page.decode(text)`. Empty when `hint` doesn't settle them.
+    fn targs_from_hint(&self, id: DefId, ret: &Type, hint: &Type) -> Vec<Type> {
+        let params = self.typed.types[id.0 as usize].params.clone();
+        if params.is_empty() {
+            return Vec::new();
+        }
+        let mut inf = Infer::new(params.clone());
+        inf.seed(ret, hint);
+        let map = inf.map();
+        let found: Vec<Type> = params
+            .iter()
+            .filter_map(|p| map.iter().find(|(q, _)| *q == p.id).map(|(_, t)| t.clone()))
+            .collect();
+        if found.len() == params.len() {
+            found
+        } else {
+            Vec::new()
+        }
     }
 
     /// `Record(field=...)`, `Wrapper(value)`, or a type alias (an error).

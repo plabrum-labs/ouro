@@ -10,10 +10,10 @@ use crate::pipeline::parser::Parser;
 impl Expander<'_> {
     fn macro_in(&self, m: usize, name: &str) -> Option<LibMacro> {
         self.lib_macro(m, name).or_else(|| {
-            let shipped = self.infos[m].file == PRELUDE_FILE;
+            let shipped = self.infos[m].file == PRELUDE_FILE || self.infos[m].library;
             (shipped && ouro_builtins::has_macro(name)).then_some(LibMacro {
                 module: m,
-                file: PRELUDE_FILE,
+                file: self.infos[m].file,
                 builtin: true,
             })
         })
@@ -131,7 +131,7 @@ impl Expander<'_> {
             &enc,
             at,
             x,
-            (!lib.builtin).then_some(lib.file),
+            (!lib.builtin || lib.file != PRELUDE_FILE).then_some(lib.file),
             ran,
             |dec, n| dec.decls(n),
         );
@@ -164,9 +164,10 @@ fn self_to_type(def: &mut Decl, ty: &Decl) {
 fn self_in(t: &mut TypeExpr, ty: &Decl) {
     match &mut t.kind {
         TypeExprKind::Name { name, args } if name.name == "Self" && args.is_empty() => {
+            t.span = ty.name.span;
             let at = |n: &str| Ident {
                 name: n.to_string(),
-                span: t.span,
+                span: ty.name.span,
             };
             let targs = ty
                 .type_params
@@ -176,7 +177,7 @@ fn self_in(t: &mut TypeExpr, ty: &Decl) {
                         name: at(&p.name.name),
                         args: Vec::new(),
                     },
-                    span: t.span,
+                    span: ty.name.span,
                 })
                 .collect();
             t.kind = TypeExprKind::Name {

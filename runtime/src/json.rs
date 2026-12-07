@@ -9,6 +9,33 @@
 use crate::{format_float, trap, Date, DateTime, Loc, Str};
 use std::fmt::Write as _;
 
+type Caller = Option<(&'static str, u32, u32)>;
+
+thread_local! {
+    static CALLER: std::cell::Cell<Caller> = const { std::cell::Cell::new(None) };
+}
+
+/// Make `loc` the place a trap in shipped code is reported at, until `leave`.
+pub fn enter(loc: &Loc) -> Caller {
+    CALLER.with(|c| c.replace(Some((loc.file, loc.line, loc.col))))
+}
+
+pub fn leave(previous: Caller) {
+    CALLER.with(|c| c.set(previous));
+}
+
+/// The location `enter` set, or `fallback` outside a user's call.
+pub fn caller(fallback: &Loc) -> Loc {
+    match CALLER.with(std::cell::Cell::get) {
+        Some((file, line, col)) => Loc { file, line, col },
+        None => Loc {
+            file: fallback.file,
+            line: fallback.line,
+            col: fallback.col,
+        },
+    }
+}
+
 // ----- values and parsing ------------------------------------------------------
 
 /// A parsed JSON value. A number keeps its text so `1.0` isn't an integer.
@@ -408,6 +435,29 @@ pub fn write_key(out: &mut String, index: usize, key: &str) {
     out.push_str(": ");
 }
 
+/// `like_count` becomes `likeCount`. A single `_` between two letters or
+/// digits is dropped and the character after it is uppercased.
+pub fn camel(name: &str) -> String {
+    let chars: Vec<char> = name.chars().collect();
+    let mut out = String::with_capacity(name.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        let joins = c == '_'
+            && i > 0
+            && chars[i - 1].is_alphanumeric()
+            && chars.get(i + 1).is_some_and(|n| n.is_alphanumeric());
+        if joins {
+            out.extend(chars[i + 1].to_uppercase());
+            i += 2;
+        } else {
+            out.push(c);
+            i += 1;
+        }
+    }
+    out
+}
+
 // ----- problems ----------------------------------------------------------------
 
 enum Seg {
@@ -604,7 +654,7 @@ fn num(s: &str) -> Option<i64> {
     }
 }
 
-pub(crate) fn parse_date(s: &str) -> Option<Date> {
+pub fn parse_date(s: &str) -> Option<Date> {
     let b = s.as_bytes();
     if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
         return None;
@@ -612,7 +662,7 @@ pub(crate) fn parse_date(s: &str) -> Option<Date> {
     Date::of(num(&s[0..4])?, num(&s[5..7])?, num(&s[8..10])?)
 }
 
-pub(crate) fn parse_datetime(s: &str) -> Option<DateTime> {
+pub fn parse_datetime(s: &str) -> Option<DateTime> {
     if !s.is_ascii() || s.len() < 20 {
         return None;
     }

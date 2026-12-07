@@ -35,12 +35,6 @@ impl<'a> Resolver<'a> {
                 }
                 continue;
             };
-            // Any import of the shipped `json` module can reach `Names`.
-            if self.is_library(target, "json") {
-                if let Some(&Item::Type(n)) = self.res.scopes[target].own.get("Names") {
-                    self.res.scopes[m].json_names = Some(n);
-                }
-            }
             match &linked.import.kind {
                 ImportKind::Module(path) => {
                     let parts: Vec<String> = path.parts.iter().map(|p| p.name.clone()).collect();
@@ -108,18 +102,6 @@ impl<'a> Resolver<'a> {
                             {
                                 if self.check_import_name(m, name, None) {
                                     self.res.scopes[m].checked = Some(invalid);
-                                }
-                                continue;
-                            }
-                        }
-                        // `from json import Json`: the built-in contract,
-                        // only from the shipped `json` module.
-                        if name.name == "Json" && self.is_library(target, "json") {
-                            if let Some(&Item::Type(error)) =
-                                self.res.scopes[target].own.get("ValidationError")
-                            {
-                                if self.check_import_name(m, name, None) {
-                                    self.res.scopes[m].json = Some(error);
                                 }
                                 continue;
                             }

@@ -82,11 +82,6 @@ pub enum CallKind {
     ListMethod(ListMethod),
     /// `s.contains(x)` and the other `str` methods.
     StrMethod(StrMethod),
-    /// `v.encode()` on a `Json` value of this type: the JSON text.
-    /// The span of the `names=` value (typed in `expr_types`), if given.
-    JsonEncode(Type, Option<Span>),
-    /// `X.decode(text)`: this type from JSON text, raising `ValidationError`.
-    JsonDecode(Type, Option<Span>),
 }
 
 /// The methods of `list[T]`.
@@ -228,6 +223,9 @@ pub struct Typed {
     /// Each read of a relationship on a model value (`post.author`): the
     /// span of the read, the model and the relationship's name.
     pub relation_reads: HashMap<Span, (DefId, String)>,
+    /// The calls of `encode` and `decode` that leave out `names`, which then
+    /// is `Names.AsWritten`.
+    pub default_names: HashSet<Span>,
 }
 
 /// What the checker worked out about a `try` statement.

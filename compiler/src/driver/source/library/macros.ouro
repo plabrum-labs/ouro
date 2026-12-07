@@ -1,6 +1,8 @@
 # Writing macros: the code a macro gets and returns, and what it can ask
 # the compiler for. The built-in macros `and`, `or` and `elif` are here too.
 
+from checks import Invalid
+from json import Decoded, JsonValue, Names, Problems, case_of, checked_at, field, field_or, from_json_of, join_problems, key_path, problems_at, problems_of, text_of, to_json_of, unknown_case, unknown_keys, wire
 from ouro_macros import host_definition
 
 
@@ -531,3 +533,257 @@ macro eq_derive(use: Use) -> Syntax | None:
     return quote:
         def eq(self, other: Self) -> bool:
             return {all_same}
+
+
+
+private def let_plain(name: str, value: Syntax) -> Syntax:
+    return Syntax(kind=Kind.Let, text=name, children=[absent(-1), value, absent(-1)], at=-1)
+
+
+private def let_typed(template: Syntax, name: str, value: Syntax) -> Syntax:
+    return Syntax(kind=Kind.Let, text=name, children=[part(template, 0), value, absent(-1)], at=template.at)
+
+
+private def wire_key(f: Field) -> Syntax:
+    return quote: wire({name_of("names")}, {f.name})
+
+
+private def json_member(f: Field, value: Syntax) -> Syntax:
+    call = located(quote: to_json_of({value}, {name_of("names")}), f.syntax.at)
+    return quote: ({wire_key(f)}, {call})
+
+
+private def self_member(f: Field) -> Syntax:
+    return json_member(f, located(quote: self.{f.name}, f.syntax.at))
+
+
+private def bound_member(f: Field) -> Syntax:
+    return json_member(f, located(name_of("v_" + f.name), f.syntax.at))
+
+
+private def field_read(f: Field) -> Syntax:
+    names = name_of("names")
+    obj = name_of("obj")
+    path = name_of("path")
+    key = wire_key(f)
+    default = f.default
+    if default is None:
+        return located(quote: field({obj}, {key}, {path}, {names}), f.syntax.at)
+    return located(quote: field_or({obj}, {key}, {path}, {names}, {default}), f.syntax.at)
+
+
+private def decoded_let(f: Field) -> Syntax:
+    path = name_of("path")
+    key = wire_key(f)
+    template = quote:
+        d: Decoded[{f.type}] = 0
+    read = field_read(f)
+    value = located(quote: checked_at({read}, key_path({path}, {key})), f.syntax.at)
+    return let_typed(template, "d_" + f.name, value)
+
+
+private def case_pattern(name: str, bound: str) -> Syntax:
+    arg = Syntax(kind=Kind.Parg, text="", children=[Syntax(kind=Kind.PBind, text=bound, children=[], at=-1)], at=-1)
+    return Syntax(
+        kind=Kind.PCtor,
+        text=name,
+        children=[absent(-1), Syntax(kind=Kind.Pargs, text="", children=[arg], at=-1)],
+        at=-1,
+    )
+
+
+private def built(callee: Syntax, fields: list[Field]) -> Syntax:
+    args = [
+        Syntax(kind=Kind.Arg, text=f.name, children=[name_of("v_" + f.name)], at=-1) for f in fields
+    ]
+    return Syntax(kind=Kind.Call, text="", children=[callee] + args, at=-1)
+
+
+private def finished(made: Syntax, checked: bool) -> list[Syntax]:
+    path = name_of("path")
+    if checked:
+        guarded = quote:
+            try:
+                return Decoded.Value({made})
+            except Invalid as e:
+                return Decoded.Failed(problems_at({path}, e.message))
+        return [guarded]
+    plain = quote:
+        return Decoded.Value({made})
+    return [plain]
+
+
+private def unwrapped(fields: list[Field], i: int, made: Syntax, checked: bool) -> list[Syntax]:
+    f = fields[i] except: return finished(made, checked)
+    inner = unwrapped(fields, i + 1, made, checked)
+    arm = quote:
+        case _:
+            {..inner}
+    ok = with_pattern(arm, case_pattern("Value", "v_" + f.name))
+    other = quote:
+        case _:
+            return Decoded.Failed(problems_at({name_of("path")}, ""))
+    chosen = quote:
+        match {name_of("d_" + f.name)}:
+            {ok}
+            {other}
+    return [chosen]
+
+
+private def object_block(fields: list[Field], extra: list[str], made: Syntax, checked: bool) -> list[Syntax]:
+    obj = name_of("obj")
+    path = name_of("path")
+    known = [wire_key(f) for f in fields]
+    extras = [quote: {k} for k in extra]
+    lets = [decoded_let(f) for f in fields]
+    parts = [quote: problems_of({name_of("d_" + f.name)}) for f in fields]
+    joined = quote: join_problems([unknown_keys({obj}, [{..extras}, {..known}], {path}), {..parts}])
+    found = quote:
+        if {name_of("problems")} is not None:
+            return Decoded.Failed({name_of("problems")})
+    return lets + [let_plain("problems", joined), found] + unwrapped(fields, 0, made, checked)
+
+
+private def object_start() -> list[Syntax]:
+    value = name_of("value")
+    obj = name_of("obj")
+    path = name_of("path")
+    members = quote: {value}.as_object()
+    none = quote:
+        if {obj} is None:
+            return Decoded.Failed(problems_at({path}, "expected an object, got " + {value}.kind()))
+    return [let_plain("obj", members), none]
+
+
+private def json_record(type_node: Syntax, fields: list[Field], checked: bool) -> Syntax:
+    made = built(type_node, fields)
+    body = object_start() + object_block(fields, [], made, checked)
+    members = [self_member(f) for f in fields]
+    return quote:
+        def to_json(self, names: Names) -> JsonValue:
+            return JsonValue.Object([{..members}])
+
+        def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]:
+            {..body}
+
+
+private def json_wrapper(type_node: Syntax, base: Syntax, checked: bool) -> Syntax:
+    made = Syntax(
+        kind=Kind.Call,
+        text="",
+        children=[type_node, Syntax(kind=Kind.Arg, text="", children=[name_of("b")], at=-1)],
+        at=-1,
+    )
+    ok = quote:
+        case _:
+            {..finished(made, checked)}
+    failed = quote:
+        case _:
+            return Decoded.Failed({name_of("found")})
+    template = quote:
+        d: Decoded[{base}] = 0
+    decoded = quote: checked_at(from_json_of(value, path, names), path)
+    inner = let_typed(template, "inner", decoded)
+    return quote:
+        def to_json(self, names: Names) -> JsonValue:
+            return to_json_of(self.value, names)
+
+        def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]:
+            {inner}
+            match {name_of("inner")}:
+                {with_pattern(ok, case_pattern("Value", "b"))}
+                {with_pattern(failed, case_pattern("Failed", "found"))}
+
+
+private def plain_to_json(v: Variant) -> Syntax:
+    return quote:
+        case {v.name}:
+            return JsonValue.Text({v.name})
+
+
+private def payload_to_json(v: Variant) -> Syntax:
+    if len(v.fields) == 0:
+        return quote:
+            case {v.name}:
+                return JsonValue.Object([("type", JsonValue.Text({v.name}))])
+    members = [bound_member(f) for f in v.fields]
+    arm = quote:
+        case _:
+            return JsonValue.Object([("type", JsonValue.Text({v.name})), {..members}])
+    return with_pattern(arm, ctor_pattern(v, "v_"))
+
+
+private def variant_made(type_node: Syntax, v: Variant) -> Syntax:
+    if len(v.fields) == 0:
+        return quote: {type_node}.{v.name}
+    return built(quote: {type_node}.{v.name}, v.fields)
+
+
+private def plain_from_json(type_node: Syntax, v: Variant) -> Syntax:
+    return quote:
+        if {name_of("text")} == {v.name}:
+            return Decoded.Value({type_node}.{v.name})
+
+
+private def payload_from_json(type_node: Syntax, v: Variant) -> Syntax:
+    block = object_block(v.fields, ["type"], variant_made(type_node, v), False)
+    return quote:
+        if {name_of("kind")} == {v.name}:
+            {..block}
+
+
+private def json_enum(type_node: Syntax, variants: list[Variant]) -> Syntax:
+    plain = len([v for v in variants if len(v.fields) > 0]) == 0
+    text = name_of("text")
+    if plain:
+        arms = [plain_to_json(v) for v in variants]
+        tests = [plain_from_json(type_node, v) for v in variants]
+        as_text = let_plain("text", quote: {name_of("value")}.as_str())
+        return quote:
+            def to_json(self, names: Names) -> JsonValue:
+                match self:
+                    {..arms}
+
+            def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]:
+                {as_text}
+                if {text} is None:
+                    return Decoded.Failed(problems_at(path, "expected a string, got " + value.kind()))
+                {..tests}
+                return Decoded.Failed(unknown_case(path, {text}))
+    arms = [payload_to_json(v) for v in variants]
+    tests = [payload_from_json(type_node, v) for v in variants]
+    start = object_start()
+    template = quote:
+        d: Decoded[str] = 0
+    tag = let_typed(template, "tag", quote: case_of({name_of("obj")}, {name_of("path")}))
+    tag_problems = let_plain("tag_problems", quote: problems_of({name_of("tag")}))
+    kind = let_plain("kind", quote: text_of({name_of("tag")}))
+    return quote:
+        def to_json(self, names: Names) -> JsonValue:
+            match self:
+                {..arms}
+
+        def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]:
+            {..start}
+            {tag}
+            {tag_problems}
+            if {name_of("tag_problems")} is not None:
+                return Decoded.Failed({name_of("tag_problems")})
+            {kind}
+            {..tests}
+            return Decoded.Failed(unknown_case(key_path(path, "type"), {name_of("kind")}))
+
+
+# `contract Json(derive=json_derive)`: `to_json` and `from_json` from the
+# fields of a record, the value of a record that wraps one, or the cases of an
+# enum.
+macro json_derive(use: Use) -> Syntax | None:
+    d = definition(use.on)
+    checked = len([m for m in d.methods if m.name == "check"]) > 0
+    type_node = Syntax(kind=Kind.Name, text=d.name, children=[], at=d.syntax.at)
+    if d.variants is not None:
+        return json_enum(type_node, d.variants)
+    if d.base is not None:
+        return json_wrapper(type_node, d.base, checked)
+    fields = d.fields except: return error(use.on, "`Json` is for records and enums")
+    return json_record(type_node, fields, checked)

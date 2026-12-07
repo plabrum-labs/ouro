@@ -23,7 +23,6 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
                 ),
                 None,
             ),
-            Imported::Json => found(Some(crate::constructs::json::lsp::contract_hover()), None),
             Imported::Module(name, file) => {
                 found(Some(format!("module {name}")), Some(Span::point(file, 0)))
             }
@@ -83,9 +82,6 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
             }
         }
     }
-    if let Some(f) = crate::constructs::json::lsp::call_hover(a, span) {
-        return f;
-    }
     if let Some(f) = crate::constructs::strings::lsp::call_hover(a, span) {
         return f;
     }
@@ -137,11 +133,6 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
         }
     }
     if let Some(kw) = kwargs.iter().find(|k| k.name == span) {
-        if kw.text == "names" {
-            if let Some(found) = crate::constructs::json::lsp::names_param_hover(a, kw.func, span) {
-                return found;
-            }
-        }
         let f = match res.uses.get(&kw.func) {
             Some(&Res::Func(f)) => Some(f),
             _ => match a.typed.member_refs.get(&kw.func) {

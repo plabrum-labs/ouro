@@ -1,8 +1,12 @@
-error: `User` implements `Json`, so `encode` is generated
-  --> tests/fixtures/json/fail/own_encode_method.ouro:6:9
-   |
- 6 |     def encode(self) -> str:
-   |         ^^^^^^
-   |
-   = note: remove `encode`, or stop implementing `Json`
+error: `encode` must have the signature of the hook in `Json`
+   --> tests/fixtures/json/fail/own_encode_method.ouro:6:9
+    |
+  6 |     def encode(self) -> str:
+    |         ^^^^^^
+   ::: <ouro>/json.ouro:20:9
+    |
+ 20 |     def encode(self, names: Names) -> str:
+    |         ------ the hook
+    |
+    = note: the hook is `def encode(self, names: Names) -> str`
 

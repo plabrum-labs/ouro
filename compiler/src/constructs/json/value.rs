@@ -6,7 +6,10 @@ use crate::pipeline::codegen::*;
 use crate::pipeline::sema::types::Type;
 
 pub(crate) fn is_value_stub(name: &str) -> bool {
-    matches!(name, "parse" | "render")
+    matches!(
+        name,
+        "parse" | "render" | "camel_text" | "parse_date" | "parse_datetime"
+    )
 }
 
 impl Gen<'_> {
@@ -20,21 +23,22 @@ impl Gen<'_> {
             .map(|p| format!("{}: {}", mangle("v", &p.name), rust_type(&p.ty, self.typed)))
             .collect();
         let name = decl.name.name.as_str();
+        let ret = rust_type(&sig.ret, self.typed);
         let (ret, body) = match name {
             "parse" => (
-                format!(
-                    "::std::result::Result<{}, crate::__Raised>",
-                    rust_type(&sig.ret, self.typed)
-                ),
+                format!("::std::result::Result<{ret}, crate::__Raised>"),
                 self.json_parse_body(&sig.ret),
             ),
-            _ => {
+            "render" => {
                 let loc = self.loc(decl.name.span);
-                (
-                    rust_type(&sig.ret, self.typed),
-                    self.json_render_body(&sig.params[0].ty, &loc),
-                )
+                (ret, self.json_render_body(&sig.params[0].ty, &loc))
             }
+            "camel_text" => (
+                ret,
+                "::ouro_rt::Str::from(::ouro_rt::json::camel(&v_text))".to_string(),
+            ),
+            "parse_date" => (ret, "::ouro_rt::json::parse_date(&v_text)".to_string()),
+            _ => (ret, "::ouro_rt::json::parse_datetime(&v_text)".to_string()),
         };
         self.line(&format!(
             "pub(crate) fn {}({}) -> {ret} {{ {body} }}",
@@ -97,7 +101,7 @@ impl Gen<'_> {
              {data}::c_Array {{ v_items, .. }} => {{ out.push('['); for (i, x) in v_items.as_slice().iter().enumerate() {{ j::write_sep(out, i); w(out, x, loc); }} out.push(']'); }}, \
              {data}::c_Object {{ v_members, .. }} => {{ out.push('{{'); for (i, (k, x)) in v_members.as_slice().iter().enumerate() {{ j::write_key(out, i, k); w(out, x, loc); }} out.push('}}'); }}, \
              _ => ::std::unreachable!() }} }} \
-             let mut out = ::std::string::String::new(); w(&mut out, &v_value, {loc}); ::ouro_rt::Str::from(out)"
+             let mut out = ::std::string::String::new(); w(&mut out, &v_value, &::ouro_rt::json::caller({loc})); ::ouro_rt::Str::from(out)"
         )
     }
 }

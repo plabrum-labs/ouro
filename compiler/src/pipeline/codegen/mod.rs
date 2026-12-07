@@ -459,6 +459,10 @@ impl Gen<'_> {
                 DeclHead::Type | DeclHead::Property => {}
             }
         }
+        if self.is_json_library(m) {
+            self.line("");
+            self.json_builtin_impls();
+        }
     }
 
     /// A top-level value: a thread-local cell, filled on first use, and an

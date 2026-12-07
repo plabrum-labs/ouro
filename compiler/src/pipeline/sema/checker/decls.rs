@@ -118,11 +118,9 @@ impl Checker<'_> {
             match decl.head {
                 DeclHead::Record => {
                     self.check_size(id);
-                    self.check_json(id, decl);
+                    self.check_json(id);
                 }
-                DeclHead::Enum => {
-                    self.check_json(id, decl);
-                }
+                DeclHead::Enum => self.check_json(id),
                 _ => {}
             }
         }
@@ -288,8 +286,21 @@ impl Checker<'_> {
         let eq = decl.relation.iter().flat_map(|r| r.targets()).any(|t| {
             matches!(&t.kind, TypeExprKind::Name { name, args } if name.name == "Eq" && args.is_empty())
         });
-        let (_, invalid, json) = self.relation_other(decl, noun);
+        let (_, invalid, _) = self.relation_other(decl, noun);
+        let json = self.json_relation(decl);
         (eq, invalid, json)
+    }
+
+    /// The `ValidationError` record of the shipped `json` module, if `decl`
+    /// names its `Json` contract.
+    fn json_relation(&self, decl: &Decl) -> Option<DefId> {
+        let contract = self.typed.res.library_item("json", "Json")?;
+        decl.relation
+            .iter()
+            .flat_map(|r| r.targets())
+            .any(|t| self.type_contract_named(t) == Some(contract))
+            .then(|| self.typed.res.library_item("json", "ValidationError"))
+            .flatten()
     }
 
     fn relation_other(&mut self, decl: &Decl, noun: &str) -> (bool, Option<DefId>, Option<DefId>) {
@@ -314,19 +325,14 @@ impl Checker<'_> {
                 }
                 (false, invalid, None)
             }
-            // `Json`: the field rules are in `constructs/json/check.rs`.
-            TypeExprKind::Name { name, args } if name.name == "Json" && args.is_empty() => {
-                let m = self.typed.res.module_of_file(target.span.file);
-                let json = self.typed.res.scopes[m].json;
-                if json.is_none() {
-                    self.err(
-                        Diagnostic::error(target.span, "`Json` isn't available in this file")
-                            .with_note("add `from json import Json`"),
-                    );
-                }
-                (false, None, json)
-            }
             TypeExprKind::Error => (false, None, None),
+            TypeExprKind::Name { name, args } if name.name == "Json" && args.is_empty() => {
+                self.err(
+                    Diagnostic::error(target.span, "`Json` isn't available in this file")
+                        .with_note("add `from json import Json`"),
+                );
+                (false, None, None)
+            }
             _ => {
                 let article = if noun == "enum" { "an" } else { "a" };
                 let only = if is_record {

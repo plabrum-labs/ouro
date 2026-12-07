@@ -70,7 +70,11 @@ impl Gen<'_> {
         item_path(self.typed, m, &mangle("k", name))
     }
 
-    fn trait_sig(&self, cid: DefId, h: &crate::pipeline::sema::info::HookInfo) -> String {
+    pub(crate) fn trait_sig(
+        &self,
+        cid: DefId,
+        h: &crate::pipeline::sema::info::HookInfo,
+    ) -> String {
         let typed = self.typed;
         let sig = typed.sigs[h.func.0 as usize]
             .as_ref()
@@ -140,6 +144,11 @@ impl Gen<'_> {
             };
             let cdecl = typed.res.type_decl(self.module, cid);
             if !crate::constructs::macros::unroll::is_type_contract(cdecl) {
+                continue;
+            }
+            if typed.wrapped_base(id).is_some()
+                && typed.res.library_item("json", "Json") == Some(cid)
+            {
                 continue;
             }
             let info = typed.contract(cid).expect("a contract");

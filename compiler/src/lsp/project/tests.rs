@@ -279,32 +279,17 @@ fn json_hover_and_generated_calls() {
         let h = c.hover(&main_uri, &pos(main, needle, n));
         h["contents"]["value"].as_str().unwrap_or("").to_string()
     };
-    for (needle, n) in [("Json", 0), ("Json:", 0)] {
-        let text = hover(needle, n);
-        assert!(text.contains("contract Json (from json)"), "{text}");
-        assert!(
-            text.contains("def encode(self, names: Names = Names.AsWritten) -> str"),
-            "{text}"
-        );
-        assert!(
-            text.contains(
-                "def decode(text: str, names: Names = Names.AsWritten) -> Self raises ValidationError"
-            ),
-            "{text}"
-        );
-        let _ = c.definition(&main_uri, &pos(main, needle, n));
-    }
+    let text = hover("Json", 0);
+    assert!(text.contains("contract Json"), "{text}");
+    let _ = c.definition(&main_uri, &pos(main, "Json", 0));
     let enc = hover("encode()", 0);
     assert!(
-        enc.contains("def encode(self, names: Names = Names.AsWritten) -> str"),
+        enc.contains("def encode(self, names: Names) -> str"),
         "{enc}"
     );
-    assert!(enc.contains("`User`"), "{enc}");
     let dec = hover("decode(text", 0);
     assert!(
-        dec.contains(
-            "def decode(text: str, names: Names = Names.AsWritten) -> User raises ValidationError"
-        ),
+        dec.contains("def decode(text, names: Names) -> User raises ValidationError"),
         "{dec}"
     );
     let def = c.definition(&main_uri, &pos(main, "decode(text", 0));
@@ -332,7 +317,7 @@ fn json_names_hover_and_definition() {
     };
     let enc = hover("encode(names", 0);
     assert!(
-        enc.contains("def encode(self, names: Names = Names.AsWritten) -> str"),
+        enc.contains("def encode(self, names: Names) -> str"),
         "{enc}"
     );
     let kw = hover("names=Names", 0);

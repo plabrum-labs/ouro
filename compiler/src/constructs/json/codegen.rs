@@ -20,22 +20,6 @@ impl Gen<'_> {
         self.json.len() - 1
     }
 
-    /// `v.encode()`: `recv` is the Rust of `v`.
-    /// `camel` is the Rust `bool` expression for `names=Names.Camel`.
-    pub(crate) fn json_encode_call(
-        &mut self,
-        t: &Type,
-        recv: &str,
-        loc: &str,
-        camel: &str,
-    ) -> String {
-        let n = self.json_type(t);
-        // The receiver is evaluated before `names=`, once each.
-        format!(
-            "{{ let __jv = &({recv}); let __jc: bool = {camel}; let mut __o = ::std::string::String::new(); {MOD}::__json_enc_{n}(&mut __o, __jv, {loc}, __jc); ::ouro_rt::Str::from(__o) }}"
-        )
-    }
-
     /// The Rust `bool` for a `names=` value `e` (Rust of the expression):
     /// whether it is `Names.Camel`.
     pub(crate) fn json_camel_of(&self, e: &str) -> String {
@@ -51,31 +35,6 @@ impl Gen<'_> {
         let d = item_path(self.typed, m, &mangle("d", name));
         let case = mangle("c", "Camel");
         format!("::std::matches!(&*({e}).0, {d}::{case})")
-    }
-
-    /// `X.decode(text)`: a `Result` with the program's error type.
-    /// `text` and `camel` are evaluated in the order given by `names_first`.
-    pub(crate) fn json_decode_call(
-        &mut self,
-        t: &Type,
-        text: &str,
-        camel: &str,
-        names_first: bool,
-    ) -> String {
-        let n = self.json_type(t);
-        if !self.json_decoded.contains(&n) {
-            self.json_decoded.push(n);
-        }
-        let (jt, jc) = (
-            format!("let __jt = {text};"),
-            format!("let __jc: bool = {camel};"),
-        );
-        let lets = if names_first {
-            format!("{jc} {jt}")
-        } else {
-            format!("{jt} {jc}")
-        };
-        format!("{{ {lets} {MOD}::__json_decode_{n}(&__jt, __jc) }}")
     }
 
     /// The module with every function the program's calls need.

@@ -148,16 +148,35 @@ impl Checker<'_> {
                 .is_some_and(|cs| cs.contains(&c)),
             Type::Named(id, _, args) => {
                 let decl = self.typed.res.type_decl(self.module, *id);
-                matches!(decl.head, DeclHead::Record | DeclHead::Enum)
-                    && decl
-                        .relation
-                        .iter()
-                        .flat_map(|r| r.targets())
-                        .any(|t| self.type_contract_named(t) == Some(c))
-                    && args.iter().all(|a| self.implements_contract(a, c))
+                let wraps_json = self.is_json_contract(c)
+                    && self
+                        .typed
+                        .any_record(*id)
+                        .and_then(|r| r.base.as_ref())
+                        .is_some_and(|base| self.implements_contract(base, c));
+                wraps_json
+                    || matches!(decl.head, DeclHead::Record | DeclHead::Enum)
+                        && decl
+                            .relation
+                            .iter()
+                            .flat_map(|r| r.targets())
+                            .any(|t| self.type_contract_named(t) == Some(c))
+                        && args.iter().all(|a| self.implements_contract(a, c))
+            }
+            Type::Int | Type::Float | Type::Str | Type::Bool | Type::Date | Type::DateTime => {
+                self.is_json_contract(c)
+            }
+            Type::List(x) | Type::Optional(x) => {
+                self.is_json_contract(c) && self.implements_contract(x, c)
             }
             _ => false,
         }
+    }
+
+    /// Whether `c` is the `Json` contract of the shipped `json` module, which
+    /// the built-in types and single-value records implement.
+    pub(crate) fn is_json_contract(&self, c: DefId) -> bool {
+        self.typed.res.library_item("json", "Json") == Some(c)
     }
 
     pub(crate) fn contract_bound_error(
@@ -168,6 +187,13 @@ impl Checker<'_> {
         what: &str,
         c: DefId,
     ) {
+        if self
+            .diags
+            .iter()
+            .any(|d| d.span.file == at.file && d.span.start == at.start && d.span.end == at.end)
+        {
+            return;
+        }
         let cname = self.typed.types[c.0 as usize].name.clone();
         let mut d = Diagnostic::error(
             at,
@@ -306,7 +332,7 @@ impl Checker<'_> {
         }
     }
 
-    /// The one compiler-known contract (`Eq`, `Checked` or `Json`) among
+    /// The one compiler-known contract (`Checked`) among
     /// what `implements` names; contracts for types are checked elsewhere.
     pub(crate) fn builtin_relation<'r>(
         &mut self,
@@ -322,7 +348,7 @@ impl Checker<'_> {
                 self.err(
                     Diagnostic::error(
                         target.span,
-                        format!("a {noun} implements at most one of `Eq`, `Checked` and `Json`"),
+                        format!("`Checked` is the only contract the compiler provides, so a {noun} can't implement a second one"),
                     )
                     .with_label(first.span, "already implemented here"),
                 );

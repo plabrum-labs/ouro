@@ -1,9 +1,7 @@
-//! `implements Json`: a record or enum that gets a generated `encode` and a
-//! strict `decode`.
-//!
-//! So far this is the declaration rules: every field must be `Json`, and a
-//! `Json` type can't write its own `encode` or `decode`. Typing the calls,
-//! the runtime and code generation follow (see `docs/plans/json.md`).
+//! `implements Json`: the `Json` contract and its `json_derive` macro live in
+//! `json.ouro`. This folder links the built-in types to their library
+//! functions, checks wire-name clashes, and keeps the older codegen the web
+//! library still uses.
 //!
 //! Decisions: the "Contracts" section of `docs/decisions.md` and `docs/json.md`.
 //! Fixtures: `tests/fixtures/json/`.
@@ -12,7 +10,7 @@ mod check;
 mod codegen;
 mod decode;
 mod encode;
-pub mod lsp;
+mod link;
 pub(crate) mod names;
 #[cfg(test)]
 mod tests;

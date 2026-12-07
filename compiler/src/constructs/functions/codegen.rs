@@ -156,6 +156,9 @@ impl Gen<'_> {
         let res = self.typed.res.uses.get(&func.span).copied();
         let pass_with = std::mem::take(&mut self.pass_with);
         match res {
+            Some(Res::Func(id)) if self.is_json_fn(id, "checked_at") => {
+                self.json_checked_call(call, args)
+            }
             Some(Res::Func(id)) => {
                 if pass_with {
                     self.extra_arg = Some("__with".to_string());

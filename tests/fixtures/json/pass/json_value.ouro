@@ -2,7 +2,7 @@ from json import (
     JsonValue,
     Problems,
     ValidationError,
-    at,
+    key_path,
     join_problems,
     parse,
     problems_at,
@@ -49,8 +49,8 @@ def main() -> None:
         print(render(JsonValue.Array([JsonValue.Null, JsonValue.Text('a"b')])))
         show_problems(unknown_keys(members, ["name", "tags"], ""))
         show_problems(unknown_keys(members, ["name", "tags", "nested"], "root"))
-        print(at("", "a"))
-        print(at("a", "b"))
+        print(key_path("", "a"))
+        print(key_path("a", "b"))
         show_problems(
             join_problems(
                 [None, problems_at("a", "bad"), None, problems_at("b.c", "worse")],

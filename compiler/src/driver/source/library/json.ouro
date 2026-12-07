@@ -1,7 +1,32 @@
-# JSON support: the error a failed decode raises, and JSON values.
+# JSON support: the `Json` contract, JSON values, and the error a failed
+# decode raises.
 #
-# `Json` is a built-in contract exported from this module. The compiler
-# generates `encode` and `decode` for a record or enum that implements it.
+# `contract Json(derive=json_derive)` writes `to_json` and `from_json` from a
+# record's fields; `encode` and `decode` are written once, here. The compiler
+# links the implementations for `int`, `str`, `list[T]` and the other
+# built-in types to the functions named `*_to_json` and `*_from_json` below.
+
+
+# What `Json.from_json` gives back: the value, or every problem found.
+enum Decoded[T]:
+    Value(value: T)
+    Failed(problems: Problems)
+
+
+contract Json(derive=json_derive):
+    def to_json(self, names: Names) -> JsonValue
+    def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]
+
+    def encode(self, names: Names) -> str:
+        return render(self.to_json(names))
+
+    def decode(text: str, names: Names) -> Self raises ValidationError:
+        decoded: Decoded[Self] = Self.from_json(parse(text), "", names)
+        match decoded:
+            case Value(value):
+                return value
+            case Failed(found):
+                raise ValidationError(problems=found.items)
 
 
 record Problem implements Json:
@@ -126,7 +151,7 @@ def _items_of(part: Problems | None) -> list[Problem]:
 
 
 # The path of the member `key` of the value at `path`.
-def at(path: str, key: str) -> str:
+def key_path(path: str, key: str) -> str:
     if path == "":
         return key
     return f"{path}.{key}"
@@ -136,7 +161,7 @@ def at(path: str, key: str) -> str:
 def unknown_keys(members: list[tuple[str, JsonValue]], known: list[str], path: str) -> Problems | None:
     keys = members.map(_key_of)
     unknown = keys.filter(fn(k) => k not in known)
-    return join_problems(unknown.map(fn(k) => problems_at(at(path, k), "unknown field")))
+    return join_problems(unknown.map(fn(k) => problems_at(key_path(path, k), "unknown field")))
 
 
 def _key_of(member: tuple[str, JsonValue]) -> str:
@@ -155,3 +180,252 @@ def parse(text: str) -> JsonValue raises ValidationError:
 def render(value: JsonValue) -> str:
     # The compiler writes this body.
     return ""
+
+
+# The text with each `_` between two letters or digits dropped and the
+# character after it uppercased: `like_count` becomes `likeCount`.
+def camel_text(text: str) -> str:
+    # The compiler writes this body.
+    return ""
+
+
+def parse_date(text: str) -> Date | None:
+    # The compiler writes this body.
+    return None
+
+
+def parse_datetime(text: str) -> DateTime | None:
+    # The compiler writes this body.
+    return None
+
+
+# The name of a field on the wire.
+def wire(names: Names, key: str) -> str:
+    match names:
+        case Camel:
+            return camel_text(key)
+        case AsWritten:
+            return key
+
+
+# The path of item `i` of the array at `path`.
+def at_index(path: str, i: int) -> str:
+    return f"{path}[{i}]"
+
+
+def problems_of[T](decoded: Decoded[T]) -> Problems | None:
+    match decoded:
+        case Value(_):
+            return None
+        case Failed(found):
+            return found
+
+
+# The compiler runs the `check` of every record that wraps a value in what
+# decoded, turning a failure into a problem at `path`.
+def checked_at[T](decoded: Decoded[T], path: str) -> Decoded[T]:
+    return decoded
+
+
+def to_json_of[T: Json](x: T, names: Names) -> JsonValue:
+    return x.to_json(names)
+
+
+def from_json_of[T: Json](value: JsonValue, path: str, names: Names) -> Decoded[T]:
+    return T.from_json(value, path, names)
+
+
+def _lookup(members: list[tuple[str, JsonValue]], key: str) -> JsonValue | None:
+    found = members.filter(fn(m) => _key_of(m) == key)
+    last = found[len(found) - 1] except: return None
+    match last:
+        case (_, value):
+            return value
+
+
+# The member `key` of an object, decoded; a missing one is a problem.
+def field[T: Json](members: list[tuple[str, JsonValue]], key: str, path: str, names: Names) -> Decoded[T]:
+    where = key_path(path, key)
+    found = _lookup(members, key)
+    if found is None:
+        return Decoded.Failed(problems_at(where, "missing"))
+    return T.from_json(found, where, names)
+
+
+# Like `field`, with `default` for a missing member.
+def field_or[T: Json](
+    members: list[tuple[str, JsonValue]], key: str, path: str, names: Names, default: T
+) -> Decoded[T]:
+    found = _lookup(members, key)
+    if found is None:
+        return Decoded.Value(default)
+    return T.from_json(found, key_path(path, key), names)
+
+
+def unknown_case(path: str, text: str) -> Problems:
+    return problems_at(path, f'unknown case "{text}"')
+
+
+# The `type` of an object that stands for a case of an enum with payloads.
+def case_of(members: list[tuple[str, JsonValue]], path: str) -> Decoded[str]:
+    where = key_path(path, "type")
+    found = _lookup(members, "type")
+    if found is None:
+        return Decoded.Failed(problems_at(where, "missing"))
+    return str_from_json(found, where, Names.AsWritten)
+
+
+def text_of(decoded: Decoded[str]) -> str:
+    match decoded:
+        case Value(text):
+            return text
+        case Failed(_):
+            return ""
+
+
+def wrong_kind(path: str, expected: str, value: JsonValue) -> Problems:
+    return problems_at(path, f"expected {expected}, got {value.kind()}")
+
+
+def bool_to_json(x: bool, names: Names) -> JsonValue:
+    return JsonValue.Bool(x)
+
+
+def bool_from_json(value: JsonValue, path: str, names: Names) -> Decoded[bool]:
+    match value:
+        case Bool(x):
+            return Decoded.Value(x)
+        case _:
+            return Decoded.Failed(wrong_kind(path, "a boolean", value))
+
+
+def int_to_json(x: int, names: Names) -> JsonValue:
+    return JsonValue.Int(x)
+
+
+def int_from_json(value: JsonValue, path: str, names: Names) -> Decoded[int]:
+    match value:
+        case Int(x):
+            return Decoded.Value(x)
+        case Float(x):
+            if x >= 9000000000000000000.0 or x <= -9000000000000000000.0:
+                return Decoded.Failed(problems_at(path, "out of range for int"))
+            return Decoded.Failed(problems_at(path, "expected an integer, got a fraction"))
+        case _:
+            return Decoded.Failed(wrong_kind(path, "an integer", value))
+
+
+def float_to_json(x: float, names: Names) -> JsonValue:
+    return JsonValue.Float(x)
+
+
+def float_from_json(value: JsonValue, path: str, names: Names) -> Decoded[float]:
+    match value:
+        case Int(x):
+            return Decoded.Value(float(x))
+        case Float(x):
+            if x > 1.7976931348623157e308 or x < -1.7976931348623157e308:
+                return Decoded.Failed(problems_at(path, "out of range for float"))
+            return Decoded.Value(x)
+        case _:
+            return Decoded.Failed(wrong_kind(path, "a number", value))
+
+
+def str_to_json(x: str, names: Names) -> JsonValue:
+    return JsonValue.Text(x)
+
+
+def str_from_json(value: JsonValue, path: str, names: Names) -> Decoded[str]:
+    match value:
+        case Text(x):
+            return Decoded.Value(x)
+        case _:
+            return Decoded.Failed(wrong_kind(path, "a string", value))
+
+
+def date_to_json(x: Date, names: Names) -> JsonValue:
+    return JsonValue.Text(str(x))
+
+
+def date_from_json(value: JsonValue, path: str, names: Names) -> Decoded[Date]:
+    match value:
+        case Text(x):
+            parsed = parse_date(x)
+            if parsed is None:
+                return Decoded.Failed(problems_at(path, 'expected a date like "2026-02-14"'))
+            return Decoded.Value(parsed)
+        case _:
+            return Decoded.Failed(wrong_kind(path, "a string", value))
+
+
+def datetime_to_json(x: DateTime, names: Names) -> JsonValue:
+    return JsonValue.Text(str(x))
+
+
+def datetime_from_json(value: JsonValue, path: str, names: Names) -> Decoded[DateTime]:
+    match value:
+        case Text(x):
+            parsed = parse_datetime(x)
+            if parsed is None:
+                return Decoded.Failed(problems_at(path, 'expected a datetime like "2026-02-14T09:30:00+01:00"'))
+            return Decoded.Value(parsed)
+        case _:
+            return Decoded.Failed(wrong_kind(path, "a string", value))
+
+
+def option_to_json[T: Json](x: T | None, names: Names) -> JsonValue:
+    if x is None:
+        return JsonValue.Null
+    return x.to_json(names)
+
+
+def option_from_json[T: Json](value: JsonValue, path: str, names: Names) -> Decoded[T | None]:
+    if value.is_null():
+        return Decoded.Value(None)
+    decoded: Decoded[T] = T.from_json(value, path, names)
+    match decoded:
+        case Value(x):
+            return Decoded.Value(x)
+        case Failed(found):
+            return Decoded.Failed(found)
+
+
+def list_to_json[T: Json](xs: list[T], names: Names) -> JsonValue:
+    return JsonValue.Array(xs.map(fn(x) => x.to_json(names)))
+
+
+def list_from_json[T: Json](value: JsonValue, path: str, names: Names) -> Decoded[list[T]]:
+    items = value.as_array()
+    if items is None:
+        return Decoded.Failed(wrong_kind(path, "an array", value))
+    start: list[T] = []
+    return _items_from_json(items, 0, path, names, start, [])
+
+
+def _items_from_json[T: Json](
+    items: list[JsonValue], i: int, path: str, names: Names, done: list[T], found: list[Problems | None]
+) -> Decoded[list[T]]:
+    item = items[i] except:
+        joined = join_problems(found)
+        if joined is None:
+            return Decoded.Value(done)
+        return Decoded.Failed(joined)
+    decoded: Decoded[T] = T.from_json(item, at_index(path, i), names)
+    match decoded:
+        case Value(x):
+            return _items_from_json(items, i + 1, path, names, done + [x], found)
+        case Failed(problems):
+            return _items_from_json(items, i + 1, path, names, done, found + [problems])
+
+
+def encode_via[T: Json](x: T, names: Names) -> str:
+    return render(x.to_json(names))
+
+
+def decode_via[T: Json](text: str, names: Names) -> T raises ValidationError:
+    decoded: Decoded[T] = T.from_json(parse(text), "", names)
+    match decoded:
+        case Value(x):
+            return x
+        case Failed(found):
+            raise ValidationError(problems=found.items)
