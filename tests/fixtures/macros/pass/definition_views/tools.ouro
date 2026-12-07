@@ -1,0 +1,38 @@
+from macros import Definition, Syntax, Use, definition, error
+
+
+def cases(d: Definition) -> list[str]:
+    if d.variants is None:
+        return []
+    return [v.name + ":" + str(len(v.fields)) for v in d.variants]
+
+
+# `report name on X`: a function that prints what `definition(X)` shows.
+macro report(use: Use) -> Syntax:
+    d = definition(use.on)
+    for_methods = [
+        "method "
+        + m.name
+        + " params="
+        + str(len(m.params))
+        + " self="
+        + str(m.takes_self)
+        + " returns="
+        + str(m.returns is not None)
+        for m in d.methods
+    ]
+    names = [p.name for m in d.methods for p in m.params]
+    return quote:
+        def {use.name}() -> None:
+            print({d.name})
+            print({join(for_methods, "; ")})
+            print({join(names, ",")})
+            print({str(d.base is not None)})
+            print({str(d.variants is not None)})
+            print({join(cases(d), ",")})
+            print(
+                {join(
+                    [t.name + ":" + str(t.bound is not None) for t in d.type_params],
+                    ",",
+                )},
+            )

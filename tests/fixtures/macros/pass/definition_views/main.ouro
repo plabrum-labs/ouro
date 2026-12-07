@@ -1,0 +1,19 @@
+from shapes import Meters, Named, Pair, Point, Shape, render
+from tools import report
+
+
+report show_point on Point
+report show_meters on Meters
+report show_pair on Pair
+report show_shape on Shape
+report show_named on Named
+report show_render on render
+
+
+def main() -> None:
+    show_point()
+    show_meters()
+    show_pair()
+    show_shape()
+    show_named()
+    show_render()

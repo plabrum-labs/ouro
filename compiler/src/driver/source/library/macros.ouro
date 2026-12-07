@@ -146,6 +146,30 @@ record Field:
     syntax: Syntax
 
 
+# A method written in a record, enum, contract or module: `params` leave
+# out `self`.
+record Method:
+    name: str
+    params: list[Param]
+    returns: Syntax | None
+    takes_self: bool
+    syntax: Syntax
+
+
+# A case of an enum, and the fields of its payload.
+record Variant:
+    name: str
+    fields: list[Field]
+    syntax: Syntax
+
+
+# A type parameter, `T` or `T: Show`.
+record TypeParam:
+    name: str
+    bound: Syntax | None
+    syntax: Syntax
+
+
 # What a macro is given: `action delete on post_actions(session: Session)
 # -> Page:` and its block. `and`, `or` and `elif` get their operands or
 # condition in `args`; `elif` gets what follows it in `rest`.
@@ -172,12 +196,17 @@ record Use:
         return f
 
 
-# A declaration `definition` read: `fields` for a record, `params`,
-# `returns` and `body` for a function.
+# A declaration `definition` read: `fields`, `base` and `methods` for a
+# record, `variants` for an enum, `params`, `returns` and `body` for a
+# function.
 record Definition:
     name: str
     kind: Kind
     fields: list[Field] | None
+    methods: list[Method]
+    variants: list[Variant] | None
+    base: Syntax | None
+    type_params: list[TypeParam]
     params: list[Param]
     returns: Syntax | None
     body: list[Syntax]
@@ -243,6 +272,40 @@ private def fields_of(d: Syntax) -> list[Field] | None:
     return [field_of(f) for f in part(d, 11).children if f.kind == Kind.Field]
 
 
+private def method_of(d: Syntax) -> Method:
+    params = params_of(d)
+    return Method(
+        name=d.text,
+        params=[p for p in params if p.name != "self"],
+        returns=given(part(d, 3)),
+        takes_self=len([p for p in params if p.name == "self"]) > 0,
+        syntax=d,
+    )
+
+
+private def methods_of(d: Syntax) -> list[Method]:
+    return [method_of(m) for m in part(d, 11).children if m.kind == Kind.Def]
+
+
+private def variants_of(d: Syntax) -> list[Variant] | None:
+    if d.kind != Kind.Enum:
+        return None
+    return [
+        Variant(name=v.text, fields=[field_of(f) for f in part(v, 0).children], syntax=v)
+        for v in part(d, 12).children
+    ]
+
+
+private def base_of(d: Syntax) -> Syntax | None:
+    if d.kind != Kind.Record:
+        return None
+    return given(part(d, 7))
+
+
+private def type_params_of(d: Syntax) -> list[TypeParam]:
+    return [TypeParam(name=t.text, bound=given(part(t, 0)), syntax=t) for t in part(d, 1).children]
+
+
 private def block_of(s: Syntax) -> list[Syntax] | None:
     if s.kind != Kind.Block:
         return None
@@ -254,6 +317,10 @@ private def definition_of(d: Syntax) -> Definition:
         name=d.text,
         kind=d.kind,
         fields=fields_of(d),
+        methods=methods_of(d),
+        variants=variants_of(d),
+        base=base_of(d),
+        type_params=type_params_of(d),
         params=params_of(d),
         returns=given(part(d, 3)),
         body=statements(part(d, 10)),
