@@ -235,12 +235,10 @@ impl Checker<'_> {
             tparams = self.typed.types[owner.0 as usize].params.clone();
             let mark = self.tparams.len();
             self.push_tparams(&tparams);
-            let takes_self = decl
-                .params
-                .as_ref()
-                .and_then(|ps| ps.first())
-                .is_some_and(|p| p.name.name == "self" && p.ty.is_none());
-            if takes_self {
+            let for_types = crate::constructs::macros::unroll::is_type_contract(
+                self.typed.res.type_decl(self.module, owner),
+            );
+            if for_types {
                 let me = self.named_type(owner);
                 self.tparams.push(("Self".into(), me));
             }

@@ -1,0 +1,11 @@
+error: `make` must have the signature of the hook in `Named`
+   --> tests/fixtures/contracts/fail/static_hook_wrong_signature.ouro:12:9
+    |
+ 12 |     def make(n: str) -> P:
+    |         ^^^^
+    |
+  3 |     def make(n: int) -> Self
+    |         ---- the hook
+    |
+    = note: the hook is `def make(n: int) -> Named`
+

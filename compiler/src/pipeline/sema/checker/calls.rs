@@ -507,6 +507,17 @@ impl Checker<'_> {
             self.synth_args(args);
             return Type::Error;
         };
+        if receiver && sig.params.first().is_none_or(|p| p.name != "self") {
+            self.err(
+                Diagnostic::error(
+                    name.span,
+                    format!("`{n}` takes no `self`, so it can't be called on a value"),
+                )
+                .with_note(format!("call it on the record: `{tname}.{n}(...)`")),
+            );
+            self.synth_args(args);
+            return Type::Error;
+        }
         self.typed
             .calls
             .insert(call.span, CallKind::Method { func: f, receiver });

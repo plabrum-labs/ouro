@@ -14,12 +14,19 @@ use crate::driver::source::ModuleInfo;
 use crate::driver::span::Span;
 use crate::pipeline::ast::*;
 
-/// A contract whose hooks take `self`: records implement it.
+pub fn takes_self(h: &Decl) -> bool {
+    h.params
+        .as_ref()
+        .and_then(|ps| ps.first())
+        .is_some_and(|p| p.name.name == "self" && p.ty.is_none())
+}
+
+/// A contract with a hook that takes `self`: records implement it.
 pub fn is_type_contract(d: &Decl) -> bool {
     d.head == DeclHead::Contract
-        && d.members.iter().any(|m| {
-            matches!(m, Member::Decl(h) if h.params.as_ref().and_then(|ps| ps.first()).is_some_and(|p| p.name.name == "self" && p.ty.is_none()))
-        })
+        && d.members
+            .iter()
+            .any(|m| matches!(m, Member::Decl(h) if takes_self(h)))
 }
 
 pub(crate) fn type_contracts(
@@ -203,6 +210,11 @@ fn on_self(n: &Node, func: &str) -> bool {
 
 impl Subst<'_> {
     fn node(&mut self, n: &mut Node) {
+        if n.kind == "name" && n.text == "Self" && n.children.is_empty() {
+            n.text = self.record.to_string();
+            n.at = self.at(self.record_span);
+            return;
+        }
         if n.kind == "t_name" && n.text == "Self" && n.children.is_empty() {
             // The record's name, so that it resolves where the record is.
             let at = self.at(self.record_span);

@@ -1,8 +1,8 @@
-//! Contracts for types: hooks that take `self`, implemented by records.
+//! Contracts for types: hooks (most take `self`, some are static), implemented by records.
 //! The expand stage copies default hooks into each record
 //! (`constructs/macros/unroll.rs`); this checks what it can't.
 
-use crate::constructs::macros::unroll::is_type_contract;
+use crate::constructs::macros::unroll::{is_type_contract, takes_self};
 use crate::driver::diag::Diagnostic;
 use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
@@ -46,6 +46,23 @@ impl Checker<'_> {
         }
         let id = self.typed.res.type_named(t.span.file, &name.name)?;
         is_type_contract(self.typed.res.type_decl(self.module, id)).then_some(id)
+    }
+
+    pub(crate) fn is_static_hook(&self, record: DefId, name: &str) -> bool {
+        let decl = self.typed.res.type_decl(self.module, record);
+        let Some(rel) = &decl.relation else {
+            return false;
+        };
+        rel.targets().any(|t| {
+            self.type_contract_named(t).is_some_and(|c| {
+                self.typed
+                    .res
+                    .type_decl(self.module, c)
+                    .members
+                    .iter()
+                    .any(|m| matches!(m, Member::Decl(h) if h.name.name == name && !takes_self(h)))
+            })
+        })
     }
 
     pub(crate) fn type_contracts(&mut self) {
@@ -113,21 +130,9 @@ impl Checker<'_> {
             match m {
                 Member::Field(f) => self.err(
                     Diagnostic::error(f.span, "a contract for types has only hooks, not constants")
-                        .with_note("its hooks take `self`; a constant would belong to a contract for modules"),
+                        .with_note("a constant would belong to a contract for modules"),
                 ),
-                Member::Decl(h) => {
-                    let takes_self = h
-                        .params
-                        .as_ref()
-                        .and_then(|ps| ps.first())
-                        .is_some_and(|p| p.name.name == "self" && p.ty.is_none());
-                    if !takes_self {
-                        self.err(
-                            Diagnostic::error(h.name.span, format!("the hook `{}` must take `self`, like the others", h.name.name))
-                                .with_note("a contract's hooks all take `self` (a contract for types) or none do (a contract for modules)"),
-                        );
-                    }
-                }
+                Member::Decl(_) => {}
                 Member::Const(_) => {}
             }
         }
@@ -210,7 +215,10 @@ impl Checker<'_> {
                 let method = self.typed.res.func_decl(self.module, f);
                 let hook_decl = self.typed.res.func_decl(self.module, hook.func);
                 let shown = |s: &FuncSig| {
-                    let ps: Vec<String> = std::iter::once("self".to_string())
+                    let selfs = s.params.first().is_some_and(|p| p.name == "self");
+                    let ps: Vec<String> = selfs
+                        .then(|| "self".to_string())
+                        .into_iter()
                         .chain(
                             params_after_self(s)
                                 .iter()

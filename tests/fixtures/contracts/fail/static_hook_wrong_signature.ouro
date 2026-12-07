@@ -1,0 +1,17 @@
+contract Named:
+    def label(self) -> str
+    def make(n: int) -> Self
+
+
+record P implements Named:
+    n: int
+
+    def label(self) -> str:
+        return f"p{self.n}"
+
+    def make(n: str) -> P:
+        return P(n=1)
+
+
+def main() -> None:
+    print(P.make(n="a").label())

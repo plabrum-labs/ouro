@@ -1,0 +1,8 @@
+error: `make` takes no `self`, so it can't be called on a value
+   --> tests/fixtures/contracts/fail/static_hook_instance.ouro:18:13
+    |
+ 18 |     print(p.make(n=2).label())
+    |             ^^^^
+    |
+    = note: call it on the record: `P.make(...)`
+

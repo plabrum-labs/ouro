@@ -105,7 +105,9 @@ impl Checker<'_> {
                 let property = decl.head == DeclHead::Property;
                 let name = &decl.name.name;
                 let has_self = params.first().is_some_and(|p| p.name == "self");
-                if !has_self {
+                let static_hook =
+                    !has_self && !property && owner.is_some_and(|r| self.is_static_hook(r, name));
+                if !has_self && !static_hook {
                     ok = false;
                     let what = if property { "property" } else { "method" };
                     self.err(
