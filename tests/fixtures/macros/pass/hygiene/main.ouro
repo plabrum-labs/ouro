@@ -1,0 +1,23 @@
+# Hygiene both ways: the macro's names mean what they mean in its module,
+# and its locals don't capture the user's.
+
+from screens import screen
+
+
+screen home(path="home"):
+    label = "Home"
+
+    def run() -> None:
+        print("one")
+        print("two")
+
+
+def slash(s: str) -> str:
+    return s + "!"
+
+
+def main() -> None:
+    x = 3
+    s = home(amount=x)
+    print(s.path + " " + s.label + " " + str(s.size) + " " + str(x))
+    print(slash("user") + " " + str(home_steps()))

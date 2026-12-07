@@ -1,0 +1,8 @@
+from tools import tally
+
+
+tally count
+
+
+def main() -> None:
+    print(count(limit=2, items=[5, 6]))

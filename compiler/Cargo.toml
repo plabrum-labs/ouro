@@ -11,4 +11,6 @@ name = "ouro"
 path = "src/main.rs"
 
 [dependencies]
+ouro_builtins = { path = "../builtins" }
+ouro_rt = { path = "../runtime" }
 serde_json = "1.0.154"

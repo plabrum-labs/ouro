@@ -1,0 +1,8 @@
+error: `and` needs `bool` operands, found `int`
+  --> tests/fixtures/macros/fail/and_needs_bool.ouro:6:8
+   |
+ 6 |     if n and True:
+   |        ^
+   |
+   = note: Ouro has no truthiness: conditions and `and`/`or`/`not` operands must be `bool`
+

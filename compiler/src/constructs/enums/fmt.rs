@@ -6,12 +6,18 @@ use crate::pipeline::fmt::{blank_lines, column};
 impl Formatter<'_> {
     /// `enum Name[T] implements Eq:` and its cases, one per line.
     pub(crate) fn enum_decl(&mut self, d: &Decl, limit: usize) -> Doc {
-        let mut out = vec![text("enum "), text(&d.name.name)];
+        let name = self.name_text(&d.name);
+        let mut out = vec![text("enum "), name];
         out.push(self.type_params(d));
         self.last_end = self.last_end.max(d.name.span.end);
         if let Some(rel) = &d.relation {
             out.push(text(" implements "));
-            out.push(self.type_expr(&rel.target));
+            for (i, t) in rel.targets().enumerate() {
+                if i > 0 {
+                    out.push(text(", "));
+                }
+                out.push(self.type_expr(t));
+            }
             self.last_end = rel.span.end;
         }
         out.push(text(":"));

@@ -101,6 +101,7 @@ source files
   → lex          tokens + spans (INDENT/DEDENT, implicit line joining in brackets)
   → parse        AST per file
   → modules      module graph from the directory tree; import cycles rejected
+  → expand       macro uses run and replaced by what they return (see Macros)
   → resolve      every name → DefId; visibility (`private`) enforced
   → check        types for every expression; coercions and narrowing made explicit
   → analyze      exhaustiveness, contract conformance, Eq derivation
@@ -326,6 +327,116 @@ Everything in Ouro is immutable, so a narrowed path stays valid until the end
 of its scope. No invalidation analysis is needed. In the IR, a narrowed use
 becomes an `Unwrap` node whose correctness the checker has proved, so the
 generated `unwrap` can never fail.
+
+## Macros
+
+The expand stage (`constructs/macros/expand.rs`) runs on the linked program,
+module by module in dependency order, until no macro use is left:
+
+- a top-level use `word name [on x] [(...)] [-> T] [: block]` whose `word`
+  is a macro imported with `from lib import word`;
+- `a and b`, `a or b`, and an `if` with `elif`s, which the `and`, `or` and
+  `elif` macros of the shipped `macros` module turn into conditionals and
+  nested `if`s (they need no import);
+- records that implement a contract for types: each default hook they don't
+  write is copied in, with `Self` made the record and
+  `[e for f in fields(Self)]` unrolled into one element per field
+  (`unroll.rs`).
+
+### What a macro author sees
+
+Everything a macro needs is in the shipped `macros` module
+(`driver/source/library/macros.ouro`), written in Ouro:
+
+- `Syntax`, the one general node: `kind` (the enum `Kind`), `text`,
+  `children`, `at`.
+- `Use`, what a macro is given: `name`, `on`, `params`, `settings` (`x=e`
+  in the parentheses and `x = e` lines in the block), `functions` (the
+  block's `def`s), `returns`, `body`, plus `args` and `rest` for the
+  operator and clause macros. `use.setting("x")` and `use.function("run")`
+  find one by name.
+- Views over `Syntax`: `Param`, `Setting`, `Def`, `Field`, and
+  `Definition`, which `definition(x)` returns (`fields` for a record). Each
+  keeps its node in `syntax`.
+- `error(node, message)`, `definition(name)` and `collect(target, item)`.
+
+A macro is `macro m(use: Use) -> Syntax`, `-> None` (it adds nothing to the
+code, only to compile-time lists) or `-> Syntax | None`. The compiler
+encodes the use as a `Syntax` node, and the macro library's `expand` calls
+`use_of` on it to build the `Use`.
+
+A hole takes code or a plain value, and its place decides what a plain
+value becomes: a `str` is a name where a name goes and a string literal
+elsewhere; an `int` or `bool` is a literal; `Syntax` and the views are
+spliced as code; `{..xs}` spreads a list of any of these. `collect` takes
+the same. Codegen gives each of these types an impl of the `__Quote` trait,
+which turns it into a runtime node; a plain value's node has `at =
+PLAIN` (and a `str` the kind `$str`), and `fill` gives it the hole's place.
+
+### Encoding, running, decoding
+
+The compiler encodes the use (`encode.rs`), runs the macro, and decodes the
+result (`decode.rs`). `at` says where a node came from: an index into the
+use's spans, or for a node a `quote:` made, `-1 - offset` of the quote in
+the macro's file. Decoded nodes get spans with fresh marks (`Span::mark`),
+so the checker's span-keyed tables never collide; the `expansions` table
+maps them back to the macro for messages. A user node handed back unchanged
+is restored as its original AST.
+
+The built-in macros are compiled into the compiler: `just builtins` writes
+their Rust to `builtins/src/generated.rs`, and a test fails when it is
+stale. A library's macros are built into a program of their own, kept in
+`.ouro/macros/<lib>_<hash>/` by the hash of their Rust (a new build removes
+the library's older ones), and run as one process per compile that talks
+one JSON node per line: `expand` in, `result` out, with `definition`
+requests answered by the compiler in between. While it serves, the
+program's `print` goes to stderr. A macro has 10 seconds. The language
+server doesn't wait for a build: it starts it on a thread of its own, and
+the uses stay unexpanded until it is done.
+
+### Hygiene
+
+Both ways:
+
+- `ouro_rt::macros::fill` renames what a quote binds (locals, loop and
+  pattern variables, lambda parameters, and the `def`s and values at the top
+  of a quote) to `name__N`, so a quote can't capture or shadow the user's
+  names. Each is renamed only within its scope: a local from its binding to
+  the end of its function, a comprehension or lambda variable inside it.
+  Parameters and methods of declarations a quote makes keep their
+  names: callers pass them by name.
+- Code a library's quote wrote gets spans in the macro's file, so its free
+  names resolve in the macro's module (`resolve.rs`): a `web` macro can
+  emit `Route(...)` without the user importing `Route`. A local is seen
+  only by code from the same file. Types resolve by their span's file the
+  same way.
+
+Node kinds, by what `children` holds:
+
+| Kind | Text | Children |
+|---|---|---|
+| `int` `float` `str` `bool` `none` `name` | the literal or name | |
+| `fstr` | | `fstr_lit` (text), `fstr_expr` [e, spec] |
+| `call` | | func, `arg` (text: keyword or empty) [value]... |
+| `field` | the field | base |
+| `index` `binary` (text: op) `unary` (text: op) `paren` | | operands |
+| `list` `tuple` | | items |
+| `comp` | | elem, `comp_for` (text: var) [iter] / `comp_if` [cond]... |
+| `cond` | | then, cond, otherwise |
+| `lambda` | | params, ret, body |
+| `t_name` `t_none` `t_union` `t_fn` `t_paren` | name | type arguments / parts |
+| `let` | name | type, value, `except` (text: var) [block] |
+| `return` `raise` `expr_stmt` `yield` (text) `pass` | | value |
+| `if` | | `branch` [cond, block]..., else block or `absent` |
+| `try` `match` | | body or scrutinee, `except_arm` / `case` [pattern, guard, block]... |
+| `with` | var | call, block |
+| `block` `stmts` | | statements (`stmts` is spliced) |
+| `p_wild` `p_bind` `p_lit` `p_none` `p_ctor` `p_or` `p_as` `p_paren` `p_tuple` `p_list` | name | parts |
+| a declaration (`def`, `record`, `macro`, `use`...) | name | 17 slots: doc, type params, params, return, lends, raises, relation, value, init, private, body, members, variants, form, on, args (an `args` node: an operator's operands, `elif`'s condition), rest (`elif`: the block after it, or `absent`) |
+| `field` (a record member) | name | type, default, doc, private |
+| `decls` | | declarations (spliced) |
+| `error` | message | the node it is about |
+| `absent` | | a missing part |
 
 ## Analyses after type checking
 

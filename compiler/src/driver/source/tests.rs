@@ -35,7 +35,7 @@ fn library_name_of_ordinary_path_is_none() {
 }
 
 #[test]
-fn library_modules_parse_and_import_only_ouro_regex_and_library_modules() {
+fn library_modules_parse_and_import_only_internal_and_library_modules() {
     for n in library::names() {
         let src = library::source(n).expect("listed module has source");
         let parsed = crate::pipeline::parser::parse(FileId(0), src);
@@ -44,8 +44,8 @@ fn library_modules_parse_and_import_only_ouro_regex_and_library_modules() {
             let (ImportKind::Module(p) | ImportKind::From { path: p, .. }) = &imp.kind;
             let d = p.dotted();
             assert!(
-                d == "ouro_regex" || library::source(&d).is_some(),
-                "{n} imports only ouro_regex and library modules"
+                d == "ouro_regex" || d == "ouro_macros" || library::source(&d).is_some(),
+                "{n} imports only internal and library modules"
             );
         }
         for line in src.lines() {
@@ -53,6 +53,7 @@ fn library_modules_parse_and_import_only_ouro_regex_and_library_modules() {
             assert!(
                 (!t.starts_with("import ") && !t.starts_with("from "))
                     || t.contains("ouro_regex")
+                    || t.contains("ouro_macros")
                     || t.contains("json")
                     || t.contains("orm")
                     || t.contains("deps"),

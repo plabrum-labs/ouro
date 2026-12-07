@@ -1,0 +1,13 @@
+# Show's default means the built-in `join`, whatever the user's module has.
+
+
+def join(a: list[str], b: str) -> int:
+    return len(a)
+
+
+record P implements Show:
+    x: int
+
+
+def main() -> None:
+    print(P(x=1).show() + " " + str(join(["a"], ",")))

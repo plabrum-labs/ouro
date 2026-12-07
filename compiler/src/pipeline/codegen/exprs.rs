@@ -131,6 +131,8 @@ impl Gen<'_> {
                 }
             }
             ExprKind::Lambda(l) => self.lambda(e, l),
+            ExprKind::Quote(q) => self.quote_expr(q),
+            ExprKind::Hole(_) => unreachable!("a hole is only inside a quote"),
             ExprKind::Paren(inner) => self.expr(inner),
             ExprKind::Call { func, args } => self.call(e, func, args),
             ExprKind::Unary {
@@ -561,6 +563,20 @@ impl Gen<'_> {
                 );
                 self.ordered_call(&callee, None, &["s", "pattern"], args, None)
             }
+            Builtin::HostDefinition => self.ordered_call(
+                "(|n| crate::__from_node(::ouro_rt::macros::definition(crate::__to_node(&n))))",
+                None,
+                &["name"],
+                args,
+                None,
+            ),
+            Builtin::Collect => self.ordered_call(
+                "(|t, i| ::ouro_rt::macros::collect(crate::__Quote::node(&t), crate::__Quote::node(&i)))",
+                None,
+                &["target", "item"],
+                args,
+                None,
+            ),
             Builtin::Now => self.ordered_call("::ouro_rt::DateTime::now", None, &[], args, None),
             Builtin::Strip => self.ordered_call("::ouro_rt::strip", None, &["s"], args, None),
             Builtin::ParseInt => {

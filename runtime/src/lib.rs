@@ -15,6 +15,7 @@ mod arith;
 mod dates;
 pub mod json;
 mod lists;
+pub mod macros;
 #[cfg(feature = "orm")]
 pub mod orm;
 #[cfg(feature = "orm")]

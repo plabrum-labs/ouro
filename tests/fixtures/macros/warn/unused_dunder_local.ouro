@@ -1,0 +1,6 @@
+# A user's name that looks like one hygiene made is shown as written.
+
+
+def main() -> None:
+    tmp__2 = 5
+    print("hi")

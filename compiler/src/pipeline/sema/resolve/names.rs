@@ -133,7 +133,7 @@ impl<'a> Resolver<'a> {
                 member: None,
                 owner: None,
             }),
-            DeclHead::Def | DeclHead::Property | DeclHead::Value => {
+            DeclHead::Def | DeclHead::Property | DeclHead::Value | DeclHead::Macro => {
                 let id = FuncId(self.res.func_locs.len() as u32);
                 self.res.func_locs.push(FuncLoc {
                     decl: i,

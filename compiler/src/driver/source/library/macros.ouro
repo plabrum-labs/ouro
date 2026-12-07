@@ -1,0 +1,307 @@
+# Writing macros: the code a macro gets and returns, and what it can ask
+# the compiler for. The built-in macros `and`, `or` and `elif` are here too.
+
+from ouro_macros import host_definition
+
+
+enum Kind implements Eq:
+    Absent
+    Error
+    Stmts
+    Decls
+    Int
+    Float
+    Str
+    Bool
+    NoneLit
+    Name
+    Fstr
+    FstrLit
+    FstrExpr
+    Spec
+    Call
+    Arg
+    Field
+    Index
+    Paren
+    Unary
+    Binary
+    List
+    Tuple
+    Comp
+    CompFor
+    CompIf
+    Cond
+    Lambda
+    Hole
+    Quote
+    ErrorExpr
+    TName
+    TNone
+    TUnion
+    TFn
+    TParen
+    TError
+    Types
+    Raises
+    Lends
+    Let
+    Except
+    Return
+    If
+    Branch
+    Pass
+    ExprStmt
+    Raise
+    Try
+    ExceptArm
+    Match
+    Case
+    Yield
+    With
+    StmtError
+    Block
+    PWild
+    PBind
+    PLit
+    PNone
+    PCtor
+    Parg
+    Pargs
+    POr
+    PAs
+    PParen
+    PTuple
+    PList
+    PError
+    Patterns
+    Rest
+    Param
+    Params
+    Tparam
+    Tparams
+    Doc
+    Private
+    Implements
+    Members
+    Const
+    Variants
+    Variant
+    Fields
+    Parens
+    FormHead
+    Def
+    Record
+    Property
+    Type
+    Value
+    Enum
+    Contract
+    Module
+    Posting
+    Use
+    Macro
+    Args
+
+
+# Code: what kind of node, its text (a name, a literal, an operator), its
+# parts in order, and where it came from.
+record Syntax:
+    kind: Kind
+    text: str
+    children: list[Syntax]
+    at: int
+
+
+# A parameter: `session: Session`, or `path="/posts"` in a use's parentheses.
+record Param:
+    name: str
+    type: Syntax | None
+    default: Syntax | None
+    syntax: Syntax
+
+
+# `path="/posts"` in a use's parentheses, or a `label = "Delete"` line in
+# its block.
+record Setting:
+    name: str
+    value: Syntax
+    syntax: Syntax
+
+
+# A `def` in a use's block.
+record Def:
+    name: str
+    params: list[Param]
+    returns: Syntax | None
+    body: list[Syntax]
+    syntax: Syntax
+
+
+# A field of a record.
+record Field:
+    name: str
+    type: Syntax
+    default: Syntax | None
+    syntax: Syntax
+
+
+# What a macro is given: `action delete on post_actions(session: Session)
+# -> Page:` and its block. `and`, `or` and `elif` get their operands or
+# condition in `args`; `elif` gets what follows it in `rest`.
+record Use:
+    name: str
+    on: Syntax | None
+    args: list[Syntax]
+    params: list[Param]
+    settings: list[Setting]
+    functions: list[Def]
+    returns: Syntax | None
+    body: list[Syntax]
+    rest: list[Syntax] | None
+    syntax: Syntax
+
+    def setting(self, name: str) -> Setting | None:
+        found = [s for s in self.settings if s.name == name]
+        s = found[0] except: return None
+        return s
+
+    def function(self, name: str) -> Def | None:
+        found = [f for f in self.functions if f.name == name]
+        f = found[0] except: return None
+        return f
+
+
+# A declaration `definition` read: `fields` for a record, `params`,
+# `returns` and `body` for a function.
+record Definition:
+    name: str
+    kind: Kind
+    fields: list[Field] | None
+    params: list[Param]
+    returns: Syntax | None
+    body: list[Syntax]
+    syntax: Syntax
+
+
+# An error at `node`, in the user's code: return it from a macro.
+def error(node: Syntax | None, message: str) -> Syntax:
+    if node is None:
+        return Syntax(kind=Kind.Error, text=message, children=[], at=-1)
+    return Syntax(kind=Kind.Error, text=message, children=[node], at=node.at)
+
+
+# The declaration `name` names, in a module the use imports.
+def definition(name: Syntax | None) -> Definition:
+    if name is None:
+        return definition_of(error(None, "`definition` needs a name"))
+    return definition_of(host_definition(name))
+
+
+private def part(s: Syntax, i: int) -> Syntax:
+    c = s.children[i] except: return Syntax(kind=Kind.Absent, text="", children=[], at=s.at)
+    return c
+
+
+private def given(s: Syntax) -> Syntax | None:
+    if s.kind == Kind.Absent:
+        return None
+    return s
+
+
+private def statements(s: Syntax) -> list[Syntax]:
+    if s.kind == Kind.Block:
+        return s.children
+    return []
+
+
+private def param_of(p: Syntax) -> Param:
+    return Param(name=p.text, type=given(part(p, 0)), default=given(part(p, 1)), syntax=p)
+
+
+private def params_of(d: Syntax) -> list[Param]:
+    return [param_of(p) for p in part(d, 2).children]
+
+
+private def def_of(d: Syntax) -> Def:
+    return Def(
+        name=d.text,
+        params=params_of(d),
+        returns=given(part(d, 3)),
+        body=statements(part(d, 10)),
+        syntax=d,
+    )
+
+
+private def field_of(f: Syntax) -> Field:
+    return Field(name=f.text, type=part(f, 0), default=given(part(f, 1)), syntax=f)
+
+
+private def fields_of(d: Syntax) -> list[Field] | None:
+    if d.kind != Kind.Record:
+        return None
+    return [field_of(f) for f in part(d, 11).children if f.kind == Kind.Field]
+
+
+private def block_of(s: Syntax) -> list[Syntax] | None:
+    if s.kind != Kind.Block:
+        return None
+    return s.children
+
+
+private def definition_of(d: Syntax) -> Definition:
+    return Definition(
+        name=d.text,
+        kind=d.kind,
+        fields=fields_of(d),
+        params=params_of(d),
+        returns=given(part(d, 3)),
+        body=statements(part(d, 10)),
+        syntax=d,
+    )
+
+
+# How each macro gets its use: the compiler calls this.
+def use_of(u: Syntax) -> Use:
+    params = params_of(u)
+    body = statements(part(u, 10))
+    given_settings = [
+        Setting(name=p.name, value=part(p.syntax, 1), syntax=p.syntax) for p in params if p.default is not None
+    ]
+    line_settings = [Setting(name=s.text, value=part(s, 1), syntax=s) for s in body if s.kind == Kind.Let]
+    return Use(
+        name=u.text,
+        on=given(part(u, 14)),
+        args=part(u, 15).children,
+        params=[p for p in params if p.default is None],
+        settings=given_settings + line_settings,
+        functions=[def_of(f) for f in part(u, 11).children if f.kind == Kind.Def],
+        returns=given(part(u, 3)),
+        body=body,
+        rest=block_of(part(u, 16)),
+        syntax=u,
+    )
+
+
+# `a and b`
+macro and(use: Use) -> Syntax:
+    return quote: {use.args[1]} if {use.args[0]} else False
+
+
+# `a or b`
+macro or(use: Use) -> Syntax:
+    return quote: True if {use.args[0]} else {use.args[1]}
+
+
+# `elif c: body` and what follows it, as the `else` of the `if` before.
+macro elif(use: Use) -> Syntax:
+    rest = use.rest
+    if rest is None:
+        return quote:
+            if {use.args[0]}:
+                {..use.body}
+    return quote:
+        if {use.args[0]}:
+            {..use.body}
+        else:
+            {..rest}

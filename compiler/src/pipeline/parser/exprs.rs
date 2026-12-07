@@ -103,6 +103,9 @@ impl Parser<'_> {
             T::True => ExprKind::Bool(true),
             T::False => ExprKind::Bool(false),
             T::None => ExprKind::None,
+            T::Name(n) if n == "quote" && self.at_quote() => {
+                return self.quote();
+            }
             T::Name(n) => ExprKind::Name(n),
             T::FStr(pieces) => {
                 self.bump();
@@ -139,6 +142,13 @@ impl Parser<'_> {
             T::Reserved(w) => {
                 self.error_at(span, reserved_message(w));
                 return Err(Recover);
+            }
+            T::LBrace if !self.quotes.is_empty() => {
+                let (i, span) = self.hole()?;
+                return Ok(Expr {
+                    kind: ExprKind::Hole(i),
+                    span,
+                });
             }
             T::LBrace => {
                 // Skip the whole literal so nothing cascades after it.

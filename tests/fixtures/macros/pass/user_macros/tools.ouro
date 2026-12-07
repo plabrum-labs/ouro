@@ -1,0 +1,23 @@
+# Macros for main.ouro to use.
+
+from macros import Syntax, Use, collect, definition, error
+
+
+record Routes:
+    paths: list[str] = collected()
+
+
+# `field_names f on R`: a function `f` giving the names of the fields of `R`.
+macro field_names(use: Use) -> Syntax:
+    rec = definition(use.on)
+    fields = rec.fields
+    if fields is None:
+        return error(use.on, "`field_names` needs a record")
+    return quote:
+        def {use.name}() -> list[str]:
+            return [{..[f.name for f in fields]}]
+
+
+# `route path on routes`: adds `path` to the list `routes` keeps.
+macro route(use: Use) -> None:
+    collect(use.on, "/" + use.name)

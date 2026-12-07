@@ -1,0 +1,11 @@
+error: `twice` is a macro: it runs while compiling, and can't be called
+   --> tests/fixtures/macros/fail/macro_called.ouro:11:5
+    |
+ 11 |     twice(1)
+    |     ^^^^^^^^
+    |
+  6 | macro twice(use: Use) -> Syntax:
+    |       ----- the macro is defined here
+    |
+    = note: use it at the start of a line, as in `twice name:`
+

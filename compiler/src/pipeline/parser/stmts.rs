@@ -85,40 +85,41 @@ impl Parser<'_> {
                 T::Newline => {
                     self.bump();
                 }
-                T::Indent => {
-                    // Over-indented lines: report once, then parse them as
-                    // part of this block so their contents still count.
-                    self.bump();
-                    // One error says enough (none, if the line above already
-                    // has one).
-                    let after_error = stmts.last().is_some_and(|s| s.kind == StmtKind::Error);
-                    if !after_error {
-                        let _ = self.error_here("unexpected indentation");
-                    }
-                    let before = self.diags.len();
-                    let mut orphans = Vec::new();
-                    self.stmts_until_dedent(&mut orphans);
-                    let bare_return =
-                        matches!(stmts.last().map(|s| &s.kind), Some(StmtKind::Return(None)));
-                    let half_typed = stmts.last().is_some_and(Stmt::ends_with_name);
-                    if self.diags.len() > before || after_error || bare_return || half_typed {
-                        // The lines are the orphaned rest of a line that was
-                        // edited, not code: what they say is dropped, and
-                        // so is what the line above says.
-                        self.diags.truncate(before);
-                        if let Some(last) = stmts.last_mut() {
-                            last.forget_expression();
-                        }
-                    } else {
-                        // Over-indented but fine: keep their contents.
-                        stmts.extend(orphans);
-                    }
-                }
+                T::Indent => self.orphan_lines(stmts),
                 _ => {
                     let after_error = stmts.last().is_some_and(|s| s.kind == StmtKind::Error);
                     stmts.push(self.stmt(after_error));
                 }
             }
+        }
+    }
+
+    /// Over-indented lines: report once, then parse them as part of this
+    /// block so their contents still count.
+    pub(crate) fn orphan_lines(&mut self, stmts: &mut Vec<Stmt>) {
+        self.bump();
+        // One error says enough (none, if the line above already
+        // has one).
+        let after_error = stmts.last().is_some_and(|s| s.kind == StmtKind::Error);
+        if !after_error {
+            let _ = self.error_here("unexpected indentation");
+        }
+        let before = self.diags.len();
+        let mut orphans = Vec::new();
+        self.stmts_until_dedent(&mut orphans);
+        let bare_return = matches!(stmts.last().map(|s| &s.kind), Some(StmtKind::Return(None)));
+        let half_typed = stmts.last().is_some_and(Stmt::ends_with_name);
+        if self.diags.len() > before || after_error || bare_return || half_typed {
+            // The lines are the orphaned rest of a line that was
+            // edited, not code: what they say is dropped, and
+            // so is what the line above says.
+            self.diags.truncate(before);
+            if let Some(last) = stmts.last_mut() {
+                last.forget_expression();
+            }
+        } else {
+            // Over-indented but fine: keep their contents.
+            stmts.extend(orphans);
         }
     }
 
@@ -206,6 +207,9 @@ impl Parser<'_> {
     }
 
     pub(crate) fn line_end(&mut self) -> PResult<()> {
+        if std::mem::take(&mut self.line_ended) {
+            return Ok(());
+        }
         match self.peek() {
             T::Newline => {
                 self.bump();

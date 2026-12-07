@@ -1,6 +1,13 @@
-error: expected `:` after the record header, found `,`
-  --> tests/fixtures/json/fail/json_and_checked.ouro:4:27
+error: a record implements at most one of `Eq`, `Checked` and `Json`
+  --> tests/fixtures/json/fail/json_and_checked.ouro:4:29
    |
  4 | record Age implements Json, Checked:
-   |                           ^
+   |                             ^^^^^^^
+   |                       ---- already implemented here
+
+error: `check` declares `raises Invalid`, but nothing in it raises `Invalid`
+  --> tests/fixtures/json/fail/json_and_checked.ouro:7:36
+   |
+ 7 |     def check(self) -> None raises Invalid:
+   |                                    ^^^^^^^ remove it from `raises`
 

@@ -24,8 +24,14 @@ pub type Srcs<'a> = &'a (dyn Fn(FileId) -> &'a str + Sync);
 /// code in messages); `syntax_errors` are the spans of the parser's
 /// diagnostics for it. Diagnostics are in no particular order.
 pub fn analyze(module: &Module, src: &str, syntax_errors: &[Span]) -> (Typed, Vec<Diagnostic>) {
-    let program = crate::driver::source::Program::single(module.span.file, "main", module.clone());
-    analyze_program(&program, &|_| src, syntax_errors)
+    use crate::driver::source::{PRELUDE_FILE, PRELUDE_SRC};
+    let mut program =
+        crate::driver::source::Program::single(module.span.file, "main", module.clone());
+    let mut diags = crate::constructs::macros::expand(&mut program, None, None);
+    let text = |f: FileId| if f == PRELUDE_FILE { PRELUDE_SRC } else { src };
+    let (typed, sema) = analyze_program(&program, &text, syntax_errors);
+    diags.extend(sema);
+    (typed, diags)
 }
 
 /// Resolve and type-check a whole linked program. `src` gives each file's

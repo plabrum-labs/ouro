@@ -1,0 +1,16 @@
+# A macro library: macros that read a declaration and add to a list.
+
+from shapes import Point
+from tools import Routes, field_names, route
+
+routes = Routes()
+
+field_names point_fields on Point
+
+route home on routes
+route about on routes
+
+
+def main() -> None:
+    print(join(point_fields(), ", "))
+    print(join(routes.paths, ", "))

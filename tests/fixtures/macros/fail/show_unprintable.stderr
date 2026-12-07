@@ -1,0 +1,18 @@
+error: a `list[int]` value can't be formatted in an f-string
+  --> tests/fixtures/macros/fail/show_unprintable.ouro:6:5
+   |
+ 6 |     items: list[int]
+   |     ^^^^^^^^^^^^^^^^
+   |
+   = note: f-strings can format `int`, `float`, `bool`, `str`, and optionals of those
+   = note: from the default in `Show`, in the prelude
+
+error: a `list[int]` value can't be formatted in an f-string
+  --> tests/fixtures/macros/fail/show_unprintable.ouro:6:5
+   |
+ 6 |     items: list[int]
+   |     ^^^^^^^^^^^^^^^^
+   |
+   = note: f-strings can format `int`, `float`, `bool`, `str`, and optionals of those
+   = note: from the default in `Show`, in the prelude
+

@@ -1,0 +1,12 @@
+from macros import Syntax, Use
+
+
+macro boom(use: Use) -> Syntax:
+    n = len(use.name) - len(use.name)
+    return quote: {10 // n}
+
+
+macro shout(use: Use) -> Syntax:
+    return quote:
+        def {use.name}() -> str:
+            return {use.name + "!"}

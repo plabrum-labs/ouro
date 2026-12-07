@@ -1,0 +1,7 @@
+# `and` is a prelude macro, but its errors read as before.
+
+
+def main() -> None:
+    n = 3
+    if n and True:
+        print("yes")

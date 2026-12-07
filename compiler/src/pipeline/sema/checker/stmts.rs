@@ -59,11 +59,16 @@ impl Checker<'_> {
     }
 
     pub(crate) fn block(&mut self, block: &Block) {
+        self.block_facts(block);
+    }
+
+    /// Check `block`, and give what is narrowed at its end.
+    pub(crate) fn block_facts(&mut self, block: &Block) -> Facts {
         let mark = self.narrow.len();
         for stmt in &block.stmts {
             self.stmt(stmt);
         }
-        self.narrow.truncate(mark);
+        self.narrow.split_off(mark)
     }
 
     pub(crate) fn stmt(&mut self, stmt: &Stmt) {

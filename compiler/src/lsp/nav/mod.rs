@@ -59,6 +59,10 @@ fn all_decls(module: &Module) -> impl Iterator<Item = &Decl> {
     }))
 }
 
+pub(crate) fn func_found(a: &Analysis, f: FuncId, span: Span) -> Found {
+    describe::func(a, f, span)
+}
+
 /// The name at byte offset `pos`, if any. A cursor just past the end of a
 /// name counts as on it, as editors place the cursor between characters.
 pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
@@ -68,6 +72,7 @@ pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
     names.extend(crate::constructs::orm::lsp::names(a));
     names.extend(crate::constructs::deps::lsp::names(a));
     names.extend(crate::constructs::web::lsp::names(a));
+    names.extend(crate::constructs::macros::lsp::names(a));
     names.extend(res.uses.keys());
     names.extend(res.bindings.keys());
     names.extend(all_decls(&a.module).map(|d| d.name.span));
@@ -120,7 +125,8 @@ pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
         .find(|s| s.start <= pos && pos < s.end)
         .or_else(|| names.iter().find(|s| s.end == pos && !s.is_empty()))
         .copied()?;
-    let mut found = describe(a, span, &kwargs);
+    let mut found =
+        crate::constructs::macros::lsp::at(a, span).unwrap_or_else(|| describe(a, span, &kwargs));
     // A call that can raise says so under the signature.
     if let (Some(h), Some(raises)) = (&mut found.hover, a.typed.raising_callees.get(&span)) {
         h.push_str(&format!("\n\ncan raise {}", error_names(a, raises)));

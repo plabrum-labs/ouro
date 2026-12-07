@@ -163,6 +163,12 @@ impl SqlCx<'_> {
             } => Sql::Not(Box::new(self.classify(operand, errs))),
             ExprKind::Binary { op, lhs, rhs, .. } => self.binary(e, *op, lhs, rhs, errs),
             ExprKind::Call { func, args } => self.call(e, func, args, errs),
+            ExprKind::Cond { .. } => {
+                match crate::constructs::macros::check::logic_of(e, &self.typed.res.expansions) {
+                    Some((op, _, lhs, rhs)) => self.binary(e, op, lhs, rhs, errs),
+                    None => self.no_form(e, errs),
+                }
+            }
             _ => self.no_form(e, errs),
         }
     }

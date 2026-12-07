@@ -38,6 +38,17 @@ Rules:
 - Tests live in `tests.rs` files, not at the bottom of source files.
 - A language feature is done only when the parser, checker, codegen, formatter, tree-sitter grammar and language server all handle it.
 
+## Comments
+
+Write as few as possible. Names and types should carry the meaning.
+
+- Default to no comment. Add one only for something the code can't say: a non-obvious invariant, a workaround, a surprising choice.
+- No doc comments that restate the name or signature (`/// The quote keyword.` on `quote_kw`).
+- One line where possible. Design rationale goes in `docs/decisions.md` or `docs/architecture.md`, not in code.
+- No history, ticket refs or "step N" notes. That's what git is for.
+- Don't add comments to code you aren't otherwise changing. When you change code, fix or delete comments it made stale.
+- The `mod.rs` doc comment of a construct folder stays, kept to a few lines.
+
 ## Commands
 
 Use `just` recipes, not raw cargo commands. If no recipe fits, add one to the `justfile`.

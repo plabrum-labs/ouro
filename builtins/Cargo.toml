@@ -1,0 +1,7 @@
+[package]
+name = "ouro_builtins"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ouro_rt = { path = "../runtime" }

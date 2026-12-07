@@ -15,6 +15,11 @@
   head: (identifier) @keyword
   name: (form_name (identifier) @function))
 
+(macro_definition
+  name: (identifier) @function.macro)
+
+(hole ["{" "}" ".."] @punctuation.special)
+
 (model_declaration
   head: (identifier) @keyword
   name: (form_name (identifier) @type))
@@ -176,6 +181,9 @@
 "private" @keyword.modifier
 ["import" "from"] @keyword.import
 "implements" @keyword
+"macro" @keyword
+(quote_start) @keyword
+(form_declaration "on" @keyword)
 "return" @keyword.return
 ["if" "elif" "else" "match" "case"] @keyword.conditional
 (guard "if" @keyword.conditional)

@@ -1,0 +1,14 @@
+# A macro is used from a module that imports it, not the one that defines it.
+
+from macros import Use
+
+
+macro nothing(use: Use) -> None:
+    pass
+
+
+nothing here
+
+
+def main() -> None:
+    pass

@@ -62,17 +62,17 @@ impl Checker<'_> {
             }
             prior_false.extend(when_false);
         }
-        let else_falls = match else_body {
+        match else_body {
             Some(body) => {
                 self.narrow.extend(prior_false.iter().cloned());
-                self.block(body);
+                let inside = self.block_facts(body);
                 self.narrow.truncate(mark);
-                flow::block_flow(body, &self.unknown_stmts) != flow::Flow::Exits
+                if flow::block_flow(body, &self.unknown_stmts) != flow::Flow::Exits {
+                    prior_false.extend(inside);
+                    falls.push(prior_false);
+                }
             }
-            None => true,
-        };
-        if else_falls {
-            falls.push(prior_false);
+            None => falls.push(prior_false),
         }
         // After the `if`, a fact holds if it holds in every arm that can
         // fall through: `if x is None: return` leaves `x` narrowed.

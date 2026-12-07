@@ -169,6 +169,8 @@ fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
                             .collect(),
                         ExprKind::List(items) | ExprKind::Tuple(items) => items.iter().collect(),
                         ExprKind::Lambda(l) => vec![&l.body],
+                        ExprKind::Quote(q) => q.holes.iter().map(|h| &h.expr).collect(),
+                        ExprKind::Hole(_) => Vec::new(),
                         ExprKind::Comprehension { elem, clauses } => std::iter::once(&**elem)
                             .chain(clauses.iter().map(|c| match c {
                                 CompClause::For { iter, .. } => iter,
@@ -241,6 +243,12 @@ pub(crate) struct Parser<'a> {
     pub(crate) too_deep: bool,
     /// The kind of hook body being parsed.
     pub(crate) hooks: HookCtx,
+    /// The holes of each `quote:` being parsed, innermost last.
+    pub(crate) quotes: Vec<Vec<Hole>>,
+    /// A `quote:` block just ended the line its statement started on.
+    pub(crate) line_ended: bool,
+    /// In a header that ends with `:`, where `quote:` is a name and a colon.
+    pub(crate) in_header: bool,
 }
 
 pub(crate) fn reserved_message(word: &str) -> String {
@@ -285,6 +293,9 @@ impl<'a> Parser<'a> {
             depth: 0,
             too_deep: false,
             hooks: HookCtx::None,
+            quotes: Vec::new(),
+            line_ended: false,
+            in_header: false,
         }
     }
 

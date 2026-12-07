@@ -1,0 +1,288 @@
+================================================================================
+Macro definition with a quoted expression
+================================================================================
+
+macro and(use: Use) -> Syntax:
+    return quote: {use.args[1]} if {use.args[0]} else False
+
+--------------------------------------------------------------------------------
+
+(module
+  (macro_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (return_statement
+        (conditional_expression
+          (quote
+            (quote_start)
+            (hole
+              (subscript
+                (attribute
+                  (identifier)
+                  (identifier))
+                (integer))))
+          (hole
+            (subscript
+              (attribute
+                (identifier)
+                (identifier))
+              (integer)))
+          (false))))))
+
+================================================================================
+Quoted declarations with a name hole and a splice
+================================================================================
+
+macro field_names(use: Use) -> Syntax:
+    return quote:
+        def {func}() -> list[str]:
+            return [{..names}]
+
+--------------------------------------------------------------------------------
+
+(module
+  (macro_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (return_quote
+        (quote_block
+          (quote_start)
+          (block
+            (function_definition
+              (hole
+                (identifier))
+              (parameters)
+              (generic_type
+                (type_identifier)
+                (type_arguments
+                  (type_identifier)))
+              (block
+                (return_statement
+                  (list
+                    (hole
+                      (identifier))))))))))))
+
+================================================================================
+Quoted statements bound to a name
+================================================================================
+
+macro elif(use: Use) -> Syntax:
+    q = quote:
+        if {cond}:
+            {..body}
+    return q
+
+--------------------------------------------------------------------------------
+
+(module
+  (macro_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (quote_binding
+        (identifier)
+        (quote_block
+          (quote_start)
+          (block
+            (if_statement
+              (hole
+                (identifier))
+              (block
+                (expression_statement
+                  (hole
+                    (identifier))))))))
+      (return_statement
+        (identifier)))))
+
+================================================================================
+Macro uses
+================================================================================
+
+field_names point_fields on Point
+route home on routes
+group posts(path="/p")
+
+--------------------------------------------------------------------------------
+
+(module
+  (form_declaration
+    (identifier)
+    (form_name
+      (identifier))
+    (form_name
+      (identifier)))
+  (form_declaration
+    (identifier)
+    (form_name
+      (identifier))
+    (form_name
+      (identifier)))
+  (form_declaration
+    (identifier)
+    (form_name
+      (identifier))
+    (form_parameters
+      (form_parameter
+        (identifier)
+        (string
+          (string_content))))))
+
+================================================================================
+Implementing several contracts
+================================================================================
+
+record P implements Show, Eq:
+    x: int
+
+--------------------------------------------------------------------------------
+
+(module
+  (record_definition
+    (type_identifier)
+    (implements_clause
+      (type_identifier)
+      (type_identifier))
+    (record_body
+      (field_declaration
+        (identifier)
+        (type_identifier)))))
+
+================================================================================
+`quote` as a name before a colon
+================================================================================
+
+def f(price: int, quote: int) -> int:
+    if price > quote:
+        return 1
+    match quote:
+        case _ if price > quote:
+            return 2
+    return 3
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier))
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (if_statement
+        (comparison_operator
+          (identifier)
+          (identifier))
+        (block
+          (return_statement
+            (integer))))
+      (match_statement
+        (identifier)
+        (match_body
+          (case_clause
+            (identifier)
+            (guard
+              (comparison_operator
+                (identifier)
+                (identifier)))
+            (block
+              (return_statement
+                (integer))))))
+      (return_statement
+        (integer)))))
+
+================================================================================
+Quoted record and type with a hole for the name
+================================================================================
+
+macro box(use: Use) -> Syntax:
+    return quote:
+        record {use.name}:
+            x: int
+
+        type {use.name + "s"} = list[int]
+
+--------------------------------------------------------------------------------
+
+(module
+  (macro_definition
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        name: (identifier)
+        type: (type_identifier)))
+    return_type: (type_identifier)
+    body: (block
+      (return_quote
+        value: (quote_block
+          (quote_start)
+          body: (block
+            (record_definition
+              name: (hole
+                value: (attribute
+                  object: (identifier)
+                  attribute: (identifier)))
+              body: (record_body
+                (field_declaration
+                  name: (identifier)
+                  type: (type_identifier))))
+            (type_alias
+              name: (hole
+                value: (binary_operator
+                  left: (attribute
+                    object: (identifier)
+                    attribute: (identifier))
+                  right: (string
+                    (string_content))))
+              value: (generic_type
+                name: (type_identifier)
+                arguments: (type_arguments
+                  (type_identifier))))))))))
+
+================================================================================
+`quote` as an annotated name
+================================================================================
+
+def main() -> None:
+    quote: str = "hi"
+    q = quote: fn(x) => x
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters)
+    (none)
+    (block
+      (binding
+        (identifier)
+        (type_identifier)
+        (string
+          (string_content)))
+      (binding
+        (identifier)
+        (quote
+          (quote_start)
+          (lambda
+            (lambda_parameter
+              (identifier))
+            (identifier)))))))

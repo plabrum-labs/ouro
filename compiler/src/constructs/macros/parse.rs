@@ -1,0 +1,217 @@
+use crate::driver::span::Span;
+use crate::pipeline::ast::*;
+use crate::pipeline::lexer::TokenKind as T;
+use crate::pipeline::parser::{PResult, Parser};
+
+const DECL_WORDS: &[&str] = &[
+    "record", "enum", "type", "contract", "module", "macro", "private",
+];
+
+impl Parser<'_> {
+    /// `macro name(` at the start of a line. The built-in macros are named
+    /// after keywords (`and`, `or`, `elif`).
+    pub(crate) fn at_macro_decl(&self) -> bool {
+        matches!(self.peek_nth(1), T::Name(_) | T::And | T::Or | T::Elif)
+            && matches!(self.peek_nth(2), T::LParen | T::LBracket)
+    }
+
+    pub(crate) fn macro_decl(&mut self) -> Option<Decl> {
+        let keyword = match self.peek_nth(1) {
+            T::And => "and",
+            T::Or => "or",
+            T::Elif => "elif",
+            _ => "",
+        };
+        if !keyword.is_empty() {
+            self.tokens[self.pos + 1].kind = T::Name(keyword.into());
+        }
+        self.def(DeclHead::Macro, false)
+    }
+
+    /// Two names at the start of a line: a macro use (or one of the
+    /// compiler's own forms).
+    pub(crate) fn at_macro_use(&self) -> bool {
+        matches!(self.peek_nth(1), T::Name(_))
+            && (matches!(
+                self.peek_nth(2),
+                T::LParen | T::Dot | T::Colon | T::Arrow | T::Newline | T::Eof
+            ) || matches!(self.peek_nth(2), T::Name(w) if w == "on"))
+    }
+
+    /// The `x` of `on x`: a name, or a dotted path to one.
+    pub(crate) fn on_target(&mut self) -> PResult<Expr> {
+        let T::Name(n) = self.peek().clone() else {
+            return Err(self.expected("a name after `on`"));
+        };
+        let t = self.bump();
+        let mut e = Expr {
+            kind: ExprKind::Name(n),
+            span: t.span,
+        };
+        while self.at(&T::Dot) {
+            self.bump();
+            let T::Name(n) = self.peek().clone() else {
+                return Err(self.expected("a name after `.`"));
+            };
+            let t = self.bump();
+            e = Expr {
+                span: e.span.to(t.span),
+                kind: ExprKind::Field {
+                    base: Box::new(e),
+                    name: Ident {
+                        name: n,
+                        span: t.span,
+                    },
+                },
+            };
+        }
+        Ok(e)
+    }
+
+    /// `quote:` and an expression on the same line, or an indented block of
+    /// statements or of declarations.
+    pub(crate) fn quote(&mut self) -> PResult<Expr> {
+        let kw = self.bump();
+        self.bump();
+        self.quotes.push(Vec::new());
+        let body = self.quote_body();
+        let holes = self.quotes.pop().unwrap_or_default();
+        let body = body?;
+        Ok(Expr {
+            kind: ExprKind::Quote(Box::new(Quote {
+                body,
+                holes,
+                kw_span: kw.span,
+            })),
+            span: Span::new(self.file, kw.span.start, self.prev_end.max(kw.span.end)),
+        })
+    }
+
+    fn quote_body(&mut self) -> PResult<QuoteBody> {
+        if !(self.at(&T::Newline) && self.peek_nth(1) == &T::Indent) {
+            return Ok(QuoteBody::Expr(self.expr()?));
+        }
+        let decls_next = match self.peek_nth(2) {
+            T::Def => true,
+            T::Name(w) => {
+                (DECL_WORDS.contains(&w.as_str())
+                    && matches!(self.peek_nth(3), T::Name(_) | T::LBrace | T::Def))
+                    || matches!(self.peek_nth(3), T::Name(_))
+            }
+            _ => false,
+        };
+        let body = if decls_next {
+            self.bump();
+            self.bump();
+            let mut decls = Vec::new();
+            let mut imports = Vec::new();
+            loop {
+                match self.peek() {
+                    T::Dedent => {
+                        self.bump();
+                        break;
+                    }
+                    T::Newline => {
+                        self.bump();
+                    }
+                    _ => {
+                        if !self.top_item(&mut decls, &mut imports) {
+                            break;
+                        }
+                    }
+                }
+            }
+            for i in imports {
+                self.error_at(i.span, "a `quote:` can't hold an import");
+            }
+            QuoteBody::Decls(decls)
+        } else {
+            QuoteBody::Stmts(self.block("after `quote:`").stmts)
+        };
+        self.line_ended = true;
+        Ok(body)
+    }
+
+    /// `{x}` or `{..xs}` in a quote: its number, and its span.
+    pub(crate) fn hole(&mut self) -> PResult<(usize, Span)> {
+        let open = self.bump();
+        let splice = self.at(&T::Dot) && self.peek_nth(1) == &T::Dot;
+        if splice {
+            self.bump();
+            self.bump();
+        }
+        let expr = self.nested(|p| p.expr())?;
+        self.expect(&T::RBrace, "`}` after the hole")?;
+        let span = self.since(open.span.start);
+        let holes = self.quotes.last_mut().expect("in a quote");
+        holes.push(Hole { expr, splice, span });
+        Ok((holes.len() - 1, span))
+    }
+
+    /// A use's block: statements, and `def`s that go in `members`.
+    pub(crate) fn use_block(&mut self, decl: &mut Decl, context: &str) {
+        if !(self.at(&T::Newline) && self.peek_nth(1) == &T::Indent) {
+            decl.body = Some(self.block(context));
+            return;
+        }
+        let start = self.prev_end;
+        self.bump();
+        self.bump();
+        let mut stmts: Vec<Stmt> = Vec::new();
+        loop {
+            match self.peek() {
+                T::Dedent => {
+                    self.bump();
+                    break;
+                }
+                T::Eof => break,
+                T::Newline => {
+                    self.bump();
+                }
+                T::Indent => self.orphan_lines(&mut stmts),
+                T::Def => {
+                    if let Some(d) = self.def(DeclHead::Def, false) {
+                        decl.members.push(Member::Decl(d));
+                    }
+                }
+                _ => {
+                    let after_error = stmts.last().is_some_and(|s| s.kind == StmtKind::Error);
+                    stmts.push(self.stmt(after_error));
+                }
+            }
+        }
+        let span = match (stmts.first(), stmts.last()) {
+            (Some(a), Some(b)) => a.span.to(b.span),
+            _ => Span::point(self.file, start),
+        };
+        decl.body = Some(Block { stmts, span });
+    }
+
+    /// `quote:` starts a quote, unless it ends a header or is the
+    /// annotation of a binding (`quote: str = "hi"`).
+    pub(crate) fn at_quote(&self) -> bool {
+        if self.peek_nth(1) != &T::Colon || self.in_header {
+            return false;
+        }
+        let mut depth = 0usize;
+        for t in &self.tokens[self.pos + 2..] {
+            match &t.kind {
+                T::LParen | T::LBracket | T::LBrace => depth += 1,
+                T::RParen | T::RBracket | T::RBrace => depth = depth.saturating_sub(1),
+                T::Assign if depth == 0 => return false,
+                T::Newline | T::Indent | T::Eof => return true,
+                _ => {}
+            }
+        }
+        true
+    }
+
+    /// An expression that a `:` ends: an `if` condition, a `match` subject,
+    /// a guard. There `quote` followed by `:` is a name.
+    pub(crate) fn header_expr(&mut self) -> PResult<Expr> {
+        let outer = std::mem::replace(&mut self.in_header, true);
+        let e = self.expr();
+        self.in_header = outer;
+        e
+    }
+}

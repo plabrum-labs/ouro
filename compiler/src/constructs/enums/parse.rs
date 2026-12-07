@@ -29,13 +29,19 @@ impl Parser<'_> {
         if matches!(self.peek(), T::Name(w) if w == "implements") {
             let word = self.bump();
             let target = self.type_expr()?;
+            let mut more = Vec::new();
+            while self.eat(&T::Comma) {
+                more.push(self.type_expr()?);
+            }
+            let last = more.last().map_or(target.span, |t| t.span);
             decl.relation = Some(Relation {
-                span: word.span.to(target.span),
+                span: word.span.to(last),
                 word: Ident {
                     name: "implements".into(),
                     span: word.span,
                 },
                 target,
+                more,
             });
         }
         self.colon_or_missing("after the enum header")?;

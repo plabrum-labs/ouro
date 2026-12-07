@@ -271,34 +271,34 @@ impl Checker<'_> {
         let Some(rel) = &decl.relation else {
             return (false, None, None);
         };
+        let Some(target) = self.builtin_relation(rel, noun) else {
+            return (false, None, None);
+        };
         let is_record = noun == "record";
-        match &rel.target.kind {
+        match &target.kind {
             TypeExprKind::Name { name, args } if name.name == "Eq" && args.is_empty() => {
                 (true, None, None)
             }
             TypeExprKind::Name { name, args }
                 if is_record && name.name == "Checked" && args.is_empty() =>
             {
-                let m = self.typed.res.module_of_file(rel.target.span.file);
+                let m = self.typed.res.module_of_file(target.span.file);
                 let invalid = self.typed.res.scopes[m].checked;
                 if invalid.is_none() {
                     self.err(
-                        Diagnostic::error(
-                            rel.target.span,
-                            "`Checked` isn't available in this file",
-                        )
-                        .with_note("add `from checks import Checked`"),
+                        Diagnostic::error(target.span, "`Checked` isn't available in this file")
+                            .with_note("add `from checks import Checked`"),
                     );
                 }
                 (false, invalid, None)
             }
             // `Json`: the field rules are in `constructs/json/check.rs`.
             TypeExprKind::Name { name, args } if name.name == "Json" && args.is_empty() => {
-                let m = self.typed.res.module_of_file(rel.target.span.file);
+                let m = self.typed.res.module_of_file(target.span.file);
                 let json = self.typed.res.scopes[m].json;
                 if json.is_none() {
                     self.err(
-                        Diagnostic::error(rel.target.span, "`Json` isn't available in this file")
+                        Diagnostic::error(target.span, "`Json` isn't available in this file")
                             .with_note("add `from json import Json`"),
                     );
                 }
@@ -313,10 +313,10 @@ impl Checker<'_> {
                     "`Eq`"
                 };
                 let mut d = Diagnostic::error(
-                    rel.target.span,
+                    target.span,
                     format!("{article} {noun} can only implement {only} for now"),
                 );
-                if matches!(&rel.target.kind, TypeExprKind::Name { name, .. } if name.name == "Ord" || name.name == "Hash")
+                if matches!(&target.kind, TypeExprKind::Name { name, .. } if name.name == "Ord" || name.name == "Hash")
                 {
                     d = d.with_note(format!(
                         "ordering and hashing aren't generated for {noun}s yet"

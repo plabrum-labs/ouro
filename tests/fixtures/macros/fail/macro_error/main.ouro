@@ -1,0 +1,10 @@
+# A macro reports an error at a part of its use with `error`.
+
+from shapes import Color, area
+from tools import only_records
+
+only_records x on area
+
+
+def main() -> None:
+    pass

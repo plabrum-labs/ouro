@@ -6,11 +6,15 @@ impl Checker<'_> {
     /// Check `e` against `expected`, recording a coercion where a subtype
     /// is used at a wider type.
     pub(crate) fn check(&mut self, e: &Expr, expected: &Type, ctx: &Ctx) {
-        if let ExprKind::Cond {
-            then,
-            cond,
-            otherwise,
-        } = &e.kind
+        let logic = crate::constructs::macros::check::logic_of(e, &self.typed.res.expansions);
+        if let (
+            None,
+            ExprKind::Cond {
+                then,
+                cond,
+                otherwise,
+            },
+        ) = (logic, &e.kind)
         {
             self.condition(cond);
             let (t, f) = self.facts(cond);
@@ -330,6 +334,9 @@ impl Checker<'_> {
                 lhs,
                 rhs,
             } => self.binary(*op, *op_span, lhs, rhs),
+            ExprKind::Cond { .. } if self.logic_pending(e) => self.logic(e).unwrap_or(Type::Error),
+            ExprKind::Quote(q) => self.quote_expr(q),
+            ExprKind::Hole(_) => Type::Error,
             ExprKind::Cond {
                 then,
                 cond,

@@ -82,7 +82,12 @@ pub enum DeclHead {
     /// `<word> a.b(params) -> T raises E:` + optional block: a form from a
     /// library (`group`, `detail`, `listing`, `action`). Whether the word is
     /// a real form is decided later; the word and path are in `form`.
+    /// A use of a macro has this head too (`shout hello on x: ...`); the
+    /// expand stage replaces it with what the macro returns.
     Form,
+    /// `macro name(use: Use) -> Syntax:` + block: a macro, run at compile
+    /// time by the modules that import it.
+    Macro,
 }
 
 impl DeclHead {
@@ -98,6 +103,7 @@ impl DeclHead {
             DeclHead::Module => "module",
             DeclHead::Posting => "posting",
             DeclHead::Form => "form",
+            DeclHead::Macro => "macro",
         }
     }
 }
@@ -158,6 +164,8 @@ pub struct Decl {
     /// The head word and dotted name of a [`DeclHead::Form`]. `name` is
     /// the whole path joined with dots, spanning all of it.
     pub form: Option<FormHead>,
+    /// The `x` of a macro use `word name on x`.
+    pub on: Option<Expr>,
     pub span: Span,
 }
 
@@ -185,12 +193,21 @@ pub struct TypeParam {
     pub span: Span,
 }
 
-/// `implements Eq`, `implements PostingRule[Invoice]`, ...
+/// `implements Eq`, `implements PostingRule[Invoice]`, `implements Eq, Show`
 #[derive(Clone, Debug, PartialEq)]
 pub struct Relation {
     pub word: Ident,
     pub target: TypeExpr,
+    /// The contracts after the first, in `implements Eq, Show` (only
+    /// contracts for types may be combined).
+    pub more: Vec<TypeExpr>,
     pub span: Span,
+}
+
+impl Relation {
+    pub fn targets(&self) -> impl Iterator<Item = &TypeExpr> {
+        std::iter::once(&self.target).chain(&self.more)
+    }
 }
 
 /// A member of a record body. (Records have few members, so the size
@@ -711,7 +728,44 @@ pub enum ExprKind {
     },
     /// `fn(x, y: T) -> R => body`
     Lambda(Box<Lambda>),
+    /// `quote:` + code: the code as a `Syntax` value, in a macro.
+    Quote(Box<Quote>),
+    /// `{x}` or `{..xs}` inside a `quote:`: hole `.0` of the innermost quote.
+    Hole(usize),
     /// An expression that failed to parse (already reported). Later stages
     /// give it an unknown type and report nothing more about it.
     Error,
+}
+
+/// `quote:` and the code after it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Quote {
+    pub body: QuoteBody,
+    /// The holes, in source order. An expression hole is
+    /// [`ExprKind::Hole`]; a hole in a name (`def {name}():`) is an
+    /// [`Ident`] whose name is `{i}`.
+    pub holes: Vec<Hole>,
+    pub kw_span: Span,
+}
+
+/// What a quote holds: one expression on the `quote:` line, or an indented
+/// block of statements or of declarations.
+#[derive(Clone, Debug, PartialEq)]
+pub enum QuoteBody {
+    Expr(Expr),
+    Stmts(Vec<Stmt>),
+    Decls(Vec<Decl>),
+}
+
+/// `{x}` (one node) or `{..xs}` (a list of nodes spliced in).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hole {
+    pub expr: Expr,
+    pub splice: bool,
+    pub span: Span,
+}
+
+/// The hole a name in a quote stands for: `{2}` is hole 2.
+pub fn ident_hole(name: &str) -> Option<usize> {
+    name.strip_prefix('{')?.strip_suffix('}')?.parse().ok()
 }

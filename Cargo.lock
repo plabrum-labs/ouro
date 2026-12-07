@@ -141,7 +141,16 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 name = "ouro"
 version = "0.1.0"
 dependencies = [
+ "ouro_builtins",
+ "ouro_rt",
  "serde_json",
+]
+
+[[package]]
+name = "ouro_builtins"
+version = "0.1.0"
+dependencies = [
+ "ouro_rt",
 ]
 
 [[package]]

@@ -1,0 +1,10 @@
+from macros import Syntax, Use, definition, error
+
+
+macro only_records(use: Use) -> Syntax:
+    d = definition(use.on)
+    if d.fields is None:
+        return error(use.on, "`only_records` needs a record")
+    return quote:
+        def {use.name}() -> int:
+            return 1

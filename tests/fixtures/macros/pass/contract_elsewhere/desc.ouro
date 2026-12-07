@@ -1,0 +1,11 @@
+contract Describe:
+    def describe(self) -> str:
+        parts = [f.name + "=" + str(f.get(self)) for f in fields(Self)]
+        return type_name(Self) + " " + tag(parts)
+
+    def again(self) -> Self:
+        return self
+
+
+def tag(parts: list[str]) -> str:
+    return join(parts, ",")

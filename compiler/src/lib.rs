@@ -60,9 +60,14 @@ fn analyze_file(
     let parsed = pipeline::parser::parse(file, src);
     let mut diagnostics = parsed.diagnostics;
     let syntax_errors: Vec<_> = diagnostics.iter().map(|d| d.span).collect();
-    let program = driver::source::Program::single(file, "main", parsed.module.clone());
-    let (typed, sema) = pipeline::sema::analyze_program(&program, &|_| src, &syntax_errors);
+    let mut program = driver::source::Program::single(file, "main", parsed.module.clone());
+    let root = Path::new(&map.file(file).path)
+        .parent()
+        .map(Path::to_path_buf);
+    diagnostics.extend(constructs::macros::expand(&mut program, Some(map), root));
+    let (typed, sema) = pipeline::sema::analyze_program(&program, &|f| map.text(f), &syntax_errors);
     diagnostics.extend(sema);
+    constructs::macros::label_expansions(&mut diagnostics, &program.expansions);
     diagnostics.sort_by_key(|d| (d.span.file, d.span.start));
     (parsed.module, typed, diagnostics, program.module)
 }
@@ -263,8 +268,13 @@ pub fn analyze_project(
         });
     }
     let entry = spec.entry.as_ref().and_then(|e| by_path.get(e)).copied();
-    let (program, link_diags) = driver::source::link(parsed, entry);
+    let (mut program, link_diags) = driver::source::link(parsed, entry);
     diagnostics.extend(link_diags);
+    diagnostics.extend(constructs::macros::expand(
+        &mut program,
+        Some(map),
+        Some(spec.root.clone()),
+    ));
     let (typed, sema_diags) = {
         let map: &SourceMap = map;
         let text = |f: FileId| map.text(f);
@@ -274,6 +284,7 @@ pub fn analyze_project(
         (t, d)
     };
     diagnostics.extend(sema_diags);
+    constructs::macros::label_expansions(&mut diagnostics, &program.expansions);
     diagnostics.sort_by_key(|d| (d.span.file, d.span.start));
     ProjectAnalysis {
         program,

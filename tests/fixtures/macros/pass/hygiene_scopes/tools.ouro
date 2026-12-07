@@ -1,0 +1,9 @@
+from macros import Syntax, Use
+
+
+macro tally(use: Use) -> Syntax:
+    return quote:
+        def {use.name}(limit: int, items: list[int]) -> int:
+            total = limit + 1
+            ys = [limit for limit in items]
+            return total + len(ys)

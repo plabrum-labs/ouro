@@ -1,0 +1,24 @@
+# `Show` gives a record a `show` method from its fields, unless it writes one.
+
+
+record Point implements Show:
+    x: int
+    y: int
+
+
+record Named implements Show:
+    name: str
+    tag: str | None
+
+
+record Secret implements Show:
+    key: str
+
+    def show(self) -> str:
+        return "Secret(...)"
+
+
+def main() -> None:
+    print(Point(x=1, y=-2).show())
+    print(Named(name="a", tag=None).show())
+    print(Secret(key="k").show())

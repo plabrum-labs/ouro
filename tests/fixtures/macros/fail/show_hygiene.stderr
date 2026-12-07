@@ -1,0 +1,8 @@
+error: `join` is already defined as a built-in function
+  --> tests/fixtures/macros/fail/show_hygiene.ouro:4:5
+   |
+ 4 | def join(a: list[str], b: str) -> int:
+   |     ^^^^
+   |
+   = note: names can't be rebound or shadowed in Ouro; choose a new name
+

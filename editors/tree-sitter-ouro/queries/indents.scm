@@ -12,6 +12,8 @@
 [
   (function_definition)
   (form_declaration)
+  (macro_definition)
+  (quote_block)
   (model_declaration)
   (record_definition)
   (enum_definition)

@@ -53,6 +53,9 @@ pub const MATH_MODULE: &str = "math";
 /// The name of the internal module only the embedded library can import.
 pub const REGEX_MODULE: &str = "ouro_regex";
 
+/// The internal module behind the shipped `macros` library.
+pub const MACROS_HOST: &str = "ouro_macros";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Builtin {
     Print,
@@ -105,6 +108,10 @@ pub enum Builtin {
     /// `ouro_regex.full_match(s: str, pattern: str) -> bool`: internal, only
     /// importable from the embedded library.
     FullMatch,
+    HostDefinition,
+    /// `collect(target, item)`, from the shipped `macros` module: `item` is
+    /// code or a plain value, as in a hole.
+    Collect,
 }
 
 impl Builtin {
@@ -144,6 +151,7 @@ impl Builtin {
         match self {
             Builtin::Exp | Builtin::Log => Some(MATH_MODULE),
             Builtin::FullMatch => Some(REGEX_MODULE),
+            Builtin::HostDefinition | Builtin::Collect => Some(MACROS_HOST),
             _ => None,
         }
     }
@@ -153,6 +161,10 @@ impl Builtin {
         match module {
             MATH_MODULE => Builtin::MATH.into_iter().find(|b| b.name() == name),
             REGEX_MODULE => (name == "full_match").then_some(Builtin::FullMatch),
+            MACROS_HOST => match name {
+                "host_definition" => Some(Builtin::HostDefinition),
+                _ => None,
+            },
             _ => None,
         }
     }
@@ -187,6 +199,8 @@ impl Builtin {
             Builtin::Exp => "exp",
             Builtin::Log => "log",
             Builtin::FullMatch => "full_match",
+            Builtin::HostDefinition => "host_definition",
+            Builtin::Collect => "collect",
         }
     }
 
@@ -328,6 +342,9 @@ pub struct Resolution {
     pub edges: Vec<(FuncId, FuncId, Span)>,
     /// The types that `model` declarations bind: which role each plays.
     pub model_types: HashMap<DefId, ModelRole>,
+    /// Nodes macros made, by span: which macro.
+    pub expansions: HashMap<Span, crate::constructs::macros::Expansion>,
+    pub macro_uses: Vec<(Span, usize, String)>,
 }
 
 /// What a type bound by a `model` declaration is.
@@ -406,6 +423,13 @@ impl Resolution {
         }
     }
 
+    /// The shipped `macros` module, if the program imports it.
+    pub fn macros_module(&self) -> Option<usize> {
+        self.modules
+            .iter()
+            .position(|m| m.library && m.name == "macros")
+    }
+
     /// The prelude's module, if the program has one.
     pub fn prelude(&self) -> Option<usize> {
         self.modules
@@ -464,6 +488,8 @@ pub fn resolve(program: &Program) -> (Resolution, Vec<Diagnostic>) {
         damaged: 0,
         lambda_params: false,
     };
+    r.res.expansions = program.expansions.clone();
+    r.res.macro_uses = program.macro_uses.clone();
     r.collect();
     for i in 0..r.res.func_locs.len() {
         r.func = FuncId(i as u32);

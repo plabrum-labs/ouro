@@ -1,0 +1,9 @@
+# Generic records can't have methods yet, so they can't derive `Show`.
+
+
+record Box[T] implements Show:
+    item: T
+
+
+def main() -> None:
+    pass

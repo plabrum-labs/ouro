@@ -145,6 +145,7 @@ impl Checker<'_> {
                 self.args(call, name, None, &params, args, &mut None);
                 Type::Bool
             }
+            Builtin::HostDefinition | Builtin::Collect => self.host_call(call, b, args),
             Builtin::Exp | Builtin::Log => {
                 let params = [ParamSig {
                     name: "x".into(),

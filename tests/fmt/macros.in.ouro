@@ -1,0 +1,18 @@
+from tools import Routes,field_names,route,screen
+from macros import Syntax, Use
+macro twice( use:Use )->Syntax:
+    x=use.args[0]
+    return quote:  {x}+{ x }
+macro getter(use: Use) -> Syntax:
+    names=[use.name]
+    return quote:
+        def {use.name}()->list[str]:
+            return [ {..names} ]
+field_names  point_fields  on  Point
+route home on routes
+screen home(path = "home"):
+    label="Home"
+    def run()->None:
+        print( "one" )
+record P implements Show,Eq:
+    x: int

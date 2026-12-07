@@ -119,6 +119,11 @@ pub fn dispatch(args: &[String]) -> ExitCode {
             [] => ExitCode::from(crate::lsp::run_stdio() as u8),
             _ => usage_error("`ouro lsp` takes no arguments"),
         },
+        // Not in the usage: what `just builtins` runs.
+        Some("write-builtins") => match &args[1..] {
+            [path] => write_builtins(Path::new(path)),
+            _ => usage_error("`ouro write-builtins` takes the file to write"),
+        },
         Some("-h" | "--help" | "help") => {
             print!("{USAGE}");
             ExitCode::SUCCESS
@@ -391,5 +396,23 @@ fn emit(path: &Path) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(code) => code,
+    }
+}
+
+fn write_builtins(path: &Path) -> ExitCode {
+    let rust = match crate::constructs::macros::builtins_rust() {
+        Ok(rust) => rust,
+        Err(e) => {
+            eprintln!("error: the built-in macros don't compile:\n{e}");
+            return ExitCode::from(1);
+        }
+    };
+    let tmp = path.with_extension("rs.tmp");
+    match std::fs::write(&tmp, rust).and_then(|()| std::fs::rename(&tmp, path)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: can't write `{}`: {e}", path.display());
+            ExitCode::from(2)
+        }
     }
 }

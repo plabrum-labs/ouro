@@ -91,6 +91,8 @@ fn sexpr(e: &Expr) -> String {
             let ps: Vec<&str> = l.params.iter().map(|p| p.name.name.as_str()).collect();
             format!("(fn ({}) {})", ps.join(" "), sexpr(&l.body))
         }
+        ExprKind::Quote(_) => "(quote)".into(),
+        ExprKind::Hole(i) => format!("{{{i}}}"),
         ExprKind::Error => "<error>".into(),
     }
 }

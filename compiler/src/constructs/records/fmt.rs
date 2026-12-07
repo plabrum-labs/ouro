@@ -6,7 +6,8 @@ use crate::pipeline::fmt::{blank_lines, column};
 impl Formatter<'_> {
     /// `record Name implements Eq:` and its members, one per line.
     pub(crate) fn record(&mut self, d: &Decl, limit: usize) -> Doc {
-        let mut out = vec![text(d.head.as_str()), text(" "), text(&d.name.name)];
+        let name = self.name_text(&d.name);
+        let mut out = vec![text(d.head.as_str()), text(" "), name];
         out.push(self.type_params(d));
         self.last_end = d.name.span.end;
         if let (DeclHead::Record, Some(base)) = (d.head, &d.value) {
@@ -17,7 +18,12 @@ impl Formatter<'_> {
         }
         if let Some(rel) = &d.relation {
             out.push(text(" implements "));
-            out.push(self.type_expr(&rel.target));
+            for (i, t) in rel.targets().enumerate() {
+                if i > 0 {
+                    out.push(text(", "));
+                }
+                out.push(self.type_expr(t));
+            }
             self.last_end = rel.span.end;
         }
         if d.head == DeclHead::Posting {

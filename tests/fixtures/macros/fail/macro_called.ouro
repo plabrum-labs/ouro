@@ -1,0 +1,11 @@
+# A macro runs while the program compiles: it can't be called.
+
+from macros import Syntax, Use
+
+
+macro twice(use: Use) -> Syntax:
+    return use.syntax
+
+
+def main() -> None:
+    twice(1)

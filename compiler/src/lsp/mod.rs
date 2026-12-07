@@ -21,7 +21,7 @@
 mod analysis;
 mod builtins;
 pub mod nav;
-mod project;
+pub(crate) mod project;
 mod rpc;
 
 use std::collections::{HashMap, HashSet};
@@ -43,6 +43,7 @@ use rpc::Message;
 /// `format_source`) run on a large stack themselves (see
 /// [`crate::driver::stack`]), so the server needs no stack handling of its own.
 pub fn run_stdio() -> i32 {
+    crate::constructs::macros::run::build_in_background();
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     serve(&mut stdin.lock(), &mut stdout.lock())

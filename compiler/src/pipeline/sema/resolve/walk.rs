@@ -200,12 +200,24 @@ impl<'a> Resolver<'a> {
 
     pub(super) fn expr(&mut self, e: &Expr) {
         match &e.kind {
-            ExprKind::Name(name) => match self.lookup(name) {
-                Some(res) => {
-                    self.record_use(e.span, res);
+            ExprKind::Name(name) => {
+                let found = match crate::constructs::macros::resolve::home_module(
+                    &self.res, e.span, self.cur,
+                ) {
+                    Some(m) => self.lookup_from(name, e.span, m),
+                    None => self.lookup(name),
+                };
+                match found {
+                    Some(res) => self.record_use(e.span, res),
+                    None => self.unknown(name, e.span),
                 }
-                None => self.unknown(name, e.span),
-            },
+            }
+            ExprKind::Quote(q) => {
+                for h in &q.holes {
+                    self.expr(&h.expr);
+                }
+            }
+            ExprKind::Hole(_) => {}
             ExprKind::Call { func, args } => {
                 self.expr(func);
                 for a in args {

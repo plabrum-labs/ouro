@@ -1,0 +1,20 @@
+from tools import box
+
+
+box Crate
+
+
+record Bag implements CrateLike:
+    n: int
+
+    def size(self) -> int:
+        return self.n
+
+
+def main() -> None:
+    sizes: CrateSizes = [Crate(x=4).x, Bag(n=2).size()]
+    match CrateKind.Big:
+        case Big:
+            print(str(len(sizes)) + " big")
+        case Small:
+            print("small")

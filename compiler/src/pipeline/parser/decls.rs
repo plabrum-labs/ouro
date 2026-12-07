@@ -6,9 +6,19 @@ impl Parser<'_> {
     pub(super) fn module(&mut self) -> Module {
         let mut decls = Vec::new();
         let mut imports = Vec::new();
-        loop {
+        while self.top_item(&mut decls, &mut imports) {}
+        Module {
+            imports,
+            decls,
+            span: self.sp(0, self.src.len()),
+        }
+    }
+
+    /// One top-level item; `false` at the end of the file.
+    pub(crate) fn top_item(&mut self, decls: &mut Vec<Decl>, imports: &mut Vec<Import>) -> bool {
+        {
             match self.peek().clone() {
-                T::Eof => break,
+                T::Eof => return false,
                 T::Reserved(w) if w == "import" || w == "from" => {
                     if let Some(i) = self.import() {
                         imports.push(i);
@@ -39,17 +49,17 @@ impl Parser<'_> {
                         decls.push(d);
                     }
                 }
-                T::Name(w) if w == "record" && matches!(self.peek_nth(1), T::Name(_)) => {
+                T::Name(w) if w == "record" && self.named_next() => {
                     if let Some(d) = self.record() {
                         decls.push(d);
                     }
                 }
-                T::Name(w) if w == "enum" && matches!(self.peek_nth(1), T::Name(_)) => {
+                T::Name(w) if w == "enum" && self.named_next() => {
                     if let Some(d) = self.enum_decl() {
                         decls.push(d);
                     }
                 }
-                T::Name(w) if w == "type" && matches!(self.peek_nth(1), T::Name(_)) => {
+                T::Name(w) if w == "type" && self.named_next() => {
                     if let Some(d) = self.type_decl() {
                         decls.push(d);
                     }
@@ -79,16 +89,18 @@ impl Parser<'_> {
                 }
                 T::Name(w)
                     if matches!(w.as_str(), "contract" | "module" | "posting")
-                        && matches!(self.peek_nth(1), T::Name(_)) =>
+                        && self.named_next() =>
                 {
                     if let Some(d) = self.hook_decl() {
                         decls.push(d);
                     }
                 }
-                T::Name(_)
-                    if matches!(self.peek_nth(1), T::Name(_))
-                        && matches!(self.peek_nth(2), T::LParen | T::Dot) =>
-                {
+                T::Name(w) if w == "macro" && self.at_macro_decl() => {
+                    if let Some(d) = self.macro_decl() {
+                        decls.push(d);
+                    }
+                }
+                T::Name(_) if self.at_macro_use() => {
                     if let Some(d) = self.form_decl() {
                         decls.push(d);
                     }
@@ -105,19 +117,15 @@ impl Parser<'_> {
                 }
             }
         }
-        Module {
-            imports,
-            decls,
-            span: self.sp(0, self.src.len()),
-        }
+        true
     }
 
     /// A declaration after `private`.
     pub(super) fn top_decl(&mut self) -> Option<Decl> {
         match self.peek().clone() {
             T::Def => self.def(DeclHead::Def, false),
-            T::Name(w) if w == "record" && matches!(self.peek_nth(1), T::Name(_)) => self.record(),
-            T::Name(w) if w == "type" && matches!(self.peek_nth(1), T::Name(_)) => self.type_decl(),
+            T::Name(w) if w == "record" && self.named_next() => self.record(),
+            T::Name(w) if w == "type" && self.named_next() => self.type_decl(),
             T::Name(w) if w == "newtype" && matches!(self.peek_nth(1), T::Name(_)) => {
                 self.old_newtype();
                 None
@@ -157,8 +165,24 @@ impl Parser<'_> {
         }
     }
 
+    /// A name follows the head word: a plain one, or a hole in a quote.
+    fn named_next(&self) -> bool {
+        match self.peek_nth(1) {
+            T::Name(_) => true,
+            T::LBrace => !self.quotes.is_empty(),
+            _ => false,
+        }
+    }
+
     /// The name after a declaration's head word, or report `what` missing.
     pub(crate) fn decl_name(&mut self, what: &str) -> Option<Ident> {
+        if self.at(&T::LBrace) && !self.quotes.is_empty() {
+            let (i, span) = self.hole().ok()?;
+            return Some(Ident {
+                name: format!("{{{i}}}"),
+                span,
+            });
+        }
         match self.peek().clone() {
             T::Name(n) => {
                 let t = self.bump();
@@ -230,6 +254,7 @@ impl Parser<'_> {
             variants: Vec::new(),
             header_error: false,
             form: None,
+            on: None,
             span: head_span,
         }
     }

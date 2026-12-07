@@ -5,7 +5,8 @@ use crate::pipeline::parser::parse;
 fn run(src: &str) -> (Resolution, Vec<String>) {
     let out = parse(FileId(0), src);
     assert!(out.diagnostics.is_empty(), "{:#?}", out.diagnostics);
-    let program = Program::single(FileId(0), "main", out.module);
+    let mut program = Program::single(FileId(0), "main", out.module);
+    assert!(crate::constructs::macros::expand(&mut program, None, None).is_empty());
     let (res, diags) = resolve(&program);
     (res, diags.into_iter().map(|d| d.message).collect())
 }
@@ -107,7 +108,11 @@ def f(n: int) -> int:
 ";
     let (res, diags) = run(src);
     assert!(diags.is_empty());
-    let mut uses: Vec<_> = res.uses.iter().collect();
+    let mut uses: Vec<_> = res
+        .uses
+        .iter()
+        .filter(|(s, _)| s.file == FileId(0))
+        .collect();
     uses.sort_by_key(|(s, _)| s.start);
     let kinds: Vec<String> = uses
         .iter()

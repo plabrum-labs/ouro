@@ -86,6 +86,10 @@ snapshots:
 parser:
     make -C editors/tree-sitter-ouro
 
+# Regenerate the Rust for the built-in macros after editing them
+builtins:
+    cargo run -q -p ouro -- write-builtins builtins/src/generated.rs
+
 # Regenerate parser.c from grammar.js, rebuild the parser, run its tests
 grammar:
     make -C editors/tree-sitter-ouro generate

@@ -1,0 +1,8 @@
+# `quote` is an ordinary name outside a macro's `quote:`.
+
+
+def main() -> None:
+    quote: int = 7
+    price = 9
+    if price > quote:
+        print("over " + str(quote))

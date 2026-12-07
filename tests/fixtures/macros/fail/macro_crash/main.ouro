@@ -1,0 +1,9 @@
+from tools import boom, shout
+
+
+boom first
+shout hello
+
+
+def main() -> None:
+    print(hello())

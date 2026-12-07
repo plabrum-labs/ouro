@@ -66,6 +66,8 @@ module.exports = grammar({
     $.string_content,
     $._string_end,
     $.docstring,
+    $.quote_start,
+    $._quote_block_start,
   ],
 
   extras: $ => [$.comment, /[ \t\f\r\n]/],
@@ -114,18 +116,31 @@ module.exports = grammar({
       $.posting_definition,
       $.constant_definition,
       $.model_declaration,
+      $.macro_definition,
       $.form_declaration,
+    ),
+
+    /** `macro name(use: Use) -> Syntax:`; `and`, `or` and `elif` are macros too. */
+    macro_definition: $ => seq(
+      'macro',
+      field('name', choice($.identifier, alias(choice('and', 'or', 'elif'), $.identifier))),
+      field('parameters', $.parameters),
+      optional(seq('->', field('return_type', $._type))),
+      ':',
+      field('body', $.block),
     ),
 
     /**
      * `group posts(path="/p")`, `detail posts(post) -> T:`,
      * `action posts.delete(post) -> None raises E:`. The head word is a soft
-     * keyword; `group` has no body, the others may.
+     * keyword; `group` has no body, the others may. A macro is used the
+     * same way: `field_names point_fields on Point`.
      */
     form_declaration: $ => seq(
       field('head', $.identifier),
       field('name', $.form_name),
-      field('parameters', $.form_parameters),
+      optional(seq('on', field('target', $.form_name))),
+      optional(field('parameters', $.form_parameters)),
       optional(seq('->', field('return_type', $._type), optional('lends'))),
       optional(field('raises', $.raises_clause)),
       choice(
@@ -138,7 +153,7 @@ module.exports = grammar({
     form_block: $ => seq(
       $._indent,
       optional(seq(field('doc', $.docstring), $._newline)),
-      repeat1($._statement),
+      repeat1(choice($._statement, $.function_definition)),
       $._dedent,
     ),
 
@@ -180,7 +195,7 @@ module.exports = grammar({
     /** `contract Name[T]:` + required constants, hook signatures, defaults. */
     contract_definition: $ => seq(
       'contract',
-      field('name', alias($.identifier, $.type_identifier)),
+      field('name', choice(alias($.identifier, $.type_identifier), $.hole)),
       optional(field('type_parameters', $.type_parameters)),
       ':',
       field('body', $.contract_body),
@@ -212,7 +227,7 @@ module.exports = grammar({
     /** `module Name implements Contract[T]:` + constants and hooks. */
     module_definition: $ => seq(
       'module',
-      field('name', alias($.identifier, $.type_identifier)),
+      field('name', choice(alias($.identifier, $.type_identifier), $.hole)),
       field('relation', $.implements_clause),
       ':',
       field('body', $.implementation_body),
@@ -221,7 +236,7 @@ module.exports = grammar({
     /** `posting Name(Source):` + `id = "..."` and hooks. */
     posting_definition: $ => seq(
       'posting',
-      field('name', alias($.identifier, $.type_identifier)),
+      field('name', choice(alias($.identifier, $.type_identifier), $.hole)),
       '(',
       field('source', $._type),
       ')',
@@ -238,7 +253,7 @@ module.exports = grammar({
     function_definition: $ => seq(
       optional('private'),
       'def',
-      field('name', $.identifier),
+      field('name', choice($.identifier, $.hole)),
       optional(field('type_parameters', $.type_parameters)),
       field('parameters', $.parameters),
       optional(seq('->', field('return_type', $._type))),
@@ -272,7 +287,7 @@ module.exports = grammar({
     record_definition: $ => seq(
       optional('private'),
       'record',
-      field('name', alias($.identifier, $.type_identifier)),
+      field('name', choice(alias($.identifier, $.type_identifier), $.hole)),
       choice(
         seq(
           optional(field('type_parameters', $.type_parameters)),
@@ -294,7 +309,7 @@ module.exports = grammar({
     enum_definition: $ => seq(
       optional('private'),
       'enum',
-      field('name', alias($.identifier, $.type_identifier)),
+      field('name', choice(alias($.identifier, $.type_identifier), $.hole)),
       optional(field('type_parameters', $.type_parameters)),
       optional(field('relation', $.implements_clause)),
       ':',
@@ -318,7 +333,7 @@ module.exports = grammar({
       field('type', $._type),
     ),
 
-    implements_clause: $ => seq('implements', field('target', $._type)),
+    implements_clause: $ => seq('implements', commaSep1(field('target', $._type))),
 
     record_body: $ => seq(
       $._indent,
@@ -363,7 +378,7 @@ module.exports = grammar({
     type_alias: $ => seq(
       optional('private'),
       'type',
-      field('name', alias($.identifier, $.type_identifier)),
+      field('name', choice(alias($.identifier, $.type_identifier), $.hole)),
       '=',
       field('value', $._type),
       $._newline,
@@ -426,6 +441,8 @@ module.exports = grammar({
     ),
 
     _compound_statement: $ => choice(
+      $.return_quote,
+      $.quote_binding,
       $.if_statement,
       $.match_statement,
       $.try_statement,
@@ -464,6 +481,42 @@ module.exports = grammar({
     ),
 
     return_statement: $ => seq('return', optional(field('value', $.expression))),
+
+    /** `return quote:` + a block of statements or declarations. */
+    return_quote: $ => seq('return', field('value', $.quote_block)),
+
+    /** `q = quote:` + a block. */
+    quote_binding: $ => seq(
+      field('name', $.identifier),
+      optional(seq(':', field('type', $._type))),
+      '=',
+      field('value', $.quote_block),
+    ),
+
+    quote_block: $ => seq(
+      alias($._quote_block_start, $.quote_start),
+      field('body', choice($.block, alias($.quote_declarations, $.block))),
+    ),
+
+    /** Declarations that start with a keyword, so they can't be statements. */
+    quote_declarations: $ => seq(
+      $._indent,
+      repeat1(choice(
+        $.function_definition,
+        $.record_definition,
+        $.enum_definition,
+        $.type_alias,
+        $.contract_definition,
+        $.macro_definition,
+      )),
+      $._dedent,
+    ),
+
+    /** `quote: e`, code as a value, with `{e}` and `{..es}` holes. */
+    quote: $ => seq($.quote_start, field('body', $.expression)),
+
+
+    hole: $ => seq('{', optional('..'), field('value', $.expression), '}'),
 
     /** `raise error`, or a bare `raise` to re-raise the error being handled. */
     raise_statement: $ => seq('raise', optional(field('value', $.expression))),
@@ -663,6 +716,8 @@ module.exports = grammar({
       $.call,
       $.attribute,
       $.subscript,
+      $.quote,
+      $.hole,
     ),
 
     /** `fn(x, y: int) -> int => body`; the body extends as far as it can. */

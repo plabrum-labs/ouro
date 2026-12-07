@@ -56,6 +56,10 @@ impl Checker<'_> {
                 self.typed.expr_types.insert(func.span, Type::Error);
                 let module = self.module;
                 let decl = self.typed.res.func_decl(module, id);
+                if decl.head == DeclHead::Macro {
+                    self.macro_called(call, decl);
+                    return Type::Error;
+                }
                 match self.typed.sigs[id.0 as usize].clone() {
                     Some(sig) if !sig.tparams.is_empty() => {
                         let mut inf = Infer::new(sig.tparams.clone());

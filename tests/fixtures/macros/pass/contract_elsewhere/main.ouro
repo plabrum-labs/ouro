@@ -1,0 +1,10 @@
+from desc import Describe
+
+
+record P implements Describe:
+    x: int
+    y: int
+
+
+def main() -> None:
+    print(P(x=1, y=2).again().describe())

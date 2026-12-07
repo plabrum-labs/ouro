@@ -8,17 +8,32 @@
 pub struct FileId(pub u32);
 
 /// A half-open byte range `start..end` in one file.
+///
+/// `mark` is 0 for code as written. A node a macro made (from a `quote:`)
+/// or the compiler copied (a contract's default hook) gets a fresh nonzero
+/// mark: it points at the text it came from, but is a different key in the
+/// checker's span-keyed tables.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Span {
     pub file: FileId,
     pub start: usize,
     pub end: usize,
+    pub mark: u32,
 }
 
 impl Span {
     pub fn new(file: FileId, start: usize, end: usize) -> Span {
         debug_assert!(start <= end);
-        Span { file, start, end }
+        Span {
+            file,
+            start,
+            end,
+            mark: 0,
+        }
+    }
+
+    pub fn marked(self, mark: u32) -> Span {
+        Span { mark, ..self }
     }
 
     /// A zero-width span at `pos`.
@@ -34,11 +49,12 @@ impl Span {
             self.start.min(other.start),
             self.end.max(other.end),
         )
+        .marked(self.mark)
     }
 
     /// A zero-width span at the end of `self`.
     pub fn end_point(self) -> Span {
-        Span::point(self.file, self.end)
+        Span::point(self.file, self.end).marked(self.mark)
     }
 
     pub fn len(self) -> usize {
@@ -134,6 +150,9 @@ impl SourceMap {
     }
 
     pub fn text(&self, id: FileId) -> &str {
+        if id == crate::driver::source::PRELUDE_FILE {
+            return crate::driver::source::PRELUDE_SRC;
+        }
         &self.file(id).text
     }
 

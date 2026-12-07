@@ -1,0 +1,10 @@
+# `Show` is derived from the fields, so each must be printable in an f-string.
+
+
+record Bag implements Show:
+    name: str
+    items: list[int]
+
+
+def main() -> None:
+    print(Bag(name="b", items=[1]).show())

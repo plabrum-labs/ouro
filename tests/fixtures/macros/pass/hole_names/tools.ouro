@@ -1,0 +1,17 @@
+from macros import Syntax, Use
+
+
+macro box(use: Use) -> Syntax:
+    n = use.name
+    return quote:
+        record {n}:
+            x: int
+
+        enum {n + "Kind"}:
+            Small
+            Big
+
+        type {n + "Sizes"} = list[int]
+
+        contract {n + "Like"}:
+            def size(self) -> int

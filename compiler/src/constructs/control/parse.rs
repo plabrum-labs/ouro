@@ -194,7 +194,7 @@ impl Parser<'_> {
     /// consumed).
     pub(crate) fn cond_block(&mut self, start: usize, context: &str) -> CondBlock {
         let cond_at = self.span().start;
-        let cond = match self.expr() {
+        let cond = match self.header_expr() {
             Ok(e) if self.at(&T::Assign) => {
                 let span = self.span();
                 self.error_at(span, "use `==` to compare values; `=` binds a name");

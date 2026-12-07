@@ -1,0 +1,600 @@
+//! The syntax tree as macros see it: AST → [`Node`]. The node kinds are
+//! listed in `docs/architecture.md` ("Macros").
+
+use ouro_rt::macros::Node;
+
+use crate::driver::span::Span;
+use crate::pipeline::ast::*;
+
+/// Where each node came from, as the `at` the macro sees.
+pub(crate) enum Origin {
+    /// User code: `at` numbers the spans, and each numbered node remembers
+    /// its AST so that a node handed back unchanged is restored exactly.
+    User {
+        spans: Vec<Span>,
+        saved: Vec<Option<Saved>>,
+    },
+    /// A quote's template, compiled into the macro: `at` is `-offset - 1`.
+    Template,
+}
+
+/// The AST a numbered node came from, with a hash of its node and how many
+/// numbers its subtree used.
+pub(crate) struct Saved {
+    pub ast: Ast,
+    pub hash: u64,
+    pub size: usize,
+}
+
+#[derive(Clone)]
+pub(crate) enum Ast {
+    Expr(Expr),
+    Stmt(Stmt),
+    Decl(Box<Decl>),
+    Pattern(Pattern),
+    Type(TypeExpr),
+}
+
+/// Positions of a declaration node's children.
+pub(crate) mod slot {
+    pub const DOC: usize = 0;
+    pub const TPARAMS: usize = 1;
+    pub const PARAMS: usize = 2;
+    pub const RET: usize = 3;
+    pub const LENDS: usize = 4;
+    pub const RAISES: usize = 5;
+    pub const RELATION: usize = 6;
+    pub const VALUE: usize = 7;
+    pub const INIT: usize = 8;
+    pub const PRIVATE: usize = 9;
+    pub const BODY: usize = 10;
+    pub const MEMBERS: usize = 11;
+    pub const VARIANTS: usize = 12;
+    pub const FORM: usize = 13;
+    pub const ON: usize = 14;
+    pub const ARGS: usize = 15;
+    pub const REST: usize = 16;
+    pub const COUNT: usize = 17;
+}
+
+pub(crate) fn decl_kind(head: DeclHead) -> &'static str {
+    match head {
+        DeclHead::Form => "use",
+        h => h.as_str(),
+    }
+}
+
+pub(crate) fn hash(n: &Node) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut mix = |bytes: &[u8]| {
+        for b in bytes {
+            h ^= u64::from(*b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        h ^= 0xff;
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    };
+    mix(n.kind.as_bytes());
+    mix(n.text.as_bytes());
+    mix(&n.at.to_le_bytes());
+    for c in &n.children {
+        mix(&hash(c).to_le_bytes());
+    }
+    h
+}
+
+pub(crate) struct Enc {
+    pub origin: Origin,
+}
+
+fn absent() -> Node {
+    Node::leaf("absent", "", -1)
+}
+
+impl Enc {
+    pub(crate) fn user() -> Enc {
+        Enc {
+            origin: Origin::User {
+                spans: Vec::new(),
+                saved: Vec::new(),
+            },
+        }
+    }
+
+    pub(crate) fn template() -> Enc {
+        Enc {
+            origin: Origin::Template,
+        }
+    }
+
+    fn at(&mut self, span: Span) -> i64 {
+        match &mut self.origin {
+            Origin::User { spans, saved } => {
+                spans.push(span);
+                saved.push(None);
+                spans.len() as i64 - 1
+            }
+            Origin::Template => -(span.start as i64) - 1,
+        }
+    }
+
+    fn next(&self) -> usize {
+        match &self.origin {
+            Origin::User { spans, .. } => spans.len(),
+            Origin::Template => 0,
+        }
+    }
+
+    fn save(&mut self, n: &Node, start: usize, ast: impl FnOnce() -> Ast) {
+        if let Origin::User { spans, saved } = &mut self.origin {
+            if n.at >= 0 {
+                saved[n.at as usize] = Some(Saved {
+                    ast: ast(),
+                    hash: hash(n),
+                    size: spans.len() - start,
+                });
+            }
+        }
+    }
+
+    pub(crate) fn node(&mut self, kind: &str, text: &str, span: Span, children: Vec<Node>) -> Node {
+        let at = self.at(span);
+        Node::new(kind, text, children, at)
+    }
+
+    fn opt<T>(&mut self, x: &Option<T>, f: impl FnOnce(&mut Self, &T) -> Node) -> Node {
+        match x {
+            Some(x) => f(self, x),
+            None => absent(),
+        }
+    }
+
+    fn flag(&mut self, kind: &str, span: Option<Span>) -> Node {
+        match span {
+            Some(s) => self.node(kind, "", s, Vec::new()),
+            None => absent(),
+        }
+    }
+
+    // ----- expressions ---------------------------------------------------------
+
+    pub(crate) fn expr(&mut self, e: &Expr) -> Node {
+        let start = self.next();
+        let at = self.at(e.span);
+        let (kind, text, children): (&str, String, Vec<Node>) = match &e.kind {
+            ExprKind::Int(v) => ("int", v.to_string(), Vec::new()),
+            ExprKind::Float(v) => ("float", format!("{v:?}"), Vec::new()),
+            ExprKind::Str(s) => ("str", s.clone(), Vec::new()),
+            ExprKind::Bool(b) => ("bool", if *b { "True" } else { "False" }.into(), Vec::new()),
+            ExprKind::None => ("none", String::new(), Vec::new()),
+            ExprKind::Name(n) => ("name", n.clone(), Vec::new()),
+            ExprKind::FStr(parts) => {
+                let kids = parts
+                    .iter()
+                    .map(|p| match p {
+                        FStrPart::Lit { value, span } => {
+                            self.node("fstr_lit", value, *span, Vec::new())
+                        }
+                        FStrPart::Expr(x, spec) => {
+                            let x = self.expr(x);
+                            let spec = self.opt(spec, |s, spec| s.spec(spec));
+                            Node::new("fstr_expr", "", vec![x, spec], -1)
+                        }
+                    })
+                    .collect();
+                ("fstr", String::new(), kids)
+            }
+            ExprKind::Call { func, args } => {
+                let mut kids = vec![self.expr(func)];
+                for a in args {
+                    let name = a.name.as_ref().map_or(String::new(), |n| n.name.clone());
+                    let v = self.expr(&a.value);
+                    kids.push(self.node("arg", &name, a.span, vec![v]));
+                }
+                ("call", String::new(), kids)
+            }
+            ExprKind::Field { base, name } => ("field", name.name.clone(), vec![self.expr(base)]),
+            ExprKind::Index { base, index } => (
+                "index",
+                String::new(),
+                vec![self.expr(base), self.expr(index)],
+            ),
+            ExprKind::Paren(x) => ("paren", String::new(), vec![self.expr(x)]),
+            ExprKind::Unary { op, operand, .. } => {
+                let op = match op {
+                    UnaryOp::Neg => "-",
+                    UnaryOp::Not => "not",
+                };
+                ("unary", op.into(), vec![self.expr(operand)])
+            }
+            ExprKind::Binary { op, lhs, rhs, .. } => (
+                "binary",
+                op.as_str().into(),
+                vec![self.expr(lhs), self.expr(rhs)],
+            ),
+            ExprKind::List(items) => (
+                "list",
+                String::new(),
+                items.iter().map(|x| self.expr(x)).collect(),
+            ),
+            ExprKind::Tuple(items) => (
+                "tuple",
+                String::new(),
+                items.iter().map(|x| self.expr(x)).collect(),
+            ),
+            ExprKind::Comprehension { elem, clauses } => {
+                let mut kids = vec![self.expr(elem)];
+                for c in clauses {
+                    kids.push(match c {
+                        CompClause::For { target, iter, span } => {
+                            let t = match target {
+                                CompTarget::Name(n) => n.name.clone(),
+                                CompTarget::Discard(_) => "_".into(),
+                            };
+                            let i = self.expr(iter);
+                            self.node("comp_for", &t, *span, vec![i])
+                        }
+                        CompClause::If { cond, span } => {
+                            let c = self.expr(cond);
+                            self.node("comp_if", "", *span, vec![c])
+                        }
+                    });
+                }
+                ("comp", String::new(), kids)
+            }
+            ExprKind::Cond {
+                then,
+                cond,
+                otherwise,
+            } => (
+                "cond",
+                String::new(),
+                vec![self.expr(then), self.expr(cond), self.expr(otherwise)],
+            ),
+            ExprKind::Lambda(l) => {
+                let params = l.params.iter().map(|p| self.param(p)).collect();
+                let params = Node::new("params", "", params, -1);
+                let ret = self.opt(&l.ret, |s, t| s.ty(t));
+                (
+                    "lambda",
+                    String::new(),
+                    vec![params, ret, self.expr(&l.body)],
+                )
+            }
+            ExprKind::Hole(i) => ("hole", i.to_string(), Vec::new()),
+            ExprKind::Quote(_) => ("quote", String::new(), Vec::new()),
+            ExprKind::Error => ("error_expr", String::new(), Vec::new()),
+        };
+        let n = Node::new(kind, &text, children, at);
+        self.save(&n, start, || Ast::Expr(e.clone()));
+        n
+    }
+
+    fn spec(&mut self, s: &FormatSpec) -> Node {
+        let align = match s.align {
+            Some(Align::Left) => "<",
+            Some(Align::Right) => ">",
+            None => "",
+        };
+        let text = format!(
+            "{align};{};{};{};{}",
+            u8::from(s.zero),
+            s.width.map_or(String::new(), |w| w.to_string()),
+            u8::from(s.grouping),
+            s.precision.map_or(String::new(), |p| p.to_string())
+        );
+        self.node("spec", &text, s.span, Vec::new())
+    }
+
+    pub(crate) fn param(&mut self, p: &Param) -> Node {
+        let t = self.opt(&p.ty, |s, t| s.ty(t));
+        let d = self.opt(&p.default, |s, d| s.expr(d));
+        self.node("param", &p.name.name, p.span, vec![t, d])
+    }
+
+    // ----- types ---------------------------------------------------------------
+
+    pub(crate) fn ty(&mut self, t: &TypeExpr) -> Node {
+        let start = self.next();
+        let at = self.at(t.span);
+        let (kind, text, children): (&str, String, Vec<Node>) = match &t.kind {
+            TypeExprKind::Name { name, args } => (
+                "t_name",
+                name.name.clone(),
+                args.iter().map(|a| self.ty(a)).collect(),
+            ),
+            TypeExprKind::None => ("t_none", String::new(), Vec::new()),
+            TypeExprKind::Union(ts) => (
+                "t_union",
+                String::new(),
+                ts.iter().map(|a| self.ty(a)).collect(),
+            ),
+            TypeExprKind::Fn {
+                params,
+                ret,
+                lends,
+                raises,
+            } => {
+                let ps = params.iter().map(|a| self.ty(a)).collect();
+                let ps = Node::new("types", "", ps, -1);
+                let r = self.ty(ret);
+                let l = self.flag("lends", *lends);
+                let x = self.opt(raises, |s, r| s.raises(r));
+                ("t_fn", String::new(), vec![ps, r, l, x])
+            }
+            TypeExprKind::Paren(x) => ("t_paren", String::new(), vec![self.ty(x)]),
+            TypeExprKind::Error => ("t_error", String::new(), Vec::new()),
+        };
+        let n = Node::new(kind, &text, children, at);
+        self.save(&n, start, || Ast::Type(t.clone()));
+        n
+    }
+
+    fn raises(&mut self, r: &Raises) -> Node {
+        let ts = r.types.iter().map(|t| self.ty(t)).collect();
+        self.node("raises", "", r.span, ts)
+    }
+
+    // ----- statements ------------------------------------------------------------
+
+    pub(crate) fn block(&mut self, b: &Block) -> Node {
+        let at = self.at(b.span);
+        let stmts = b.stmts.iter().map(|s| self.stmt(s)).collect();
+        Node::new("block", "", stmts, at)
+    }
+
+    fn target(t: &BindTarget) -> String {
+        match t {
+            BindTarget::Name(n) => n.name.clone(),
+            BindTarget::Discard(_) => "_".into(),
+        }
+    }
+
+    pub(crate) fn stmt(&mut self, st: &Stmt) -> Node {
+        let start = self.next();
+        let at = self.at(st.span);
+        let (kind, text, children): (&str, String, Vec<Node>) = match &st.kind {
+            StmtKind::Let {
+                target,
+                ty,
+                value,
+                except,
+            } => {
+                let t = self.opt(ty, |s, t| s.ty(t));
+                let v = self.expr(value);
+                let x = self.opt(except, |s, x| {
+                    let b = s.block(&x.block);
+                    let name = x.binding.as_ref().map_or(String::new(), |n| n.name.clone());
+                    s.node("except", &name, x.span, vec![b])
+                });
+                ("let", Self::target(target), vec![t, v, x])
+            }
+            StmtKind::Return(e) => ("return", String::new(), vec![self.opt(e, |s, e| s.expr(e))]),
+            StmtKind::If {
+                branches,
+                else_body,
+            } => {
+                let mut kids: Vec<Node> = branches
+                    .iter()
+                    .map(|b| {
+                        let c = self.expr(&b.cond);
+                        let body = self.block(&b.body);
+                        self.node("branch", "", b.span, vec![c, body])
+                    })
+                    .collect();
+                kids.push(self.opt(else_body, |s, b| s.block(b)));
+                ("if", String::new(), kids)
+            }
+            StmtKind::Pass => ("pass", String::new(), Vec::new()),
+            StmtKind::Expr(e) => ("expr_stmt", String::new(), vec![self.expr(e)]),
+            StmtKind::Raise(e) => ("raise", String::new(), vec![self.opt(e, |s, e| s.expr(e))]),
+            StmtKind::Try { body, arms, .. } => {
+                let mut kids = vec![self.block(body)];
+                for a in arms {
+                    let p = self.opt(&a.pattern, |s, p| s.pattern(p));
+                    let g = self.opt(&a.guard, |s, g| s.expr(g));
+                    let b = self.block(&a.body);
+                    kids.push(self.node("except_arm", "", a.span, vec![p, g, b]));
+                }
+                ("try", String::new(), kids)
+            }
+            StmtKind::Match { scrutinee, arms } => {
+                let mut kids = vec![self.expr(scrutinee)];
+                for a in arms {
+                    let p = self.pattern(&a.pattern);
+                    let g = self.opt(&a.guard, |s, g| s.expr(g));
+                    let b = self.block(&a.body);
+                    kids.push(self.node("case", "", a.span, vec![p, g, b]));
+                }
+                ("match", String::new(), kids)
+            }
+            StmtKind::Yield { target, value, .. } => {
+                let t = target.as_ref().map_or(String::new(), Self::target);
+                ("yield", t, vec![self.expr(value)])
+            }
+            StmtKind::With {
+                call, name, body, ..
+            } => (
+                "with",
+                Self::target(name),
+                vec![self.expr(call), self.block(body)],
+            ),
+            StmtKind::Error => ("stmt_error", String::new(), Vec::new()),
+        };
+        let n = Node::new(kind, &text, children, at);
+        self.save(&n, start, || Ast::Stmt(st.clone()));
+        n
+    }
+
+    // ----- patterns --------------------------------------------------------------
+
+    pub(crate) fn pattern(&mut self, p: &Pattern) -> Node {
+        let start = self.next();
+        let at = self.at(p.span);
+        let (kind, text, children): (&str, String, Vec<Node>) = match &p.kind {
+            PatternKind::Wildcard => ("p_wild", String::new(), Vec::new()),
+            PatternKind::Binding(n) => ("p_bind", n.name.clone(), Vec::new()),
+            PatternKind::Literal(l) => {
+                let (k, t) = match l {
+                    Literal::Int(v) => ("int", v.to_string()),
+                    Literal::Float(v) => ("float", format!("{v:?}")),
+                    Literal::Str(s) => ("str", s.clone()),
+                    Literal::Bool(b) => ("bool", if *b { "True" } else { "False" }.to_string()),
+                };
+                ("p_lit", String::new(), vec![Node::leaf(k, &t, -1)])
+            }
+            PatternKind::None => ("p_none", String::new(), Vec::new()),
+            PatternKind::Ctor { name, targs, args } => {
+                let ts = self.opt(targs, |s, ts| {
+                    Node::new("types", "", ts.iter().map(|t| s.ty(t)).collect(), -1)
+                });
+                let args = self.opt(args, |s, args| {
+                    let kids = args
+                        .iter()
+                        .map(|a| {
+                            let n = a.name.as_ref().map_or(String::new(), |n| n.name.clone());
+                            let p = s.pattern(&a.pat);
+                            s.node("parg", &n, a.span, vec![p])
+                        })
+                        .collect();
+                    Node::new("pargs", "", kids, -1)
+                });
+                ("p_ctor", name.name.clone(), vec![ts, args])
+            }
+            PatternKind::Or(ps) => (
+                "p_or",
+                String::new(),
+                ps.iter().map(|p| self.pattern(p)).collect(),
+            ),
+            PatternKind::As { pat, name } => ("p_as", name.name.clone(), vec![self.pattern(pat)]),
+            PatternKind::Paren(x) => ("p_paren", String::new(), vec![self.pattern(x)]),
+            PatternKind::Tuple(ps) => (
+                "p_tuple",
+                String::new(),
+                ps.iter().map(|p| self.pattern(p)).collect(),
+            ),
+            PatternKind::List { items, rest } => {
+                let items = Node::new(
+                    "patterns",
+                    "",
+                    items.iter().map(|p| self.pattern(p)).collect(),
+                    -1,
+                );
+                let rest = self.opt(rest, |s, r| {
+                    let n = r.name.as_ref().map_or("_".to_string(), |n| n.name.clone());
+                    s.node("rest", &n, r.span, Vec::new())
+                });
+                ("p_list", String::new(), vec![items, rest])
+            }
+            PatternKind::Error => ("p_error", String::new(), Vec::new()),
+        };
+        let n = Node::new(kind, &text, children, at);
+        self.save(&n, start, || Ast::Pattern(p.clone()));
+        n
+    }
+
+    // ----- declarations ------------------------------------------------------------
+
+    fn doc(&mut self, d: &Option<DocString>) -> Node {
+        self.opt(d, |s, d| s.node("doc", &d.text, d.span, Vec::new()))
+    }
+
+    fn field(&mut self, f: &Field) -> Node {
+        let t = self.ty(&f.ty);
+        let d = self.opt(&f.default, |s, d| s.expr(d));
+        let doc = self.doc(&f.doc);
+        let p = self.flag("private", f.private);
+        self.node("field", &f.name.name, f.span, vec![t, d, doc, p])
+    }
+
+    /// The use of an operator or clause macro: `a and b`, `elif c: body`.
+    pub(crate) fn clause_use(
+        &mut self,
+        name: &str,
+        span: Span,
+        args: Vec<Node>,
+        body: Option<Node>,
+        rest: Option<Node>,
+    ) -> Node {
+        let mut kids: Vec<Node> = (0..slot::COUNT).map(|_| absent()).collect();
+        kids[slot::TPARAMS] = Node::new("tparams", "", Vec::new(), -1);
+        kids[slot::PARAMS] = Node::new("params", "", Vec::new(), -1);
+        kids[slot::MEMBERS] = Node::new("members", "", Vec::new(), -1);
+        kids[slot::VARIANTS] = Node::new("variants", "", Vec::new(), -1);
+        kids[slot::ARGS] = Node::new("args", "", args, -1);
+        if let Some(b) = body {
+            kids[slot::BODY] = b;
+        }
+        if let Some(r) = rest {
+            kids[slot::REST] = r;
+        }
+        self.node("use", name, span, kids)
+    }
+
+    pub(crate) fn decl(&mut self, d: &Decl) -> Node {
+        let start = self.next();
+        let at = self.at(d.span);
+        let mut kids = Vec::with_capacity(slot::COUNT);
+        kids.push(self.doc(&d.doc));
+        let tps = d
+            .type_params
+            .iter()
+            .map(|tp| {
+                let b = self.opt(&tp.bound, |s, b| s.ty(b));
+                self.node("tparam", &tp.name.name, tp.span, vec![b])
+            })
+            .collect();
+        kids.push(Node::new("tparams", "", tps, -1));
+        kids.push(self.opt(&d.params, |s, ps| {
+            Node::new("params", "", ps.iter().map(|p| s.param(p)).collect(), -1)
+        }));
+        kids.push(self.opt(&d.ret, |s, t| s.ty(t)));
+        kids.push(self.flag("lends", d.lends));
+        kids.push(self.opt(&d.raises, |s, r| s.raises(r)));
+        kids.push(self.opt(&d.relation, |s, r| {
+            let ts = r.targets().map(|t| s.ty(t)).collect();
+            s.node("implements", "", r.span, ts)
+        }));
+        kids.push(self.opt(&d.value, |s, t| s.ty(t)));
+        kids.push(self.opt(&d.init, |s, e| s.expr(e)));
+        kids.push(self.flag("private", d.private));
+        kids.push(self.opt(&d.body, |s, b| s.block(b)));
+        let members = d
+            .members
+            .iter()
+            .map(|m| match m {
+                Member::Field(f) => self.field(f),
+                Member::Decl(x) => self.decl(x),
+                Member::Const(c) => {
+                    let v = self.expr(&c.value);
+                    self.node("const", &c.name.name, c.span, vec![v])
+                }
+            })
+            .collect();
+        kids.push(Node::new("members", "", members, -1));
+        let variants = d
+            .variants
+            .iter()
+            .map(|v| {
+                let fs = v.fields.iter().map(|f| self.field(f)).collect();
+                let fs = Node::new("fields", "", fs, -1);
+                let parens = if v.parens {
+                    Node::leaf("parens", "", -1)
+                } else {
+                    absent()
+                };
+                self.node("variant", &v.name.name, v.span, vec![fs, parens])
+            })
+            .collect();
+        kids.push(Node::new("variants", "", variants, -1));
+        kids.push(self.opt(&d.form, |s, f| {
+            s.node("form_head", &f.word.name, f.word.span, Vec::new())
+        }));
+        kids.push(self.opt(&d.on, |s, e| s.expr(e)));
+        kids.push(Node::new("args", "", Vec::new(), -1));
+        kids.push(absent());
+        let n = Node::new(decl_kind(d.head), &d.name.name, kids, at);
+        self.save(&n, start, || Ast::Decl(Box::new(d.clone())));
+        n
+    }
+}

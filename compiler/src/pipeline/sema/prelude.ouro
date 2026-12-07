@@ -1,9 +1,16 @@
 # The prelude: names that are in scope in every Ouro file.
 #
-# It holds only `Outcome`. (`Result`, `Ok` and `Err` don't exist in Ouro: a function lists
-# what it can raise with `raises`.)
+# It holds `Outcome` and `Show`.
+# (`Result`, `Ok` and `Err` don't exist in Ouro: a function lists what it
+# can raise with `raises`.)
 
 # What a borrower did while a lending function had its value (see `lends`).
 enum Outcome:
     Ok
     Failed
+
+
+# A value written out with its type and fields: `Point(x=1, y=2)`.
+contract Show:
+    def show(self) -> str:
+        return type_name(Self) + "(" + join([f"{f.name}={f.get(self)}" for f in fields(Self)], ", ") + ")"

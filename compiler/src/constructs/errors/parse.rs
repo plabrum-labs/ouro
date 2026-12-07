@@ -142,7 +142,7 @@ impl Parser<'_> {
         let mut guard = None;
         if self.eat(&T::If) {
             let at = self.span().start;
-            guard = Some(match self.expr() {
+            guard = Some(match self.header_expr() {
                 Ok(e) => e,
                 Err(Recover) => {
                     if self.skip_to_colon_on_line() {

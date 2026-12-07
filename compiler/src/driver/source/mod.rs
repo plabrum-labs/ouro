@@ -21,7 +21,7 @@ pub const PRELUDE_FILE: FileId = FileId(u32::MAX);
 /// The prelude's module name.
 pub const PRELUDE_MODULE: &str = "<prelude>";
 
-const PRELUDE_SRC: &str = include_str!("../../pipeline/sema/prelude.ouro");
+pub(crate) const PRELUDE_SRC: &str = include_str!("../../pipeline/sema/prelude.ouro");
 
 /// Append the prelude as the last module. Its names are visible in every
 /// module; it comes last so the indexes of the user's declarations don't
@@ -78,6 +78,10 @@ pub struct Program {
     pub modules: Vec<ModuleInfo>,
     /// The module whose `main` starts the program, if there is one.
     pub entry: Option<usize>,
+    /// Nodes macros made, by span: which macro.
+    pub expansions: HashMap<Span, crate::constructs::macros::Expansion>,
+    /// The word of each macro use, the module of the macro, and its name.
+    pub macro_uses: Vec<(Span, usize, String)>,
 }
 
 impl Program {
@@ -102,6 +106,8 @@ impl Program {
             },
             modules,
             entry: Some(0),
+            expansions: HashMap::new(),
+            macro_uses: Vec::new(),
         }
     }
 }
@@ -126,7 +132,9 @@ pub fn link(files: Vec<ParsedFile>, entry: Option<FileId>) -> (Program, Vec<Diag
             let dotted = path.dotted();
             // `ouro_regex` is built in for library files only, and a project
             // file of that name never takes its place.
-            let internal = f.library && dotted == crate::pipeline::sema::resolve::REGEX_MODULE;
+            let internal = f.library
+                && (dotted == crate::pipeline::sema::resolve::REGEX_MODULE
+                    || dotted == crate::pipeline::sema::resolve::MACROS_HOST);
             let target = if internal {
                 None
             } else {
@@ -242,6 +250,8 @@ pub fn link(files: Vec<ParsedFile>, entry: Option<FileId>) -> (Program, Vec<Diag
             },
             modules,
             entry: entry_idx,
+            expansions: HashMap::new(),
+            macro_uses: Vec::new(),
         },
         diags,
     )

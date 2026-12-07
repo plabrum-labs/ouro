@@ -188,7 +188,14 @@ pub fn unreachable(src: &str, block: &Block, unknown: &HashSet<Span>, diags: &mu
 
 /// Where a function body can fall off its end, for the "missing `return`"
 /// label: the statement after which control reaches the end.
-fn falloff(src: &str, block: &Block, unknown: &HashSet<Span>) -> Option<(Span, &'static str)> {
+fn falloff(
+    src: &str,
+    block: &Block,
+    unknown: &HashSet<Span>,
+    is_elif: &dyn Fn(&Block) -> bool,
+) -> Option<(Span, &'static str)> {
+    const NO_CONDITION: &str =
+        "when no condition of this `if` is true, the function ends without a `return`";
     let last = block.stmts.last()?;
     match &last.kind {
         StmtKind::If {
@@ -198,29 +205,36 @@ fn falloff(src: &str, block: &Block, unknown: &HashSet<Span>) -> Option<(Span, &
             .iter()
             .all(|b| block_flow(&b.body, unknown) == Flow::Exits) =>
         {
-            Some((
-                first_line(src, last.span),
-                "when no condition of this `if` is true, the function ends without a `return`",
-            ))
+            Some((first_line(src, last.span), NO_CONDITION))
         }
         StmtKind::If {
             branches,
             else_body,
-        } => branches
-            .iter()
-            .map(|b| &b.body)
-            .chain(else_body)
-            .find(|b| block_flow(b, unknown) == Flow::Falls)
-            .and_then(|b| falloff(src, b, unknown)),
+        } => {
+            let falls = branches
+                .iter()
+                .map(|b| &b.body)
+                .chain(else_body)
+                .find(|b| block_flow(b, unknown) == Flow::Falls)?;
+            let found = falloff(src, falls, unknown, is_elif)?;
+            // The `else` the `elif` macro makes: the chain is one `if`.
+            let elif = else_body
+                .as_ref()
+                .is_some_and(|e| std::ptr::eq(e, falls) && is_elif(e));
+            if elif && found.1 == NO_CONDITION {
+                return Some((first_line(src, last.span), NO_CONDITION));
+            }
+            Some(found)
+        }
         StmtKind::Match { arms, .. } => arms
             .iter()
             .map(|a| &a.body)
             .find(|b| block_flow(b, unknown) == Flow::Falls)
-            .and_then(|b| falloff(src, b, unknown)),
+            .and_then(|b| falloff(src, b, unknown, is_elif)),
         StmtKind::Try { body, arms, .. } => std::iter::once(body)
             .chain(arms.iter().map(|a| &a.body))
             .find(|b| block_flow(b, unknown) == Flow::Falls)
-            .and_then(|b| falloff(src, b, unknown)),
+            .and_then(|b| falloff(src, b, unknown, is_elif)),
         _ => Some((
             first_line(src, last.span),
             "after this, the function ends without a `return`",
@@ -236,10 +250,10 @@ pub fn missing_return(
     ret: &str,
     ret_span: Span,
     unknown: &HashSet<Span>,
-    diags: &mut Vec<Diagnostic>,
-) {
+    is_elif: &dyn Fn(&Block) -> bool,
+) -> Option<Diagnostic> {
     if block_flow(body, unknown) != Flow::Falls {
-        return;
+        return None;
     }
     let header = decl.head_span.to(ret_span);
     let mut d = Diagnostic::error(
@@ -249,10 +263,10 @@ pub fn missing_return(
             decl.name.name
         ),
     );
-    if let Some((span, why)) = falloff(src, body, unknown) {
+    if let Some((span, why)) = falloff(src, body, unknown, is_elif) {
         d = d.with_label(span, why);
     }
-    diags.push(d);
+    Some(d)
 }
 
 #[cfg(test)]

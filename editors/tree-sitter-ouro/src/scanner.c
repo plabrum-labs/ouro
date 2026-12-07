@@ -34,6 +34,8 @@ enum TokenType {
   STRING_CONTENT,
   STRING_END,
   DOCSTRING,
+  QUOTE_START,
+  QUOTE_BLOCK_START,
 };
 
 /* A string delimiter: the quote character, plus a flag for f-strings. */
@@ -154,6 +156,80 @@ static bool scan_docstring(TSLexer *lexer) {
   return false;
 }
 
+/* A `=` outside brackets and strings before the end of the line: then
+ * `quote: str = "hi"` is a binding, not a quote. */
+static bool binds_on_line(TSLexer *lexer) {
+  int depth = 0;
+  int32_t prev = 0;
+  while (!lexer->eof(lexer) && lexer->lookahead != '\n' && lexer->lookahead != '\r' &&
+         lexer->lookahead != '#') {
+    int32_t c = lexer->lookahead;
+    if (c == '"' || c == '\'') {
+      advance(lexer);
+      while (!lexer->eof(lexer) && lexer->lookahead != c && lexer->lookahead != '\n') {
+        if (lexer->lookahead == '\\') {
+          advance(lexer);
+        }
+        advance(lexer);
+      }
+      advance(lexer);
+      prev = c;
+      continue;
+    }
+    advance(lexer);
+    if (c == '(' || c == '[' || c == '{') {
+      depth++;
+    } else if ((c == ')' || c == ']' || c == '}') && depth > 0) {
+      depth--;
+    } else if (c == '=' && depth == 0 && lexer->lookahead != '=' && lexer->lookahead != '>' && prev != '=' &&
+               prev != '!' && prev != '<' && prev != '>') {
+      return true;
+    }
+    prev = c;
+  }
+  return false;
+}
+
+/* `quote:`. A block quote (`quote:` ending the line) only goes after
+ * `return` or `x =`, so in `if price > quote:` neither token is valid and
+ * `quote` is a name. */
+static bool scan_quote(TSLexer *lexer, const bool *valid_symbols) {
+  const char *word = "quote";
+  for (const char *c = word; *c; c++) {
+    if (lexer->lookahead != *c) {
+      return false;
+    }
+    advance(lexer);
+  }
+  int32_t next = lexer->lookahead;
+  if ((next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') ||
+      (next >= '0' && next <= '9') || next == '_') {
+    return false;
+  }
+  while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+    advance(lexer);
+  }
+  if (lexer->lookahead != ':') {
+    return false;
+  }
+  advance(lexer);
+  lexer->mark_end(lexer);
+  while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+    advance(lexer);
+  }
+  bool ends_line = lexer->lookahead == '\n' || lexer->lookahead == '\r' ||
+                   lexer->lookahead == '#' || lexer->eof(lexer);
+  if (ends_line && valid_symbols[QUOTE_BLOCK_START]) {
+    lexer->result_symbol = QUOTE_BLOCK_START;
+    return true;
+  }
+  if (!ends_line && valid_symbols[QUOTE_START] && !binds_on_line(lexer)) {
+    lexer->result_symbol = QUOTE_START;
+    return true;
+  }
+  return false;
+}
+
 bool tree_sitter_ouro_external_scanner_scan(void *payload, TSLexer *lexer,
                                             const bool *valid_symbols) {
   Scanner *scanner = (Scanner *)payload;
@@ -230,6 +306,11 @@ bool tree_sitter_ouro_external_scanner_scan(void *payload, TSLexer *lexer,
       lexer->result_symbol = NEWLINE;
       return true;
     }
+  }
+
+  if (!found_end_of_line && !error_recovery_mode &&
+      (valid_symbols[QUOTE_START] || valid_symbols[QUOTE_BLOCK_START]) && lexer->lookahead == 'q') {
+    return scan_quote(lexer, valid_symbols);
   }
 
   if (first_comment_indent_length == -1 && !error_recovery_mode && valid_symbols[DOCSTRING] &&

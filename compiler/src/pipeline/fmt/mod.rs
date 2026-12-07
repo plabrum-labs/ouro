@@ -81,6 +81,7 @@ fn format_here(src: &str) -> Result<String, Diagnostics> {
         next: 0,
         depth: 0,
         last_end: 0,
+        quote_holes: Vec::new(),
     };
     let doc = f.module(&parsed.module);
     debug_assert_eq!(f.next, f.comments.len(), "a comment was dropped");
@@ -96,7 +97,7 @@ pub(crate) struct Comment {
     pub(crate) col: usize,
 }
 
-fn line_start(src: &str, pos: usize) -> usize {
+pub(crate) fn line_start(src: &str, pos: usize) -> usize {
     src[..pos].rfind('\n').map_or(0, |i| i + 1)
 }
 
@@ -168,6 +169,8 @@ pub(crate) struct Formatter<'a> {
     pub(crate) depth: usize,
     /// End of the last statement, header or comment printed.
     pub(crate) last_end: usize,
+    /// The hole spans of each `quote:` being printed, innermost last.
+    pub(crate) quote_holes: Vec<Vec<crate::pipeline::ast::Hole>>,
 }
 
 impl<'a> Formatter<'a> {
@@ -381,7 +384,7 @@ impl<'a> Formatter<'a> {
             DeclHead::Record | DeclHead::Enum => true,
             DeclHead::Contract | DeclHead::Module => true,
             DeclHead::Posting => d.value.is_some(),
-            DeclHead::Form => true,
+            DeclHead::Form | DeclHead::Macro => true,
         };
         if d.header_error || !has_body {
             // Unreachable for a file that parsed; keep it as written.
@@ -404,10 +407,11 @@ impl<'a> Formatter<'a> {
             DeclHead::Enum => return self.enum_decl(d, limit),
             DeclHead::Type => {
                 let value = d.value.as_ref().unwrap();
+                let name = self.name_text(&d.name);
                 let mut out = vec![
                     text(d.head.as_str()),
                     text(" "),
-                    text(&d.name.name),
+                    name,
                     text(" = "),
                     self.type_expr(value),
                 ];
@@ -416,7 +420,7 @@ impl<'a> Formatter<'a> {
                 return Doc::Concat(out);
             }
             DeclHead::Value => {
-                let mut out = vec![text(&d.name.name)];
+                let mut out = vec![self.name_text(&d.name)];
                 if let Some(ty) = &d.ret {
                     out.push(text(": "));
                     out.push(self.type_expr(ty));
@@ -428,9 +432,10 @@ impl<'a> Formatter<'a> {
                 return Doc::Concat(out);
             }
             DeclHead::Form => return self.form(d, limit),
-            DeclHead::Def | DeclHead::Property => {}
+            DeclHead::Def | DeclHead::Property | DeclHead::Macro => {}
         }
-        let mut out = vec![text(d.head.as_str()), text(" "), text(&d.name.name)];
+        let name = self.name_text(&d.name);
+        let mut out = vec![text(d.head.as_str()), text(" "), name];
         out.push(self.type_params(d));
         let params = d.params.as_deref().unwrap_or(&[]);
         let header_end = d.ret.as_ref().map_or(d.name.span.end, |r| r.span.start);
@@ -826,6 +831,8 @@ impl<'a> Formatter<'a> {
                 head += " => ";
                 Doc::Concat(vec![text(head), self.expr(&l.body, end)])
             }
+            ExprKind::Quote(q) => self.quote(q, end),
+            ExprKind::Hole(i) => self.hole(*i),
             ExprKind::Error => text(self.slice(e.span)),
         }
     }

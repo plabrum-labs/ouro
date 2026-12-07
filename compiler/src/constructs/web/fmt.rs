@@ -28,7 +28,12 @@ impl Formatter<'_> {
             doc_items.push(self.docstring(doc));
             self.stmt_eol(doc.span.end, &mut doc_items);
         }
-        self.body(body, column(self.src, d.span.start), limit, &mut out);
+        let col = column(self.src, d.span.start);
+        if d.members.is_empty() {
+            self.body(body, col, limit, &mut out);
+        } else {
+            self.use_body(body, &d.members, col, limit, &mut out);
+        }
         if let Some(Doc::Indent(items)) = out.last_mut() {
             items.splice(0..0, doc_items);
         }
@@ -41,21 +46,29 @@ impl Formatter<'_> {
             .form
             .as_ref()
             .map_or(d.head.as_str(), |f| f.word.name.as_str());
-        let mut out = vec![text(word), text(" "), text(&d.name.name)];
+        let name = self.name_text(&d.name);
+        let mut out = vec![text(word), text(" "), name];
         self.last_end = d.name.span.end;
+        if let Some(on) = &d.on {
+            out.push(text(" on "));
+            out.push(self.expr(on, on.span.end));
+            self.last_end = on.span.end;
+        }
         let params = d.params.as_deref().unwrap_or(&[]);
-        let after_params = params.last().map_or(d.name.span.end, |p| p.span.end);
-        let close = self.find(after_params, d.span.end, ")");
-        out.push(self.list(
-            "(",
-            ")",
-            params,
-            close,
-            close + 1,
-            true,
-            |p| p.span,
-            |f, p| f.param(p),
-        ));
+        if !params.is_empty() || self.src[self.last_end..].trim_start().starts_with('(') {
+            let after_params = params.last().map_or(self.last_end, |p| p.span.end);
+            let close = self.find(after_params, d.span.end, ")");
+            out.push(self.list(
+                "(",
+                ")",
+                params,
+                close,
+                close + 1,
+                true,
+                |p| p.span,
+                |f, p| f.param(p),
+            ));
+        }
         if let Some(ret) = &d.ret {
             out.push(text(" -> "));
             out.push(self.type_expr(ret));

@@ -77,7 +77,32 @@ pub fn generate_probe(module: &Module, typed: &Typed, map: &SourceMap) -> Probe 
     Probe { rust, sites }
 }
 
+/// A macro library: the program's items, its `Syntax` conversions, and an
+/// `expand` that runs `macros` by name. `shipped`: the built-in macros,
+/// linked into the compiler (no `main`).
+pub fn generate_macro_library(
+    module: &Module,
+    typed: &Typed,
+    map: &SourceMap,
+    macros: Vec<(String, FuncId)>,
+    shipped: bool,
+) -> String {
+    crate::driver::stack::with_large_stack(|| {
+        generate_with(module, typed, map, false, Some((macros, shipped)))
+    })
+}
+
 fn generate_here(module: &Module, typed: &Typed, map: &SourceMap, probe: bool) -> String {
+    generate_with(module, typed, map, probe, None)
+}
+
+fn generate_with(
+    module: &Module,
+    typed: &Typed,
+    map: &SourceMap,
+    probe: bool,
+    macro_lib: Option<(Vec<(String, FuncId)>, bool)>,
+) -> String {
     let mut g = Gen {
         module,
         typed,
@@ -98,6 +123,7 @@ fn generate_here(module: &Module, typed: &Typed, map: &SourceMap, probe: bool) -
         probe_runs: Vec::new(),
         json: Vec::new(),
         json_decoded: Vec::new(),
+        macro_lib,
     };
     g.program();
     g.out
@@ -176,6 +202,8 @@ pub(crate) struct Gen<'a> {
     /// The numbers in `json` that `decode` is called on directly: only they
     /// get a `__json_decode_N` (which raises `ValidationError`).
     pub(crate) json_decoded: Vec<usize>,
+    /// Writing a macro library: its macros, and whether it is the built-in one.
+    pub(crate) macro_lib: Option<(Vec<(String, FuncId)>, bool)>,
 }
 
 impl Gen<'_> {
@@ -227,8 +255,19 @@ impl Gen<'_> {
     }
 
     pub(crate) fn loc(&self, span: Span) -> String {
-        let (line, col) = self.file.line_col(span.start);
-        format!("&::ouro_rt::Loc {{ file: __FILE, line: {line}, col: {col} }}")
+        if span.file == crate::driver::source::PRELUDE_FILE {
+            let (line, col) = self.file.line_col(0);
+            return format!("&::ouro_rt::Loc {{ file: __FILE, line: {line}, col: {col} }}");
+        }
+        // Code a macro wrote is in the macro's file.
+        let file = self.map.file(span.file);
+        let (line, col) = file.line_col(span.start);
+        let path = if file.path == self.file.path {
+            "__FILE".to_string()
+        } else {
+            str_lit(&file.path)
+        };
+        format!("&::ouro_rt::Loc {{ file: {path}, line: {line}, col: {col} }}")
     }
 
     pub(crate) fn ty(&self, e: &Expr) -> &Type {
@@ -261,6 +300,9 @@ impl Gen<'_> {
         self.file = self.map.file(typed.res.modules[0].file);
         self.emit_web();
         self.emit_json();
+        if typed.uses_syntax || self.macro_lib.is_some() {
+            self.emit_syntax();
+        }
         {
             self.line("");
             self.line("/// Every error type of the program: all fallible functions share it.");
@@ -302,6 +344,10 @@ impl Gen<'_> {
             self.probes();
             return;
         }
+        if let Some((macros, shipped)) = self.macro_lib.take() {
+            self.emit_macro_entry(&macros, shipped);
+            return;
+        }
         self.line("fn main() {");
         let entry = typed
             .res
@@ -320,7 +366,8 @@ impl Gen<'_> {
         for i in res.modules[m].decls.clone() {
             let decl = &module.decls[i];
             match decl.head {
-                DeclHead::Def | DeclHead::Value => {
+                DeclHead::Macro if self.macro_lib.is_none() => {}
+                DeclHead::Def | DeclHead::Value | DeclHead::Macro => {
                     let f = (0..res.func_locs.len())
                         .map(|f| FuncId(f as u32))
                         .find(|&f| res.func_locs[f.0 as usize].decl == i && res.is_top_level(f))
@@ -366,6 +413,9 @@ impl Gen<'_> {
                         .find(|&t| res.type_decls[t] == i)
                         .map(|t| DefId(t as u32))
                         .expect("every contract and module has an id");
+                    if crate::constructs::macros::unroll::is_type_contract(decl) {
+                        continue;
+                    }
                     self.line("");
                     if decl.head == DeclHead::Contract {
                         self.contract_decl(id);

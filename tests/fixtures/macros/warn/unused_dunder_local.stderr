@@ -1,0 +1,8 @@
+warning: `tmp__2` is never used
+  --> tests/fixtures/macros/warn/unused_dunder_local.ouro:5:5
+   |
+ 5 |     tmp__2 = 5
+   |     ^^^^^^
+   |
+   = note: prefix it with `_` if this is intentional
+

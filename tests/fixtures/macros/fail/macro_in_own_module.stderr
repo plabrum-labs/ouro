@@ -1,0 +1,8 @@
+error: the macro `nothing` can't be used in the module that defines it
+   --> tests/fixtures/macros/fail/macro_in_own_module.ouro:10:1
+    |
+ 10 | nothing here
+    | ^^^^^^^
+    |
+    = note: a macro runs while its users compile, so it lives in a module they import
+

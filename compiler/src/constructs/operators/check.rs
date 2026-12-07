@@ -7,6 +7,11 @@ use crate::pipeline::sema::types::*;
 impl Checker<'_> {
     /// The facts that hold when `cond` is true, and when it is false.
     pub(crate) fn facts(&self, cond: &Expr) -> (Facts, Facts) {
+        if let Some((op, _, lhs, rhs)) =
+            crate::constructs::macros::check::logic_of(cond, &self.typed.res.expansions)
+        {
+            return self.logic_facts(op, lhs, rhs);
+        }
         match &cond.kind {
             ExprKind::Paren(inner) => self.facts(inner),
             ExprKind::Unary {
@@ -18,16 +23,7 @@ impl Checker<'_> {
                 (f, t)
             }
             ExprKind::Binary { op, lhs, rhs, .. } => match op {
-                BinOp::And => {
-                    let (mut t, _) = self.facts(lhs);
-                    t.extend(self.facts(rhs).0);
-                    (t, Vec::new())
-                }
-                BinOp::Or => {
-                    let (_, mut f) = self.facts(lhs);
-                    f.extend(self.facts(rhs).1);
-                    (Vec::new(), f)
-                }
+                BinOp::And | BinOp::Or => self.logic_facts(*op, lhs, rhs),
                 BinOp::Is | BinOp::IsNot => {
                     let Some(fact) = self.none_test(lhs, rhs) else {
                         return (Vec::new(), Vec::new());
@@ -42,6 +38,22 @@ impl Checker<'_> {
             },
             _ => (Vec::new(), Vec::new()),
         }
+    }
+
+    fn logic_facts(&self, op: BinOp, lhs: &Expr, rhs: &Expr) -> (Facts, Facts) {
+        if op == BinOp::And {
+            let (mut t, _) = self.facts(lhs);
+            t.extend(self.facts(rhs).0);
+            (t, Vec::new())
+        } else {
+            let (_, mut f) = self.facts(lhs);
+            f.extend(self.facts(rhs).1);
+            (Vec::new(), f)
+        }
+    }
+
+    pub(crate) fn logic_pending(&self, e: &Expr) -> bool {
+        crate::constructs::macros::check::logic_of(e, &self.typed.res.expansions).is_some()
     }
 
     /// For `x is None` where `x` is a path (a local, or stored fields from

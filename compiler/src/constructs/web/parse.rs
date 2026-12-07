@@ -36,7 +36,13 @@ impl Parser<'_> {
         let mut decl = Self::empty_decl(DeclHead::Form, head_tok.span, name);
         decl.params = Some(Vec::new());
         decl.form = Some(FormHead { word, path });
-        if self.form_header(&mut decl).is_err() {
+        let header = if matches!(self.peek(), T::Name(w) if w == "on") {
+            self.bump();
+            self.on_target().map(|e| decl.on = Some(e))
+        } else {
+            Ok(())
+        };
+        if header.and_then(|()| self.form_header(&mut decl)).is_err() {
             decl.header_error = true;
             self.skip_to_top_level();
         }
@@ -45,7 +51,13 @@ impl Parser<'_> {
     }
 
     fn form_header(&mut self, decl: &mut Decl) -> PResult<()> {
-        self.expect(&T::LParen, "`(` after the form name")?;
+        if self.eat(&T::LParen) {
+            self.form_params(decl)?;
+        }
+        self.form_rest(decl)
+    }
+
+    fn form_params(&mut self, decl: &mut Decl) -> PResult<()> {
         let mut params = Vec::new();
         while !self.at(&T::RParen) {
             let T::Name(n) = self.peek().clone() else {
@@ -75,6 +87,10 @@ impl Parser<'_> {
         }
         self.bump();
         decl.params = Some(params);
+        Ok(())
+    }
+
+    fn form_rest(&mut self, decl: &mut Decl) -> PResult<()> {
         if self.eat(&T::Arrow) {
             decl.ret = Some(self.type_expr()?);
             decl.lends = self.lends_kw();
@@ -95,7 +111,7 @@ impl Parser<'_> {
                 if crate::constructs::deps::is_dependency(decl) {
                     decl.body = Some(self.dependency_body(decl, context));
                 } else {
-                    decl.body = Some(self.block(context));
+                    self.use_block(decl, context);
                 }
             }
         } else if !matches!(self.peek(), T::Newline | T::Eof | T::Dedent) {

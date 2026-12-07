@@ -1,0 +1,6 @@
+error: `only_records` needs a record
+  --> tests/fixtures/macros/fail/macro_error/main.ouro:6:19
+   |
+ 6 | only_records x on area
+   |                   ^^^^
+

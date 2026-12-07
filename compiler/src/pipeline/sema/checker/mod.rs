@@ -97,6 +97,8 @@ pub fn check<'a>(
     c.signatures();
     c.checked_records();
     c.contracts();
+    c.macro_decls();
+    c.type_contracts();
     c.error_params();
     for i in 0..c.typed.res.func_locs.len() {
         let f = FuncId(i as u32);

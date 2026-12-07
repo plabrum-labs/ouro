@@ -119,6 +119,8 @@ pub enum MemberRef {
 #[derive(Debug, Default)]
 pub struct Typed {
     pub res: Resolution,
+    /// The program builds `Syntax` values (a `quote:`, or the macro host).
+    pub uses_syntax: bool,
     /// Records, enums, aliases, contracts and implementations, indexed by
     /// [`DefId`].
     pub types: Vec<TypeInfo>,

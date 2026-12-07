@@ -1,0 +1,30 @@
+# A macro whose code uses names from this module, which the user doesn't
+# import, and binds names the user also uses.
+
+from macros import Syntax, Use, error
+
+
+record Screen:
+    path: str
+    label: str
+    size: int
+
+
+def slash(s: str) -> str:
+    return "/" + s
+
+
+macro screen(use: Use) -> Syntax:
+    print("expanding", use.name)
+    path = use.setting("path")
+    label = use.setting("label")
+    run = use.function("run")
+    if path is None or label is None or run is None:
+        return error(use.syntax, "`screen` needs `path`, `label` and `def run`")
+    return quote:
+        def {use.name}(amount: int) -> Screen:
+            x = amount + 1
+            return Screen(path=slash({path.value}), label={label.value}, size=x)
+
+        def {use.name + "_steps"}() -> int:
+            return {len(run.body)}

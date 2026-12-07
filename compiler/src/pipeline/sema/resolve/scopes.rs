@@ -49,6 +49,23 @@ impl<'a> Resolver<'a> {
         if let Some(id) = self.lookup_local(name) {
             return Some(Res::Local(id));
         }
+        self.lookup_outer(name)
+    }
+
+    /// `name` at `span`, written in module `m`'s code and put here.
+    pub(super) fn lookup_from(&mut self, name: &str, span: Span, m: usize) -> Option<Res> {
+        if let Some(id) = self.lookup_local(name) {
+            if crate::constructs::macros::resolve::sees_local(&self.res, id, span) {
+                return Some(Res::Local(id));
+            }
+        }
+        let cur = std::mem::replace(&mut self.cur, m);
+        let found = self.lookup_outer(name);
+        self.cur = cur;
+        found
+    }
+
+    fn lookup_outer(&self, name: &str) -> Option<Res> {
         if name == "Self" {
             if let Some(c) = self.self_contract {
                 return Some(Res::Type(c));

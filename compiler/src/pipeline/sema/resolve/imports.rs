@@ -92,6 +92,14 @@ impl<'a> Resolver<'a> {
                             }
                             continue;
                         }
+                        if name.name == "collect" && self.is_library(target, "macros") {
+                            if self.check_import_name(m, name, None) {
+                                self.res.scopes[m]
+                                    .builtin_imported
+                                    .insert(name.name.clone(), Builtin::Collect);
+                            }
+                            continue;
+                        }
                         // `from checks import Checked`: the built-in contract,
                         // only from the shipped `checks` module.
                         if name.name == "Checked" && self.is_library(target, "checks") {
@@ -156,8 +164,9 @@ impl<'a> Resolver<'a> {
     pub(super) fn builtin_import(&mut self, m: usize, import: &Import) -> bool {
         let (ImportKind::Module(path) | ImportKind::From { path, .. }) = &import.kind;
         let dotted = path.dotted();
-        let is_regex = dotted == REGEX_MODULE;
-        // `ouro_regex` is internal: only library modules can import it.
+        let is_regex = dotted == REGEX_MODULE || dotted == MACROS_HOST;
+        // `ouro_regex` and `ouro_macros` are internal: only library modules
+        // can import them.
         if dotted != MATH_MODULE && !(is_regex && self.program.modules[m].library) {
             return false;
         }
@@ -173,7 +182,9 @@ impl<'a> Resolver<'a> {
                             name.span,
                             format!("module `{dotted}` has no name `{}`", name.name),
                         );
-                        let all = if is_regex {
+                        let all = if dotted == MACROS_HOST {
+                            vec!["host_definition"]
+                        } else if is_regex {
                             vec!["full_match"]
                         } else {
                             Builtin::MATH.iter().map(|b| b.name()).collect()

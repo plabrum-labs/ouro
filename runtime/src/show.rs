@@ -223,5 +223,9 @@ pub fn print(args: &[&dyn Show]) {
     }
     s.push('\n');
     // A closed pipe (`ouro run prog | head`) isn't the program's error.
-    let _ = std::io::stdout().lock().write_all(s.as_bytes());
+    if crate::macros::serving() {
+        let _ = std::io::stderr().lock().write_all(s.as_bytes());
+    } else {
+        let _ = std::io::stdout().lock().write_all(s.as_bytes());
+    }
 }

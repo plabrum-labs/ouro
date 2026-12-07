@@ -1,0 +1,8 @@
+error: `show` must have the signature of the hook in `Show`
+  --> tests/fixtures/macros/fail/show_wrong_signature.ouro:8:9
+   |
+ 8 |     def show(self) -> int:
+   |         ^^^^
+   |
+   = note: the hook is `def show(self) -> str`
+

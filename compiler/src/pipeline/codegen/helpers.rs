@@ -40,6 +40,8 @@ pub(crate) fn expr_raises(e: &Expr, typed: &Typed) -> bool {
         // Creating a closure can't fail; its body's failing calls return
         // from the closure.
         ExprKind::Lambda(_) => false,
+        ExprKind::Quote(q) => q.holes.iter().any(|h| go(&h.expr)),
+        ExprKind::Hole(_) => false,
         ExprKind::Name(_)
         | ExprKind::Int(_)
         | ExprKind::Float(_)
@@ -110,6 +112,8 @@ pub(super) fn walk(e: &Expr, f: &mut dyn FnMut(&Expr)) {
             walk(elem, f);
         }
         ExprKind::Lambda(l) => walk(&l.body, f),
+        ExprKind::Quote(q) => q.holes.iter().for_each(|h| walk(&h.expr, f)),
+        ExprKind::Hole(_) => {}
         ExprKind::Name(_)
         | ExprKind::Int(_)
         | ExprKind::Float(_)
@@ -167,6 +171,8 @@ pub(super) fn local_uses(e: &Expr, typed: &Typed, out: &mut Vec<LocalId>) {
             go(elem);
         }
         ExprKind::Lambda(l) => go(&l.body),
+        ExprKind::Quote(q) => q.holes.iter().for_each(|h| go(&h.expr)),
+        ExprKind::Hole(_) => {}
         ExprKind::Int(_)
         | ExprKind::Float(_)
         | ExprKind::Str(_)

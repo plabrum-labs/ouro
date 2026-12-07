@@ -1,0 +1,13 @@
+# A record may write a hook of `Show` itself, with the hook's signature.
+
+
+record Pair implements Show:
+    a: int
+    b: int
+
+    def show(self) -> int:
+        return self.a
+
+
+def main() -> None:
+    print(Pair(a=1, b=2).a)

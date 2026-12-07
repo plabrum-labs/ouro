@@ -1,0 +1,18 @@
+contract Same:
+    def me(self) -> Self
+
+    def twin(self) -> list[Self]:
+        return [self.me(), self]
+
+
+record P implements Same:
+    x: int
+
+    def me(self) -> P:
+        return P(x=self.x + 1)
+
+
+def main() -> None:
+    pair = P(x=3).twin()
+    xs = [p.x for p in pair]
+    print(join([str(x) for x in xs], ", "))

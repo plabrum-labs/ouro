@@ -77,7 +77,7 @@ impl Parser<'_> {
             }
             // A method's `self` is written without a type.
             if member
-                && self.hooks == HookCtx::None
+                && matches!(self.hooks, HookCtx::None | HookCtx::Contract)
                 && params.is_empty()
                 && n == "self"
                 && !self.at(&T::Colon)

@@ -66,8 +66,14 @@ pub fn unused(module: &Module, res: &Resolution, syntax_errors: &[Span]) -> Vec<
             continue;
         }
         diags.push(
-            Diagnostic::warning(local.span, format!("`{}` is never used", local.name))
-                .with_note(NOTE),
+            Diagnostic::warning(
+                local.span,
+                format!(
+                    "`{}` is never used",
+                    crate::constructs::macros::written_name(&local.name, local.span)
+                ),
+            )
+            .with_note(NOTE),
         );
     }
 
@@ -86,7 +92,9 @@ pub fn unused(module: &Module, res: &Resolution, syntax_errors: &[Span]) -> Vec<
             let is_first = res.scopes[m].own.get(name) == Some(&Item::Func(id));
             // A public function of another module is for others to use.
             let library = Some(m) != res.entry && decl.private.is_none();
-            if used || name == "main" || name.starts_with('_') || !is_first || library {
+            let is_macro =
+                decl.head == crate::pipeline::ast::DeclHead::Macro || decl.name.span.mark != 0;
+            if used || name == "main" || name.starts_with('_') || !is_first || library || is_macro {
                 continue;
             }
             diags.push(

@@ -113,6 +113,14 @@ pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
             &["full_match(s: str, pattern: str) -> bool"],
             "Whether the whole of `s` matches the regular expression `pattern`. Internal to the library.",
         ),
+        Builtin::HostDefinition => (
+            &["host_definition(name: Syntax) -> Syntax"],
+            "The declaration `name` names, from the compiler. Internal to the `macros` library.",
+        ),
+        Builtin::Collect => (
+            &["collect(target: Syntax | None, item) -> None"],
+            "Adds `item` to the compile-time list of the value `target` names: its record's `collected()` field. `item` is code, or a `str`, `int` or `bool`, as in a hole.",
+        ),
         Builtin::Strip => (
             &["strip(s: str) -> str"],
             "Removes leading and trailing whitespace.",

@@ -176,6 +176,8 @@ pub(super) fn expr(e: &Expr, out: &mut Vec<KwArg>) {
             }
         }
         ExprKind::Lambda(l) => expr(&l.body, out),
+        ExprKind::Quote(q) => q.holes.iter().for_each(|h| expr(&h.expr, out)),
+        ExprKind::Hole(_) => {}
         ExprKind::Comprehension { elem, clauses } => {
             for c in clauses {
                 match c {

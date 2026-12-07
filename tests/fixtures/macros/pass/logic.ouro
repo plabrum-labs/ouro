@@ -1,0 +1,27 @@
+# `and`, `or` and `elif` are macros in the prelude: they short-circuit and
+# narrow as before.
+
+
+def first_big(xs: list[int]) -> bool:
+    x = xs[0] except: return False
+    return x > 10
+
+
+def size(n: int | None) -> str:
+    if n is None:
+        return "none"
+    elif n < 10 and n > -10:
+        return "small"
+    elif n < 100 or n > 1000:
+        return "medium or huge"
+    else:
+        return "large"
+
+
+def main() -> None:
+    xs: list[int] = []
+    print(len(xs) > 0 and first_big(xs))
+    print(len(xs) == 0 or first_big(xs))
+    n: int | None = 5
+    print(n is not None and n > 3)
+    print(size(None) + " " + size(3) + " " + size(50) + " " + size(500))

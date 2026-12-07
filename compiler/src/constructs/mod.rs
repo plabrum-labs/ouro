@@ -29,6 +29,8 @@ pub mod lambdas;
 pub mod lending;
 /// Lists, tuples, comprehensions and list methods.
 pub mod lists;
+/// Macros, `quote:`, the expand stage, and contracts for types.
+pub mod macros;
 /// `match` statements and patterns.
 pub mod matching;
 /// Operators: arithmetic, comparison, `and`/`or`/`not` and `None` tests.

@@ -266,15 +266,17 @@ impl Checker<'_> {
         let lending = decl.lends.is_some();
         if !lending && !ret.is_error() && ret != Type::None {
             let ret_span = decl.ret.as_ref().map_or(decl.name.span, |t| t.span);
-            flow::missing_return(
+            let expansions = &self.typed.res.expansions;
+            let missing = flow::missing_return(
                 (self.srcs)(body.span.file),
                 decl,
                 body,
                 &ret.to_string(),
                 ret_span,
                 &self.unknown_stmts,
-                &mut self.diags,
+                &|b| crate::constructs::macros::check::is_elif_else(b, expansions),
             );
+            self.diags.extend(missing);
         }
         self.func = None;
     }

@@ -52,7 +52,7 @@ impl Parser<'_> {
     pub(crate) fn match_stmt(&mut self) -> StmtKind {
         let start = self.bump().span.start;
         let at = self.span().start;
-        let scrutinee = match self.expr() {
+        let scrutinee = match self.header_expr() {
             Ok(e) => e,
             Err(Recover) => {
                 if self.skip_to_colon_on_line() {
@@ -163,7 +163,7 @@ impl Parser<'_> {
         if self.at(&T::If) {
             self.bump();
             let at = self.span().start;
-            guard = Some(match self.expr() {
+            guard = Some(match self.header_expr() {
                 Ok(e) => e,
                 Err(Recover) => {
                     if self.skip_to_colon_on_line() {

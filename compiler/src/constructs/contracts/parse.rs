@@ -61,6 +61,7 @@ impl Parser<'_> {
                             span: word.span,
                         },
                         target,
+                        more: Vec::new(),
                     });
                 } else {
                     return Err(self.expected(
