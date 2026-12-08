@@ -163,22 +163,6 @@ private def optional_of(t: Syntax) -> Syntax:
     return Syntax(kind=Kind.TUnion, text="", children=[t, Syntax(kind=Kind.TNone, text="", children=[], at=-1)], at=t.at)
 
 
-private def part(s: Syntax, i: int) -> Syntax:
-    c = s.children[i] except: return absent(s.at)
-    return c
-
-
-private def joined(parts: list[str], sep: str) -> str:
-    return joined_from(parts, sep, 0)
-
-
-private def joined_from(parts: list[str], sep: str, i: int) -> str:
-    p = parts[i] except: return ""
-    if i + 1 == len(parts):
-        return p
-    return p + sep + joined_from(parts, sep, i + 1)
-
-
 # `x` of `x | None`, and whether it was optional.
 private def bare(t: Syntax) -> Syntax:
     if t.kind != Kind.TUnion:
@@ -196,9 +180,9 @@ private def is_optional(t: Syntax) -> bool:
 private def table_of(d: Definition) -> str | None:
     found = [m for m in d.methods if m.name == "table" and not m.takes_self]
     m = found[0] except: return None
-    body = part(m.syntax, 10).children
-    ret = body[0] except: return None
-    text = part(ret, 0)
+    body = m.syntax.children[10] except: return None
+    ret = body.children[0] except: return None
+    text = ret.children[0] except: return None
     if text.kind == Kind.Str:
         return text.text
     return None
@@ -287,11 +271,6 @@ private def column_of(f: Field, i: int, owner: str, id_type: str, table: str) ->
     return bad(f, i, "`" + n + "` can't be a column: use int, float, bool, str, an id type or a model")
 
 
-private def columns_from(fields: list[Field], i: int, owner: str, id_type: str, table: str) -> list[Column]:
-    f = fields[i] except: return []
-    return [column_of(f, i + 1, owner, id_type, table)] + columns_from(fields, i + 1, owner, id_type, table)
-
-
 private def sql_type(c: Column) -> str:
     if c.kind == "float":
         return "REAL"
@@ -302,7 +281,7 @@ private def sql_type(c: Column) -> str:
 
 private def ddl(table: str, columns: list[Column]) -> str:
     parts = [ddl_column(c) for c in columns]
-    return "CREATE TABLE IF NOT EXISTS " + table + " (" + joined(["id INTEGER PRIMARY KEY"] + parts, ", ") + ")"
+    return "CREATE TABLE IF NOT EXISTS " + table + " (" + ", ".join(["id INTEGER PRIMARY KEY"] + parts) + ")"
 
 
 private def ddl_column(c: Column) -> str:
@@ -350,17 +329,6 @@ private def value_for(c: Column, x: Syntax) -> Syntax:
     return value_base(c, x)
 
 
-private def assigned(names: list[str], i: int) -> list[str]:
-    n = names[i] except: return []
-    return [n + " = ?" + str(i + 1)] + assigned(names, i + 1)
-
-
-private def numbered(names: list[str], i: int) -> list[str]:
-    if i >= len(names):
-        return []
-    return ["?" + str(i + 1)] + numbered(names, i + 1)
-
-
 # `e`, reporting errors and traps at the use.
 private def at_use(e: Syntax, use: Use) -> Syntax:
     return Syntax(kind=e.kind, text=e.text, children=e.children, at=use.syntax.at)
@@ -384,7 +352,7 @@ private def field_node(name: str, t: Syntax, default: Syntax | None, at: int) ->
 
 private def with_members(record: Syntax, members: list[Syntax]) -> Syntax:
     new = Syntax(kind=Kind.Members, text="", children=members, at=-1)
-    slots = [new if i == 11 else part(record, i) for i in range(18)]
+    slots = [new if i == 11 else x for i, x in enumerate(record.children)]
     return Syntax(kind=Kind.Record, text=record.text, children=slots, at=record.at)
 
 
@@ -409,10 +377,11 @@ private def methods(use: Use, table: str, id_type: str, columns: list[Column]) -
     me_t = type_of(use.name, use.syntax.at)
     reads = [Syntax(kind=Kind.Arg, text="id", children=[quote: {name_of(id_type, use.syntax.at)}(row_int({name_of("row", -1)}, 0))], at=-1)] + [read(c, id_type) for c in columns]
     names = [c.name for c in columns]
-    returning = joined(["id"] + names, ", ")
-    insert_sql = "INSERT INTO " + table + " DEFAULT VALUES RETURNING " + returning if len(names) == 0 else "INSERT INTO " + table + " (" + joined(names, ", ") + ") VALUES (" + joined(numbered(names, 0), ", ") + ") RETURNING " + returning
-    sets = assigned(names, 0)
-    update_sql = "UPDATE " + table + " SET " + joined(sets, ", ") + " WHERE id = ?" + str(len(names) + 1) + " RETURNING " + returning
+    returning = ", ".join(["id"] + names)
+    numbered = ["?" + str(i + 1) for i, _ in enumerate(names)]
+    insert_sql = "INSERT INTO " + table + " DEFAULT VALUES RETURNING " + returning if len(names) == 0 else "INSERT INTO " + table + " (" + ", ".join(names) + ") VALUES (" + ", ".join(numbered) + ") RETURNING " + returning
+    sets = [n + " = ?" + str(i + 1) for i, n in enumerate(names)]
+    update_sql = "UPDATE " + table + " SET " + ", ".join(sets) + " WHERE id = ?" + str(len(names) + 1) + " RETURNING " + returning
     inserted = [value_for(c, quote: self.{c.name}) for c in columns]
     updated = [value_for(c, quote: self.{c.name}) for c in columns] + [quote: int_value(self.id.value)]
     # Names from holes aren't renamed, so callers can use them.
@@ -435,6 +404,20 @@ private def methods(use: Use, table: str, id_type: str, columns: list[Column]) -
     return fixed.children + [only_def(create)] + kept
 
 
+# Slot `i` of the record `model` makes from its use: the use's name and
+# `private` stay, the rest is the model's.
+private def replaced(i: int, x: Syntax, members: list[Syntax], model_t: Syntax) -> Syntax:
+    if i == 1:
+        return Syntax(kind=Kind.Tparams, text="", children=[], at=-1)
+    if i == 6:
+        return Syntax(kind=Kind.Implements, text="", children=[model_t], at=-1)
+    if i == 11:
+        return Syntax(kind=Kind.Members, text="", children=members, at=-1)
+    if i == 12:
+        return Syntax(kind=Kind.Variants, text="", children=[], at=-1)
+    return x if i == 0 or i == 9 else absent(-1)
+
+
 # `model User(table="users"):` and record fields, the first `id: UserId`.
 macro model(use: Use) -> Syntax:
     given = use.setting("table")
@@ -447,7 +430,7 @@ macro model(use: Use) -> Syntax:
     if id_field.type.kind != Kind.TName or len(id_field.type.children) > 0 or id_text == "int" or id_text == "str" or id_text == "bool" or id_text == "float":
         return error(id_field.type, "the `id` field's type is a new name for the model's ids, as in `id: UserId`")
     id_type = id_field.type.text
-    columns = columns_from([f for f in use.fields if f.name != "id"], 0, use.name, id_type, table)
+    columns = [column_of(f, i + 1, use.name, id_type, table) for i, f in enumerate([f for f in use.fields if f.name != "id"])]
     problems = [p for c in columns for p in [c.problem] if p is not None]
     if len(problems) > 0:
         return Syntax(kind=Kind.Decls, text="", children=problems, at=use.syntax.at)
@@ -462,27 +445,8 @@ macro model(use: Use) -> Syntax:
     unsaved = quote: {name_of(id_type, use.syntax.at)}.unsaved()
     members = [field_node("id", id_field.type, unsaved, id_field.syntax.at)] + [m for c in columns for m in members_of(c, use.name)] + methods(use, table, id_type, columns)
     model_t = type_of("Model", -1)
-    slots = [
-        part(use.syntax, 0),
-        Syntax(kind=Kind.Tparams, text="", children=[], at=-1),
-        absent(-1),
-        absent(-1),
-        absent(-1),
-        absent(-1),
-        Syntax(kind=Kind.Implements, text="", children=[model_t], at=-1),
-        absent(-1),
-        absent(-1),
-        part(use.syntax, 9),
-        absent(-1),
-        Syntax(kind=Kind.Members, text="", children=members, at=-1),
-        Syntax(kind=Kind.Variants, text="", children=[], at=-1),
-        absent(-1),
-        absent(-1),
-        absent(-1),
-        absent(-1),
-        absent(-1),
-    ]
-    record = Syntax(kind=Kind.Record, text=use.name, children=slots, at=use.syntax.at)
+    kids = [replaced(i, x, members, model_t) for i, x in enumerate(use.syntax.children)]
+    record = Syntax(kind=Kind.Record, text=use.name, children=kids, at=use.syntax.at)
     return Syntax(kind=Kind.Decls, text="", children=[id_record, record], at=use.syntax.at)
 
 

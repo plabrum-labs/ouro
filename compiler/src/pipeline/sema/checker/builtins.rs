@@ -51,90 +51,14 @@ impl Checker<'_> {
                 );
                 optional(Type::Int)
             }
-            Builtin::Join => {
-                let params = [
-                    ParamSig {
-                        name: "parts".into(),
-                        span: None,
-                        ty: Type::List(Box::new(Type::Str)),
-                    },
-                    ParamSig {
-                        name: "sep".into(),
-                        span: None,
-                        ty: Type::Str,
-                    },
-                ];
-                let parts = args
-                    .iter()
-                    .find(|a| a.name.as_ref().is_some_and(|n| n.name == "parts"))
-                    .or_else(|| args.first().filter(|a| a.name.is_none()));
-                if let Some(parts) = parts {
-                    let empty = matches!(&parts.value.kind, ExprKind::List(i) if i.is_empty());
-                    if !empty {
-                        let t = self.synth(&parts.value);
-                        match &t {
-                            Type::List(e) if **e != Type::Str && !e.is_error() => {
-                                self.err(
-                                    Diagnostic::error(
-                                        parts.value.span,
-                                        format!("`join` needs a `list[str]`, found `{t}`"),
-                                    )
-                                    .with_primary_label(format!("this is `{t}`"))
-                                    .with_note("`join` doesn't convert its items; turn them into strings first, as in `join([str(x) for x in xs], \", \")`"),
-                                );
-                                for a in args.iter().filter(|a| !std::ptr::eq(*a, parts)) {
-                                    self.synth(&a.value);
-                                }
-                                return Type::Str;
-                            }
-                            Type::Error => {
-                                for a in args.iter().filter(|a| !std::ptr::eq(*a, parts)) {
-                                    self.synth(&a.value);
-                                }
-                                return Type::Str;
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-                self.args(call, name, None, &params, args, &mut None);
-                Type::Str
-            }
-            Builtin::Chars | Builtin::ParseInt | Builtin::Split | Builtin::Strip => {
-                let str_param = |n: &str| ParamSig {
-                    name: n.into(),
+            Builtin::ParseInt => {
+                let param = ParamSig {
+                    name: "s".into(),
                     span: None,
                     ty: Type::Str,
                 };
-                let (params, ret) = match b {
-                    Builtin::Chars => (vec![str_param("s")], Type::List(Box::new(Type::Str))),
-                    Builtin::ParseInt => (vec![str_param("s")], optional(Type::Int)),
-                    Builtin::Strip => (vec![str_param("s")], Type::Str),
-                    _ => (
-                        vec![str_param("s"), str_param("sep")],
-                        Type::List(Box::new(Type::Str)),
-                    ),
-                };
-                if b == Builtin::Split {
-                    let sep = args
-                        .iter()
-                        .find(|a| a.name.as_ref().is_some_and(|n| n.name == "sep"))
-                        .or_else(|| args.get(1).filter(|a| a.name.is_none()));
-                    if let Some(sep) = sep {
-                        if matches!(&sep.value.kind, ExprKind::Str(t) if t.is_empty()) {
-                            self.err(
-                                Diagnostic::error(
-                                    sep.value.span,
-                                    "`split` needs a non-empty separator",
-                                )
-                                .with_primary_label("this is the empty string")
-                                .with_note("to get one string per character, use `chars(s)`"),
-                            );
-                        }
-                    }
-                }
-                self.args(call, name, None, &params, args, &mut None);
-                ret
+                self.args(call, name, None, &[param], args, &mut None);
+                optional(Type::Int)
             }
             Builtin::Now => {
                 self.args(call, name, None, &[], args, &mut None);

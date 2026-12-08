@@ -80,14 +80,14 @@ def indent(lines: list[str], pad: str = "    ") -> list[str]:
 
 
 def step(n: int, text: str, app: App) -> App:
-    print(strip(f"[{n}] {text}"))
+    print(f"[{n}] {text}".strip())
     command = parse(text) except e:
         print(f"    error: command {n}: {e.message}")
         return app
     outcome = run(command, app) except e:
         print(f"    error: command {n}: {e.message}")
         return app
-    print(join(indent(outcome.lines), "\n"))
+    print("\n".join(indent(outcome.lines)))
     return outcome.app
 
 
@@ -120,4 +120,4 @@ def main() -> None:
         return
     final = run_all(COMMANDS, 1, App())
     print("--- summary ---")
-    print(join(indent(summary(final, today), pad="  "), "\n"))
+    print("\n".join(indent(summary(final, today), pad="  ")))

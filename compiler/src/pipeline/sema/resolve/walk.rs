@@ -17,7 +17,7 @@ impl<'a> Resolver<'a> {
                         self.scopes.push(Vec::new());
                         opened = true;
                     }
-                    if let CompTarget::Name(ident) = target {
+                    for ident in target.idents() {
                         self.bind(ident, LocalKind::Comp);
                     }
                 }
@@ -47,7 +47,7 @@ impl<'a> Resolver<'a> {
                     self.block(&ex.block);
                     self.end_scope();
                 }
-                if let BindTarget::Name(ident) = target {
+                for ident in target.idents() {
                     self.bind(ident, LocalKind::Let);
                 }
             }
@@ -233,6 +233,12 @@ impl<'a> Resolver<'a> {
             ExprKind::Index { base, index } => {
                 self.expr(base);
                 self.expr(index);
+            }
+            ExprKind::Slice { base, lo, hi } => {
+                self.expr(base);
+                for x in lo.iter().chain(hi) {
+                    self.expr(x);
+                }
             }
             ExprKind::Paren(inner) => self.expr(inner),
             ExprKind::Unary { operand, .. } => self.expr(operand),

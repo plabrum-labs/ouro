@@ -237,6 +237,18 @@ impl Dec<'_> {
                     index: Box::new(self.expr(i)),
                 }
             }
+            "slice" => {
+                let b = self.kid(n, 0, "a value")?;
+                let (lo, hi) = (
+                    self.kid(n, 1, "a lower bound")?,
+                    self.kid(n, 2, "an upper bound")?,
+                );
+                ExprKind::Slice {
+                    base: Box::new(self.expr(b)),
+                    lo: self.opt(lo, |s, x| Ok(Box::new(s.expr(x))))?,
+                    hi: self.opt(hi, |s, x| Ok(Box::new(s.expr(x))))?,
+                }
+            }
             "paren" => ExprKind::Paren(Box::new({
                 let k = self.kid(n, 0, "an expression")?;
                 self.expr(k)
@@ -289,14 +301,11 @@ impl Dec<'_> {
                     let x = self.expr(x);
                     clauses.push(match cl.kind.as_str() {
                         "comp_for" => CompClause::For {
-                            target: if cl.text == "_" {
-                                CompTarget::Discard(span)
-                            } else {
-                                CompTarget::Name(Ident {
-                                    name: cl.text.clone(),
-                                    span,
-                                })
-                            },
+                            target: self.bind_targets(
+                                &cl.text,
+                                span,
+                                cl.children.get(1..).unwrap_or(&[]),
+                            ),
                             iter: x,
                             span,
                         },
@@ -485,6 +494,21 @@ impl Dec<'_> {
         out
     }
 
+    /// A target whose tuple names, if it is one, are `names`.
+    fn bind_targets(&mut self, text: &str, span: Span, names: &[Node]) -> BindTarget {
+        if text == "," {
+            let items = names
+                .iter()
+                .map(|n| {
+                    let at = self.span(n.at);
+                    self.bind_target(&n.text, at)
+                })
+                .collect();
+            return BindTarget::Tuple(items, span);
+        }
+        self.bind_target(text, span)
+    }
+
     fn bind_target(&mut self, text: &str, span: Span) -> BindTarget {
         if text == "_" {
             BindTarget::Discard(span)
@@ -529,7 +553,7 @@ impl Dec<'_> {
                     }))
                 })?;
                 StmtKind::Let {
-                    target: self.bind_target(&n.text, span),
+                    target: self.bind_targets(&n.text, span, c.get(3..).unwrap_or(&[])),
                     ty,
                     value,
                     except,

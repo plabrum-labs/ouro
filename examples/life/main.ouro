@@ -56,7 +56,7 @@ def live_count(grid: list[list[int]]) -> int:
 
 # The grid as text: one line per row, `#` for a live cell and `.` for a dead one.
 def grid_text(grid: list[list[int]]) -> str:
-    return join([join(["#" if x == 1 else "." for x in row], "") for row in grid], "\n")
+    return "\n".join(["".join(["#" if x == 1 else "." for x in row]) for row in grid])
 
 
 def show(grid: list[list[int]], gen: int) -> None:

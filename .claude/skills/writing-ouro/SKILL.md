@@ -105,7 +105,9 @@ def opened(name: str) -> str lends:       # a lender: the code after yield is cl
 
 def main() -> None:
     evens = [x * 10 for x in range(6) if x % 2 == 0]
-    print(join([str(e) for e in evens], ", "), sum(evens), len(evens))
+    print(", ".join([str(e) for e in evens]), sum(evens), len(evens))
+    for_each = [f"{i}:{x}" for i, x in enumerate(evens)]   # tuple targets; also `a, b = pair`, `zip(xs, ys)`
+    print(len(evens[1:3]), "hello"[1:])       # slices clamp to the length; bounds can't be negative literals
     print(evens.map(fn(x) => x + 1).fold(0, fn(a, b) => a + b))
     found = evens.find(fn(x) => x > 15)    # int | None
     if found is not None:                  # narrowing
@@ -131,24 +133,23 @@ def main() -> None:
 | `x = x + 1`, `total += x`, rebinding any name, shadowing a parameter | A new name (`next_total`), or recursion with an accumulator parameter. |
 | `for`/`while` loops | Comprehensions, `xs.map`/`filter`/`fold`/`find`/`any`/`all`, `range(n)`, or recursion with `match xs: case [first, *rest]:`. |
 | `if xs:`, `if s:`, `if n:` | `if len(xs) > 0:`, `if s != "":`, `if n != 0:`, `if x is not None:`. |
-| `xs[-1]`, `xs[1:]`, slicing | No negative indexing or slicing. Use `match` list patterns, or recursion over an index. |
+| `xs[-1]`, `xs[-2:]` | No negative indexing or negative slice bounds. Use `xs[len(xs) - 1:]`, `match` list patterns, or recursion over an index. |
 | `y = xs[i]` used as an `int` | `xs[i]` is `T \| None`: `y = xs[i] except: return ...`, or check `is not None`. |
 | `lambda x: ...` | `fn(x) => ...` |
-| `for i, x in enumerate(xs)`, `[a for a, b in pairs]` | A comprehension binds one name; no `enumerate`/`zip`. Match the tuple in a helper. |
-| `print(xs)`, `print(record)` | `print` takes `int`, `float`, `bool`, `str` and optionals of those. Use `join(...)`, `x.show()` (with `implements Show`) or an f-string. |
+| `print(xs)`, `print(record)` | `print` takes `int`, `float`, `bool`, `str` and optionals of those. Use `", ".join(...)`, `x.show()` (with `implements Show`) or an f-string. |
 | `"x" in s` | `s.contains("x")`; `in` is for lists. |
 | `raises A, B` | `raises A \| B`. To bind the error, use `try` with one `except` per type; a one-line `except e:` can't bind more than one type. |
 | `raise E from c` | Put the cause in a field of the error. |
 | `{"a": 1}` dicts, sets | Not in the language. Use `list[tuple[str, V]]` and a lookup function, or records. |
-| `s.split(",")`, `", ".join(xs)`, `s.strip()` | Functions: `split(s, ",")`, `join(xs, ", ")`, `strip(s)`, `chars(s)`. |
+| `split(s, ",")`, `join(xs, ", ")`, `s.find("x") == -1` | The methods `s.split(",")`, `", ".join(xs)`; `find` returns `int \| None`, check `is None`. |
 | Ignoring a result: `f()` | `_ = f()`. A function returning `None` can be called as a statement. |
 | `x == 1.0` on floats, `==` on your records | `float` isn't `Eq`. A record or enum needs `implements Eq`; a `record X(int)` compares like its base. |
 
 ## Built-ins
 
-- Functions: `print`, `len`, `str`, `int`, `float`, `range(stop)`/`range(start, stop)`, `sum`, `max`/`min` (return `T | None`), `join(parts, sep)`, `split(s, sep)`, `strip(s)`, `chars(s)`, `parse_int(s) -> int | None`, `replace(record, field=v)`, `checked_add`/`checked_sub`/`checked_mul`/`checked_div`/`checked_mod`/`checked_pow` (return `int | None`), `now()`, `exp`, `log`.
+- Functions: `print`, `len`, `str`, `int`, `float`, `range(stop)`/`range(start, stop)`, `sum`, `max`/`min` (return `T | None`), `enumerate(xs)` and `zip(xs, ys)` (lists of tuples, for comprehension targets), `parse_int(s) -> int | None`, `replace(record, field=v)`, `checked_add`/`checked_sub`/`checked_mul`/`checked_div`/`checked_mod`/`checked_pow` (return `int | None`), `now()`, `exp`, `log`.
 - `list[T]` methods: `map`, `filter`, `fold(init, f)`, `find`, `any`, `all`, `sorted()`, `sorted(key=f)`; `xs + ys` concatenates.
-- `str` methods: `contains`, `startswith`, `endswith`, `lower`. f-strings take format specs: `{n:05}`, `{x:.2f}`.
+- `str` methods: `contains`, `startswith`, `endswith`, `find` (`int | None`), `lower`, `upper`, `strip`, `chars`, `split(sep)`, `sep.join(parts)`, `replace(old, new)`, `removeprefix`, `removesuffix`. f-strings take format specs: `{n:05}`, `{x:.2f}`.
 - Dates: `Date.of(y, m, d)`, `DateTime.of(...)`, `d.year`, `d.month`, `d.day`, `d.weekday`.
 - Contracts in the prelude: `Eq`, `Show`, and `Outcome` (`Ok`/`Failed`, what a lender's `yield` returns).
 

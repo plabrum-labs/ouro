@@ -4,13 +4,13 @@ line 10: skipped, units and unit_cents can't be negative
 line 11: skipped, unit_cents is not a whole number: '12.50'
 line 13: skipped, expected 4 fields, found 5
 
-region       units       revenue
+REGION       units       revenue
 east            12       $117.45
 north           17       $127.48
 south           15        $89.97
 west            20        $48.00
 
-product      units       revenue
+PRODUCT      units       revenue
 gadget          10       $199.90
 gizmo            5        $62.50
 widget          49       $120.50

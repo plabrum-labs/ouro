@@ -18,6 +18,15 @@ fn str_method_hover(m: StrMethod) -> &'static str {
             "def endswith(self, suffix: str) -> bool\n\nWhether the string ends with `suffix`."
         }
         StrMethod::Lower => "def lower(self) -> str\n\nThe string with every letter in lower case.",
+        StrMethod::Upper => "def upper(self) -> str\n\nThe string with every letter in upper case.",
+        StrMethod::Strip => "def strip(self) -> str\n\nThe string without white space at either end.",
+        StrMethod::Chars => "def chars(self) -> list[str]\n\nThe string's characters, one string each.",
+        StrMethod::Split => "def split(self, sep: str) -> list[str]\n\nThe pieces between occurrences of `sep`; an empty `sep` gives the characters.",
+        StrMethod::Join => "def join(self, parts: list[str]) -> str\n\nThe parts with this string between them: `\", \".join(xs)`.",
+        StrMethod::Replace => "def replace(self, old: str, new: str) -> str\n\nThe string with every occurrence of `old` replaced by `new`.",
+        StrMethod::RemovePrefix => "def removeprefix(self, prefix: str) -> str\n\nThe string without `prefix` at the start, if it has it.",
+        StrMethod::RemoveSuffix => "def removesuffix(self, suffix: str) -> str\n\nThe string without `suffix` at the end, if it has it.",
+        StrMethod::Find => "def find(self, x: str) -> int | None\n\nThe index of the first occurrence of `x`, or `None` when there is none.",
     }
 }
 

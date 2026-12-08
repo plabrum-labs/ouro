@@ -79,7 +79,8 @@ impl Checker<'_> {
 }
 
 impl Checker<'_> {
-    /// `s.contains(x)`, `s.startswith(x)`, `s.endswith(x)` and `s.lower()`.
+    /// A method of `str`: `contains`, `split`, `join`, `find` and the rest
+    /// (see [`StrMethod`]).
     pub(crate) fn str_method(
         &mut self,
         call: &Expr,
@@ -88,27 +89,22 @@ impl Checker<'_> {
         args: &[Arg],
     ) -> Type {
         let n = name.name.as_str();
-        let (method, ret) = match n {
-            "contains" => (StrMethod::Contains, Type::Bool),
-            "startswith" => (StrMethod::StartsWith, Type::Bool),
-            "endswith" => (StrMethod::EndsWith, Type::Bool),
-            "lower" => (StrMethod::Lower, Type::Str),
-            _ => {
-                let mut d = Diagnostic::error(
-                    name.span,
-                    format!("{} has no method `{n}`", article(&Type::Str)),
-                );
-                d = d.with_note(builtin_method_note(&Type::Str, n));
-                self.err(d);
-                self.synth_args(args);
-                return Type::Error;
-            }
+        let Some(method) = StrMethod::from_name(n) else {
+            let mut d = Diagnostic::error(
+                name.span,
+                format!("{} has no method `{n}`", article(&Type::Str)),
+            );
+            d = d.with_note(builtin_method_note(&Type::Str, n));
+            self.err(d);
+            self.synth_args(args);
+            return Type::Error;
         };
-        let want: usize = usize::from(method != StrMethod::Lower);
-        let what = if want == 1 {
-            "1 argument (a `str`)"
-        } else {
-            "no arguments"
+        let (names, ret) = method.signature();
+        let want = names.len();
+        let what = match want {
+            0 => "no arguments".to_string(),
+            1 => "1 argument".to_string(),
+            n => format!("{n} arguments"),
         };
         let bad = if let Some(a) = args.iter().find(|a| a.name.is_some()) {
             Some((
@@ -131,15 +127,49 @@ impl Checker<'_> {
             return Type::Error;
         }
         let _ = base;
-        if let Some(a) = args.first() {
+        if let (StrMethod::Split, Some(sep)) = (method, args.first()) {
+            if matches!(&sep.value.kind, ExprKind::Str(t) if t.is_empty()) {
+                self.err(
+                    Diagnostic::error(sep.value.span, "`split` needs a non-empty separator")
+                        .with_primary_label("this is the empty string")
+                        .with_note("to get one string per character, use `s.chars()`"),
+                );
+            }
+        }
+        if let (StrMethod::Join, Some(parts)) = (method, args.first()) {
+            if !is_empty_list(&parts.value) {
+                let t = self.synth(&parts.value);
+                match &t {
+                    Type::List(e) if **e != Type::Str && !e.is_error() => {
+                        self.err(
+                            Diagnostic::error(
+                                parts.value.span,
+                                format!("`join` needs a `list[str]`, found `{t}`"),
+                            )
+                            .with_primary_label(format!("this is `{t}`"))
+                            .with_note("`join` doesn't convert its items; turn them into strings first, as in `\", \".join([str(x) for x in xs])`"),
+                        );
+                        return Type::Str;
+                    }
+                    Type::Error => return Type::Str,
+                    _ => {}
+                }
+            }
+        }
+        for (a, pname) in args.iter().zip(names) {
+            let ty = if method == StrMethod::Join {
+                Type::List(Box::new(Type::Str))
+            } else {
+                Type::Str
+            };
             let param = ParamSig {
-                name: "x".into(),
+                name: (*pname).into(),
                 span: None,
-                ty: Type::Str,
+                ty: ty.clone(),
             };
             self.check(
                 &a.value,
-                &Type::Str,
+                &ty,
                 &Ctx::Arg {
                     func: n,
                     param: &param,

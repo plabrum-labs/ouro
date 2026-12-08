@@ -30,6 +30,30 @@ impl Parser<'_> {
                 return StmtKind::Error;
             }
         };
+        let lhs = if self.at(&T::Comma) && matches!(lhs.kind, ExprKind::Name(_)) {
+            let start = lhs.span.start;
+            let mut items = vec![lhs];
+            while self.eat(&T::Comma) {
+                match self.expr() {
+                    Ok(e) => items.push(e),
+                    Err(Recover) => {
+                        self.skip_stmt();
+                        return StmtKind::Error;
+                    }
+                }
+            }
+            if !self.at(&T::Assign) {
+                let _ = self.expected("`=` after the names");
+                self.skip_stmt();
+                return StmtKind::Error;
+            }
+            Expr {
+                kind: ExprKind::Tuple(items),
+                span: self.since(start),
+            }
+        } else {
+            lhs
+        };
         match self.peek().clone() {
             // `x: T = e` needs a name before the `:`; anything else (often
             // a misspelled keyword, as in `iff x:`) is a stray `:`.
@@ -153,6 +177,28 @@ impl Parser<'_> {
                 span: lhs.span,
             })),
             ExprKind::Error => None,
+            ExprKind::Tuple(items) => {
+                let mut targets = Vec::new();
+                for item in items {
+                    match &item.kind {
+                        ExprKind::Name(n) if n == "_" => {
+                            targets.push(BindTarget::Discard(item.span))
+                        }
+                        ExprKind::Name(n) => targets.push(BindTarget::Name(Ident {
+                            name: n.clone(),
+                            span: item.span,
+                        })),
+                        _ => {
+                            self.error_at(
+                                item.span,
+                                "a tuple can only be taken apart into names and `_`",
+                            );
+                            return None;
+                        }
+                    }
+                }
+                Some(BindTarget::Tuple(targets, lhs.span))
+            }
             ExprKind::Field { base, name } => {
                 let line_end = self.tokens[self.pos..]
                     .iter()

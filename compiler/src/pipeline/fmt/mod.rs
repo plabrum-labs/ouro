@@ -644,10 +644,7 @@ impl<'a> Formatter<'a> {
                 value,
                 except,
             } => {
-                out.push(text(match target {
-                    BindTarget::Name(n) => n.name.as_str(),
-                    BindTarget::Discard(_) => "_",
-                }));
+                out.push(text(self.target_text(target)));
                 if let Some(ty) = ty {
                     out.push(text(": "));
                     out.push(self.type_expr(ty));
@@ -764,6 +761,18 @@ impl<'a> Formatter<'a> {
                     |f, i| f.expr(i, i.span.end),
                 );
                 Doc::Concat(vec![base, index])
+            }
+            ExprKind::Slice { base, lo, hi } => {
+                let mut parts = vec![self.expr(base, end), text("[")];
+                if let Some(lo) = lo {
+                    parts.push(self.expr(lo, lo.span.end));
+                }
+                parts.push(text(":"));
+                if let Some(hi) = hi {
+                    parts.push(self.expr(hi, hi.span.end));
+                }
+                parts.push(text("]"));
+                Doc::Concat(parts)
             }
             ExprKind::Paren(inner) => self.list(
                 "(",

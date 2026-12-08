@@ -53,19 +53,39 @@ impl Gen<'_> {
 
 impl Gen<'_> {
     /// `s.contains(x)` and the other `str` methods; the receiver is
-    /// evaluated before the argument.
+    /// evaluated before the arguments.
     pub(crate) fn str_method(&mut self, m: StrMethod, func: &Expr, args: &[Arg]) -> String {
         let ExprKind::Field { base, .. } = &func.kind else {
             unreachable!("a str method call's callee is a field access")
         };
         let recv = self.expr(base);
-        let name = match m {
-            StrMethod::Contains => "str_contains",
-            StrMethod::StartsWith => "str_startswith",
-            StrMethod::EndsWith => "str_endswith",
-            StrMethod::Lower => return format!("::ouro_rt::str_lower(&{recv})"),
-        };
-        let arg = self.expr(&args[0].value);
-        format!("::ouro_rt::{name}(&{recv}, &{arg})")
+        let vals: Vec<String> = args.iter().map(|a| self.expr(&a.value)).collect();
+        match m {
+            StrMethod::Strip => format!("::ouro_rt::strip({recv})"),
+            StrMethod::Chars => format!("::ouro_rt::chars({recv})"),
+            StrMethod::Split => format!("::ouro_rt::split({recv}, {})", vals[0]),
+            StrMethod::Join => {
+                let t = self.fresh();
+                format!("{{ let {t} = {recv}; ::ouro_rt::join({}, {t}) }}", vals[0])
+            }
+            StrMethod::Lower => format!("::ouro_rt::str_lower(&{recv})"),
+            StrMethod::Upper => format!("::ouro_rt::str_upper(&{recv})"),
+            StrMethod::Contains => format!("::ouro_rt::str_contains(&{recv}, &{})", vals[0]),
+            StrMethod::StartsWith => format!("::ouro_rt::str_startswith(&{recv}, &{})", vals[0]),
+            StrMethod::EndsWith => format!("::ouro_rt::str_endswith(&{recv}, &{})", vals[0]),
+            StrMethod::RemovePrefix => {
+                format!("::ouro_rt::str_removeprefix(&{recv}, &{})", vals[0])
+            }
+            StrMethod::RemoveSuffix => {
+                format!("::ouro_rt::str_removesuffix(&{recv}, &{})", vals[0])
+            }
+            StrMethod::Replace => {
+                format!(
+                    "::ouro_rt::str_replace(&{recv}, &{}, &{})",
+                    vals[0], vals[1]
+                )
+            }
+            StrMethod::Find => format!("::ouro_rt::str_find(&{recv}, &{})", vals[0]),
+        }
     }
 }

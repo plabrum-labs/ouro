@@ -105,11 +105,7 @@ impl Checker<'_> {
                     }
                     None => self.synth(value),
                 };
-                if let BindTarget::Name(ident) = target {
-                    if let Some(&id) = self.typed.res.bindings.get(&ident.span) {
-                        self.typed.local_types[id.0 as usize] = t;
-                    }
-                }
+                self.bind_types(target, t);
             }
             StmtKind::Return(value) => self.return_stmt(stmt.span, value.as_ref()),
             StmtKind::If {

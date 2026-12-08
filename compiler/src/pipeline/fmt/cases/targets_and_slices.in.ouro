@@ -1,0 +1,7 @@
+def f(pairs: list[tuple[int, str]], s: str) -> str:
+    a,b = pairs[0] except:
+        return s
+    ( c,_ ) = (1, 2)
+    rows = [ x+i for i,x in enumerate([1,2]) ]
+    names = [n for (n,_) in pairs if n>1]
+    return s[ a+1 : ]+s[:b]+s[1:3]

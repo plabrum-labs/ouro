@@ -4,7 +4,7 @@
 #     ouro run examples/report/main.ouro
 
 
-DATA = join(
+DATA = "\n".join(
     [
         "north,widget,10,250",
         "south,gadget,3,1999",
@@ -21,7 +21,6 @@ DATA = join(
         "west,gadget,1,1999,extra",
         "west,widget,20,240",
     ],
-    "\n",
 )
 
 
@@ -48,11 +47,11 @@ record SaleError:
 
 
 def parse_sale(line: str) -> Sale raises SaleError:
-    match split(line, ","):
+    match line.split(","):
         case [region, product, units_text, price_text]:
-            units = parse_int(strip(units_text)) except:
+            units = parse_int(units_text.strip()) except:
                 raise SaleError(message=f"units is not a whole number: '{units_text}'")
-            unit_cents = parse_int(strip(price_text)) except:
+            unit_cents = parse_int(price_text.strip()) except:
                 raise SaleError(
                     message=f"unit_cents is not a whole number: '{price_text}'",
                 )
@@ -119,7 +118,8 @@ def tally(sales: list[Sale], so_far: Tally) -> Tally:
 
 
 def money(cents: int) -> str:
-    return f"${cents // 100:,}.{cents % 100:02}"
+    dollars, rest = (cents // 100, cents % 100)
+    return f"${dollars:,}.{rest:02}"
 
 
 def row(name: str, units: int, cents: int) -> str:
@@ -128,7 +128,7 @@ def row(name: str, units: int, cents: int) -> str:
 
 def table(title: str, totals: list[Total]) -> str:
     lines = [row(t.name, t.units, t.cents) for t in totals]
-    return join([f"{title:<10}{'units':>8}{'revenue':>14}"] + lines, "\n")
+    return "\n".join([f"{title.upper():<10}{'units':>8}{'revenue':>14}"] + lines)
 
 
 def sum_units(totals: list[Total]) -> int:
@@ -140,7 +140,7 @@ def sum_cents(totals: list[Total]) -> int:
 
 
 def main() -> None:
-    sales = parse_all(split(DATA, "\n"), 1, [])
+    sales = parse_all(DATA.split("\n"), 1, [])
     nothing = Tally(regions=[], products=[])
     totals = tally(sales, nothing)
     print()

@@ -319,6 +319,7 @@ impl Checker<'_> {
                 }
             }
             ExprKind::Index { base, index } => self.index(e, base, index),
+            ExprKind::Slice { base, lo, hi } => self.slice(e, base, lo.as_deref(), hi.as_deref()),
             ExprKind::List(items) => self.list(e, items),
             ExprKind::Tuple(items) => {
                 let tys: Vec<Type> = items.iter().map(|i| self.synth(i)).collect();

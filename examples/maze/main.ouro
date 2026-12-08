@@ -120,7 +120,7 @@ def parse(rows: list[str]) -> Maze raises MazeError:
             )
         case _:
             pass
-    cells = [chars(text) for text in rows]
+    cells = [text.chars() for text in rows]
     stray = [ch for row in cells for ch in row if ch not in ["#", ".", "S", "E"]]
     if len(stray) > 0:
         raise MazeError(message=f"unexpected character '{stray[0]}'")
@@ -226,13 +226,12 @@ def mark(maze: Maze, path: list[Pos], p: Pos) -> str:
 
 
 def drawing(maze: Maze, path: list[Pos]) -> str:
-    return join(
+    return "\n".join(
         [
-            join([mark(maze, path, Pos(row=r, col=c)) for c in range(len(row))], "")
+            "".join([mark(maze, path, Pos(row=r, col=c)) for c in range(len(row))])
             for r in range(len(maze.cells))
             for row in [at(maze.cells, r, [])]
         ],
-        "\n",
     )
 
 

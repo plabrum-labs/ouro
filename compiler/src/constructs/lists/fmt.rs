@@ -17,11 +17,7 @@ impl Formatter<'_> {
             self.all_before(span.start, &mut inner);
             match c {
                 CompClause::For { target, iter, .. } => {
-                    let name = match target {
-                        CompTarget::Name(n) => n.name.as_str(),
-                        CompTarget::Discard(_) => "_",
-                    };
-                    inner.push(text(format!("for {name} in ")));
+                    inner.push(text(format!("for {} in ", self.target_text(target))));
                     inner.push(self.expr(iter, end));
                 }
                 CompClause::If { cond, .. } => {
@@ -40,5 +36,20 @@ impl Formatter<'_> {
             Doc::SoftLine,
             text("]"),
         ])
+    }
+}
+
+impl Formatter<'_> {
+    /// `a`, `_` or `a, b`.
+    pub(crate) fn target_text(&self, target: &BindTarget) -> String {
+        match target {
+            BindTarget::Name(n) => n.name.clone(),
+            BindTarget::Discard(_) => "_".into(),
+            BindTarget::Tuple(items, _) => items
+                .iter()
+                .map(|t| self.target_text(t))
+                .collect::<Vec<_>>()
+                .join(", "),
+        }
     }
 }

@@ -73,6 +73,10 @@ pub(super) fn python_habit(name: &str) -> Option<String> {
         "map" | "filter" | "any" | "all" => {
             format!("`{name}` is a list method in Ouro: `xs.{name}(...)`")
         }
+        "join" => "`join` is a method of the separator: `\", \".join(parts)`".to_string(),
+        "split" => "`split` is a `str` method: `s.split(sep)`".to_string(),
+        "strip" => "`strip` is a `str` method: `s.strip()`".to_string(),
+        "chars" => "`chars` is a `str` method: `s.chars()`".to_string(),
         "reduce" => "use the list method `fold`: `xs.fold(init, fn(acc, x) => ...)`".to_string(),
         _ => return None,
     })

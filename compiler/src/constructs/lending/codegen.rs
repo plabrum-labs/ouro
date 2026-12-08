@@ -146,7 +146,7 @@ impl Gen<'_> {
         let lent = rust_type(self.ty(inner), self.typed);
         let param = match name {
             BindTarget::Name(ident) => format!("{}: {lent}", mangle("v", &ident.name)),
-            BindTarget::Discard(_) => format!("_: {lent}"),
+            BindTarget::Discard(_) | BindTarget::Tuple(..) => format!("_: {lent}"),
         };
         let sep = if vals.is_empty() { "" } else { ", " };
         self.line(&format!(

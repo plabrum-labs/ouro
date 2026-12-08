@@ -282,30 +282,15 @@ pub(crate) fn builtin_method_note(t: &Type, method: &str) -> String {
         return format!("`{method}` is a field, like `{like}`: write `d.{method}`");
     }
     if matches!(t, Type::Str) {
-        let methods = "`str` has the methods `contains`, `startswith`, `endswith` and `lower`";
-        let free = match method {
-            "split" => Some("split(s, sep)"),
-            "join" => Some("join(parts, sep)"),
-            "strip" => Some("strip(s)"),
-            "chars" => Some("chars(s)"),
-            _ => None,
-        };
-        return match free {
-            Some(f) => format!("{methods}; for this, call the function `{f}`"),
-            None => methods.into(),
-        };
+        return "`str` has the methods `contains`, `startswith`, `endswith`, `find`, `lower`, `upper`, `strip`, `chars`, `split`, `join`, `replace`, `removeprefix` and `removesuffix`".into();
     }
-    let free = match method {
-        "split" => Some("split(s, sep)"),
-        "join" => Some("join(parts, sep)"),
-        "strip" => Some("strip(s)"),
-        "chars" => Some("chars(s)"),
-        "len" => Some("len(x)"),
-        _ => None,
-    };
-    match free {
-        Some(f) => format!("Ouro has no methods on built-in types; call the function `{f}`"),
-        None => "Ouro has no methods on built-in types".into(),
+    match method {
+        "join" => "`join` is a method of the separator: `\", \".join(parts)`".into(),
+        "split" | "strip" | "chars" => {
+            format!("`{method}` is a method of `str`: `s.{method}(...)`")
+        }
+        "len" => "Ouro has no methods on built-in types; call the function `len(x)`".into(),
+        _ => "Ouro has no methods on built-in types".into(),
     }
 }
 

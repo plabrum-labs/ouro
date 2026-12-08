@@ -15,6 +15,14 @@ pub(crate) fn messages(src: &str) -> Vec<String> {
 }
 
 /// A compact s-expression rendering of an expression, for shape tests.
+fn target_text(t: &BindTarget) -> String {
+    match t {
+        BindTarget::Name(n) => n.name.clone(),
+        BindTarget::Discard(_) => "_".into(),
+        BindTarget::Tuple(items, _) => items.iter().map(target_text).collect::<Vec<_>>().join(","),
+    }
+}
+
 fn sexpr(e: &Expr) -> String {
     match &e.kind {
         ExprKind::Int(v) => v.to_string(),
@@ -68,6 +76,10 @@ fn sexpr(e: &Expr) -> String {
             let items: Vec<String> = items.iter().map(sexpr).collect();
             format!("(list {})", items.join(" "))
         }
+        ExprKind::Slice { base, lo, hi } => {
+            let side = |x: &Option<Box<Expr>>| x.as_ref().map_or("_".to_string(), |x| sexpr(x));
+            format!("(slice {} {} {})", sexpr(base), side(lo), side(hi))
+        }
         ExprKind::Tuple(items) => {
             let items: Vec<String> = items.iter().map(sexpr).collect();
             format!("(tuple {})", items.join(" "))
@@ -77,11 +89,7 @@ fn sexpr(e: &Expr) -> String {
             for c in clauses {
                 match c {
                     CompClause::For { target, iter, .. } => {
-                        let t = match target {
-                            CompTarget::Name(n) => n.name.as_str(),
-                            CompTarget::Discard(_) => "_",
-                        };
-                        s += &format!(" (for {t} {})", sexpr(iter));
+                        s += &format!(" (for {} {})", target_text(target), sexpr(iter));
                     }
                     CompClause::If { cond, .. } => s += &format!(" (if {})", sexpr(cond)),
                 }

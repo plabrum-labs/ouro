@@ -71,7 +71,7 @@ def priority_name(p: Priority) -> str:
 
 
 def parse_date(text: str) -> Date | None:
-    match split(text, "-"):
+    match text.split("-"):
         case [year, month, day]:
             y = parse_int(year) except:
                 return None
@@ -103,11 +103,11 @@ def need_id(text: str) -> int raises CommandError:
 
 
 def parse(line: str) -> Command raises CommandError:
-    match split(strip(line), " "):
+    match line.strip().split(" "):
         case ["add", date, prio, first, *rest]:
             d = need_date(date)
             p = need_priority(prio)
-            return Command.Add(due=d, priority=p, title=join([first] + rest, " "))
+            return Command.Add(due=d, priority=p, title=" ".join([first] + rest))
         case ["add", *_]:
             raise CommandError(message="add needs a date, a priority and a title")
         case ["done", id, *_]:
@@ -117,7 +117,7 @@ def parse(line: str) -> Command raises CommandError:
             raise CommandError(message="done needs a task id")
         case ["rename", id, first, *rest]:
             n = need_id(id)
-            return Command.Rename(id=n, title=join([first] + rest, " "))
+            return Command.Rename(id=n, title=" ".join([first] + rest))
         case ["rename", *_]:
             raise CommandError(message="rename needs a task id and a new title")
         case ["undo"]:

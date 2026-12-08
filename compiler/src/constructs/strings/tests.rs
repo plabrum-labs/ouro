@@ -4,6 +4,7 @@ use crate::pipeline::ast::*;
 use crate::pipeline::fmt::tests::fmt;
 use crate::pipeline::parser::parse;
 use crate::pipeline::parser::tests::*;
+use crate::pipeline::sema::checker::tests::{diags, typed};
 
 #[test]
 fn quotes() {
@@ -58,4 +59,63 @@ fn fstring_expression_error_column() {
     let d = &out.diagnostics[0];
     // Points just after `+`, inside the f-string.
     assert_eq!(d.span.start, src.find("+}").unwrap() + 1);
+}
+
+#[test]
+fn str_methods_take_and_give_the_types_of_their_signatures() {
+    let t = typed("def f(s: str) -> None:\n    a = s.split(\",\")\n    b = \", \".join(a)\n    c = s.strip().upper().replace(\"a\", \"b\").removeprefix(\"x\").removesuffix(\"y\")\n    d = s.chars()\n    e = s.find(\"x\")\n    print(b)\n    print(c)\n    print(len(d))\n    print(e)\n    print(len(a))\n");
+    let ty = |name: &str| {
+        let i = t.res.locals.iter().position(|l| l.name == name).unwrap();
+        t.local_types[i].to_string()
+    };
+    assert_eq!(ty("a"), "list[str]");
+    assert_eq!(ty("b"), "str");
+    assert_eq!(ty("c"), "str");
+    assert_eq!(ty("d"), "list[str]");
+    assert_eq!(ty("e"), "int | None");
+}
+
+#[test]
+fn str_method_arguments_are_checked() {
+    assert_eq!(
+        diags("def f(s: str) -> str:\n    return s.replace(\"a\")\n"),
+        ["`replace` takes 2 arguments, but 1 was given"]
+    );
+    assert_eq!(
+        diags("def f(xs: list[int]) -> str:\n    return \",\".join(xs)\n"),
+        ["`join` needs a `list[str]`, found `list[int]`"]
+    );
+    assert_eq!(
+        diags("def f(s: str) -> list[str]:\n    return s.split(\"\")\n"),
+        ["`split` needs a non-empty separator"]
+    );
+}
+
+#[test]
+fn the_free_string_functions_name_their_methods() {
+    let notes = |src: &str| {
+        let out = crate::pipeline::parser::parse(crate::driver::span::FileId(0), src);
+        let (_, d) = crate::pipeline::sema::analyze(&out.module, src, &[]);
+        d.into_iter().flat_map(|d| d.notes).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        notes("def f(s: str) -> list[str]:\n    return split(s, \",\")\n"),
+        ["`split` is a `str` method: `s.split(sep)`"]
+    );
+    assert_eq!(
+        notes("def f(xs: list[str]) -> str:\n    return join(xs, \",\")\n"),
+        ["`join` is a method of the separator: `\", \".join(parts)`"]
+    );
+}
+
+#[test]
+fn find_says_it_returns_none_not_minus_one() {
+    assert_eq!(
+        diags("def f(s: str) -> bool:\n    return s.find(\"a\") == -1\n"),
+        ["`find` never returns -1"]
+    );
+    assert_eq!(
+        diags("def f(s: str) -> bool:\n    return s.find(\"a\") >= 0\n"),
+        ["`s.find(\"a\")` might be `None`"]
+    );
 }

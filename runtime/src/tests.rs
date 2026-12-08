@@ -560,3 +560,33 @@ mod filters {
         }
     }
 }
+
+#[test]
+fn slices_clamp_to_the_value() {
+    let xs = List::from_vec(vec![1i64, 2, 3, 4]);
+    let s = |lo, hi| list_slice(&xs, lo, hi).as_slice().to_vec();
+    assert_eq!(s(Some(1), Some(3)), [2, 3]);
+    assert_eq!(s(None, Some(2)), [1, 2]);
+    assert_eq!(s(Some(2), None), [3, 4]);
+    assert_eq!(s(Some(-5), Some(99)), [1, 2, 3, 4]);
+    assert_eq!(s(Some(3), Some(1)), Vec::<i64>::new());
+    assert_eq!(&*str_slice(&Str::from("héllo"), Some(1), Some(3)), "él");
+}
+
+#[test]
+fn find_counts_code_points() {
+    assert_eq!(str_find(&Str::from("héllo"), &Str::from("l")), Some(2));
+    assert_eq!(str_find(&Str::from("abc"), &Str::from("")), Some(0));
+    assert_eq!(str_find(&Str::from("abc"), &Str::from("z")), None);
+}
+
+#[test]
+fn enumerate_and_zip_stop_at_the_shorter_list() {
+    let xs = List::from_vec(vec!["a", "b", "c"]);
+    assert_eq!(
+        enumerate(xs.clone()).as_slice(),
+        &[(0, "a"), (1, "b"), (2, "c")]
+    );
+    let ys = List::from_vec(vec![10i64, 20]);
+    assert_eq!(zip(xs, ys).as_slice(), &[("a", 10), ("b", 20)]);
+}

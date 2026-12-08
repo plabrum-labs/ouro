@@ -96,3 +96,36 @@ pub fn str_lower(s: &Str) -> Str {
 pub fn str_len(s: &Str) -> i64 {
     s.chars().count() as i64
 }
+
+/// `s.upper()`: full Unicode uppercase.
+pub fn str_upper(s: &Str) -> Str {
+    Str::from(s.to_uppercase())
+}
+
+/// `s.replace(old, new)`: every occurrence; an empty `old` goes between every
+/// character, as in Python.
+pub fn str_replace(s: &Str, old: &Str, new: &Str) -> Str {
+    Str::from(s.replace(&**old, new))
+}
+
+/// `s.removeprefix(prefix)`.
+pub fn str_removeprefix(s: &Str, prefix: &Str) -> Str {
+    Str::from(s.strip_prefix(&**prefix).unwrap_or(s))
+}
+
+/// `s.removesuffix(suffix)`.
+pub fn str_removesuffix(s: &Str, suffix: &Str) -> Str {
+    Str::from(s.strip_suffix(&**suffix).unwrap_or(s))
+}
+
+/// `s.find(x)`: the code point index of the first occurrence, `None` if absent.
+pub fn str_find(s: &Str, x: &Str) -> Option<i64> {
+    let at = s.find(&**x)?;
+    Some(s[..at].chars().count() as i64)
+}
+
+/// `s[lo:hi]` by code point.
+pub fn str_slice(s: &Str, lo: Option<i64>, hi: Option<i64>) -> Str {
+    let (lo, hi) = crate::lists::clamp_bounds(s.chars().count(), lo, hi);
+    s.chars().skip(lo).take(hi - lo).collect::<String>().into()
+}

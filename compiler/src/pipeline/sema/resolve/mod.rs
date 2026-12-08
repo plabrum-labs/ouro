@@ -87,16 +87,8 @@ pub enum Builtin {
     Date,
     /// The `DateTime` type (`DateTime.of(...)` makes one).
     DateTime,
-    /// `join(parts, sep)`.
-    Join,
-    /// `chars(s) -> list[str]`.
-    Chars,
-    /// `split(s, sep) -> list[str]`.
-    Split,
     /// `parse_int(s) -> int | None`.
     ParseInt,
-    /// `strip(s) -> str`.
-    Strip,
     /// `now() -> DateTime`: the current time in UTC.
     Now,
     /// `math.exp(x: float) -> float`: only in scope after
@@ -117,7 +109,7 @@ pub enum Builtin {
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 26] = [
+    pub const ALL: [Builtin; 22] = [
         Builtin::Print,
         Builtin::Int,
         Builtin::Float,
@@ -137,11 +129,7 @@ impl Builtin {
         Builtin::Range,
         Builtin::Date,
         Builtin::DateTime,
-        Builtin::Join,
-        Builtin::Chars,
-        Builtin::Split,
         Builtin::ParseInt,
-        Builtin::Strip,
         Builtin::Now,
         Builtin::RustCall,
     ];
@@ -193,11 +181,7 @@ impl Builtin {
             Builtin::Range => "range",
             Builtin::Date => "Date",
             Builtin::DateTime => "DateTime",
-            Builtin::Join => "join",
-            Builtin::Chars => "chars",
-            Builtin::Split => "split",
             Builtin::ParseInt => "parse_int",
-            Builtin::Strip => "strip",
             Builtin::Now => "now",
             Builtin::Exp => "exp",
             Builtin::Log => "log",

@@ -4,15 +4,41 @@ use crate::pipeline::parser::*;
 
 impl Parser<'_> {
     /// A comprehension's `for` with a tuple pattern.
-    pub(crate) fn tuple_target_error(&mut self) {
-        let _ = self.error_here("a comprehension's `for` binds one name");
-        if let Some(d) = self.diags.pop() {
-            self.diags.push(
-                d.with_note(
-                    "to take a tuple apart, write a helper that does `match t:` with `case (a, b):`",
-                )
-                .with_note("then call it from the comprehension: `[area(t) for t in pairs]`"),
-            );
+    /// What a comprehension's `for` binds: `x`, `_`, or names in a tuple
+    /// (`i, x` or `(i, x)`).
+    pub(crate) fn comp_target(&mut self) -> PResult<CompTarget> {
+        let start = self.span().start;
+        let paren = self.eat(&T::LParen);
+        let mut items = vec![self.target_name()?];
+        while self.eat(&T::Comma) {
+            if paren && self.at(&T::RParen) {
+                break;
+            }
+            items.push(self.target_name()?);
+        }
+        if paren {
+            self.expect(&T::RParen, "`)`")?;
+        }
+        if items.len() == 1 {
+            return Ok(items.remove(0));
+        }
+        Ok(CompTarget::Tuple(items, self.since(start)))
+    }
+
+    fn target_name(&mut self) -> PResult<CompTarget> {
+        match self.peek().clone() {
+            T::Name(n) => {
+                let t = self.bump();
+                Ok(if n == "_" {
+                    CompTarget::Discard(t.span)
+                } else {
+                    CompTarget::Name(Ident {
+                        name: n,
+                        span: t.span,
+                    })
+                })
+            }
+            _ => Err(self.expected("a name after `for`")),
         }
     }
 
@@ -95,28 +121,7 @@ impl Parser<'_> {
             match self.peek().clone() {
                 T::For => {
                     self.bump();
-                    let target = match self.peek().clone() {
-                        T::Name(n) => {
-                            let t = self.bump();
-                            if matches!(self.peek(), T::Comma) {
-                                self.tuple_target_error();
-                                return Err(Recover);
-                            }
-                            if n == "_" {
-                                CompTarget::Discard(t.span)
-                            } else {
-                                CompTarget::Name(Ident {
-                                    name: n,
-                                    span: t.span,
-                                })
-                            }
-                        }
-                        T::LParen => {
-                            self.tuple_target_error();
-                            return Err(Recover);
-                        }
-                        _ => return Err(self.expected("a name after `for`")),
-                    };
+                    let target = self.comp_target()?;
                     self.expect(&T::In, "`in`")?;
                     let iter = self.or_expr()?;
                     clauses.push(CompClause::For {

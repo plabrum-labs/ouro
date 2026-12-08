@@ -364,6 +364,26 @@ pub enum BindTarget {
     Name(Ident),
     /// `_ = e`
     Discard(Span),
+    /// `a, b = e`: names and `_` only, so taking the tuple apart can't fail.
+    Tuple(Vec<BindTarget>, Span),
+}
+
+impl BindTarget {
+    pub fn span(&self) -> Span {
+        match self {
+            BindTarget::Name(n) => n.span,
+            BindTarget::Discard(s) | BindTarget::Tuple(_, s) => *s,
+        }
+    }
+
+    /// The names this target binds, left to right.
+    pub fn idents(&self) -> Vec<&Ident> {
+        match self {
+            BindTarget::Name(n) => vec![n],
+            BindTarget::Discard(_) => Vec::new(),
+            BindTarget::Tuple(items, _) => items.iter().flat_map(BindTarget::idents).collect(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -643,12 +663,9 @@ pub struct FormatSpec {
     pub span: Span,
 }
 
-/// What a comprehension's `for` binds: a name, or `_` for nothing.
-#[derive(Clone, Debug, PartialEq)]
-pub enum CompTarget {
-    Name(Ident),
-    Discard(Span),
-}
+/// What a comprehension's `for` binds: a name, `_` for nothing, or a tuple
+/// of those.
+pub type CompTarget = BindTarget;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum CompClause {
@@ -700,6 +717,12 @@ pub enum ExprKind {
     Index {
         base: Box<Expr>,
         index: Box<Expr>,
+    },
+    /// `xs[lo:hi]`, `xs[lo:]`, `xs[:hi]` on a list or a `str`.
+    Slice {
+        base: Box<Expr>,
+        lo: Option<Box<Expr>>,
+        hi: Option<Box<Expr>>,
     },
     /// `( e )`, kept so the formatter can preserve parentheses.
     Paren(Box<Expr>),

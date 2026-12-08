@@ -75,16 +75,32 @@ impl Parser<'_> {
                 }
                 T::LBracket => {
                     self.bump();
-                    let index = self.nested(|p| p.expr())?;
-                    self.expect(&T::RBracket, "`]`")?;
-                    let span = self.since(e.span.start);
-                    e = Expr {
-                        kind: ExprKind::Index {
-                            base: Box::new(e),
-                            index: Box::new(index),
-                        },
-                        span,
+                    let start = e.span.start;
+                    let lo = if self.at(&T::Colon) {
+                        None
+                    } else {
+                        Some(Box::new(self.nested(|p| p.expr())?))
                     };
+                    let kind = if self.eat(&T::Colon) {
+                        let hi = if self.at(&T::RBracket) {
+                            None
+                        } else {
+                            Some(Box::new(self.nested(|p| p.expr())?))
+                        };
+                        ExprKind::Slice {
+                            base: Box::new(e),
+                            lo,
+                            hi,
+                        }
+                    } else {
+                        ExprKind::Index {
+                            base: Box::new(e),
+                            index: lo.expect("an index follows `[` unless a `:` does"),
+                        }
+                    };
+                    self.expect(&T::RBracket, "`]`")?;
+                    let span = self.since(start);
+                    e = Expr { kind, span };
                 }
                 _ => return Ok(e),
             }

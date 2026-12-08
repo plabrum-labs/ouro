@@ -644,6 +644,12 @@ impl Expander<'_> {
                 self.walk_expr(a);
                 self.walk_expr(b);
             }
+            ExprKind::Slice { base, lo, hi } => {
+                self.walk_expr(base);
+                for x in lo.iter_mut().chain(hi) {
+                    self.walk_expr(x);
+                }
+            }
             ExprKind::List(items) | ExprKind::Tuple(items) => {
                 for x in items {
                     self.walk_expr(x);

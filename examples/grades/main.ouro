@@ -49,7 +49,7 @@ def describe(error: ParseError) -> str:
 
 
 def parse_score(text: str) -> int raises ParseError:
-    score = parse_int(strip(text)) except:
+    score = parse_int(text.strip()) except:
         raise ParseError.NotANumber(text=text)
     if score < 0 or score > 100:
         raise ParseError.OutOfRange(score=score)
@@ -57,7 +57,7 @@ def parse_score(text: str) -> int raises ParseError:
 
 
 def parse_student(line: str) -> Student raises ParseError:
-    match split(line, ","):
+    match line.split(","):
         case [name, a, b, c]:
             first = parse_score(a)
             second = parse_score(b)
@@ -96,12 +96,11 @@ def letter(total: int) -> str:
 
 
 def last(ranked: list[Student]) -> Student:
-    match ranked:
+    tail = ranked[len(ranked) - 1:]
+    match tail:
         case [only]:
             return only
-        case [_, *rest]:
-            return last(rest)
-        case []:
+        case _:
             return Student(name="", total=0)
 
 
@@ -123,12 +122,8 @@ def ranking_row(place: int, s: Student) -> str:
     return f"{place:>2}. {s.name:<8}{average(s):>6.1f}"
 
 
-def ranking_rows(ranked: list[Student], place: int) -> list[str]:
-    match ranked:
-        case []:
-            return []
-        case [first, *rest]:
-            return [ranking_row(place, first)] + ranking_rows(rest, place + 1)
+def ranking_rows(ranked: list[Student]) -> list[str]:
+    return [ranking_row(place + 1, s) for place, s in enumerate(ranked)]
 
 
 def statistics(students: list[Student], ranked: list[Student]) -> list[str]:
@@ -154,14 +149,13 @@ def main() -> None:
     ranked = students.sorted(key=fn(s) => (-s.total, s.name))
     print()
     print(
-        join(
+        "\n".join(
             [f"{'name':<8}{'average':>8}  grade"] + [student_row(s) for s in students],
-            "\n",
         ),
     )
     print()
-    print(join(statistics(students, ranked), "\n"))
+    print("\n".join(statistics(students, ranked)))
     print()
-    print(join([bar(l, students) for l in LETTERS], "\n"))
+    print("\n".join([bar(l, students) for l in LETTERS]))
     print()
-    print(join(["ranking:"] + ranking_rows(ranked, 1), "\n"))
+    print("\n".join(["ranking:"] + ranking_rows(ranked)))

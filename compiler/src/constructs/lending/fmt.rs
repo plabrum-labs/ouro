@@ -13,7 +13,7 @@ impl Formatter<'_> {
         let mut out = Vec::new();
         match target {
             Some(BindTarget::Name(n)) => out.push(text(format!("{} = ", n.name))),
-            Some(BindTarget::Discard(_)) => out.push(text("_ = ")),
+            Some(BindTarget::Discard(_) | BindTarget::Tuple(..)) => out.push(text("_ = ")),
             None => {}
         }
         out.push(text("yield "));
@@ -35,7 +35,7 @@ impl Formatter<'_> {
         out.push(self.expr(call, call.span.end));
         out.push(text(match name {
             BindTarget::Name(n) => format!(" as {}:", n.name),
-            BindTarget::Discard(_) => " as _:".to_string(),
+            BindTarget::Discard(_) | BindTarget::Tuple(..) => " as _:".to_string(),
         }));
         self.last_end = call.span.end;
         self.body(body, col, limit, &mut out);

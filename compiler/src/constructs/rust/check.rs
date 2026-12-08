@@ -70,6 +70,9 @@ impl Checker<'_> {
     }
 
     fn in_library(&self, span: Span) -> bool {
+        if span.file == crate::driver::source::PRELUDE_FILE {
+            return true;
+        }
         let m = self.typed.res.module_of_file(span.file);
         self.typed.res.modules[m].library
     }

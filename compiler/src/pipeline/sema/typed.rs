@@ -106,6 +106,54 @@ pub enum StrMethod {
     StartsWith,
     EndsWith,
     Lower,
+    Upper,
+    Strip,
+    Chars,
+    Split,
+    Join,
+    Replace,
+    RemovePrefix,
+    RemoveSuffix,
+    Find,
+}
+
+impl StrMethod {
+    pub fn from_name(name: &str) -> Option<StrMethod> {
+        Some(match name {
+            "contains" => StrMethod::Contains,
+            "startswith" => StrMethod::StartsWith,
+            "endswith" => StrMethod::EndsWith,
+            "lower" => StrMethod::Lower,
+            "upper" => StrMethod::Upper,
+            "strip" => StrMethod::Strip,
+            "chars" => StrMethod::Chars,
+            "split" => StrMethod::Split,
+            "join" => StrMethod::Join,
+            "replace" => StrMethod::Replace,
+            "removeprefix" => StrMethod::RemovePrefix,
+            "removesuffix" => StrMethod::RemoveSuffix,
+            "find" => StrMethod::Find,
+            _ => return None,
+        })
+    }
+
+    /// The parameter names (all `str` except `join`'s list) and the result.
+    pub fn signature(self) -> (&'static [&'static str], Type) {
+        let strs = Type::List(Box::new(Type::Str));
+        match self {
+            StrMethod::Contains | StrMethod::StartsWith | StrMethod::EndsWith => {
+                (&["x"], Type::Bool)
+            }
+            StrMethod::Lower | StrMethod::Upper | StrMethod::Strip => (&[], Type::Str),
+            StrMethod::Chars => (&[], strs),
+            StrMethod::Split => (&["sep"], strs),
+            StrMethod::Join => (&["parts"], Type::Str),
+            StrMethod::Replace => (&["old", "new"], Type::Str),
+            StrMethod::RemovePrefix => (&["prefix"], Type::Str),
+            StrMethod::RemoveSuffix => (&["suffix"], Type::Str),
+            StrMethod::Find => (&["x"], Type::Optional(Box::new(Type::Int))),
+        }
+    }
 }
 
 /// What a member name refers to: a field name in an access, a constructor

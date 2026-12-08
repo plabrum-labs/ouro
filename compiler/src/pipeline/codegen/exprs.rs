@@ -224,6 +224,19 @@ impl Gen<'_> {
                     _ => get,
                 }
             }
+            ExprKind::Slice { base, lo, hi } => {
+                let b = self.expr(base);
+                let bound = |this: &mut Self, x: &Option<Box<Expr>>| match x {
+                    Some(x) => format!("::std::option::Option::Some({})", this.expr(x)),
+                    None => "::std::option::Option::None".to_string(),
+                };
+                let (lo, hi) = (bound(self, lo), bound(self, hi));
+                let f = match self.ty(base) {
+                    Type::Str => "str_slice",
+                    _ => "list_slice",
+                };
+                format!("::ouro_rt::{f}(&{b}, {lo}, {hi})")
+            }
             ExprKind::Error => {
                 unreachable!("unsupported expression reached codegen")
             }
@@ -586,13 +599,6 @@ impl Gen<'_> {
             Builtin::CheckedPow => {
                 self.ordered_call("::ouro_rt::checked_pow", None, &["base", "exp"], args, None)
             }
-            Builtin::Join => {
-                self.ordered_call("::ouro_rt::join", None, &["parts", "sep"], args, None)
-            }
-            Builtin::Chars => self.ordered_call("::ouro_rt::chars", None, &["s"], args, None),
-            Builtin::Split => {
-                self.ordered_call("::ouro_rt::split", None, &["s", "sep"], args, None)
-            }
             Builtin::Exp => self.ordered_call("f64::exp", None, &["x"], args, None),
             Builtin::Log => self.ordered_call("f64::ln", None, &["x"], args, None),
             Builtin::RustCall => self.rust_call(args),
@@ -618,7 +624,6 @@ impl Gen<'_> {
                 None,
             ),
             Builtin::Now => self.ordered_call("::ouro_rt::DateTime::now", None, &[], args, None),
-            Builtin::Strip => self.ordered_call("::ouro_rt::strip", None, &["s"], args, None),
             Builtin::ParseInt => {
                 self.ordered_call("::ouro_rt::parse_int", None, &["s"], args, None)
             }

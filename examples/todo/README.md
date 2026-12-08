@@ -56,5 +56,5 @@ Request 043 has the details (and counts). In short:
 - Format widths can't be computed, so `pad` is a hand-written helper.
 - Indexing a list for a weekday name needs a 4-line helper with a dead
   default (request 042).
-- A `match` on `split(...)` with literal patterns made the parser short and
+- A `match` on `s.split(...)` with literal patterns made the parser short and
   readable; nothing awkward there.

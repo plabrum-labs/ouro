@@ -121,6 +121,24 @@ impl<T: Clone> List<T> {
     }
 }
 
+/// `enumerate(xs)`: each element with its index.
+pub fn enumerate<T: Clone>(xs: List<T>) -> List<(i64, T)> {
+    xs.as_slice()
+        .iter()
+        .enumerate()
+        .map(|(i, x)| (i as i64, x.clone()))
+        .collect()
+}
+
+/// `zip(xs, ys)`: pairs up to the length of the shorter list.
+pub fn zip<A: Clone, B: Clone>(xs: List<A>, ys: List<B>) -> List<(A, B)> {
+    xs.as_slice()
+        .iter()
+        .cloned()
+        .zip(ys.as_slice().iter().cloned())
+        .collect()
+}
+
 impl<T> FromIterator<T> for List<T> {
     fn from_iter<I: IntoIterator<Item = T>>(iter: I) -> List<T> {
         List::from_rc(iter.into_iter().collect())
@@ -339,4 +357,23 @@ pub fn list_sorted_by<T: Clone, K: Key, E>(
     }
     keyed.sort_by(|a, b| a.0.key_cmp(&b.0));
     Ok(keyed.into_iter().map(|(_, x)| x).collect())
+}
+
+/// The `[lo, hi)` part of a length-`len` sequence: bounds outside it clamp
+/// to it (a negative one to 0), and `hi < lo` is empty.
+pub(crate) fn clamp_bounds(len: usize, lo: Option<i64>, hi: Option<i64>) -> (usize, usize) {
+    let clamp = |x: i64| usize::try_from(x).unwrap_or(0).min(len);
+    let lo = lo.map_or(0, clamp);
+    let hi = hi.map_or(len, clamp);
+    (lo, hi.max(lo))
+}
+
+/// `xs[lo:hi]`: shares the buffer, so it costs nothing.
+pub fn list_slice<T>(xs: &List<T>, lo: Option<i64>, hi: Option<i64>) -> List<T> {
+    let (lo, hi) = clamp_bounds(xs.len, lo, hi);
+    List {
+        buf: xs.buf.clone(),
+        start: xs.start + lo,
+        len: hi - lo,
+    }
 }

@@ -12,5 +12,5 @@ route about on routes
 
 
 def main() -> None:
-    print(join(point_fields(), ", "))
-    print(join(routes.paths, ", "))
+    print(", ".join(point_fields()))
+    print(", ".join(routes.paths))

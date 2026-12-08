@@ -57,7 +57,7 @@ def report(failure: Failure) -> None:
 # Runs one line and returns the variables in scope for the next one.
 def run_line(line: str, env: Env) -> Env:
     print(f"> {line}")
-    tokens = tokenize(chars(line), 0, []) except err:
+    tokens = tokenize(line.chars(), 0, []) except err:
         report(err)
         return env
     stmt = parse_line(tokens) except err:

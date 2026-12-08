@@ -228,8 +228,8 @@ impl Walker<'_> {
     }
 
     fn bind_target(&mut self, target: &BindTarget, state: State) {
-        if let BindTarget::Name(id) = target {
-            self.bind(&id.span, state);
+        for id in target.idents() {
+            self.bind(&id.span, state.clone());
         }
     }
 
@@ -324,6 +324,13 @@ impl Walker<'_> {
                 Some(Res::Value(_)) => self.nothing_loaded(e, OriginKind::Global),
                 _ => State::Unknown,
             },
+            ExprKind::Slice { base, lo, hi } => {
+                let b = self.expr(base);
+                for x in lo.iter().chain(hi) {
+                    self.expr(x);
+                }
+                b
+            }
             ExprKind::Paren(inner) => self.expr(inner),
             ExprKind::Field { base, name } => self.field(e, base, name),
             ExprKind::Index { base, index } => {
@@ -373,8 +380,8 @@ impl Walker<'_> {
                     match c {
                         CompClause::For { target, iter, .. } => {
                             let s = self.expr(iter);
-                            if let CompTarget::Name(id) = target {
-                                self.bind(&id.span, s);
+                            for id in target.idents() {
+                                self.bind(&id.span, s.clone());
                             }
                         }
                         CompClause::If { cond, .. } => {

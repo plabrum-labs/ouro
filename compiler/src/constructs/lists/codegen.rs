@@ -50,10 +50,7 @@ impl Gen<'_> {
     pub(crate) fn comp_loops(&mut self, groups: &[CompGroup], elem: &Expr, t: &Type) -> String {
         let mut code = String::new();
         for g in groups {
-            let var = match g.target {
-                CompTarget::Name(n) => mangle("v", &n.name),
-                CompTarget::Discard(_) => "_".into(),
-            };
+            let var = rust_pattern(g.target);
             let iter = self.expr(g.iter);
             code.push_str(&format!(
                 "for {var} in ::std::iter::IntoIterator::into_iter({iter}) {{ "
@@ -77,17 +74,12 @@ impl Gen<'_> {
     /// The iterator for `groups[j..]`, then the element.
     pub(crate) fn comp_chain(&mut self, groups: &[CompGroup], j: usize, elem: &Expr) -> String {
         let g = &groups[j];
-        let var = match g.target {
-            CompTarget::Name(n) => mangle("v", &n.name),
-            CompTarget::Discard(_) => "_".into(),
-        };
+        let var = rust_pattern(g.target);
         // Names bound by this `for` and later ones aren't captured.
         let later: Vec<Span> = groups[j..]
             .iter()
-            .filter_map(|g| match g.target {
-                CompTarget::Name(n) => Some(n.span),
-                CompTarget::Discard(_) => None,
-            })
+            .flat_map(|g| g.target.idents())
+            .map(|n| n.span)
             .collect();
         let iter = self.expr(g.iter);
         let mut chain = format!("::std::iter::IntoIterator::into_iter({iter})");
@@ -160,6 +152,18 @@ impl Gen<'_> {
             Type::Optional(_) => format!("({call}).flatten()"),
             Type::None => format!("{{ let _ = {call}; }}"),
             _ => call,
+        }
+    }
+}
+
+/// The Rust pattern that binds what `target` binds.
+fn rust_pattern(target: &CompTarget) -> String {
+    match target {
+        CompTarget::Name(n) => mangle("v", &n.name),
+        CompTarget::Discard(_) => "_".into(),
+        CompTarget::Tuple(items, _) => {
+            let parts: Vec<String> = items.iter().map(rust_pattern).collect();
+            format!("({})", parts.join(", "))
         }
     }
 }

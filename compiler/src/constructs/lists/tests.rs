@@ -26,7 +26,9 @@ fn lists_tuples_and_comprehensions() {
     assert!(one("(1,)").contains("at least two elements"));
     assert!(one("()").contains("empty tuple"));
     assert!(one("[a, b for a in xs]").contains("expected `,` or `]`"));
-    assert!(one("[(a, b) for a, b in xs]").contains("binds one name"));
+    assert_eq!(expr_of("[a for a, _ in xs]"), "(comp a (for a,_ xs))");
+    assert_eq!(expr_of("[a for (a, b) in xs]"), "(comp a (for a,b xs))");
+    assert!(one("[a for a, 1 in xs]").contains("expected a name after `for`"));
     assert!(one("[a for a xs]").contains("expected `in`"));
 }
 
@@ -102,5 +104,81 @@ fn list_method_errors() {
     assert_eq!(
         fns("def f(xs: list[int | None]) -> None:\n    a = xs.sorted()\n    print(len(a))\n"),
         ["`sorted()` can't order `int | None` values; pass `key=`"]
+    );
+}
+
+#[test]
+fn a_tuple_target_takes_a_tuple_apart() {
+    let t = typed("def f(p: tuple[int, str]) -> None:\n    a, b = p\n    print(a)\n    print(b)\n");
+    let ty = |name: &str| {
+        let i = t.res.locals.iter().position(|l| l.name == name).unwrap();
+        t.local_types[i].to_string()
+    };
+    assert_eq!(ty("a"), "int");
+    assert_eq!(ty("b"), "str");
+}
+
+#[test]
+fn a_tuple_target_must_match_the_tuple() {
+    assert_eq!(
+        diags("def f(p: tuple[int, str]) -> None:\n    a, b, c = p\n    print(a)\n    print(b)\n    print(c)\n"),
+        ["this binds 3 names, but the tuple has 2 parts"]
+    );
+    assert_eq!(
+        diags("def f(p: int) -> None:\n    a, b = p\n    print(a)\n    print(b)\n"),
+        ["only a tuple can be taken apart, but this is `int`"]
+    );
+}
+
+#[test]
+fn a_tuple_target_holds_only_names() {
+    assert_eq!(
+        messages("def f(p: tuple[int, int]) -> None:\n    a, 1 = p\n"),
+        ["a tuple can only be taken apart into names and `_`"]
+    );
+}
+
+#[test]
+fn enumerate_and_zip_make_tuples_for_comprehensions() {
+    let t = typed(&format!(
+        "{FNS}def f(xs: list[str], ys: list[int]) -> None:\n    a = [(i, x) for i, x in enumerate(xs)]\n    b = [x + str(y) for x, y in zip(xs, ys)]\n    print(len(a) + len(b))\n"
+    ));
+    let ty = |name: &str| {
+        let i = t.res.locals.iter().position(|l| l.name == name).unwrap();
+        t.local_types[i].to_string()
+    };
+    assert_eq!(ty("a"), "list[tuple[int, str]]");
+    assert_eq!(ty("b"), "list[str]");
+}
+
+#[test]
+fn a_slice_of_a_list_or_string_has_its_type() {
+    let t = typed("def f(xs: list[int], s: str) -> None:\n    a = xs[1:]\n    b = s[:2]\n    c = xs[0:len(xs) - 1]\n    print(len(a) + len(c))\n    print(b)\n");
+    let ty = |name: &str| {
+        let i = t.res.locals.iter().position(|l| l.name == name).unwrap();
+        t.local_types[i].to_string()
+    };
+    assert_eq!(ty("a"), "list[int]");
+    assert_eq!(ty("b"), "str");
+    assert_eq!(ty("c"), "list[int]");
+}
+
+#[test]
+fn a_slice_bound_cant_be_a_negative_literal() {
+    assert_eq!(
+        diags("def f(xs: list[int]) -> list[int]:\n    return xs[:-1]\n"),
+        ["a slice bound can't be negative"]
+    );
+    assert_eq!(
+        diags("def f(xs: list[int]) -> list[int]:\n    return xs[:\"a\"]\n"),
+        ["expected `int`, found `str`"]
+    );
+}
+
+#[test]
+fn only_lists_and_strings_slice() {
+    assert_eq!(
+        diags("def f(n: int) -> int:\n    return n[1:]\n"),
+        ["an `int` value can't be sliced"]
     );
 }

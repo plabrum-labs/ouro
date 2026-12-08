@@ -34,6 +34,14 @@ impl Checker<'_> {
         }
     }
 
+    /// Whether `e` is a call of the `str` method `find`.
+    pub(crate) fn is_find(&self, e: &Expr) -> bool {
+        matches!(
+            self.typed.calls.get(&strip_parens(e).span),
+            Some(CallKind::StrMethod(StrMethod::Find))
+        )
+    }
+
     pub(crate) fn maybe_none_note(&self, e: &Expr) -> String {
         const BIND: &str = "bind it to a name and check it with `is not None` first";
         let e = strip_parens(e);
@@ -41,6 +49,10 @@ impl Checker<'_> {
             ExprKind::Name(n) => format!(
                 "check it first with `if {n} is not None:`, or return early with `if {n} is None:`"
             ),
+            ExprKind::Call { .. } if self.is_find(e) => {
+                "`find` returns `None` when the text is absent, not -1; check it with `is None` or `is not None`".to_string()
+            }
+            ExprKind::Slice { .. } => format!("slicing a list or string never gives `None`; {BIND}"),
             ExprKind::Index { .. } => {
                 format!("indexing a list gives `None` when the index is out of range; {BIND}")
             }

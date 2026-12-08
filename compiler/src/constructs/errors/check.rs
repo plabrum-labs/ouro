@@ -611,10 +611,6 @@ impl Checker<'_> {
             }
             _ => ok,
         };
-        if let BindTarget::Name(ident) = target {
-            if let Some(&id) = self.typed.res.bindings.get(&ident.span) {
-                self.typed.local_types[id.0 as usize] = t;
-            }
-        }
+        self.bind_types(target, t);
     }
 }

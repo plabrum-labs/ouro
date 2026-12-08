@@ -428,11 +428,7 @@ impl Checker<'_> {
                             Type::Error
                         }
                     };
-                    if let CompTarget::Name(ident) = target {
-                        if let Some(&id) = self.typed.res.bindings.get(&ident.span) {
-                            self.typed.local_types[id.0 as usize] = elem;
-                        }
-                    }
+                    self.bind_types(target, elem);
                 }
                 CompClause::If { cond, .. } => {
                     self.condition(cond);
@@ -442,6 +438,87 @@ impl Checker<'_> {
             }
         }
         mark
+    }
+
+    /// Give the names `target` binds the types of the parts of `t`. A tuple
+    /// target takes a tuple of the same length apart.
+    pub(crate) fn bind_types(&mut self, target: &BindTarget, t: Type) {
+        match target {
+            BindTarget::Name(ident) => {
+                if let Some(&id) = self.typed.res.bindings.get(&ident.span) {
+                    self.typed.local_types[id.0 as usize] = t;
+                }
+            }
+            BindTarget::Discard(_) => {}
+            BindTarget::Tuple(items, span) => match &t {
+                Type::Tuple(parts) if parts.len() == items.len() => {
+                    for (item, part) in items.iter().zip(parts) {
+                        self.bind_types(item, part.clone());
+                    }
+                }
+                Type::Tuple(parts) => self.err(Diagnostic::error(
+                    *span,
+                    format!(
+                        "this binds {} names, but the tuple has {} parts",
+                        items.len(),
+                        parts.len()
+                    ),
+                )),
+                Type::Error => {}
+                _ => self.err(
+                    Diagnostic::error(
+                        *span,
+                        format!("only a tuple can be taken apart, but this is `{t}`"),
+                    )
+                    .with_note("a tuple target like `a, b` needs a tuple on the right"),
+                ),
+            },
+        }
+    }
+
+    /// `xs[lo:hi]` on a list or a `str`: the same type, and never `None`,
+    /// since bounds outside the value clamp to it.
+    pub(crate) fn slice(
+        &mut self,
+        e: &Expr,
+        base: &Expr,
+        lo: Option<&Expr>,
+        hi: Option<&Expr>,
+    ) -> Type {
+        let b = self.synth(base);
+        for bound in lo.into_iter().chain(hi) {
+            self.check(bound, &Type::Int, &Ctx::Index);
+            if let ExprKind::Unary {
+                op: UnaryOp::Neg,
+                operand,
+                ..
+            } = &strip_parens(bound).kind
+            {
+                if matches!(strip_parens(operand).kind, ExprKind::Int(_)) {
+                    let x = self.short(base, "xs");
+                    self.err(
+                        Diagnostic::error(bound.span, "a slice bound can't be negative")
+                            .with_note(format!(
+                                "there is no negative indexing; count from the end with `{x}[len({x}) - n:]`"
+                            )),
+                    );
+                }
+            }
+        }
+        match &b {
+            Type::List(_) | Type::Str | Type::Error => b,
+            Type::Optional(inner) if matches!(**inner, Type::List(_) | Type::Str) => {
+                self.might_be_none(base, &b);
+                Type::Error
+            }
+            _ => {
+                self.err(
+                    Diagnostic::error(e.span, format!("{} value can't be sliced", article(&b)))
+                        .with_note("only lists and strings can be sliced, as in `xs[1:]`"),
+                );
+                Type::Error
+            }
+        }
     }
 
     pub(crate) fn index(&mut self, e: &Expr, base: &Expr, index: &Expr) -> Type {
@@ -463,7 +540,8 @@ impl Checker<'_> {
                     Diagnostic::error(e.span, "a tuple's elements can't be read by index")
                         .with_primary_label(format!("this is `{b}`"))
                         .with_note(format!(
-                            "take the tuple apart with `match`: `match {t}:` then `case ({}):`",
+                            "take the tuple apart with `{}= {t}`, or with `match {t}:` and `case ({}):`",
+                            names.join(", ") + " ",
                             names.join(", ")
                         )),
                 );
@@ -476,10 +554,10 @@ impl Checker<'_> {
             }
             Type::Str => {
                 self.synth(index);
-                self.err(Diagnostic::error(
-                    e.span,
-                    "indexing a `str` isn't supported yet",
-                ));
+                self.err(
+                    Diagnostic::error(e.span, "indexing a `str` isn't supported yet")
+                        .with_note("take a piece with a slice, as in `s[1:2]`"),
+                );
                 Type::Error
             }
             _ => {

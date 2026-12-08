@@ -160,6 +160,10 @@ fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
                             base: lhs,
                             index: rhs,
                         } => vec![lhs, rhs],
+                        ExprKind::Slice { base, lo, hi } => std::iter::once(&**base)
+                            .chain(lo.iter().map(|x| &**x))
+                            .chain(hi.iter().map(|x| &**x))
+                            .collect(),
                         ExprKind::Cond {
                             then,
                             cond,

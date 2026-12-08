@@ -465,9 +465,9 @@ module.exports = grammar({
       $.except_binding,
     ),
 
-    /** `x = e`, `x: T = e`, `_ = e`. */
+    /** `x = e`, `x: T = e`, `_ = e`, `a, b = e`. */
     binding: $ => seq(
-      field('name', $.identifier),
+      field('name', choice($.identifier, $.target_list)),
       optional(seq(':', field('type', $._type))),
       '=',
       field('value', $.expression),
@@ -478,7 +478,7 @@ module.exports = grammar({
      * line. The clause's own statement or block ends the line.
      */
     except_binding: $ => seq(
-      field('name', $.identifier),
+      field('name', choice($.identifier, $.target_list)),
       optional(seq(':', field('type', $._type))),
       '=',
       field('value', $.expression),
@@ -844,10 +844,13 @@ module.exports = grammar({
     // condition starts a filter, never a conditional expression.
     for_in_clause: $ => prec(1, seq(
       'for',
-      field('left', $.identifier),
+      field('left', choice($.identifier, $.target_list, seq('(', $.target_list, ')'))),
       'in',
       field('right', $._or_expression),
     )),
+
+    /** `a, b`: the names (or `_`) a tuple is taken apart into. */
+    target_list: $ => seq($.identifier, repeat1(seq(',', $.identifier))),
 
     if_clause: $ => prec(1, seq('if', $._or_expression)),
 
@@ -877,9 +880,16 @@ module.exports = grammar({
     subscript: $ => prec(PREC.call, seq(
       field('value', $._primary_expression),
       '[',
-      field('index', $.expression),
+      choice(field('index', $.expression), $.slice),
       ']',
     )),
+
+    /** `lo:hi`, `lo:`, `:hi` inside `xs[...]`. */
+    slice: $ => seq(
+      optional(field('start', $.expression)),
+      ':',
+      optional(field('stop', $.expression)),
+    ),
 
     // ----- literals -----------------------------------------------------
 

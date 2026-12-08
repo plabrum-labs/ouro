@@ -265,6 +265,20 @@ impl Checker<'_> {
             }
             BinOp::Eq | BinOp::NotEq => {
                 let (lt, rt) = self.synth_pair(lhs, rhs);
+                for (call, other) in [(lhs, rhs), (rhs, lhs)] {
+                    let minus_one = matches!(
+                        &strip_parens(other).kind,
+                        ExprKind::Unary { op: UnaryOp::Neg, operand, .. }
+                            if matches!(strip_parens(operand).kind, ExprKind::Int(1))
+                    );
+                    if minus_one && self.is_find(call) {
+                        self.err(
+                            Diagnostic::error(other.span, "`find` never returns -1")
+                                .with_note("`find` returns `None` when the text is absent; check it with `is None` or `is not None`"),
+                        );
+                        return Type::Bool;
+                    }
+                }
                 let Some(j) = join(&lt, &rt) else {
                     self.err(
                         Diagnostic::error(

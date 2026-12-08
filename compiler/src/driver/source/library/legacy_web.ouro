@@ -29,7 +29,7 @@ record Request:
         value = self.header("Authorization")
         if value is None:
             return None
-        parts = split(value, " ")
+        parts = value.split(" ")
         scheme = parts[0]
         token = parts[1]
         if scheme is None or token is None or len(parts) != 2:

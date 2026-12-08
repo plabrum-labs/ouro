@@ -84,18 +84,6 @@ pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
             &["DateTime.of(year: int, month: int, day: int, hour: int, minute: int, second: int, offset_minutes: int) -> DateTime | None"],
             "A calendar date and time of day with a UTC offset; `None` when it doesn't exist.",
         ),
-        Builtin::Join => (
-            &["join(parts: list[str], sep: str) -> str"],
-            "Concatenates `parts` with `sep` between them.",
-        ),
-        Builtin::Chars => (
-            &["chars(s: str) -> list[str]"],
-            "One string per code point.",
-        ),
-        Builtin::Split => (
-            &["split(s: str, sep: str) -> list[str]"],
-            "Splits at every occurrence of `sep`.",
-        ),
         Builtin::ParseInt => (
             &["parse_int(s: str) -> int | None"],
             "An optional sign and ASCII digits; anything else gives `None`.",
@@ -119,10 +107,6 @@ pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
         Builtin::Collect => (
             &["collect(target: Syntax | None, item) -> None"],
             "Adds `item` to the compile-time list of the value `target` names: its record's `collected()` field. `item` is code, or a `str`, `int` or `bool`, as in a hole.",
-        ),
-        Builtin::Strip => (
-            &["strip(s: str) -> str"],
-            "Removes leading and trailing whitespace.",
         ),
         Builtin::RustCall => (
             &["rust_call(path: str, ...) -> T"],

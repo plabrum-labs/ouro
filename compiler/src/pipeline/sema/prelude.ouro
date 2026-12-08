@@ -1,6 +1,6 @@
 # The prelude: names that are in scope in every Ouro file.
 #
-# It holds `Outcome`, `Show` and `Eq`.
+# It holds `Outcome`, `Show`, `Eq`, `enumerate` and `zip`.
 # (`Result`, `Ok` and `Err` don't exist in Ouro: a function lists what it
 # can raise with `raises`.)
 
@@ -18,3 +18,13 @@ contract Show(derive=show_derive):
 # `==` on a record or enum: the fields are equal, or the case and payloads are.
 contract Eq(derive=eq_derive):
     def eq(self, other: Self) -> bool
+
+
+# `[(0, xs[0]), (1, xs[1]), ...]`: for `[f(i, x) for i, x in enumerate(xs)]`.
+def enumerate[T](xs: list[T]) -> list[tuple[int, T]]:
+    return rust_call("lists::enumerate", xs)
+
+
+# The pairs of elements at the same index; as long as the shorter list.
+def zip[A, B](xs: list[A], ys: list[B]) -> list[tuple[A, B]]:
+    return rust_call("lists::zip", xs, ys)

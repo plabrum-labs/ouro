@@ -21,6 +21,7 @@ pub(crate) fn expr_raises(e: &Expr, typed: &Typed) -> bool {
         ExprKind::Index { base: a, index: b } | ExprKind::Binary { lhs: a, rhs: b, .. } => {
             go(a) || go(b)
         }
+        ExprKind::Slice { base, lo, hi } => go(base) || lo.iter().chain(hi).any(|x| go(x)),
         ExprKind::Cond {
             then,
             cond,
@@ -84,6 +85,12 @@ pub(super) fn walk(e: &Expr, f: &mut dyn FnMut(&Expr)) {
             walk(a, f);
             walk(b, f);
         }
+        ExprKind::Slice { base, lo, hi } => {
+            walk(base, f);
+            for x in lo.iter().chain(hi) {
+                walk(x, f);
+            }
+        }
         ExprKind::Cond {
             then,
             cond,
@@ -146,6 +153,12 @@ pub(super) fn local_uses(e: &Expr, typed: &Typed, out: &mut Vec<LocalId>) {
         ExprKind::Index { base: a, index: b } | ExprKind::Binary { lhs: a, rhs: b, .. } => {
             go(a);
             go(b);
+        }
+        ExprKind::Slice { base, lo, hi } => {
+            go(base);
+            for x in lo.iter().chain(hi) {
+                go(x);
+            }
         }
         ExprKind::Cond {
             then,

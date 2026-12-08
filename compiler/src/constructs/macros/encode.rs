@@ -214,6 +214,15 @@ impl Enc {
                 String::new(),
                 vec![self.expr(base), self.expr(index)],
             ),
+            ExprKind::Slice { base, lo, hi } => (
+                "slice",
+                String::new(),
+                vec![
+                    self.expr(base),
+                    self.opt(lo, |s, x| s.expr(x)),
+                    self.opt(hi, |s, x| s.expr(x)),
+                ],
+            ),
             ExprKind::Paren(x) => ("paren", String::new(), vec![self.expr(x)]),
             ExprKind::Unary { op, operand, .. } => {
                 let op = match op {
@@ -243,12 +252,10 @@ impl Enc {
                 for c in clauses {
                     kids.push(match c {
                         CompClause::For { target, iter, span } => {
-                            let t = match target {
-                                CompTarget::Name(n) => n.name.clone(),
-                                CompTarget::Discard(_) => "_".into(),
-                            };
-                            let i = self.expr(iter);
-                            self.node("comp_for", &t, *span, vec![i])
+                            let t = Self::target(target);
+                            let mut kids = vec![self.expr(iter)];
+                            kids.extend(self.target_names(target));
+                            self.node("comp_for", &t, *span, kids)
                         }
                         CompClause::If { cond, span } => {
                             let c = self.expr(cond);
@@ -364,6 +371,19 @@ impl Enc {
         match t {
             BindTarget::Name(n) => n.name.clone(),
             BindTarget::Discard(_) => "_".into(),
+            BindTarget::Tuple(..) => ",".into(),
+        }
+    }
+
+    /// A tuple target's text is `,` and each name is a node of its own, so
+    /// every name keeps its position.
+    fn target_names(&mut self, t: &BindTarget) -> Vec<Node> {
+        match t {
+            BindTarget::Tuple(items, _) => items
+                .iter()
+                .map(|i| self.node("name", &Self::target(i), i.span(), Vec::new()))
+                .collect(),
+            _ => Vec::new(),
         }
     }
 
@@ -384,7 +404,9 @@ impl Enc {
                     let name = x.binding.as_ref().map_or(String::new(), |n| n.name.clone());
                     s.node("except", &name, x.span, vec![b])
                 });
-                ("let", Self::target(target), vec![t, v, x])
+                let mut kids = vec![t, v, x];
+                kids.extend(self.target_names(target));
+                ("let", Self::target(target), kids)
             }
             StmtKind::Return(e) => ("return", String::new(), vec![self.opt(e, |s, e| s.expr(e))]),
             StmtKind::If {

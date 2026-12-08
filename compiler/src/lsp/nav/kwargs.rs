@@ -149,6 +149,12 @@ pub(super) fn expr(e: &Expr, out: &mut Vec<KwArg>) {
             expr(base, out);
             expr(index, out);
         }
+        ExprKind::Slice { base, lo, hi } => {
+            expr(base, out);
+            for x in lo.iter().chain(hi) {
+                expr(x, out);
+            }
+        }
         ExprKind::Paren(inner) | ExprKind::Unary { operand: inner, .. } => expr(inner, out),
         ExprKind::Binary { lhs, rhs, .. } => {
             expr(lhs, out);

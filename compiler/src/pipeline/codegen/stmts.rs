@@ -45,6 +45,31 @@ impl Gen<'_> {
                         self.line(&format!("let {name}: {t} = {v};"));
                     }
                     BindTarget::Discard(_) => self.line(&format!("let _ = {v};")),
+                    BindTarget::Tuple(items, _) => {
+                        let local_type = |this: &Self, ident: &Ident| {
+                            let id = this.typed.res.bindings[&ident.span];
+                            rust_type(&this.typed.local_types[id.0 as usize], this.typed)
+                        };
+                        let pat: Vec<String> = items
+                            .iter()
+                            .map(|t| match t {
+                                BindTarget::Name(n) => mangle("v", &n.name),
+                                _ => "_".to_string(),
+                            })
+                            .collect();
+                        let tys: Vec<String> = items
+                            .iter()
+                            .map(|t| match t {
+                                BindTarget::Name(n) => local_type(self, n),
+                                _ => "_".to_string(),
+                            })
+                            .collect();
+                        self.line(&format!(
+                            "let ({}): ({}) = {v};",
+                            pat.join(", "),
+                            tys.join(", ")
+                        ));
+                    }
                 }
             }
             StmtKind::Return(None) if !self.lend_rets.is_empty() => self.lend_return(None),

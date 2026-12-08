@@ -106,7 +106,7 @@ def line(label: str, c: Cents) -> str:
 def show_slip(s: Payslip) -> str:
     head = f"{s.name} ({pay_kind(s.pay)})"
     body = [line(d.id, d.amount) for d in s.deductions]
-    return join([head, line("gross", s.gross)] + body + [line("net", s.net)], "\n")
+    return "\n".join([head, line("gross", s.gross)] + body + [line("net", s.net)])
 
 
 def rule_total(slips: list[Payslip], id: str) -> Cents:
@@ -117,9 +117,8 @@ def show_totals(catalog: DeductionCatalog, slips: list[Payslip]) -> str:
     head = f"Totals ({len(slips)} employees)"
     body = [line(id, rule_total(slips, id)) for id in rule_ids(catalog)]
     gross = line("gross", total([s.gross for s in slips]))
-    return join(
+    return "\n".join(
         [head, gross] + body + [line("net", total([s.net for s in slips]))],
-        "\n",
     )
 
 
@@ -142,11 +141,11 @@ def main() -> None:
     period = Period(year=2026, month=3, days=31)
 
     run = process(catalog, period, first, last, ROSTER, Run(slips=[], skipped=[]))
-    print(f"Payroll for 2026-03, deductions: {join(rule_ids(catalog), ', ')}")
+    print(f"Payroll for 2026-03, deductions: {', '.join(rule_ids(catalog))}")
     print()
-    print(join([show_slip(s) for s in run.slips], "\n\n"))
+    print("\n\n".join([show_slip(s) for s in run.slips]))
     print()
     print(show_totals(catalog, run.slips))
     print()
     print("Skipped:")
-    print(join([f"  {skip_text(s)}" for s in run.skipped], "\n"))
+    print("\n".join([f"  {skip_text(s)}" for s in run.skipped]))
