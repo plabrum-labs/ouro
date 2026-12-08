@@ -96,6 +96,7 @@ impl Gen<'_> {
         let ExprKind::Call { func, args } = &inner.kind else {
             unreachable!("a checked `with` calls a function")
         };
+        let args = &*self.with_defaults(inner.span, args);
         let n = self.fresh().trim_start_matches("__t").to_string();
         let (ret, res) = (format!("__ret{n}"), format!("__r{n}"));
         // `R`: what the enclosing function returns; a lending one returns

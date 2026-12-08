@@ -63,54 +63,16 @@ impl Checker<'_> {
                 }
                 match self.typed.sigs[id.0 as usize].clone() {
                     Some(sig) if !sig.tparams.is_empty() => {
-                        let mut inf = Infer::new(sig.tparams.clone());
-                        if let Some(h) = &hint {
-                            inf.seed(&sig.ret, h);
-                        }
-                        self.args(
+                        let (ret, params) = (sig.ret.clone(), sig.params.clone());
+                        self.generic_call(
                             call,
-                            &decl.name.name,
-                            Some(decl.name.span),
-                            &sig.params,
+                            &decl.name,
+                            &sig,
+                            &params,
+                            &ret,
                             args,
-                            &mut Some(&mut inf),
-                        );
-                        match self.finish_infer(inf, call, &decl.name.name) {
-                            Some(targs) => {
-                                let map: Vec<(TypeParamId, Type)> = sig
-                                    .tparams
-                                    .iter()
-                                    .zip(&targs)
-                                    .map(|(p, t)| (p.id, t.clone()))
-                                    .collect();
-                                if sig.ret.collapses(&map)
-                                    || sig.params.iter().any(|p| p.ty.collapses(&map))
-                                {
-                                    let shown: Vec<String> = sig
-                                        .tparams
-                                        .iter()
-                                        .zip(&targs)
-                                        .map(|(p, t)| format!("`{}` = `{t}`", p.name))
-                                        .collect();
-                                    self.err(
-                                        Diagnostic::error(
-                                            call.span,
-                                            format!(
-                                                "`{}` can't be used with {}",
-                                                decl.name.name,
-                                                shown.join(", ")
-                                            ),
-                                        )
-                                        .with_label(decl.name.span, "its signature has a `T | None` that would hold an optional inside an optional")
-                                        .with_note("use a type that isn't optional for the parameter, or put the optional in the function's own result"),
-                                    );
-                                }
-                                self.inferred_error_args(&decl.name.name, &sig, &targs, call, args);
-                                self.typed.instances.insert(call.span, targs);
-                                sig.ret.subst(&map)
-                            }
-                            None => Type::Error,
-                        }
+                            hint.as_ref(),
+                        )
                     }
                     Some(sig) => {
                         self.args(
@@ -159,6 +121,63 @@ impl Checker<'_> {
     }
 
     // ----- generic inference ----------------------------------------------
+
+    /// A call of a generic function or method: infer its type parameters
+    /// from the arguments (and the expected type `hint`), record them for
+    /// codegen and return the instantiated result type. `params` and `ret`
+    /// are `sig`'s, with the owner's type arguments already put in.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn generic_call(
+        &mut self,
+        call: &Expr,
+        name: &Ident,
+        sig: &FuncSig,
+        params: &[ParamSig],
+        ret: &Type,
+        args: &[Arg],
+        hint: Option<&Type>,
+    ) -> Type {
+        let mut inf = Infer::new(sig.tparams.clone());
+        if let Some(h) = hint {
+            inf.seed(ret, h);
+        }
+        self.args(
+            call,
+            &name.name,
+            Some(name.span),
+            params,
+            args,
+            &mut Some(&mut inf),
+        );
+        let Some(targs) = self.finish_infer(inf, call, &name.name) else {
+            return Type::Error;
+        };
+        let map: Vec<(TypeParamId, Type)> = sig
+            .tparams
+            .iter()
+            .zip(&targs)
+            .map(|(p, t)| (p.id, t.clone()))
+            .collect();
+        if ret.collapses(&map) || params.iter().any(|p| p.ty.collapses(&map)) {
+            let shown: Vec<String> = sig
+                .tparams
+                .iter()
+                .zip(&targs)
+                .map(|(p, t)| format!("`{}` = `{t}`", p.name))
+                .collect();
+            self.err(
+                Diagnostic::error(
+                    call.span,
+                    format!("`{}` can't be used with {}", name.name, shown.join(", ")),
+                )
+                .with_label(name.span, "its signature has a `T | None` that would hold an optional inside an optional")
+                .with_note("use a type that isn't optional for the parameter, or put the optional in the function's own result"),
+            );
+        }
+        self.inferred_error_args(&name.name, sig, &targs, call, args);
+        self.typed.instances.insert(call.span, targs);
+        ret.subst(&map)
+    }
 
     /// Add "use `.value`" to a diagnostic about a wrapping record used where
     /// only its base would do.
@@ -567,6 +586,18 @@ impl Checker<'_> {
             .collect();
         let params = if receiver { &all[1..] } else { &all[..] };
         self.contract_args_hold(name, id, &inst);
+        if !sig.tparams.is_empty() {
+            let ret = sig.ret.subst(&map);
+            return self.generic_call(
+                call,
+                &decl.name,
+                &sig,
+                params,
+                &ret,
+                args,
+                call_hint.as_ref(),
+            );
+        }
         self.args(call, &fname, Some(decl.name.span), params, args, &mut None);
         sig.ret.subst(&map)
     }

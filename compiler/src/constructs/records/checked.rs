@@ -3,9 +3,9 @@
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::{DeclHead, Expr, ExprKind};
+use crate::pipeline::ast::{Arg, DeclHead, Expr, ExprKind};
 use crate::pipeline::codegen::{rust_type, Gen};
-use crate::pipeline::sema::checker::{is_constant, Checker};
+use crate::pipeline::sema::checker::{is_constant, is_empty_list, Checker};
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::typed::{CallKind, ConstCheck};
@@ -116,19 +116,13 @@ impl Checker<'_> {
         let kind = self.typed.calls.get(&call.span);
         if matches!(kind, Some(CallKind::Construct(_) | CallKind::Wrap(_)))
             && args.iter().all(|a| is_constant(&a.value))
+            && self.defaults_constant(id, args)
         {
             let is_wrap = matches!(kind, Some(CallKind::Wrap(_)));
             let mut defaults: Vec<(String, String)> = Vec::new();
             if !is_wrap {
-                let fields = self.typed.any_record(id).map(|r| r.fields.clone());
-                for (i, f) in fields.unwrap_or_default().iter().enumerate() {
-                    let given = args
-                        .iter()
-                        .any(|a| a.name.as_ref().is_some_and(|n| n.name == f.name))
-                        || i < args.iter().take_while(|a| a.name.is_none()).count();
-                    if let (false, Some(d)) = (given, &f.default) {
-                        defaults.push((f.name.clone(), self.snippet(d.span).to_string()));
-                    }
+                for (f, d) in self.omitted_defaults(id, args) {
+                    defaults.push((f.name.clone(), self.snippet(d.span).to_string()));
                 }
             }
             self.typed.const_checks.push(ConstCheck {
@@ -147,6 +141,33 @@ impl Checker<'_> {
             Vec::new(),
         )];
         self.call_raises(call, func, raises, false);
+    }
+}
+
+impl Checker<'_> {
+    /// The fields of record `id` that a construction with `args` leaves to
+    /// their defaults.
+    fn omitted_defaults(&self, id: DefId, args: &[Arg]) -> Vec<(FieldInfo, Expr)> {
+        let fields = self.typed.any_record(id).map(|r| r.fields.clone());
+        let mut out = Vec::new();
+        for (i, f) in fields.unwrap_or_default().into_iter().enumerate() {
+            let given = args
+                .iter()
+                .any(|a| a.name.as_ref().is_some_and(|n| n.name == f.name))
+                || i < args.iter().take_while(|a| a.name.is_none()).count();
+            if let (false, Some(d)) = (given, f.default.clone()) {
+                out.push((f, d));
+            }
+        }
+        out
+    }
+
+    /// Whether every default the construction uses is a constant, so the
+    /// probe program can run `check` on it while compiling.
+    fn defaults_constant(&self, id: DefId, args: &[Arg]) -> bool {
+        self.omitted_defaults(id, args)
+            .iter()
+            .all(|(_, d)| is_constant(d) || is_empty_list(d))
     }
 }
 

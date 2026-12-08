@@ -17,7 +17,7 @@ impl Gen<'_> {
         if self.tail && !in_try {
             let inner = strip_parens(e);
             if let Some(args) = is_self_call(inner, self.func, self.typed) {
-                self.tail_call(args);
+                self.tail_call(inner.span, args);
                 return;
             }
             if let ExprKind::Cond {

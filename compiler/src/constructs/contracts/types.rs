@@ -2,7 +2,7 @@
 //! The expand stage copies default hooks into each record
 //! (`constructs/macros/unroll.rs`); this checks what it can't.
 
-use crate::constructs::macros::unroll::{is_type_contract, takes_self};
+use crate::constructs::macros::unroll::is_type_contract;
 use crate::driver::diag::Diagnostic;
 use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
@@ -240,23 +240,6 @@ impl Checker<'_> {
                 }
             }
         }
-    }
-
-    pub(crate) fn is_static_hook(&self, record: DefId, name: &str) -> bool {
-        let decl = self.typed.res.type_decl(self.module, record);
-        let Some(rel) = &decl.relation else {
-            return false;
-        };
-        rel.targets().any(|t| {
-            self.type_contract_named(t).is_some_and(|c| {
-                self.typed
-                    .res
-                    .type_decl(self.module, c)
-                    .members
-                    .iter()
-                    .any(|m| matches!(m, Member::Decl(h) if h.name.name == name && !takes_self(h)))
-            })
-        })
     }
 
     pub(crate) fn type_contracts(&mut self) {

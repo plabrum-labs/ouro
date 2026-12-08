@@ -232,6 +232,11 @@ pub struct Typed {
     /// The calls of `encode` and `decode` that leave out `names`, which then
     /// is `Names.AsWritten`.
     pub default_names: HashSet<Span>,
+    /// The default of each parameter that has one, by the span of its name.
+    pub param_defaults: HashMap<Span, crate::pipeline::ast::Expr>,
+    /// The parameters (name, and the key in `param_defaults`) a call
+    /// left out, by call span: the caller evaluates their defaults.
+    pub omitted: HashMap<Span, Vec<(String, Span)>>,
 }
 
 /// What the checker worked out about a `try` statement.

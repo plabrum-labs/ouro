@@ -389,28 +389,33 @@ impl Gen<'_> {
                 self.build_variant(id, i, &parts, &self.instance(span))
             }
             CallKind::Method { func: f, receiver } => {
+                let args = &*self.with_defaults(span, args);
                 let sig = self.typed.sigs[f.0 as usize].clone().unwrap();
-                let callee = self.method_path(f);
+                let callee = format!(
+                    "{}{}",
+                    self.method_path(f),
+                    turbofish(&self.instance(span), self.typed)
+                );
+                let map: Vec<(TypeParamId, Type)> = sig
+                    .tparams
+                    .iter()
+                    .zip(self.instance(span))
+                    .map(|(p, t)| (p.id, t))
+                    .collect();
                 let ExprKind::Field { base, .. } = &func.kind else {
                     unreachable!("a method call's callee is a field access")
                 };
-                if receiver {
-                    let names: Vec<&str> =
-                        sig.params[1..].iter().map(|p| p.name.as_str()).collect();
-                    let recv = self.expr(base);
-                    self.default_names_arg(span);
-                    self.loc_arg(f, span);
-                    let v = self.ordered_call(&callee, Some(recv), &names, args, None);
-                    let v = self.at_caller(f, span, v);
-                    self.failing(span, v)
-                } else {
-                    let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
-                    self.default_names_arg(span);
-                    self.loc_arg(f, span);
-                    let v = self.ordered_call(&callee, None, &names, args, None);
-                    let v = self.at_caller(f, span, v);
-                    self.failing(span, v)
-                }
+                let skip = usize::from(receiver);
+                let names: Vec<&str> = sig.params[skip..].iter().map(|p| p.name.as_str()).collect();
+                let decl: Vec<Type> = sig.params[skip..].iter().map(|p| p.ty.clone()).collect();
+                let recv = receiver.then(|| self.expr(base));
+                self.default_names_arg(span);
+                self.loc_arg(f, span);
+                let generic = (!map.is_empty()).then_some((&decl[..], &map[..]));
+                let v = self.ordered_call(&callee, recv, &names, args, generic);
+                let v = self.at_caller(f, span, v);
+                let v = self.failing(span, v);
+                conv(v, &sig.ret, &map, false, 0)
             }
             CallKind::BoundHook {
                 hook,

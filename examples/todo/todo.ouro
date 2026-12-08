@@ -10,6 +10,15 @@ enum Priority implements Eq:
     Medium
     Low
 
+    def parse(text: str) -> Priority | None:
+        if text == "high":
+            return Priority.High
+        if text == "medium":
+            return Priority.Medium
+        if text == "low":
+            return Priority.Low
+        return None
+
 
 record Task:
     id: int
@@ -21,13 +30,14 @@ record Task:
 
 # The task list and the id the next added task gets.
 record State:
-    tasks: list[Task]
-    next_id: int
+    tasks: list[Task] = []
+    next_id: int = 1
 
 
+# A fresh app is `App()`: no tasks, no history.
 record App:
-    state: State
-    history: Stack[State]
+    state: State = State()
+    history: Stack[State] = Stack(items=[])
 
 
 enum Command:
@@ -50,10 +60,6 @@ record Outcome:
     lines: list[str]
 
 
-def new_app() -> App:
-    return App(state=State(tasks=[], next_id=1), history=Stack(items=[]))
-
-
 def priority_name(p: Priority) -> str:
     match p:
         case High:
@@ -62,16 +68,6 @@ def priority_name(p: Priority) -> str:
             return "medium"
         case Low:
             return "low"
-
-
-def parse_priority(text: str) -> Priority | None:
-    if text == "high":
-        return Priority.High
-    if text == "medium":
-        return Priority.Medium
-    if text == "low":
-        return Priority.Low
-    return None
 
 
 def parse_date(text: str) -> Date | None:
@@ -95,7 +91,7 @@ def need_date(text: str) -> Date raises CommandError:
 
 
 def need_priority(text: str) -> Priority raises CommandError:
-    p = parse_priority(text) except:
+    p = Priority.parse(text) except:
         raise CommandError(message=f"bad priority '{text}' (want high, medium or low)")
     return p
 

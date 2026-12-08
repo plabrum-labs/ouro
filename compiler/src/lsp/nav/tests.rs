@@ -591,3 +591,12 @@ def f(d: Doc) -> str:
         Some("title: str")
     );
 }
+
+#[test]
+fn hover_marks_a_parameter_with_a_default() {
+    let src = "def pad(s: str, fill: str = \"-\") -> str:\n    return s + fill\n\ndef main() -> None:\n    print(pad(\"x\"))\n";
+    assert_eq!(
+        hover_at(src, "pad", 1, 0).as_deref(),
+        Some("def pad(s: str, fill: str = ...) -> str")
+    );
+}

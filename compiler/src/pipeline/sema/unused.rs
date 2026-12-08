@@ -61,7 +61,7 @@ pub fn unused(module: &Module, res: &Resolution, syntax_errors: &[Span]) -> Vec<
         if local.kind == LocalKind::Param
             || local_used[i]
             || local.name.starts_with('_')
-            || damaged[local.func.0 as usize]
+            || damaged.get(local.func.0 as usize).copied().unwrap_or(false)
         {
             continue;
         }

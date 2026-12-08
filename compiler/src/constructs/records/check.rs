@@ -4,7 +4,7 @@ use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::Checker;
-use crate::pipeline::sema::checker::{article, is_constant, is_lambda, Ctx};
+use crate::pipeline::sema::checker::{article, is_lambda, Ctx};
 use crate::pipeline::sema::infer::{Infer, Pending, PendingCtx};
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::did_you_mean;
@@ -15,6 +15,37 @@ use crate::pipeline::sema::types::{DefId, Type};
 impl Checker<'_> {
     /// Fields (with their defaults checked), methods and properties of a
     /// record, and whether it declares `implements Eq`.
+    /// Check the field defaults of every record against the field types.
+    /// A default runs wherever the record is built, so it can't see the
+    /// other fields or raise.
+    pub(crate) fn field_defaults(&mut self) {
+        let module = self.module;
+        for i in 0..self.typed.types.len() {
+            let id = DefId(i as u32);
+            let decl = self.typed.res.type_decl(module, id);
+            if decl.head != DeclHead::Record {
+                continue;
+            }
+            let tmark = self.tparams.len();
+            let params = self.typed.types[i].params.clone();
+            self.push_tparams(&params);
+            for member in &decl.members {
+                let Member::Field(f) = member else { continue };
+                let Some(default) = &f.default else { continue };
+                let Some(ty) = self
+                    .typed
+                    .any_record(id)
+                    .and_then(|r| r.fields.iter().find(|x| x.name == f.name.name))
+                    .map(|x| x.ty.clone())
+                else {
+                    continue;
+                };
+                self.check_detached(default, &ty, f.ty.span, "a field default");
+            }
+            self.tparams.truncate(tmark);
+        }
+    }
+
     pub(crate) fn record_info(
         &mut self,
         decl: &Decl,
@@ -59,19 +90,6 @@ impl Checker<'_> {
             match member {
                 Member::Field(f) => {
                     let ty = self.lower(&f.ty, false);
-                    if let Some(default) = &f.default {
-                        if is_constant(default) || is_empty_list(default) {
-                            self.check(default, &ty, &Ctx::Annotation(f.ty.span));
-                        } else if !matches!(default.kind, ExprKind::Error) {
-                            self.err(
-                                Diagnostic::error(
-                                    default.span,
-                                    "a field default must be a constant: a literal or `None`",
-                                )
-                                .with_note("compute other values where the record is constructed"),
-                            );
-                        }
-                    }
                     info.fields.push(FieldInfo {
                         name: f.name.name.clone(),
                         span: f.name.span,
@@ -560,9 +578,4 @@ impl Checker<'_> {
             }
         }
     }
-}
-
-/// `[]`: an empty list is a constant default, since each record gets its own.
-fn is_empty_list(e: &Expr) -> bool {
-    matches!(&e.kind, ExprKind::List(items) if items.is_empty())
 }

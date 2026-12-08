@@ -7,8 +7,7 @@ Done: macros, `quote`, compile-time lists, `and`/`or`/`elif` as macros; `Json`, 
 Calls made in G4, for review:
 
 - `definition` reads the current module too; a use reading a later declaration waits until it is expanded.
-- A method without `self` is allowed when a macro made it (`User.unsaved_id()`, `from_row`). Hand-written records still need `self`. Functions have no parameter defaults, so `add` builds the record (`User(id=User.unsaved_id(), ...)`, checked like any constructor) and calls `inserted(session)`; `update` is `replace(row, ...).saved(session)`.
-- `delete` is a macro too (generic methods aren't supported): `session.delete(row)` is `delete_row(session, row)`.
+- Defaults and static methods now exist (P1): the `model` macro gives `id` the default `UserId.unsaved()`, so `add` builds `User(...)` and calls `inserted(session)`; `update` is `replace(row, ...).saved(session)`; `delete` is the generic method `Session.delete[T: Model](self, row)`.
 - A relationship (`author: User`) is the field `author_id: UserId` plus a hidden `_author: User | None` read by the property `author`, which traps with "`Post.author` isn't loaded" at the reader. Optional relationships, enum and date columns are rejected for now.
 - Lenders, methods and properties that can trap take the caller's location (`__loc`), like functions.
 

@@ -370,3 +370,124 @@ fn simple_function() {
         "def f(a: int, b: str) -> int:\n    x = a + 1\n    return x\n"
     );
 }
+
+fn generated(src: &str) -> String {
+    use std::path::{Path, PathBuf};
+    let main = PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let text = src.to_string();
+    let read = |p: &Path| -> Result<String, String> {
+        if p == Path::new("/proj/main.ouro") {
+            Ok(text.clone())
+        } else {
+            Err("missing".to_string())
+        }
+    };
+    let mut map = crate::SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read);
+    assert!(
+        a.diagnostics.iter().all(|d| !d.is_error()),
+        "{:?}",
+        a.diagnostics
+    );
+    crate::pipeline::codegen::generate(&a.program.module, &a.typed, &map)
+}
+
+#[test]
+fn a_call_may_leave_out_a_parameter_with_a_default() {
+    fns_ok("def pad(s: str, width: int = 5, fill: str = \"-\") -> str:\n    return s + fill + str(width)\n\ndef f() -> str:\n    return pad(\"x\") + pad(\"x\", fill=\"+\") + pad(\"x\", 2)\n");
+    assert_eq!(
+        fns("def pad(s: str, width: int = 5) -> str:\n    return s\n\ndef f() -> str:\n    return pad()\n"),
+        ["missing argument `s` in call to `pad`"]
+    );
+}
+
+#[test]
+fn a_default_is_checked_against_the_parameters_type() {
+    assert_eq!(
+        fns("def f(a: int = \"x\") -> int:\n    return a\n"),
+        ["expected `int`, found `str`"]
+    );
+}
+
+#[test]
+fn a_default_cant_use_the_parameters() {
+    assert_eq!(
+        fns("def f(a: int, b: int = a) -> int:\n    return b\n"),
+        ["unknown name `a`"]
+    );
+}
+
+#[test]
+fn a_default_cant_raise() {
+    assert_eq!(
+        fns("def f(a: int = boom(1)) -> int:\n    return a\n"),
+        ["a default can't call `boom`, which can raise `Oops`"]
+    );
+}
+
+#[test]
+fn a_parameter_after_a_default_needs_one_too() {
+    assert_eq!(
+        fns("def f(a: int = 1, b: int) -> int:\n    return a\n"),
+        ["parameter `b` has no default but follows one that has"]
+    );
+}
+
+#[test]
+fn a_default_cant_have_a_generic_type() {
+    assert_eq!(
+        fns("def f[T](xs: list[T] = []) -> int:\n    return 1\n"),
+        ["`xs` has a default, but its type `list[T]` mentions a type parameter"]
+    );
+}
+
+#[test]
+fn the_caller_evaluates_an_omitted_default() {
+    let rust = generated(
+        "def f(a: int, b: int = 20 + 1) -> int:\n    return a + b\n\n\ndef main() -> None:\n    print(f(1))\n",
+    );
+    assert!(
+        rust.contains("f_f((1i64), ::ouro_rt::add((20i64), (1i64), "),
+        "{rust}"
+    );
+}
+
+#[test]
+fn a_method_without_self_is_called_on_its_record() {
+    fns_ok("record Id(int):\n    def unsaved() -> Id:\n        return Id(0)\n\ndef f() -> Id:\n    return Id.unsaved()\n");
+    assert_eq!(
+        fns("record R:\n    a: int\n\n    def n() -> int:\n        return 1\n\ndef f(r: R) -> int:\n    return r.n()\n"),
+        ["`n` takes no `self`, so it can't be called on a value"]
+    );
+    assert_eq!(
+        fns("record R:\n    a: int\n\n    property p() -> int:\n        return 1\n"),
+        ["a property's first parameter must be `self`"]
+    );
+}
+
+#[test]
+fn a_generic_method_infers_its_type_parameters() {
+    let m = "record R:\n    a: int\n\n    def pick[T](self, xs: list[T], fallback: T) -> T:\n        return fallback\n\n";
+    fns_ok(&format!(
+        "{m}def f(r: R) -> str:\n    return r.pick([\"a\"], \"b\")\n"
+    ));
+    assert_eq!(
+        fns(&format!(
+            "{m}def f(r: R) -> str:\n    return r.pick([\"a\"], 1)\n"
+        )),
+        ["expected `str`, found `int`"]
+    );
+}
+
+#[test]
+fn defaults_print_after_the_type() {
+    assert_eq!(
+        fmt("def f(a:int=1,b : str=\"x\")->int:\n    return a\n"),
+        "def f(a: int = 1, b: str = \"x\") -> int:\n    return a\n"
+    );
+}

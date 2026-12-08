@@ -76,7 +76,7 @@
       1  2026-11-20  Fri  medium  Renew passport  [ ]
       2  2026-12-24  Thu  low     Wrap gifts      [x]
 --- summary ---
-open: 1
-done: 1
-overdue on 2026-12-04: 1
-undo steps left: 3
+  open: 1
+  done: 1
+  overdue on 2026-12-04: 1
+  undo steps left: 3

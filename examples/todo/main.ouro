@@ -14,7 +14,6 @@ from todo import (
     apply_done,
     apply_rename,
     apply_undo,
-    new_app,
     parse,
 )
 
@@ -76,8 +75,8 @@ def run(command: Command, app: App) -> Outcome raises CommandError:
             return Outcome(app=app, lines=table(with_priority(s.tasks, priority)))
 
 
-def indent(lines: list[str]) -> list[str]:
-    return ["    " + line for line in lines]
+def indent(lines: list[str], pad: str = "    ") -> list[str]:
+    return [pad + line for line in lines]
 
 
 def step(n: int, text: str, app: App) -> App:
@@ -119,6 +118,6 @@ def summary(app: App, today: Date) -> list[str]:
 def main() -> None:
     today = Date.of(2026, 12, 4) except:
         return
-    final = run_all(COMMANDS, 1, new_app())
+    final = run_all(COMMANDS, 1, App())
     print("--- summary ---")
-    print(join(summary(final, today), "\n"))
+    print(join(indent(summary(final, today), pad="  "), "\n"))

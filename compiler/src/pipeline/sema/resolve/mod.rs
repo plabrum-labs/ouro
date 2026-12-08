@@ -515,6 +515,14 @@ pub fn resolve(program: &Program) -> (Resolution, Vec<Diagnostic>) {
         let decl = r.res.func_decl(module, r.func);
         r.decl(decl);
     }
+    for i in 0..r.res.type_decls.len() {
+        let id = DefId(i as u32);
+        let decl = r.res.type_decl(module, id);
+        if decl.head == DeclHead::Record {
+            r.cur = r.res.type_module(id);
+            r.field_defaults(decl);
+        }
+    }
     r.value_cycles();
     (r.res, r.diags)
 }

@@ -277,10 +277,11 @@ module.exports = grammar({
 
     parameters: $ => seq('(', commaSep($.parameter), ')'),
 
-    /** `name: T`; a method's `self` has no type. */
+    /** `name: T` or `name: T = default`; a method's `self` has no type. */
     parameter: $ => seq(
       field('name', $.identifier),
       optional(seq(':', field('type', $._type))),
+      optional(seq('=', field('default', $.expression))),
     ),
 
     /**

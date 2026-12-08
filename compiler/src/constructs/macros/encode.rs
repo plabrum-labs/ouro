@@ -515,11 +515,7 @@ impl Enc {
 
     fn field(&mut self, f: &Field) -> Node {
         let t = self.ty(&f.ty);
-        let usable = f.default.as_ref().filter(|d| {
-            crate::pipeline::sema::checker::is_constant(d)
-                || crate::pipeline::sema::checker::is_empty_list(d)
-        });
-        let d = self.opt(&usable.cloned(), |s, d| s.expr(d));
+        let d = self.opt(&f.default, |s, d| s.expr(d));
         let doc = self.doc(&f.doc);
         let p = self.flag("private", f.private);
         self.node("field", &f.name.name, f.span, vec![t, d, doc, p])

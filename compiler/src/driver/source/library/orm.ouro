@@ -6,7 +6,10 @@ from macros import Definition, Field, Kind, Syntax, Use, collect, definition, er
 record Database(rust.Connection)
 
 
-record Session(rust.Session)
+record Session(rust.Session):
+    # `session.delete(row)`: deletes the row by its id.
+    def delete[T: Model](self, row: T) -> None:
+        _ = execute(self, "DELETE FROM " + T.table() + " WHERE id = ?1", [int_value(row.key())])
 
 
 # What `model` makes a record implement.
@@ -14,10 +17,6 @@ contract Model:
     def table() -> str
     def from_row(row: Row) -> Self
     def key(self) -> int
-
-
-def delete_row[T: Model](tx: Session, row: T) -> None:
-    _ = execute(tx, "DELETE FROM " + T.table() + " WHERE id = ?1", [int_value(row.key())])
 
 
 record Row(rust.Row)
@@ -383,6 +382,12 @@ private def field_node(name: str, t: Syntax, default: Syntax | None, at: int) ->
     return Syntax(kind=Kind.Field, text=name, children=[t, d, absent(at), absent(at)], at=at)
 
 
+private def with_members(record: Syntax, members: list[Syntax]) -> Syntax:
+    new = Syntax(kind=Kind.Members, text="", children=members, at=-1)
+    slots = [new if i == 11 else part(record, i) for i in range(18)]
+    return Syntax(kind=Kind.Record, text=record.text, children=slots, at=record.at)
+
+
 private def members_of(c: Column, owner: str) -> list[Syntax]:
     f = c.relation
     if f is None:
@@ -420,18 +425,14 @@ private def methods(use: Use, table: str, id_type: str, columns: list[Column]) -
 
         def {"from_row"}(row: Row) -> {me_t}:
             return {call_of(me, reads, -1)}
-    id_t = type_of(id_type, use.syntax.at)
     create = quote:
-        def {"unsaved_id"}() -> {id_t}:
-            return {name_of(id_type, use.syntax.at)}(0)
-
         def {"inserted"}(self, tx: Session) -> {me_t}:
             return {me}.from_row(insert(tx, {insert_sql}, [{..inserted}]))
     saved = quote:
         def {"saved"}(self, tx: Session) -> {me_t}:
             return {me}.from_row(update_row(tx, {update_sql}, [{..updated}]))
     kept = [] if len(names) == 0 else [only_def(saved)]
-    return fixed.children + create.children + kept
+    return fixed.children + [only_def(create)] + kept
 
 
 # `model User(table="users"):` and record fields, the first `id: UserId`.
@@ -451,9 +452,15 @@ macro model(use: Use) -> Syntax:
     if len(problems) > 0:
         return Syntax(kind=Kind.Decls, text="", children=problems, at=use.syntax.at)
     collect(quote: tables, ddl(table, columns))
-    id_record = quote:
+    id_t = type_of(id_type, use.syntax.at)
+    unsaved_def = quote:
+        def {"unsaved"}() -> {id_t}:
+            return {name_of(id_type, use.syntax.at)}(0)
+    bare_id = quote:
         record {id_type}(int)
-    members = [id_field.syntax] + [m for c in columns for m in members_of(c, use.name)] + methods(use, table, id_type, columns)
+    id_record = with_members(only_def(bare_id), [only_def(unsaved_def)])
+    unsaved = quote: {name_of(id_type, use.syntax.at)}.unsaved()
+    members = [field_node("id", id_field.type, unsaved, id_field.syntax.at)] + [m for c in columns for m in members_of(c, use.name)] + methods(use, table, id_type, columns)
     model_t = type_of("Model", -1)
     slots = [
         part(use.syntax, 0),
@@ -476,10 +483,10 @@ macro model(use: Use) -> Syntax:
         absent(-1),
     ]
     record = Syntax(kind=Kind.Record, text=use.name, children=slots, at=use.syntax.at)
-    return Syntax(kind=Kind.Decls, text="", children=[only_def(id_record), record], at=use.syntax.at)
+    return Syntax(kind=Kind.Decls, text="", children=[id_record, record], at=use.syntax.at)
 
 
-# `session.add(User, name="Ann")`: builds the record (the id is a
+# `session.add(User, name="Ann")`: builds the record (its id defaults to a
 # placeholder), inserts it, and returns the row as stored.
 macro add(use: Use) -> Syntax:
     session = use.on
@@ -487,8 +494,7 @@ macro add(use: Use) -> Syntax:
     if session is None:
         return error(use.syntax, "`add` is a method of a session: `session.add(User, ...)`")
     args = [Syntax(kind=Kind.Arg, text=s.name, children=[s.value], at=s.syntax.at) for s in use.settings]
-    unsaved = Syntax(kind=Kind.Arg, text="id", children=[quote: {target}.unsaved_id()], at=-1)
-    row = call_of(target, [unsaved] + args, use.syntax.at)
+    row = call_of(target, args, use.syntax.at)
     return at_use(quote: {row}.inserted({session}), use)
 
 
@@ -503,11 +509,3 @@ macro update(use: Use) -> Syntax:
     changed = call_of(name_of("replace", -1), [Syntax(kind=Kind.Arg, text="", children=[row], at=-1)] + args, use.syntax.at)
     return at_use(quote: {changed}.saved({session}), use)
 
-
-# `session.delete(row)`: deletes the row by its id.
-macro delete(use: Use) -> Syntax:
-    session = use.on
-    row = use.args[0] except: return error(use.syntax, "`delete` takes a row, as in `session.delete(user)`")
-    if session is None:
-        return error(use.syntax, "`delete` is a method of a session: `session.delete(user)`")
-    return at_use(quote: delete_row({session}, {row}), use)

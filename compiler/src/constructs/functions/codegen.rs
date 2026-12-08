@@ -1,8 +1,10 @@
+use crate::driver::span::Span;
 use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;
 use crate::pipeline::codegen::{arg_order, block_has_tail_call, fn_dyn, with_type, TMap};
 use crate::pipeline::sema::resolve::{FuncId, Res};
 use crate::pipeline::sema::types::{Type, TypeParamId};
+use std::borrow::Cow;
 use std::fmt::Write as _;
 
 impl Gen<'_> {
@@ -88,7 +90,8 @@ impl Gen<'_> {
 
     /// Evaluate every argument into a temporary (in source order), assign
     /// them to the parameters, and start the loop again.
-    pub(crate) fn tail_call(&mut self, args: &[Arg]) {
+    pub(crate) fn tail_call(&mut self, span: Span, args: &[Arg]) {
+        let args = &*self.with_defaults(span, args);
         let sig = self.typed.sigs[self.func.0 as usize].clone().unwrap();
         let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
         let order = arg_order(&names, args);
@@ -108,6 +111,26 @@ impl Gen<'_> {
         self.line("continue '__tail;");
         self.indent -= 1;
         self.line("}");
+    }
+
+    /// `args` and, as keyword arguments after them, the defaults of the
+    /// parameters the call at `span` left out.
+    pub(crate) fn with_defaults<'a>(&self, span: Span, args: &'a [Arg]) -> Cow<'a, [Arg]> {
+        let Some(omitted) = self.typed.omitted.get(&span) else {
+            return Cow::Borrowed(args);
+        };
+        let mut all = args.to_vec();
+        for (name, key) in omitted {
+            all.push(Arg {
+                name: Some(Ident {
+                    name: name.clone(),
+                    span: *key,
+                }),
+                span: *key,
+                value: self.typed.param_defaults[key].clone(),
+            });
+        }
+        Cow::Owned(all)
     }
 
     /// A function value for `def` or method `f`, whose Rust function is at
@@ -164,6 +187,7 @@ impl Gen<'_> {
                 self.json_checked_call(call, args)
             }
             Some(Res::Func(id)) => {
+                let args = &*self.with_defaults(call.span, args);
                 let loc = self.needs_loc(id).then(|| {
                     if self.needs_loc(self.func) {
                         "__loc".to_string()

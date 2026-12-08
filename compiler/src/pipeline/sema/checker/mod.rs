@@ -67,6 +67,7 @@ pub fn check<'a>(
         diags: Vec::new(),
         narrow: Vec::new(),
         func: None,
+        outside_fn: "a top-level value",
         lend_ok: None,
         lend_cleanup: HashSet::new(),
         in_cleanup: false,
@@ -99,6 +100,7 @@ pub fn check<'a>(
     c.macro_decls();
     c.type_contracts();
     c.error_params();
+    c.field_defaults();
     for i in 0..c.typed.res.func_locs.len() {
         let f = FuncId(i as u32);
         let decl = c.typed.res.func_decl(module, f);
@@ -205,6 +207,8 @@ pub(crate) struct Checker<'a> {
     /// Narrowing facts in force, innermost last. Blocks truncate it on exit.
     pub(crate) narrow: Facts,
     pub(crate) func: Option<FuncCtx>,
+    /// What stands in place of a function while `func` is `None`.
+    pub(crate) outside_fn: &'static str,
     /// The one call that may lend: the call of a `with` or of a
     /// `return g(...)` in a lending function.
     pub(crate) lend_ok: Option<Span>,

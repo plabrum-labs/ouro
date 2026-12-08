@@ -89,6 +89,11 @@ pub(super) fn signature(a: &Analysis, f: FuncId, at: Option<Span>) -> Option<Str
         .map(|(i, p)| {
             if method && i == 0 {
                 p.name.clone()
+            } else if p
+                .span
+                .is_some_and(|s| a.typed.param_defaults.contains_key(&s))
+            {
+                format!("{}: {} = ...", p.name, p.ty.subst(&map))
             } else {
                 format!("{}: {}", p.name, p.ty.subst(&map))
             }

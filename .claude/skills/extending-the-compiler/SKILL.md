@@ -69,7 +69,6 @@ Gotchas, each of which cost time in G4:
 - **`definition()` wants a `Kind.Name` node**, not a type node (`Kind.TName`). It reads imported modules and the current module. A use that reads a later declaration in its own module waits until that one is expanded.
 - **`collect(target, item)`**: the item is spliced into the target value's module, so it can't name the user's types. Collect plain data (strings).
 - **Errors in macro-made code are hidden when the program has errors of its own** (`drop_derived_cascades`). Test each error case on its own.
-- **Language limits that shape a macro's output:** functions have no parameter defaults (a parameter with a default isn't even bound); record methods need `self` unless they're contract hooks or a macro made them; there are no generic methods; record field defaults must be constants.
 - **Ouro has `join`, `range`, `x in xs` and list patterns** (`case [first, *rest]`). Check the `writing-ouro` built-ins before hand-writing a helper.
 
 When one of these is fixed (see the primitives plan), delete it here in the same change.

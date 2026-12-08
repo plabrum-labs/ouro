@@ -11,7 +11,7 @@ use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::Res;
 use crate::pipeline::sema::resolve::{did_you_mean, FuncId};
 use crate::pipeline::sema::typed::{Access, CallKind, MemberRef};
-use crate::pipeline::sema::types::Type;
+use crate::pipeline::sema::types::{DefId, Type};
 
 impl Checker<'_> {
     pub(crate) fn signatures(&mut self) {
@@ -106,23 +106,14 @@ impl Checker<'_> {
                 let property = decl.head == DeclHead::Property;
                 let name = &decl.name.name;
                 let has_self = params.first().is_some_and(|p| p.name == "self");
-                let static_hook =
-                    !has_self && !property && owner.is_some_and(|r| self.is_static_hook(r, name));
-                let macro_static =
-                    !property && self.typed.res.expansions.contains_key(&decl.name.span);
-                if !has_self && !static_hook && !macro_static {
+                if !has_self && property {
                     ok = false;
-                    let what = if property { "property" } else { "method" };
                     self.err(
                         Diagnostic::error(
                             decl.name.span,
-                            format!("a {what}'s first parameter must be `self`"),
+                            "a property's first parameter must be `self`",
                         )
-                        .with_note(format!(
-                            "write `{} {name}(self{}) -> ...:`",
-                            decl.head.as_str(),
-                            if property { "" } else { ", ..." }
-                        )),
+                        .with_note(format!("write `property {name}(self) -> ...:`")),
                     );
                 } else if property && params.len() > 1 {
                     ok = false;
@@ -134,6 +125,7 @@ impl Checker<'_> {
                     );
                 }
             }
+            self.param_defaults(decl, &params, owner);
             for (p, sig) in decl.params.iter().flatten().zip(&params) {
                 if let Some(&id) = self.typed.res.bindings.get(&p.name.span) {
                     self.typed.local_types[id.0 as usize] = sig.ty.clone();
@@ -186,6 +178,87 @@ impl Checker<'_> {
         }
     }
 
+    /// Record the defaults of `decl`'s parameters and report the ones that
+    /// can't work: after a parameter without one, or in a type with a
+    /// generic parameter, whose representation the caller doesn't know.
+    fn param_defaults(&mut self, decl: &Decl, params: &[ParamSig], owner: Option<DefId>) {
+        let in_contract = owner.is_some_and(|o| self.typed.contract(o).is_some());
+        let mut seen: Option<Span> = None;
+        for (p, sig) in decl.params.iter().flatten().zip(params) {
+            let Some(default) = &p.default else {
+                if let Some(first) = seen.filter(|_| p.ty.is_some()) {
+                    self.err(
+                        Diagnostic::error(
+                            p.name.span,
+                            format!(
+                                "parameter `{}` has no default but follows one that has",
+                                p.name.name
+                            ),
+                        )
+                        .with_label(first, "this parameter has a default")
+                        .with_note("put the parameters with defaults last"),
+                    );
+                }
+                continue;
+            };
+            seen.get_or_insert(p.name.span);
+            if decl.head == DeclHead::Property || in_contract {
+                self.err(Diagnostic::error(
+                    p.span,
+                    "a property or a contract hook can't have parameter defaults",
+                ));
+            } else if sig.ty.has_params() {
+                self.err(
+                    Diagnostic::error(
+                        default.span,
+                        format!("`{}` has a default, but its type `{}` mentions a type parameter", p.name.name, sig.ty),
+                    )
+                    .with_note("give the default to a parameter whose type is known, or pass it at each call"),
+                );
+            } else {
+                self.typed
+                    .param_defaults
+                    .insert(p.name.span, default.clone());
+            }
+        }
+    }
+
+    /// Check the defaults of `decl`'s parameters against their types. A
+    /// default runs at the call, so it can't see the parameters or raise.
+    fn check_param_defaults(&mut self, decl: &Decl) {
+        for (p, ty) in decl
+            .params
+            .iter()
+            .flatten()
+            .filter_map(|p| Some((p, p.ty.as_ref()?)))
+        {
+            let Some(default) = &p.default else { continue };
+            if !self.typed.param_defaults.contains_key(&p.name.span) {
+                continue;
+            }
+            let expected = self.lower(ty, true);
+            self.check_detached(default, &expected, ty.span, "a default");
+        }
+    }
+
+    /// Check `e` against `expected` outside any function, where nothing can
+    /// raise. `what` names it in messages.
+    pub(crate) fn check_detached(
+        &mut self,
+        e: &Expr,
+        expected: &Type,
+        ty_span: Span,
+        what: &'static str,
+    ) {
+        let saved = (
+            self.func.take(),
+            std::mem::take(&mut self.narrow),
+            std::mem::replace(&mut self.outside_fn, what),
+        );
+        self.check(e, expected, &Ctx::Annotation(ty_span));
+        (self.func, self.narrow, self.outside_fn) = saved;
+    }
+
     pub(crate) fn push_owner_tparams(&mut self, f: FuncId) {
         let Some(o) = self.typed.res.func_locs[f.0 as usize].owner else {
             return;
@@ -222,6 +295,7 @@ impl Checker<'_> {
             let tps = sig.tparams.clone();
             self.push_tparams(&tps);
         }
+        self.check_param_defaults(decl);
         self.decl_inner(id, decl);
         self.listing_sort(id, decl);
         self.listing_search(id, decl);
@@ -420,12 +494,27 @@ impl Checker<'_> {
         if names_default {
             self.typed.default_names.insert(call.span);
         }
+        let mut omitted = Vec::new();
         let missing: Vec<String> = params
             .iter()
             .zip(&filled)
-            .filter(|(p, f)| f.is_none() && !(names_default && p.name == "names"))
+            .filter(|(p, f)| {
+                if f.is_some() || (names_default && p.name == "names") {
+                    return false;
+                }
+                match p.span.filter(|s| self.typed.param_defaults.contains_key(s)) {
+                    Some(key) => {
+                        omitted.push((p.name.clone(), key));
+                        false
+                    }
+                    None => true,
+                }
+            })
             .map(|(p, _)| format!("`{}`", p.name))
             .collect();
+        if !omitted.is_empty() {
+            self.typed.omitted.insert(call.span, omitted);
+        }
         if !missing.is_empty() && !suppress_missing {
             let list = match missing.as_slice() {
                 [one] => format!("argument {one}"),

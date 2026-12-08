@@ -45,9 +45,6 @@ impl Parser<'_> {
             _ => "function",
         };
         if self.at(&T::LBracket) {
-            if member {
-                return Err(self.error_here("generic methods aren't supported yet"));
-            }
             self.type_params(decl)?;
         }
         self.expect(&T::LParen, &format!("`(` after the {what} name"))?;
@@ -119,11 +116,16 @@ impl Parser<'_> {
                     span: name_tok.span,
                 }
             };
+            let default = if self.eat(&T::Assign) {
+                Some(self.expr()?)
+            } else {
+                None
+            };
             params.push(Param {
-                span: name.span.to(ty.span),
+                span: name.span.to(default.as_ref().map_or(ty.span, |d| d.span)),
                 name,
                 ty: Some(ty),
-                default: None,
+                default,
             });
             if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                 return Err(self.expected("`,` or `)` in the parameter list"));

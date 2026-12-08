@@ -388,10 +388,11 @@ fn type_parameters() {
         messages("def f[](x: int) -> int:\n    return x\n"),
         ["expected a type parameter name, as in `[T]`, found `]`"]
     );
-    assert_eq!(
-        messages("record R:\n    x: int\n    def m[T](self, y: T) -> T:\n        return y\n"),
-        ["generic methods aren't supported yet"]
-    );
+    let m = parse_ok("record R:\n    x: int\n    def m[T](self, y: T) -> T:\n        return y\n");
+    let Member::Decl(method) = &m.decls[0].members[1] else {
+        panic!("a method")
+    };
+    assert_eq!(method.type_params.len(), 1);
     assert_eq!(
         messages("type N[T] = int\n"),
         ["generic type declarations aren't supported yet"]

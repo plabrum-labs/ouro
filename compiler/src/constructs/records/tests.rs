@@ -209,20 +209,15 @@ fn record_declarations() {
     );
     assert_eq!(
             diags("record R:\n    a: int = 1 + 2\n    b: str = f\"x\"\n    c: int = -1\n    d: int = \"x\"\n"),
-            [
-                "a field default must be a constant: a literal or `None`",
-                "a field default must be a constant: a literal or `None`",
-                "expected `int`, found `str`",
-            ]
+            ["expected `int`, found `str`"]
         );
     assert_eq!(
         diags("record R:\n    a: int\n    a: str\n"),
         ["`a` is already declared in `R`"]
     );
     assert_eq!(
-            diags("record R:\n    a: int\n\n    def m(x: int) -> int:\n        return x\n\n    def n(self: R) -> int:\n        return 1\n\n    property p(self, x: int) -> int:\n        return x\n"),
+            diags("record R:\n    a: int\n\n    def n(self: R) -> int:\n        return 1\n\n    property p(self, x: int) -> int:\n        return x\n"),
             [
-                "a method's first parameter must be `self`",
                 "`self` is written without a type",
                 "a property takes only `self`",
             ]
@@ -593,4 +588,29 @@ fn probe_runs_each_constant_build_and_needs_no_main() {
     assert!(rust.contains("::ouro_rt::run_main(__probe_main)"), "{rust}");
     assert!(!rust.contains("f_main"), "{rust}");
     assert!(rust.contains("0 err"), "{rust}");
+}
+
+#[test]
+fn a_field_default_can_be_any_expression() {
+    ok("record Id(int):\n    def unsaved() -> Id:\n        return Id(0)\n\nrecord R:\n    id: Id = Id.unsaved()\n    n: int = 1 + 2\n\ndef f() -> R:\n    return R()\n");
+    assert_eq!(
+        diags("record R:\n    a: int = \"x\" + \"y\"\n"),
+        ["expected `int`, found `str`"]
+    );
+}
+
+#[test]
+fn a_field_default_cant_read_other_fields() {
+    assert_eq!(
+        diags("record R:\n    a: int\n    b: int = a\n"),
+        ["unknown name `a`"]
+    );
+}
+
+#[test]
+fn a_field_default_cant_raise() {
+    assert_eq!(
+        diags("record E:\n    n: int\n\ndef boom() -> int raises E:\n    raise E(n=1)\n\nrecord R:\n    a: int = boom()\n"),
+        ["a field default can't call `boom`, which can raise `E`"]
+    );
 }

@@ -9,6 +9,10 @@ record Pos implements Eq:
     row: int
     col: int
 
+    # The cell of a grid this position names, or `default` outside it.
+    def at[T](self, grid: list[list[T]], default: T) -> T:
+        return at(at(grid, self.row, []), self.col, default)
+
 
 record Maze:
     cells: list[list[str]]
@@ -145,7 +149,7 @@ def at[T](xs: list[T], i: int, default: T) -> T:
 
 # Distances from the start; -1 means not reached yet.
 def dist_at(dist: list[list[int]], p: Pos) -> int:
-    return at(at(dist, p.row, []), p.col, -1)
+    return p.at(dist, -1)
 
 
 # A copy of the grid with one cell changed: only that row and the list of

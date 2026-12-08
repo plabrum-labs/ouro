@@ -20,12 +20,23 @@ impl<'a> Resolver<'a> {
             )
             .map(|p| p.name.name.clone())
             .collect();
+        // A form's setting is evaluated with the parameters before it in
+        // scope, and is not a name of its own.
+        let form = decl.head == DeclHead::Form;
+        if !form {
+            for default in decl
+                .params
+                .iter()
+                .flatten()
+                .filter_map(|p| p.default.as_ref())
+            {
+                self.expr(default);
+            }
+        }
         for param in decl.params.iter().flatten() {
-            // A form's setting is evaluated with the parameters before it in
-            // scope, and is not a name of its own.
             match &param.default {
-                Some(default) => self.expr(default),
-                None => self.bind(&param.name, LocalKind::Param),
+                Some(default) if form => self.expr(default),
+                _ => self.bind(&param.name, LocalKind::Param),
             }
         }
         // A model's field defaults are expressions run when a row is added.
@@ -43,6 +54,26 @@ impl<'a> Resolver<'a> {
         }
         if let Some(init) = &decl.init {
             self.expr(init);
+        }
+        self.scopes.clear();
+    }
+
+    /// The defaults of a record's fields, resolved where they are written.
+    pub(super) fn field_defaults(&mut self, decl: &Decl) {
+        self.scopes.push(Vec::new());
+        self.expired.clear();
+        self.self_contract = None;
+        self.tparam_names = decl
+            .type_params
+            .iter()
+            .map(|p| p.name.name.clone())
+            .collect();
+        for member in &decl.members {
+            if let Member::Field(f) = member {
+                if let Some(default) = &f.default {
+                    self.expr(default);
+                }
+            }
         }
         self.scopes.clear();
     }

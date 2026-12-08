@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{analyze_project, ProjectSpec, SourceMap};
 
-const HEAD: &str = "from orm import Session, add, delete, model, update\n\n\n";
+const HEAD: &str = "from orm import Session, add, model, update\n\n\n";
 
 const USER: &str =
     "model User(table=\"users\"):\n    id: UserId\n    handle: str\n    bio: str = \"\"\n\n\n";

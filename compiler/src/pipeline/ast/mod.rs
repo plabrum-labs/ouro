@@ -278,7 +278,7 @@ pub struct Param {
     /// `None` only for a method's or property's `self`, which is written
     /// without a type.
     pub ty: Option<TypeExpr>,
-    /// `x=expr`: only a form's parameters have one (a setting).
+    /// `x: T = expr` on a `def`; a form's setting is `x=expr` with no type.
     pub default: Option<Expr>,
     pub span: Span,
 }

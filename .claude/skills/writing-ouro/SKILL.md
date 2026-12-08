@@ -1,6 +1,6 @@
 ---
 name: writing-ouro
-description: How to write Ouro code (.ouro files): programs, examples, test inputs and shipped library modules. Use before writing or editing any .ouro file, or when an Ouro program won't compile. Ouro looks like Python but isn't: no loops, no reassignment, no truthiness, no default parameters, errors as checked `raises`. This lists what works, the Python habits that don't, and what to write instead.
+description: How to write Ouro code (.ouro files): programs, examples, test inputs and shipped library modules. Use before writing or editing any .ouro file, or when an Ouro program won't compile. Ouro looks like Python but isn't: no loops, no reassignment, no truthiness, errors as checked `raises`. This lists what works, the Python habits that don't, and what to write instead.
 ---
 
 # Writing Ouro
@@ -28,13 +28,19 @@ type Names = list[str]             # alias
 
 record Point implements Eq, Show:  # Eq gives ==, Show gives .show()
     x: int
-    y: int = 0                     # field defaults must be constants
+    y: int = 0                     # a field default is any expression that can't raise
 
     property norm1(self) -> int:
         return abs_int(self.x) + abs_int(self.y)
 
-    def moved(self, dx: int) -> Point:   # methods take self first
-        return replace(self, x=self.x + dx)   # copy with changes
+    def moved(self, dx: int, by: int = 1) -> Point:   # methods take self first; `by` has a default
+        return replace(self, x=self.x + dx * by)   # copy with changes
+
+    def origin() -> Point:         # no self: a static method, called as Point.origin()
+        return Point(x=0)
+
+    def first[T](self, xs: list[T]) -> T | None:   # a generic method, inferred at the call
+        return xs[0]
 
 
 record OrderId(int)                # a distinct type over int: OrderId(5), id.value
@@ -128,9 +134,6 @@ def main() -> None:
 | `xs[-1]`, `xs[1:]`, slicing | No negative indexing or slicing. Use `match` list patterns, or recursion over an index. |
 | `y = xs[i]` used as an `int` | `xs[i]` is `T \| None`: `y = xs[i] except: return ...`, or check `is not None`. |
 | `lambda x: ...` | `fn(x) => ...` |
-| `def f(x, n=1)` | No parameter defaults on functions (only record fields have defaults). Pass every argument, or take a record. |
-| A method without `self` | Not allowed in records you write, except a contract's static hooks. Use a top-level function. |
-| `def m[T](self, ...)` generic method | Not supported. Use a generic top-level function. |
 | `for i, x in enumerate(xs)`, `[a for a, b in pairs]` | A comprehension binds one name; no `enumerate`/`zip`. Match the tuple in a helper. |
 | `print(xs)`, `print(record)` | `print` takes `int`, `float`, `bool`, `str` and optionals of those. Use `join(...)`, `x.show()` (with `implements Show`) or an f-string. |
 | `"x" in s` | `s.contains("x")`; `in` is for lists. |
@@ -158,7 +161,7 @@ Read the module's source in `compiler/src/driver/source/library/<name>.ouro` bef
 - `json`: `implements Json` on records and enums, `encode`/`decode`.
 - `checks`: validation rules that raise `Invalid`.
 - `deps`: `Scope` and `dependency`.
-- `orm`: `connect`, `transaction`, `create_tables`, `model`, and `session.add/update/delete` (import `add`, `update`, `delete`).
+- `orm`: `connect`, `transaction`, `create_tables`, `model`, `session.add/update` (import `add`, `update`) and `session.delete(row)`, a method.
 - `legacy_web`, `legacy_orm`, `legacy_deps`: the old compiler-known framework that `examples/chirp` uses, being replaced.
 
 ## Examples

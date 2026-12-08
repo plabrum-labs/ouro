@@ -693,7 +693,7 @@ impl Checker<'_> {
                 self.err(
                     Diagnostic::error(
                         it.site,
-                        format!("a top-level value can't call `{callee}`, which can raise {list}"),
+                        format!("{} can't call `{callee}`, which can raise {list}", self.outside_fn),
                     )
                     .with_note(format!("compute it in a function that declares `raises {}`, or handle the error there", self.bar(&tys))),
                 );
