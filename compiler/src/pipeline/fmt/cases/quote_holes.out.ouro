@@ -1,0 +1,27 @@
+from macros import Syntax, Use
+
+
+macro shapes(use: Use) -> Syntax:
+    ms = []
+    ps = []
+    return quote:
+        {"limit"} = 3
+        record {use.name} implements {..cs}:
+            {"id"}: {t} = 0
+
+            property {use.name}(self) -> {t}:
+                return self.id
+
+            {..ms}
+
+            def f(self, {..ps}, {p}: int, k: int = 1) -> None:
+                g({..kw}, {n}={v})
+        record Id({base})
+        {rec}
+
+
+macro fields_only(use: Use) -> Syntax:
+    return quote:
+        {"a"}: int
+        {"b"}: {t} = None
+        {..more}

@@ -88,6 +88,10 @@ pub enum DeclHead {
     /// `macro name(use: Use) -> Syntax:` + block: a macro, run at compile
     /// time by the modules that import it.
     Macro,
+    /// `{x}` or `{..xs}` on a line of its own in a quote's declarations or
+    /// in a record's members: the declarations it stands for. The name is
+    /// `{i}`.
+    Hole,
 }
 
 impl DeclHead {
@@ -104,6 +108,7 @@ impl DeclHead {
             DeclHead::Posting => "posting",
             DeclHead::Form => "form",
             DeclHead::Macro => "macro",
+            DeclHead::Hole => "hole",
         }
     }
 }
@@ -785,7 +790,8 @@ pub enum QuoteBody {
     Arg(Arg),
     Arm(Box<MatchArm>),
     Stmts(Vec<Stmt>),
-    Decls(Vec<Decl>),
+    /// Declarations, or the fields and holes of a record's body.
+    Decls(Vec<Member>),
 }
 
 /// `{x}` (one node) or `{..xs}` (a list of nodes spliced in).

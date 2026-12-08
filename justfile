@@ -55,9 +55,19 @@ examples:
 parser:
     make -C editors/tree-sitter-ouro
 
-# Regenerate the Rust for the built-in macros after editing them
+# Regenerate the Rust for the built-in macros after editing them. The
+# compiler expands the shipped modules with the macros it was built with, so
+# this rebuilds and reruns until the file stops changing.
 builtins:
-    cargo run -q -p ouro -- write-builtins builtins/src/generated.rs
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for _ in 1 2 3 4 5; do
+        before=$(cksum < builtins/src/generated.rs)
+        cargo run -q -p ouro -- write-builtins builtins/src/generated.rs
+        [ "$before" = "$(cksum < builtins/src/generated.rs)" ] && exit 0
+    done
+    echo "builtins/src/generated.rs did not settle after 5 runs" >&2
+    exit 1
 
 # Regenerate parser.c from grammar.js, rebuild the parser, run its tests
 grammar:

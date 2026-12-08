@@ -162,6 +162,7 @@ Read the module's source in `compiler/src/driver/source/library/<name>.ouro` bef
 - `json`: `implements Json` on records and enums, `encode`/`decode`.
 - `checks`: validation rules that raise `Invalid`.
 - `deps`: `Scope` and `dependency`.
+- `macros`: what a macro library writes with: `Syntax`, `Use`, `quote:` with holes in names, parameters and members, and the builders `Syntax.name`, `Syntax.call`, `use.as_def()`, `use.as_record(...)`. The `extending-the-compiler` skill says how.
 - `orm`: `connect`, `transaction`, `create_tables`, `model`, `session.add/update` (import `add`, `update`) and `session.delete(row)`, a method.
 - `legacy_web`, `legacy_orm`, `legacy_deps`: the old compiler-known framework that `examples/chirp` uses, being replaced.
 

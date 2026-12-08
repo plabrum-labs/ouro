@@ -277,9 +277,9 @@ module.exports = grammar({
 
     parameters: $ => seq('(', commaSep($.parameter), ')'),
 
-    /** `name: T` or `name: T = default`; a method's `self` has no type. */
+    /** `name: T` or `name: T = default`; a method's `self` has no type. In a quote the name may be a hole, and a hole alone stands for parameters. */
     parameter: $ => seq(
-      field('name', $.identifier),
+      field('name', choice($.identifier, $.hole)),
       optional(seq(':', field('type', $._type))),
       optional(seq('=', field('default', $.expression))),
     ),
@@ -357,6 +357,8 @@ module.exports = grammar({
       ),
       $.function_definition,
       $.property_definition,
+      seq($.hole, $._newline),
+      seq(alias($.quote_field, $.field_declaration), $._newline),
     ),
 
     /** `name: T` or `name: T = default`. */
@@ -371,7 +373,7 @@ module.exports = grammar({
     property_definition: $ => seq(
       optional('private'),
       'property',
-      field('name', $.identifier),
+      field('name', choice($.identifier, $.hole)),
       field('parameters', $.parameters),
       '->',
       field('return_type', $._type),
@@ -516,18 +518,56 @@ module.exports = grammar({
     /** A `case` arm, for splicing into a `match`. */
     quote_arm: $ => seq($._indent, $.case_clause, $._dedent),
 
-    /** Declarations that start with a keyword, so they can't be statements. */
+    /**
+     * Declarations. The first starts with a keyword, or is a constant or
+     * field named by a hole, so the block can't be statements; after it a
+     * hole on its own line stands for declarations.
+     */
     quote_declarations: $ => seq(
       $._indent,
-      repeat1(choice(
-        $.function_definition,
-        $.record_definition,
-        $.enum_definition,
-        $.type_alias,
-        $.contract_definition,
-        $.macro_definition,
-      )),
+      choice(
+        seq($._quote_declaration, repeat($._quote_item)),
+        seq($._quote_hole_named, repeat($._quote_item)),
+      ),
       $._dedent,
+    ),
+
+    _quote_declaration: $ => choice(
+      $.function_definition,
+      $.record_definition,
+      $.enum_definition,
+      $.type_alias,
+      $.contract_definition,
+      $.macro_definition,
+      $.property_definition,
+    ),
+
+    _quote_hole_named: $ => choice(
+      alias($.quote_constant, $.constant_definition),
+      seq(alias($.quote_field, $.field_declaration), $._newline),
+    ),
+
+    _quote_item: $ => choice(
+      $._quote_declaration,
+      $._quote_hole_named,
+      seq($.hole, $._newline),
+      seq($.field_declaration, $._newline),
+    ),
+
+    /** `{n} = value`, a top-level constant named by a hole. */
+    quote_constant: $ => seq(
+      field('name', $.hole),
+      '=',
+      field('value', $.expression),
+      $._newline,
+    ),
+
+    /** `{n}: T = default`, a field named by a hole. */
+    quote_field: $ => seq(
+      field('name', $.hole),
+      ':',
+      field('type', $._type),
+      optional(seq('=', field('default', $.expression))),
     ),
 
     /** `quote: e`, code as a value, with `{e}` and `{..es}` holes. */
@@ -866,7 +906,7 @@ module.exports = grammar({
     ),
 
     keyword_argument: $ => seq(
-      field('name', $.identifier),
+      field('name', choice($.identifier, $.hole)),
       '=',
       field('value', $.expression),
     ),

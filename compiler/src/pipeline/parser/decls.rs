@@ -166,7 +166,7 @@ impl Parser<'_> {
     }
 
     /// A name follows the head word: a plain one, or a hole in a quote.
-    fn named_next(&self) -> bool {
+    pub(crate) fn named_next(&self) -> bool {
         match self.peek_nth(1) {
             T::Name(_) => true,
             T::LBrace => !self.quotes.is_empty(),

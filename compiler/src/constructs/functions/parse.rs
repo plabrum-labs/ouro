@@ -50,6 +50,35 @@ impl Parser<'_> {
         self.expect(&T::LParen, &format!("`(` after the {what} name"))?;
         let params = decl.params.as_mut().unwrap();
         while !self.at(&T::RParen) {
+            if self.at(&T::LBrace) && !self.quotes.is_empty() {
+                let (i, span) = self.hole()?;
+                let name = Ident {
+                    name: format!("{{{i}}}"),
+                    span,
+                };
+                let (mut ty, mut default) = (None, None);
+                if self.eat(&T::Colon) {
+                    ty = Some(self.type_expr()?);
+                    if self.eat(&T::Assign) {
+                        default = Some(self.expr()?);
+                    }
+                }
+                let end = default
+                    .as_ref()
+                    .map(|d| d.span)
+                    .or(ty.as_ref().map(|t| t.span))
+                    .unwrap_or(span);
+                params.push(Param {
+                    span: span.to(end),
+                    name,
+                    ty,
+                    default,
+                });
+                if !self.eat(&T::Comma) && !self.at(&T::RParen) {
+                    return Err(self.expected("`,` or `)` in the parameter list"));
+                }
+                continue;
+            }
             let T::Name(n) = self.peek().clone() else {
                 return Err(self.expected("a parameter name"));
             };
@@ -215,7 +244,19 @@ impl Parser<'_> {
         let mut reported_order = false;
         while !self.at(&T::RParen) {
             let start = self.span().start;
-            let arg = if let (T::Name(n), T::Assign) = (self.peek().clone(), self.peek_nth(1)) {
+            let hole_name = self.at(&T::LBrace)
+                && !self.quotes.is_empty()
+                && self.after_hole() == Some(&T::Assign);
+            let arg = if hole_name {
+                let name = self.decl_name("a name").ok_or(Recover)?;
+                self.bump();
+                let value = self.expr()?;
+                Arg {
+                    name: Some(name),
+                    span: self.since(start),
+                    value,
+                }
+            } else if let (T::Name(n), T::Assign) = (self.peek().clone(), self.peek_nth(1)) {
                 let t = self.bump();
                 self.bump();
                 let value = self.expr()?;
@@ -229,7 +270,8 @@ impl Parser<'_> {
                 }
             } else {
                 let value = self.expr()?;
-                if !reported_order && args.iter().any(|a| a.name.is_some()) {
+                let spliced = matches!(value.kind, ExprKind::Hole(_));
+                if !reported_order && !spliced && args.iter().any(|a| a.name.is_some()) {
                     reported_order = true;
                     self.error_at(
                         value.span,

@@ -384,7 +384,7 @@ impl<'a> Formatter<'a> {
             DeclHead::Record | DeclHead::Enum => true,
             DeclHead::Contract | DeclHead::Module => true,
             DeclHead::Posting => d.value.is_some(),
-            DeclHead::Form | DeclHead::Macro => true,
+            DeclHead::Form | DeclHead::Macro | DeclHead::Hole => true,
         };
         if d.header_error || !has_body {
             // Unreachable for a file that parsed; keep it as written.
@@ -432,6 +432,12 @@ impl<'a> Formatter<'a> {
                 return Doc::Concat(out);
             }
             DeclHead::Form => return self.form(d, limit),
+            DeclHead::Hole => {
+                let mut out = vec![self.name_text(&d.name)];
+                self.last_end = d.span.end;
+                self.stmt_eol(d.span.end, &mut out);
+                return Doc::Concat(out);
+            }
             DeclHead::Def | DeclHead::Property | DeclHead::Macro => {}
         }
         let name = self.name_text(&d.name);
@@ -581,7 +587,11 @@ impl<'a> Formatter<'a> {
             }
             TypeExprKind::Paren(inner) => format!("({})", self.type_text(inner)),
             TypeExprKind::Hole(i) => match self.quote_holes.last().and_then(|h| h.get(*i)) {
-                Some(h) => format!("{{{}}}", self.slice(h.expr.span)),
+                Some(h) => format!(
+                    "{{{}{}}}",
+                    if h.splice { ".." } else { "" },
+                    self.slice(h.expr.span)
+                ),
                 None => self.slice(t.span).to_string(),
             },
             TypeExprKind::Error => self.slice(t.span).to_string(),

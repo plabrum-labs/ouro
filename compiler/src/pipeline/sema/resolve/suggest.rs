@@ -15,6 +15,7 @@ pub fn type_kind(head: DeclHead) -> &'static str {
         DeclHead::Value => "value",
         DeclHead::Form => "form",
         DeclHead::Macro => "macro",
+        DeclHead::Hole => "hole",
     }
 }
 

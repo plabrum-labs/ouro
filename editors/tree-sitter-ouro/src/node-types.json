@@ -448,6 +448,10 @@
           "named": true
         },
         {
+          "type": "constant_definition",
+          "named": true
+        },
+        {
           "type": "contract_definition",
           "named": true
         },
@@ -464,7 +468,15 @@
           "named": true
         },
         {
+          "type": "field_declaration",
+          "named": true
+        },
+        {
           "type": "function_definition",
+          "named": true
+        },
+        {
+          "type": "hole",
           "named": true
         },
         {
@@ -481,6 +493,10 @@
         },
         {
           "type": "pass_statement",
+          "named": true
+        },
+        {
+          "type": "property_definition",
           "named": true
         },
         {
@@ -925,6 +941,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "hole",
+            "named": true
+          },
           {
             "type": "identifier",
             "named": true
@@ -1539,6 +1559,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "hole",
+            "named": true
+          },
           {
             "type": "identifier",
             "named": true
@@ -3275,6 +3299,10 @@
         "required": true,
         "types": [
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "identifier",
             "named": true
           }
@@ -3626,6 +3654,10 @@
         "required": true,
         "types": [
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "identifier",
             "named": true
           }
@@ -3886,6 +3918,10 @@
         },
         {
           "type": "function_definition",
+          "named": true
+        },
+        {
+          "type": "hole",
           "named": true
         },
         {

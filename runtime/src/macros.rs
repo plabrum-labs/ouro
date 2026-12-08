@@ -99,6 +99,10 @@ type Host = Box<dyn FnMut(Node) -> Node>;
 /// takes the hole's place.
 pub const PLAIN: i64 = i64::MIN;
 
+/// The `at` of a node a macro built for the user's module: its names mean
+/// what they mean at the use, and it stands at the use.
+pub const USER: i64 = i64::MIN + 1;
+
 /// The kind of a `str` put in a hole: a name where a name goes, else a
 /// string literal.
 pub const PLAIN_STR: &str = "$str";
@@ -115,8 +119,6 @@ thread_local! {
     static COUNTER: Cell<i64> = const { Cell::new(1) };
     /// What macros added to compile-time lists during this call.
     static COLLECTED: RefCell<Vec<(Node, Node)>> = const { RefCell::new(Vec::new()) };
-    /// A derive's defs become methods and keep their names.
-    static KEEP_TOP: Cell<bool> = const { Cell::new(false) };
     static HOST: RefCell<Option<Host>> = const { RefCell::new(None) };
 }
 
@@ -144,32 +146,30 @@ pub const STATEMENT_KINDS: &[&str] = &[
     "stmt_error",
 ];
 
-/// Fill a quote's template: rename what it binds, then put the holes in.
+/// Fill a quote's template: rename the locals it binds, then put the holes
+/// in. Names a quote declares at the top level or as members keep their
+/// names. A hole of the wrong kind gives an `error` node at the hole.
 pub fn fill(template: Node, holes: Vec<Hole>) -> Node {
     let mut t = template;
     let mut h = Hygiene::default();
     h.open(true);
-    let top: Vec<&mut Node> = if t.kind == "decls" {
-        t.children.iter_mut().collect()
-    } else {
-        vec![&mut t]
-    };
-    for d in top {
-        if matches!(d.kind.as_str(), "def" | "value") && !KEEP_TOP.with(|k| k.get()) {
-            d.text = h.bind(&d.text);
-        }
-    }
     h.walk(&mut t);
-    put_holes(t, &holes)
-        .pop()
+    let mut filler = Filler {
+        holes: &holes,
+        problem: None,
+    };
+    let filled = filler.put(t).pop();
+    filler
+        .problem
+        .or(filled)
         .unwrap_or_else(|| Node::leaf("absent", "", -1))
 }
 
 /// Renames what a quote binds, each within its scope, so a quote can't
 /// capture or shadow the user's names. A local's scope runs from its
 /// binding to the end of its function; a comprehension's, lambda's, `case`'s,
-/// `with`'s and `except`'s names are theirs alone. Parameters of the
-/// declarations a quote makes keep their names: callers pass them by name.
+/// `with`'s and `except`'s names are theirs alone. Parameters keep their
+/// names: callers pass them by name.
 #[derive(Default)]
 struct Hygiene {
     /// Innermost last: whether it is a function's scope, and each name's
@@ -339,78 +339,138 @@ fn as_type(v: Node) -> Node {
     }
 }
 
-/// `n` with its holes filled: one node, or (for a spliced hole) several.
-fn put_holes(n: Node, holes: &[Hole]) -> Vec<Node> {
-    if n.kind == "hole" || n.kind == "t_hole" {
-        let at = n.at;
-        if n.kind == "t_hole" {
-            let one = |v: &Node| as_type(placed(v.clone(), at));
-            return match n.text.parse::<usize>().ok().and_then(|i| holes.get(i)) {
-                Some(Hole::One(v)) => vec![one(v)],
-                Some(Hole::Many(vs)) => vs.iter().map(one).collect(),
+/// Kinds whose text is a name, so they can stand in a name's place.
+const NAMED: &[&str] = &[
+    "name", "str", "t_name", "param", "field", "def", "record", "enum", "property", "variant",
+    "value", "type", "contract", "module",
+];
+
+/// The `arg` a `param` or a `let` line of a use stands for in a call:
+/// `name=value`.
+fn keyword_arg(v: &Node) -> Option<Node> {
+    let value = match v.kind.as_str() {
+        "param" => v.children.get(1),
+        "let" => v.children.get(1),
+        _ => None,
+    }?;
+    (value.kind != "absent").then(|| Node::new("arg", &v.text, vec![value.clone()], v.at))
+}
+
+struct Filler<'a> {
+    holes: &'a [Hole],
+    /// The first hole of the wrong kind.
+    problem: Option<Node>,
+}
+
+impl Filler<'_> {
+    fn hole(&self, text: &str) -> Option<&Hole> {
+        text.parse::<usize>().ok().and_then(|i| self.holes.get(i))
+    }
+
+    fn wrong(&mut self, at: i64, message: String) {
+        if self.problem.is_none() {
+            self.problem = Some(Node::new(
+                "error",
+                &message,
+                vec![Node::leaf("absent", "", at)],
+                at,
+            ));
+        }
+    }
+
+    /// `n` with its holes filled: one node, or (for a spliced hole) several.
+    fn put(&mut self, n: Node) -> Vec<Node> {
+        if n.kind == "hole" || n.kind == "t_hole" {
+            let at = n.at;
+            let as_one = |v: &Node| {
+                let v = placed(v.clone(), at);
+                if n.kind == "t_hole" {
+                    as_type(v)
+                } else {
+                    v
+                }
+            };
+            return match self.hole(&n.text) {
+                Some(Hole::One(v)) => vec![as_one(v)],
+                Some(Hole::Many(vs)) => vs.iter().map(as_one).collect(),
                 None => Vec::new(),
             };
         }
-        return match n.text.parse::<usize>().ok().and_then(|i| holes.get(i)) {
-            Some(Hole::One(v)) => vec![placed(v.clone(), at)],
-            Some(Hole::Many(vs)) => vs.iter().map(|v| placed(v.clone(), at)).collect(),
-            None => Vec::new(),
-        };
-    }
-    if n.kind == "arg" && n.text.is_empty() && n.children.len() == 1 && n.children[0].kind == "hole"
-    {
-        let at = n.at;
-        let Node { mut children, .. } = n;
-        let filled = put_holes(children.remove(0), holes);
-        return filled
-            .into_iter()
-            .map(|v| {
+        if n.kind == "arg"
+            && n.text.is_empty()
+            && n.children.len() == 1
+            && n.children[0].kind == "hole"
+        {
+            let at = n.at;
+            let Node { mut children, .. } = n;
+            let filled = self.put(children.remove(0));
+            let mut out = Vec::new();
+            for v in filled {
                 if v.kind == "arg" {
-                    v
+                    out.push(v);
+                } else if let Some(arg) = keyword_arg(&v) {
+                    out.push(arg);
+                } else if v.kind == "param" || v.kind == "let" {
+                    self.wrong(
+                        at,
+                        format!(
+                            "`{}` has no value, so it can't be a keyword argument",
+                            v.text
+                        ),
+                    );
                 } else {
-                    Node::new("arg", "", vec![v], at)
+                    out.push(Node::new("arg", "", vec![v], at));
                 }
-            })
-            .collect();
-    }
-    // A hole on its own line is in a statement's place.
-    if n.kind == "expr_stmt" && n.children.len() == 1 && n.children[0].kind == "hole" {
-        let at = n.at;
-        let Node { mut children, .. } = n;
-        let filled = put_holes(children.remove(0), holes);
-        let mut out = Vec::new();
-        for v in filled {
-            if v.kind == "stmts" {
-                out.extend(v.children);
-            } else if STATEMENT_KINDS.contains(&v.kind.as_str()) {
-                out.push(v);
-            } else {
-                out.push(Node::new("expr_stmt", "", vec![v], at));
+            }
+            return out;
+        }
+        // A hole on its own line is in a statement's place.
+        if n.kind == "expr_stmt" && n.children.len() == 1 && n.children[0].kind == "hole" {
+            let at = n.at;
+            let Node { mut children, .. } = n;
+            let filled = self.put(children.remove(0));
+            let mut out = Vec::new();
+            for v in filled {
+                if v.kind == "stmts" {
+                    out.extend(v.children);
+                } else if STATEMENT_KINDS.contains(&v.kind.as_str()) {
+                    out.push(v);
+                } else {
+                    out.push(Node::new("expr_stmt", "", vec![v], at));
+                }
+            }
+            return out;
+        }
+        let mut n = n;
+        if n.kind != "str" && n.kind != "fstr_lit" {
+            if let Some(i) = hole_index(&n.text) {
+                match self.holes.get(i) {
+                    Some(Hole::One(v))
+                        if NAMED.contains(&v.kind.as_str()) || v.kind == PLAIN_STR =>
+                    {
+                        n.text = v.text.clone();
+                    }
+                    Some(Hole::One(v)) => self.wrong(
+                        n.at,
+                        format!("a name goes here, and this hole is a `{}` node", v.kind),
+                    ),
+                    _ => self.wrong(n.at, "a name goes here, and this hole is a list".into()),
+                }
             }
         }
-        return out;
-    }
-    let mut n = n;
-    if n.kind != "str" && n.kind != "fstr_lit" {
-        if let Some(i) = hole_index(&n.text) {
-            if let Some(Hole::One(v)) = holes.get(i) {
-                n.text = v.text.clone();
+        let children = std::mem::take(&mut n.children);
+        for c in children {
+            for v in self.put(c) {
+                // A spliced list of declarations goes into the list it is in.
+                if v.kind == "decls" && (n.kind == "decls" || n.kind == "members") {
+                    n.children.extend(v.children);
+                } else {
+                    n.children.push(v);
+                }
             }
         }
+        vec![n]
     }
-    let children = std::mem::take(&mut n.children);
-    for c in children {
-        let filled = put_holes(c, holes);
-        for v in filled {
-            // A spliced list of declarations goes into the list it is in.
-            if v.kind == "decls" && n.kind == "decls" {
-                n.children.extend(v.children);
-            } else {
-                n.children.push(v);
-            }
-        }
-    }
-    vec![n]
 }
 
 // ----- talking to the compiler ---------------------------------------------------
@@ -437,20 +497,14 @@ pub fn definition(name: Node) -> Node {
     }
 }
 
-/// Run `run` with `host` answering `definition`, and `derive` set as a served derive's flag is.
-pub fn with_host<R>(
-    host: &mut dyn FnMut(Node) -> Node,
-    derive: bool,
-    run: impl FnOnce() -> R,
-) -> R {
+/// Run `run` with `host` answering `definition`.
+pub fn with_host<R>(host: &mut dyn FnMut(Node) -> Node, run: impl FnOnce() -> R) -> R {
     let boxed: Box<dyn FnMut(Node) -> Node + '_> = Box::new(host);
     // The host is removed again before `with_host` returns, so it never outlives `host`.
     let boxed: Host = unsafe { std::mem::transmute(boxed) };
     HOST.with(|h| *h.borrow_mut() = Some(boxed));
-    KEEP_TOP.with(|k| k.set(derive));
     let out = run();
     HOST.with(|h| *h.borrow_mut() = None);
-    KEEP_TOP.with(|k| k.set(false));
     out
 }
 
@@ -485,11 +539,6 @@ pub fn serve(expand: fn(&str, Node) -> Option<Node>) {
         }
         set_counter(req.at);
         let use_node = req.children.into_iter().next().expect("one child");
-        let derive = use_node
-            .children
-            .get(13)
-            .is_some_and(|f| f.kind == "form_head" && f.text == "derive");
-        KEEP_TOP.with(|k| k.set(derive));
         let out = expand(&req.text, use_node)
             .unwrap_or_else(|| Node::leaf("error", &format!("no macro named `{}`", req.text), 0));
         let collected = take_collected()

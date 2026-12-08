@@ -111,13 +111,13 @@ impl Parser<'_> {
                     && matches!(self.peek_nth(3), T::Name(_) | T::LBrace | T::Def))
                     || matches!(self.peek_nth(3), T::Name(_))
             }
+            T::LBrace => self.hole_line_starts_decls(),
             _ => false,
         };
         let body = if decls_next {
             self.bump();
             self.bump();
-            let mut decls = Vec::new();
-            let mut imports = Vec::new();
+            let mut items = Vec::new();
             loop {
                 match self.peek() {
                     T::Dedent => {
@@ -127,17 +127,15 @@ impl Parser<'_> {
                     T::Newline => {
                         self.bump();
                     }
+                    T::Eof => break,
                     _ => {
-                        if !self.top_item(&mut decls, &mut imports) {
+                        if !self.quote_item(&mut items) {
                             break;
                         }
                     }
                 }
             }
-            for i in imports {
-                self.error_at(i.span, "a `quote:` can't hold an import");
-            }
-            QuoteBody::Decls(decls)
+            QuoteBody::Decls(items)
         } else {
             QuoteBody::Stmts(self.block("after `quote:`").stmts)
         };
@@ -145,28 +143,126 @@ impl Parser<'_> {
         Ok(body)
     }
 
+    /// A quote block that opens with `{n} = v` or `{n}: T` (a constant or a
+    /// field named by a hole) holds declarations; a lone `{x}` line first
+    /// is a statement.
+    fn hole_line_starts_decls(&self) -> bool {
+        matches!(
+            self.after_hole_from(self.pos + 2),
+            Some(T::Assign | T::Colon)
+        )
+    }
+
+    /// One item of a quote's declarations: a declaration, a field or a
+    /// hole. `false` when nothing more can be read.
+    fn quote_item(&mut self, items: &mut Vec<Member>) -> bool {
+        if self.at(&T::LBrace) {
+            let named = self.after_hole().cloned();
+            return match named {
+                Some(T::Assign) => {
+                    if let Some(d) = self.hole_value() {
+                        items.push(Member::Decl(d));
+                    }
+                    true
+                }
+                Some(T::Colon) => {
+                    if let Some(f) = self.field() {
+                        items.push(Member::Field(f));
+                    }
+                    true
+                }
+                _ => {
+                    if let Some(d) = self.hole_decl() {
+                        items.push(Member::Decl(d));
+                    }
+                    true
+                }
+            };
+        }
+        if matches!(self.peek(), T::Name(w) if w == "property") && self.named_next() {
+            if let Some(d) = self.def(DeclHead::Property, true) {
+                items.push(Member::Decl(d));
+            }
+            return true;
+        }
+        if matches!(self.peek(), T::Name(_)) && self.peek_nth(1) == &T::Colon {
+            if let Some(f) = self.field() {
+                items.push(Member::Field(f));
+            }
+            return true;
+        }
+        let mut decls = Vec::new();
+        let mut imports = Vec::new();
+        let more = self.top_item(&mut decls, &mut imports);
+        for i in imports {
+            self.error_at(i.span, "a `quote:` can't hold an import");
+        }
+        items.extend(decls.into_iter().map(Member::Decl));
+        more
+    }
+
+    /// `{n} = value`: a top-level constant named by a hole.
+    fn hole_value(&mut self) -> Option<Decl> {
+        let name = self.decl_name("a name")?;
+        self.bump(); // `=`
+        let value = match self.expr() {
+            Ok(v) => v,
+            Err(Recover) => {
+                self.skip_stmt();
+                return None;
+            }
+        };
+        if self.line_end().is_err() {
+            self.skip_stmt();
+        }
+        let mut d = Self::empty_decl(DeclHead::Value, name.span, name);
+        d.span = self.since(d.span.start);
+        d.init = Some(value);
+        Some(d)
+    }
+
+    /// `{x}` or `{..xs}` alone on a line, in a place for declarations.
+    pub(crate) fn hole_decl(&mut self) -> Option<Decl> {
+        let (i, span) = self.hole().ok()?;
+        if self.line_end().is_err() {
+            self.skip_stmt();
+        }
+        let name = Ident {
+            name: format!("{{{i}}}"),
+            span,
+        };
+        Some(Self::empty_decl(DeclHead::Hole, span, name))
+    }
+
     fn keyword_arg_ahead(&self) -> bool {
         match self.peek() {
             T::Name(_) => self.peek_nth(1) == &T::Assign,
-            T::LBrace => {
-                let mut depth = 0usize;
-                for (i, t) in self.tokens[self.pos..].iter().enumerate() {
-                    match &t.kind {
-                        T::LBrace => depth += 1,
-                        T::RBrace => {
-                            depth -= 1;
-                            if depth == 0 {
-                                return self.peek_nth(i + 1) == &T::Assign;
-                            }
-                        }
-                        T::Newline | T::Eof => return false,
-                        _ => {}
-                    }
-                }
-                false
-            }
+            T::LBrace => self.after_hole() == Some(&T::Assign),
             _ => false,
         }
+    }
+
+    /// The token after the `{...}` hole the parser is at, on the same line.
+    pub(crate) fn after_hole(&self) -> Option<&T> {
+        self.after_hole_from(self.pos)
+    }
+
+    fn after_hole_from(&self, from: usize) -> Option<&T> {
+        let mut depth = 0usize;
+        for (i, t) in self.tokens[from..].iter().enumerate() {
+            match &t.kind {
+                T::LBrace => depth += 1,
+                T::RBrace => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return self.tokens.get(from + i + 1).map(|t| &t.kind);
+                    }
+                }
+                T::Newline | T::Eof => return None,
+                _ => {}
+            }
+        }
+        None
     }
 
     fn quote_arg(&mut self) -> PResult<Arg> {

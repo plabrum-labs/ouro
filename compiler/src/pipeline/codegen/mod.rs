@@ -429,6 +429,7 @@ impl Gen<'_> {
                         self.impl_decl(id);
                     }
                 }
+                DeclHead::Hole => {}
                 DeclHead::Form => {
                     if crate::constructs::orm::resolve::is_model(decl) {
                         self.orm_model(i);

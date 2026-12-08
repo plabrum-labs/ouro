@@ -145,24 +145,6 @@ record Column:
     problem: Syntax | None
 
 
-private def absent(at: int) -> Syntax:
-    return Syntax(kind=Kind.Absent, text="", children=[], at=at)
-
-
-# A name meaning what it means where `at` is: in this module for -1, in the
-# user's for a position in a use.
-private def name_of(text: str, at: int) -> Syntax:
-    return Syntax(kind=Kind.Name, text=text, children=[], at=at)
-
-
-private def type_of(text: str, at: int) -> Syntax:
-    return Syntax(kind=Kind.TName, text=text, children=[], at=at)
-
-
-private def optional_of(t: Syntax) -> Syntax:
-    return Syntax(kind=Kind.TUnion, text="", children=[t, Syntax(kind=Kind.TNone, text="", children=[], at=-1)], at=t.at)
-
-
 # `x` of `x | None`, and whether it was optional.
 private def bare(t: Syntax) -> Syntax:
     if t.kind != Kind.TUnion:
@@ -221,7 +203,7 @@ private def plain(f: Field, i: int, kind: str, references: str | None) -> Column
 private def related(f: Field, i: int, id_type: str, table: str) -> Column:
     return Column(
         name=f.name + "_id",
-        type=Syntax(kind=Kind.TName, text=id_type, children=[], at=f.type.at),
+        type=Syntax.name(id_type),
         kind="id",
         optional=False,
         references=table,
@@ -291,24 +273,22 @@ private def ddl_column(c: Column) -> str:
     return c.name + " " + sql_type(c) + null + target
 
 
-private def read_base(c: Column, id_type: str) -> Syntax:
-    row = name_of("row", -1)
+private def read_base(c: Column) -> Syntax:
     if c.kind == "int":
-        return quote: row_int({row}, {c.index})
+        return quote: row_int(row, {c.index})
     if c.kind == "bool":
-        return quote: row_bool({row}, {c.index})
+        return quote: row_bool(row, {c.index})
     if c.kind == "float":
-        return quote: row_float({row}, {c.index})
+        return quote: row_float(row, {c.index})
     if c.kind == "str":
-        return quote: row_str({row}, {c.index})
-    return quote: {name_of(bare(c.type).text, c.field.syntax.at)}(row_int({row}, {c.index}))
+        return quote: row_str(row, {c.index})
+    return quote: {Syntax.name(bare(c.type).text)}(row_int(row, {c.index}))
 
 
-private def read(c: Column, id_type: str) -> Syntax:
-    base = read_base(c, id_type)
-    nullable = quote: None if row_is_null({name_of("row", -1)}, {c.index}) else {base}
-    got = nullable if c.optional else base
-    return Syntax(kind=Kind.Arg, text=c.name, children=[got], at=c.field.syntax.at)
+private def read(c: Column) -> Syntax:
+    base = read_base(c)
+    nullable = quote: None if row_is_null(row, {c.index}) else {base}
+    return quote: {c.name}={nullable if c.optional else base}
 
 
 private def value_base(c: Column, x: Syntax) -> Syntax:
@@ -329,53 +309,26 @@ private def value_for(c: Column, x: Syntax) -> Syntax:
     return value_base(c, x)
 
 
-# `e`, reporting errors and traps at the use.
-private def at_use(e: Syntax, use: Use) -> Syntax:
-    return Syntax(kind=e.kind, text=e.text, children=e.children, at=use.syntax.at)
-
-
-private def call_of(callee: Syntax, args: list[Syntax], at: int) -> Syntax:
-    return Syntax(kind=Kind.Call, text="", children=[callee] + args, at=at)
-
-
-private def only_def(s: Syntax) -> Syntax:
-    if s.kind == Kind.Decls:
-        first = s.children[0] except: return s
-        return first
-    return s
-
-
-private def field_node(name: str, t: Syntax, default: Syntax | None, at: int) -> Syntax:
-    d = absent(at) if default is None else default
-    return Syntax(kind=Kind.Field, text=name, children=[t, d, absent(at), absent(at)], at=at)
-
-
-private def with_members(record: Syntax, members: list[Syntax]) -> Syntax:
-    new = Syntax(kind=Kind.Members, text="", children=members, at=-1)
-    slots = [new if i == 11 else x for i, x in enumerate(record.children)]
-    return Syntax(kind=Kind.Record, text=record.text, children=slots, at=record.at)
-
-
+# The fields of a column: a relationship is the id, a hidden optional row
+# and a property that traps when the row wasn't loaded.
 private def members_of(c: Column, owner: str) -> list[Syntax]:
     f = c.relation
     if f is None:
         return [c.field.syntax]
-    hidden = field_node("_" + f.name, optional_of(f.type), Syntax(kind=Kind.NoneLit, text="", children=[], at=-1), f.syntax.at)
     quoted = quote:
-        def loaded(self) -> {f.type}:
+        {c.name}: {c.type}
+        {"_" + f.name}: {f.type} | None = None
+        property {f.name}(self) -> {f.type}:
             found = self.{"_" + f.name}
             if found is None:
                 return not_loaded({owner + "." + f.name})
             return found
-    template = only_def(quoted)
-    property = Syntax(kind=Kind.Property, text=f.name, children=template.children, at=f.syntax.at)
-    return [field_node(c.name, c.type, None, f.syntax.at), hidden, property]
+    return quoted.children
 
 
 private def methods(use: Use, table: str, id_type: str, columns: list[Column]) -> list[Syntax]:
-    me = name_of(use.name, use.syntax.at)
-    me_t = type_of(use.name, use.syntax.at)
-    reads = [Syntax(kind=Kind.Arg, text="id", children=[quote: {name_of(id_type, use.syntax.at)}(row_int({name_of("row", -1)}, 0))], at=-1)] + [read(c, id_type) for c in columns]
+    me = Syntax.name(use.name)
+    reads = [quote: id={Syntax.name(id_type)}(row_int(row, 0))] + [read(c) for c in columns]
     names = [c.name for c in columns]
     returning = ", ".join(["id"] + names)
     numbered = ["?" + str(i + 1) for i, _ in enumerate(names)]
@@ -384,38 +337,22 @@ private def methods(use: Use, table: str, id_type: str, columns: list[Column]) -
     update_sql = "UPDATE " + table + " SET " + ", ".join(sets) + " WHERE id = ?" + str(len(names) + 1) + " RETURNING " + returning
     inserted = [value_for(c, quote: self.{c.name}) for c in columns]
     updated = [value_for(c, quote: self.{c.name}) for c in columns] + [quote: int_value(self.id.value)]
-    # Names from holes aren't renamed, so callers can use them.
     fixed = quote:
-        def {"table"}() -> str:
+        def table() -> str:
             return {table}
 
-        def {"key"}(self) -> int:
+        def key(self) -> int:
             return self.id.value
 
-        def {"from_row"}(row: Row) -> {me_t}:
-            return {call_of(me, reads, -1)}
-    create = quote:
-        def {"inserted"}(self, tx: Session) -> {me_t}:
+        def from_row(row: Row) -> {me}:
+            return {me}({..reads})
+
+        def inserted(self, tx: Session) -> {me}:
             return {me}.from_row(insert(tx, {insert_sql}, [{..inserted}]))
     saved = quote:
-        def {"saved"}(self, tx: Session) -> {me_t}:
+        def saved(self, tx: Session) -> {me}:
             return {me}.from_row(update_row(tx, {update_sql}, [{..updated}]))
-    kept = [] if len(names) == 0 else [only_def(saved)]
-    return fixed.children + [only_def(create)] + kept
-
-
-# Slot `i` of the record `model` makes from its use: the use's name and
-# `private` stay, the rest is the model's.
-private def replaced(i: int, x: Syntax, members: list[Syntax], model_t: Syntax) -> Syntax:
-    if i == 1:
-        return Syntax(kind=Kind.Tparams, text="", children=[], at=-1)
-    if i == 6:
-        return Syntax(kind=Kind.Implements, text="", children=[model_t], at=-1)
-    if i == 11:
-        return Syntax(kind=Kind.Members, text="", children=members, at=-1)
-    if i == 12:
-        return Syntax(kind=Kind.Variants, text="", children=[], at=-1)
-    return x if i == 0 or i == 9 else absent(-1)
+    return fixed.children + ([] if len(names) == 0 else [saved])
 
 
 # `model User(table="users"):` and record fields, the first `id: UserId`.
@@ -435,19 +372,17 @@ macro model(use: Use) -> Syntax:
     if len(problems) > 0:
         return Syntax(kind=Kind.Decls, text="", children=problems, at=use.syntax.at)
     collect(quote: tables, ddl(table, columns))
-    id_t = type_of(id_type, use.syntax.at)
-    unsaved_def = quote:
-        def {"unsaved"}() -> {id_t}:
-            return {name_of(id_type, use.syntax.at)}(0)
-    bare_id = quote:
-        record {id_type}(int)
-    id_record = with_members(only_def(bare_id), [only_def(unsaved_def)])
-    unsaved = quote: {name_of(id_type, use.syntax.at)}.unsaved()
-    members = [field_node("id", id_field.type, unsaved, id_field.syntax.at)] + [m for c in columns for m in members_of(c, use.name)] + methods(use, table, id_type, columns)
-    model_t = type_of("Model", -1)
-    kids = [replaced(i, x, members, model_t) for i, x in enumerate(use.syntax.children)]
-    record = Syntax(kind=Kind.Record, text=use.name, children=kids, at=use.syntax.at)
-    return Syntax(kind=Kind.Decls, text="", children=[id_record, record], at=use.syntax.at)
+    id_name = Syntax.name(id_type)
+    id_member = quote:
+        {id_field.name}: {id_field.type} = {id_name}.unsaved()
+    members = [id_member] + [m for c in columns for m in members_of(c, use.name)] + methods(use, table, id_type, columns)
+    record = use.as_record(members=members, implements=[quote: Model])
+    return quote:
+        record {id_name}(int):
+            def unsaved() -> {id_name}:
+                return {id_name}(0)
+
+        {record}
 
 
 # `session.add(User, name="Ann")`: builds the record (its id defaults to a
@@ -457,9 +392,7 @@ macro add(use: Use) -> Syntax:
     target = use.args[0] except: return error(use.syntax, "`add` takes a model and its fields, as in `session.add(User, name=\"Ann\")`")
     if session is None:
         return error(use.syntax, "`add` is a method of a session: `session.add(User, ...)`")
-    args = [Syntax(kind=Kind.Arg, text=s.name, children=[s.value], at=s.syntax.at) for s in use.settings]
-    row = call_of(target, args, use.syntax.at)
-    return at_use(quote: {row}.inserted({session}), use)
+    return quote: {Syntax.call(target, [], use.settings)}.inserted({session})
 
 
 # `session.update(row, name="Bo")`: saves a copy of the row with the fields
@@ -469,7 +402,4 @@ macro update(use: Use) -> Syntax:
     row = use.args[0] except: return error(use.syntax, "`update` takes a row and the fields to change, as in `session.update(user, name=\"Bo\")`")
     if session is None:
         return error(use.syntax, "`update` is a method of a session: `session.update(user, ...)`")
-    args = [Syntax(kind=Kind.Arg, text=s.name, children=[s.value], at=s.syntax.at) for s in use.settings]
-    changed = call_of(name_of("replace", -1), [Syntax(kind=Kind.Arg, text="", children=[row], at=-1)] + args, use.syntax.at)
-    return at_use(quote: {changed}.saved({session}), use)
-
+    return quote: {Syntax.call(quote: replace, [row], use.settings)}.saved({session})

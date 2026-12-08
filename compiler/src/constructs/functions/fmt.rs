@@ -6,28 +6,30 @@ impl Formatter<'_> {
     pub(crate) fn param(&mut self, p: &Param) -> Doc {
         match (&p.ty, &p.default) {
             (Some(ty), Some(default)) => Doc::Concat(vec![
-                text(&p.name.name),
+                self.name_text(&p.name),
                 text(": "),
                 self.type_expr(ty),
                 text(" = "),
                 self.expr(default, p.span.end),
             ]),
             (None, Some(default)) => Doc::Concat(vec![
-                text(&p.name.name),
+                self.name_text(&p.name),
                 text("="),
                 self.expr(default, p.span.end),
             ]),
-            (Some(ty), None) => {
-                Doc::Concat(vec![text(&p.name.name), text(": "), self.type_expr(ty)])
-            }
-            (None, None) => text(&p.name.name),
+            (Some(ty), None) => Doc::Concat(vec![
+                self.name_text(&p.name),
+                text(": "),
+                self.type_expr(ty),
+            ]),
+            (None, None) => self.name_text(&p.name),
         }
     }
 
     pub(crate) fn arg(&mut self, a: &Arg) -> Doc {
         match &a.name {
             Some(name) => Doc::Concat(vec![
-                text(&name.name),
+                self.name_text(name),
                 text("="),
                 self.expr(&a.value, a.span.end),
             ]),

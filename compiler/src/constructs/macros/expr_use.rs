@@ -53,7 +53,22 @@ impl Expander<'_> {
                 contract: false,
             };
             let span = e.span;
+            let reported = x.clone();
             *e = self.decode(&enc, span, x, Some(lib.file), ran, |dec, n| dec.expr(n));
+            // Errors and traps in the made expression report at the use.
+            if matches!(
+                e.kind,
+                ExprKind::Call { .. }
+                    | ExprKind::Binary { .. }
+                    | ExprKind::Index { .. }
+                    | ExprKind::Slice { .. }
+                    | ExprKind::Field { .. }
+                    | ExprKind::Unary { .. }
+                    | ExprKind::Cond { .. }
+            ) {
+                e.span = self.fresh(span);
+                self.expansions.insert(e.span, reported);
+            }
         }
     }
 }

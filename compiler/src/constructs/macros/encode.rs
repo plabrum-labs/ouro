@@ -310,6 +310,9 @@ impl Enc {
     }
 
     pub(crate) fn param(&mut self, p: &Param) -> Node {
+        if let (Some(i), None, None) = (ident_hole(&p.name.name), &p.ty, &p.default) {
+            return self.node("hole", &i.to_string(), p.span, Vec::new());
+        }
         let t = self.opt(&p.ty, |s, t| s.ty(t));
         let d = self.opt(&p.default, |s, d| s.expr(d));
         self.node("param", &p.name.name, p.span, vec![t, d])
@@ -598,7 +601,22 @@ impl Enc {
         self.node("use", name, call.span, kids)
     }
 
+    pub(crate) fn member(&mut self, m: &Member) -> Node {
+        match m {
+            Member::Field(f) => self.field(f),
+            Member::Decl(x) => self.decl(x),
+            Member::Const(c) => {
+                let v = self.expr(&c.value);
+                self.node("const", &c.name.name, c.span, vec![v])
+            }
+        }
+    }
+
     pub(crate) fn decl(&mut self, d: &Decl) -> Node {
+        if d.head == DeclHead::Hole {
+            let i = ident_hole(&d.name.name).unwrap_or(0);
+            return self.node("hole", &i.to_string(), d.span, Vec::new());
+        }
         let start = self.next();
         let at = self.at(d.span);
         let mut kids = Vec::with_capacity(slot::COUNT);
@@ -626,18 +644,7 @@ impl Enc {
         kids.push(self.opt(&d.init, |s, e| s.expr(e)));
         kids.push(self.flag("private", d.private));
         kids.push(self.opt(&d.body, |s, b| s.block(b)));
-        let members = d
-            .members
-            .iter()
-            .map(|m| match m {
-                Member::Field(f) => self.field(f),
-                Member::Decl(x) => self.decl(x),
-                Member::Const(c) => {
-                    let v = self.expr(&c.value);
-                    self.node("const", &c.name.name, c.span, vec![v])
-                }
-            })
-            .collect();
+        let members = d.members.iter().map(|m| self.member(m)).collect();
         kids.push(Node::new("members", "", members, -1));
         let variants = d
             .variants

@@ -54,20 +54,19 @@ Useful shapes:
 - Arguments are passed as Ouro's own representations: `str` is `Str` (`Rc<str>`), `list[T]` is `List<T>`, a `record X(base)` is its base. Write runtime glue to take `Str`/`List`, not `String`/`Vec`.
 - An empty `[]` passed straight to `rust_call` has no type and crashes codegen. Bind it first: `none: list[Value] = []`.
 - A runtime function whose name ends in `_at` takes a trailing `&Loc`. Every Ouro function that reaches it gets a hidden `__loc` parameter (`typed.loc_fns`). Callers pass their own location, or `__loc` if they have one. That covers functions, methods, properties and lenders, but not function values or contract hooks.
-- After editing a shipped module that has macros, run `just builtins` **twice**, then `just test`. A unit test fails when `builtins/src/generated.rs` is stale.
+- After editing a shipped module that has macros, run `just builtins` (it reruns until `builtins/src/generated.rs` stops changing), then `just test`. A unit test fails when the file is stale.
 
 ## Writing macros (shipped or user)
 
-What a macro gets is described in `driver/source/library/macros.ouro`: `Use` (`name`, `on`, `args`, `params`, `settings`, `functions`, `fields`, `returns`, `body`, `syntax`), `definition(name)`, `collect(target, item)` and `error(node, msg)`. Build code with `quote:`, using `{x}` and `{..xs}` holes. Read `orm.ouro` and `macros.ouro` (the `show`, `eq` and `json` derives) for working macros.
+What a macro gets is described in `driver/source/library/macros.ouro`: `Use` (`name`, `on`, `args`, `params`, `settings`, `functions`, `fields`, `returns`, `body`, `syntax`), `definition(name)`, `collect(target, item)` and `error(node, msg)`. Build code with `quote:`, using `{x}` and `{..xs}` holes. Read `orm.ouro` and `deps.ouro` for working macros, and `macros.ouro` (the `show`, `eq` and `json` derives) for the older hand-built style.
 
-Gotchas, each of which cost time in G4:
-
-- **Holes go in names, types, expressions and patterns only.** Not in parameter lists, record members, or a `property` name. Build those nodes by hand: `Syntax(kind=Kind.X, text=..., children=[...], at=...)`. A declaration node has exactly 18 children (`constructs/macros/encode.rs` `mod slot`). With the wrong count the decoder rejects it, sometimes without a message.
-- **`quote: {n} = v` is a keyword argument (`n=v`), not a binding.** For a top-level constant, build a `Kind.Value` node with the initializer in slot 8.
-- **Hygiene renames top-level `def`/`value` names a quote declares** (`table` becomes `table__5`), so outside code can't call them. A name that comes from a hole is kept: write `def {"table"}()`. Parameters aren't renamed.
-- **A name means what it means in the file its node's `at` points into.** `at=-1` (hand-built or quoted in the macro) resolves in the macro's module. A position from the use (`use.syntax.at`, `f.syntax.at`) resolves in the user's module, which is how generated code names the user's types. Errors and traps also report at that position, so wrap calls the user should see an error at in one placed at the use.
+- **Holes go anywhere a declaration has something to fill**: names (`def {n}()`, `record {n}`, `property {n}(self)`, `{n}: T = v` fields, `{n} = v` constants, `f({k}=v)`), parameter lists (`def f(self, {..ps})`), types, bases, `implements {..cs}`, a lone `{..members}` line in a record body or in a quote's declarations, and arguments (`f({..args})`). A hole of the wrong kind is an error at the hole.
+- **A quote's block is declarations when its first line is a keyword declaration, or `{n} = v` or `{n}: T`**; a block of fields and methods without a keyword first line starts with a hole-named field. A lone `{x}` first line is a statement. In a declarations block, `name: T` lines are fields, and `name = v` a constant.
+- **Builders instead of slot lists**: `Syntax.name(text)` (a name as the user's module sees it: use it for the use's own names), `Syntax.str(text)`, `Syntax.call(f, args, kwargs=[])`, `optional(t)`, `use.as_def()` and `def.with_params(ps)`, `use.as_record(members=..., implements=...)`. A `Param`, `Setting` or `let` line of a use spliced into a call becomes the keyword argument `name=value`. Only `macros.ouro` knows the slot positions of a declaration node (`constructs/macros/encode.rs` `mod slot`).
+- **Names**: text in a `quote:` means the macro's module; nodes taken from the use and `Syntax.name(...)` mean the user's. Names a quote declares at the top level or as members keep their names and are public (`private def` hides one); locals it binds are renamed. The outermost expression an expression macro returns reports its errors and traps at the use.
 - **`definition()` wants a `Kind.Name` node**, not a type node (`Kind.TName`). It reads imported modules and the current module. A use that reads a later declaration in its own module waits until that one is expanded.
 - **`collect(target, item)`**: the item is spliced into the target value's module, so it can't name the user's types. Collect plain data (strings).
+- **A quote of one declaration is that node, of several a `decls` node**: `.children` of the first is the declaration's parts, so wrap a single one in a list instead.
 - **Errors in macro-made code are hidden when the program has errors of its own** (`drop_derived_cascades`). Test each error case on its own.
 - **Ouro has `", ".join`, `range`, `x in xs`, slices, `enumerate`/`zip` and list patterns** (`case [first, *rest]`). Check the `writing-ouro` built-ins before hand-writing a helper.
 

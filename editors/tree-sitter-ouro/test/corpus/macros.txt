@@ -451,3 +451,96 @@ def whole(arms: list[Syntax]) -> Syntax:
                   (match_body
                     (hole
                       (identifier))))))))))))
+
+================================================================================
+Quoted members, parameters and arguments named or filled by holes
+================================================================================
+
+macro shapes(use: Use) -> Syntax:
+    return quote:
+        {"limit"} = 3
+        record {use.name} implements {..cs}:
+            {"id"}: {t} = 0
+            property {use.name}(self) -> {t}:
+                return self.id
+            {..ms}
+            def f(self, {..ps}) -> None:
+                g({..kw}, {n}={v})
+        {rec}
+
+--------------------------------------------------------------------------------
+
+(module
+  (macro_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (return_quote
+        (quote_block
+          (quote_start)
+          (block
+            (constant_definition
+              (hole
+                (string
+                  (string_content)))
+              (integer))
+            (record_definition
+              (hole
+                (attribute
+                  (identifier)
+                  (identifier)))
+              (implements_clause
+                (hole
+                  (identifier)))
+              (record_body
+                (field_declaration
+                  (hole
+                    (string
+                      (string_content)))
+                  (hole
+                    (identifier))
+                  (integer))
+                (property_definition
+                  (hole
+                    (attribute
+                      (identifier)
+                      (identifier)))
+                  (parameters
+                    (parameter
+                      (identifier)))
+                  (hole
+                    (identifier))
+                  (block
+                    (return_statement
+                      (attribute
+                        (identifier)
+                        (identifier)))))
+                (hole
+                  (identifier))
+                (function_definition
+                  (identifier)
+                  (parameters
+                    (parameter
+                      (identifier))
+                    (parameter
+                      (hole
+                        (identifier))))
+                  (none)
+                  (block
+                    (expression_statement
+                      (call
+                        (identifier)
+                        (argument_list
+                          (hole
+                            (identifier))
+                          (keyword_argument
+                            (hole
+                              (identifier))
+                            (hole
+                              (identifier))))))))))
+            (hole
+              (identifier))))))))

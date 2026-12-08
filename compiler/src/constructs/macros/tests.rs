@@ -334,3 +334,173 @@ fn quotes_rename_each_name_only_in_its_scope() {
     assert_eq!(ret.children[0].text, total.text);
     assert_ne!(total.text, "total");
 }
+
+/// The node a macro's `return quote:` makes, as the compiled macro builds it.
+fn template_of(src: &str) -> Node {
+    let out = parse(FileId(0), src);
+    assert!(out.diagnostics.is_empty(), "{:#?}", out.diagnostics);
+    let crate::pipeline::ast::DeclHead::Macro = out.module.decls[0].head else {
+        panic!("a macro first");
+    };
+    let body = out.module.decls[0].body.as_ref().expect("a body");
+    let crate::pipeline::ast::StmtKind::Return(Some(e)) = &body.stmts[0].kind else {
+        panic!("a return first");
+    };
+    let crate::pipeline::ast::ExprKind::Quote(q) = &e.kind else {
+        panic!("a quote");
+    };
+    super::codegen::template(q)
+}
+
+fn shape_of(n: &Node) -> String {
+    if n.children.is_empty() {
+        return format!("{}:{}", n.kind, n.text);
+    }
+    let kids: Vec<String> = n.children.iter().map(shape_of).collect();
+    format!("{}:{}({})", n.kind, n.text, kids.join(" "))
+}
+
+#[test]
+fn a_quote_can_hold_a_hole_where_a_declaration_has_a_name() {
+    let t = template_of(
+        "macro m(use: Use) -> Syntax:\n    return quote:\n        {\"k\"} = 1\n        {more}\n        def f(self, {..ps}) -> None:\n            pass\n",
+    );
+    let shape = shape_of(&t);
+    assert!(shape.starts_with("decls:(value:{0}("), "{shape}");
+    assert!(shape.contains(" hole:1 "), "{shape}");
+    assert!(
+        shape.contains("params:(param:self(absent: absent:) hole:2)"),
+        "{shape}"
+    );
+}
+
+#[test]
+fn a_quote_can_hold_fields_and_properties_named_by_holes() {
+    let t = template_of(
+        "macro m(use: Use) -> Syntax:\n    return quote:\n        {n}: int = 1\n        property {p}(self) -> int:\n            return 1\n",
+    );
+    let kinds: Vec<(&str, &str)> = t
+        .children
+        .iter()
+        .map(|c| (c.kind.as_str(), c.text.as_str()))
+        .collect();
+    assert_eq!(kinds, [("field", "{0}"), ("property", "{1}")]);
+}
+
+#[test]
+fn a_hole_names_a_keyword_argument() {
+    let t = template_of("macro m(use: Use) -> Syntax:\n    return quote: f({k}=1, {..rest})\n");
+    assert_eq!(shape_of(&t), "call:(name:f arg:{0}(int:1) arg:(hole:1))");
+}
+
+#[test]
+fn a_quote_keeps_the_names_it_declares_and_renames_its_locals() {
+    set_counter(5);
+    let name = |t: &str| Node::leaf("name", t, -1);
+    let absent = || Node::leaf("absent", "", -1);
+    let local = Node::new(
+        "let",
+        "x",
+        vec![absent(), Node::leaf("int", "1", -1), absent()],
+        -1,
+    );
+    let ret = Node::new("return", "", vec![name("x")], -1);
+    let body = Node::new("block", "", vec![local, ret], -1);
+    let mut kids = vec![absent(); 18];
+    kids[10] = body;
+    let def = Node::new("def", "table", kids.clone(), -1);
+    let value = Node::new("value", "limit", vec![absent(); 18], -1);
+    let filled = fill(Node::new("decls", "", vec![def, value], -1), Vec::new());
+    assert_eq!(filled.children[0].text, "table");
+    assert_eq!(filled.children[1].text, "limit");
+    let block = &filled.children[0].children[10];
+    assert_eq!(block.children[0].text, "x__5");
+}
+
+#[test]
+fn parameter_holes_splice_parameters_and_declaration_holes_splice_members() {
+    let param = |n: &str| Node::new("param", n, vec![Node::leaf("absent", "", -1); 2], 4);
+    let params = Node::new("params", "", vec![Node::leaf("hole", "0", -1)], -1);
+    let members = Node::new("members", "", vec![Node::leaf("hole", "1", -1)], -1);
+    let out = fill(
+        Node::new("tuple", "", vec![params, members], -1),
+        vec![
+            Hole::Many(vec![param("a"), param("b")]),
+            Hole::One(Node::new(
+                "decls",
+                "",
+                vec![Node::leaf("def", "f", 5), Node::leaf("def", "g", 6)],
+                -1,
+            )),
+        ],
+    );
+    let texts: Vec<Vec<&str>> = out
+        .children
+        .iter()
+        .map(|c| c.children.iter().map(|k| k.text.as_str()).collect())
+        .collect();
+    assert_eq!(texts, [vec!["a", "b"], vec!["f", "g"]]);
+}
+
+#[test]
+fn settings_splice_into_a_call_as_keyword_arguments() {
+    let setting = Node::new(
+        "param",
+        "name",
+        vec![Node::leaf("absent", "", -1), Node::leaf("str", "Ann", 4)],
+        4,
+    );
+    let line = Node::new(
+        "let",
+        "bio",
+        vec![
+            Node::leaf("absent", "", -1),
+            Node::leaf("str", "x", 5),
+            Node::leaf("absent", "", -1),
+        ],
+        5,
+    );
+    let arg = Node::new("arg", "", vec![Node::leaf("hole", "0", -1)], -1);
+    let call = Node::new("call", "", vec![Node::leaf("name", "f", -1), arg], -1);
+    let out = fill(call, vec![Hole::Many(vec![setting, line])]);
+    assert_eq!(
+        shape_of(&out),
+        "call:(name:f arg:name(str:Ann) arg:bio(str:x))"
+    );
+}
+
+#[test]
+fn a_hole_of_the_wrong_kind_in_a_name_is_an_error_at_the_hole() {
+    let def = Node::new("def", "{0}", vec![Node::leaf("absent", "", -1); 18], -1);
+    let call = Node::new("call", "", vec![Node::leaf("name", "f", -1)], 9);
+    let out = fill(def, vec![Hole::One(call)]);
+    assert_eq!(out.kind, "error");
+    assert_eq!(out.text, "a name goes here, and this hole is a `call` node");
+}
+
+#[test]
+fn nodes_built_for_the_user_stand_at_the_use() {
+    let use_span = Span::new(FileId(1), 40, 60);
+    let mut mark = 0;
+    let mut expansions: HashMap<Span, Expansion> = HashMap::new();
+    let mut dec = Dec {
+        spans: &[],
+        saved: &[],
+        used: HashSet::new(),
+        use_span,
+        next_mark: &mut mark,
+        expansions: &mut expansions,
+        expansion: Expansion {
+            macro_name: "test".into(),
+            code: None,
+            at_use: None,
+            op_span: None,
+            contract: false,
+        },
+        macro_src: Some((FileId(2), "macro m")),
+        diags: Vec::new(),
+    };
+    let at = dec.span(ouro_rt::macros::USER);
+    assert_eq!((at.file, at.start, at.end), (FileId(1), 40, 60));
+    assert_ne!(at.mark, 0);
+}

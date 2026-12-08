@@ -155,7 +155,16 @@ impl Parser<'_> {
                         members.push(Member::Decl(d));
                     }
                 }
-                T::Name(w) if w == "property" && matches!(self.peek_nth(1), T::Name(_)) => {
+                T::LBrace if !self.quotes.is_empty() => {
+                    if self.after_hole() == Some(&T::Colon) {
+                        if let Some(f) = self.field() {
+                            members.push(Member::Field(f));
+                        }
+                    } else if let Some(d) = self.hole_decl() {
+                        members.push(Member::Decl(d));
+                    }
+                }
+                T::Name(w) if w == "property" && self.named_next() => {
                     if let Some(d) = self.def(DeclHead::Property, true) {
                         members.push(Member::Decl(d));
                     }
@@ -246,14 +255,7 @@ impl Parser<'_> {
 
     /// `name: Type` or `name: Type = default`, through the end of the line.
     pub(crate) fn field(&mut self) -> Option<Field> {
-        let T::Name(n) = self.peek().clone() else {
-            unreachable!("field() is called at a name");
-        };
-        let t = self.bump();
-        let name = Ident {
-            name: n,
-            span: t.span,
-        };
+        let name = self.decl_name("a field name")?;
         self.bump(); // `:`
         let ty = match self.type_expr() {
             Ok(ty) => ty,

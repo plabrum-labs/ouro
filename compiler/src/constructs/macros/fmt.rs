@@ -32,22 +32,27 @@ impl Formatter<'_> {
                 self.body(&block, col, end, &mut out);
                 Doc::Concat(out)
             }
-            QuoteBody::Decls(decls) => {
+            QuoteBody::Decls(members) => {
                 let mut out = vec![text("quote:")];
-                if let Some(first) = decls.first() {
-                    self.eol_before(first.span.start, &mut out);
+                if let Some(first) = members.first() {
+                    self.eol_before(first.span().start, &mut out);
                 }
                 let mut items = Vec::new();
                 let mut first = true;
-                for (i, d) in decls.iter().enumerate() {
-                    self.leading(d.span.start, &mut items, &mut first);
-                    if !first && blank_lines(self.src, self.last_end, d.span.start) > 0 {
+                for (i, m) in members.iter().enumerate() {
+                    let start = m.span().start;
+                    self.leading(start, &mut items, &mut first);
+                    if !first && blank_lines(self.src, self.last_end, start) > 0 {
                         items.push(Doc::HardLine);
                     }
                     first = false;
                     items.push(Doc::HardLine);
-                    let next = decls.get(i + 1).map_or(end, |n| n.span.start);
-                    items.push(self.decl(d, next));
+                    let next = members.get(i + 1).map_or(end, |n| n.span().start);
+                    items.push(match m {
+                        Member::Field(f) => self.field(f),
+                        Member::Decl(d) => self.decl(d, next),
+                        Member::Const(c) => self.constant(c),
+                    });
                 }
                 out.push(Doc::Indent(items));
                 Doc::Concat(out)

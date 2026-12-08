@@ -19,9 +19,9 @@ pub(crate) fn template(q: &Quote) -> Node {
             let kids = stmts.iter().map(|s| enc.stmt(s)).collect();
             Node::new("stmts", "", kids, -(q.kw_span.start as i64) - 1)
         }
-        QuoteBody::Decls(decls) if decls.len() == 1 => enc.decl(&decls[0]),
-        QuoteBody::Decls(decls) => {
-            let kids = decls.iter().map(|d| enc.decl(d)).collect();
+        QuoteBody::Decls(items) if items.len() == 1 => enc.member(&items[0]),
+        QuoteBody::Decls(items) => {
+            let kids = items.iter().map(|m| enc.member(m)).collect();
             Node::new("decls", "", kids, -(q.kw_span.start as i64) - 1)
         }
     }

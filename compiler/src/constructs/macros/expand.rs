@@ -293,11 +293,7 @@ impl Expander<'_> {
             let mut definition = |asked: Node| {
                 super::collect::definition(done, infos, *cur, enc, &asked, &mut reading)
             };
-            let derive = node
-                .children
-                .get(13)
-                .is_some_and(|f| f.kind == "form_head" && f.text == "derive");
-            let out = runner.run_builtin(&word.name, node, derive, &mut definition);
+            let out = runner.run_builtin(&word.name, node, &mut definition);
             self.reading_deferred = reading.deferred;
             return match out {
                 Ok(_) | Err(_) if self.reading_deferred => None,
@@ -438,7 +434,7 @@ impl Expander<'_> {
     }
 
     fn builtin(&mut self, name: &str, node: Node, use_span: Span) -> Option<Ran> {
-        match self.runner.run_builtin(name, node, false, &mut |n: Node| n) {
+        match self.runner.run_builtin(name, node, &mut |n: Node| n) {
             Ok(ran) => Some(ran),
             Err(e) => {
                 self.diags.push(Diagnostic::error(use_span, e));

@@ -46,6 +46,13 @@ impl Dec<'_> {
     }
 
     pub(crate) fn span(&mut self, at: i64) -> Span {
+        if at == ouro_rt::macros::USER {
+            let s = self.fresh(self.use_span);
+            let mut origin = self.expansion.clone();
+            origin.at_use = Some(self.use_span);
+            self.expansions.insert(s, origin);
+            return s;
+        }
         if at >= 0 && (at as usize) < self.spans.len() {
             let s = self.spans[at as usize];
             if self.used.insert(at as usize) {
@@ -385,6 +392,10 @@ impl Dec<'_> {
     }
 
     pub(crate) fn param(&mut self, n: &Node) -> R<Param> {
+        if n.kind == "error" {
+            self.error_node(n);
+            return Err(());
+        }
         if n.kind != "param" {
             return self.malformed(n, "a parameter");
         }
@@ -417,7 +428,7 @@ impl Dec<'_> {
 
     fn ty_kind(&mut self, n: &Node) -> R<TypeExprKind> {
         Ok(match n.kind.as_str() {
-            "t_name" => TypeExprKind::Name {
+            "t_name" | "name" => TypeExprKind::Name {
                 name: self.ident(&n.text, n.at),
                 args: n.children.iter().map(|c| self.ty(c)).collect(),
             },

@@ -113,7 +113,8 @@ impl Formatter<'_> {
     pub(crate) fn field(&mut self, f: &Field) -> Doc {
         let end = f.span.end;
         let mut out = vec![text(if f.private.is_some() { "private " } else { "" })];
-        out.extend([text(&f.name.name), text(": "), self.type_expr(&f.ty)]);
+        out.push(self.name_text(&f.name));
+        out.extend([text(": "), self.type_expr(&f.ty)]);
         if let Some(default) = &f.default {
             out.push(text(" = "));
             out.push(self.expr(default, end));

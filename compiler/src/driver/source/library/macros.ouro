@@ -107,6 +107,11 @@ enum Kind implements Eq:
     Args
 
 
+# The `at` of a node built for the user's module: its names mean what they
+# mean at the use, and it stands there.
+USER = -9223372036854775807
+
+
 # Code: what kind of node, its text (a name, a literal, an operator), its
 # parts in order, and where it came from.
 record Syntax:
@@ -114,6 +119,25 @@ record Syntax:
     text: str
     children: list[Syntax]
     at: int
+
+    # A name (of a type, a function, a value) as the use's module sees it.
+    def name(text: str) -> Syntax:
+        return Syntax(kind=Kind.Name, text=text, children=[], at=USER)
+
+    # A string literal.
+    def str(text: str) -> Syntax:
+        return Syntax(kind=Kind.Str, text=text, children=[], at=USER)
+
+    # `f(args, k=v)`
+    def call(f: Syntax, args: list[Syntax], kwargs: list[Setting] = []) -> Syntax:
+        positional = [Syntax(kind=Kind.Arg, text="", children=[a], at=USER) for a in args]
+        named = [Syntax(kind=Kind.Arg, text=k.name, children=[k.value], at=USER) for k in kwargs]
+        return Syntax(kind=Kind.Call, text="", children=[f] + positional + named, at=USER)
+
+
+# `t | None`
+def optional(t: Syntax) -> Syntax:
+    return Syntax(kind=Kind.TUnion, text="", children=[t, Syntax(kind=Kind.TNone, text="", children=[], at=-1)], at=t.at)
 
 
 # A parameter: `session: Session`, or `path="/posts"` in a use's parentheses.
@@ -139,6 +163,12 @@ record Def:
     returns: Syntax | None
     body: list[Syntax]
     syntax: Syntax
+
+    # The same function with other parameters.
+    def with_params(self, ps: list[Param]) -> Def:
+        params = Syntax(kind=Kind.Params, text="", children=[p.syntax for p in ps], at=self.syntax.at)
+        kids = [params if i == 2 else c for i, c in enumerate(self.syntax.children)]
+        return def_of(Syntax(kind=self.syntax.kind, text=self.syntax.text, children=kids, at=self.syntax.at))
 
 
 # A field of a record.
@@ -199,6 +229,21 @@ record Use:
         found = [f for f in self.functions if f.name == name]
         f = found[0] except: return None
         return f
+
+    # The use as the function it is written like: its typed parameters
+    # (not its settings), return type, `lends`, `raises`, and body.
+    def as_def(self) -> Def:
+        kept = [0, 1, 3, 4, 5, 9, 10]
+        typed = [p.syntax for p in params_of(self.syntax) if p.type is not None]
+        params = Syntax(kind=Kind.Params, text="", children=typed, at=self.syntax.at)
+        kids = [params if i == 2 else (part(self.syntax, i) if i in kept else absent(self.syntax.at)) for i in range(18)]
+        return def_of(Syntax(kind=Kind.Def, text=self.name, children=kids, at=self.syntax.at))
+
+    # The use as a record named like it, with `members` (fields, methods and
+    # properties) and the contracts it `implements`.
+    def as_record(self, members: list[Syntax] = [], implements: list[Syntax] = []) -> Syntax:
+        kids = [record_slot(self, i, members, implements) for i in range(18)]
+        return Syntax(kind=Kind.Record, text=self.name, children=kids, at=self.syntax.at)
 
 
 # A declaration `definition` read: `fields`, `base` and `methods` for a
@@ -379,6 +424,20 @@ macro elif(use: Use) -> Syntax:
             {..use.body}
         else:
             {..use.rest}
+
+
+private def record_slot(use: Use, i: int, members: list[Syntax], implements: list[Syntax]) -> Syntax:
+    if i == 1:
+        return Syntax(kind=Kind.Tparams, text="", children=[], at=-1)
+    if i == 6 and len(implements) > 0:
+        return Syntax(kind=Kind.Implements, text="", children=implements, at=use.syntax.at)
+    if i == 9:
+        return part(use.syntax, 9)
+    if i == 11:
+        return Syntax(kind=Kind.Members, text="", children=members, at=-1)
+    if i == 12:
+        return Syntax(kind=Kind.Variants, text="", children=[], at=-1)
+    return absent(use.syntax.at)
 
 
 private def absent(at: int) -> Syntax:
