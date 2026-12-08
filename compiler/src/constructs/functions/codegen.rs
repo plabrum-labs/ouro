@@ -164,15 +164,18 @@ impl Gen<'_> {
                 self.json_checked_call(call, args)
             }
             Some(Res::Func(id)) => {
-                if pass_with {
-                    self.extra_arg = Some("__with".to_string());
-                } else if self.needs_loc(id) {
-                    self.extra_arg = Some(if self.needs_loc(self.func) {
+                let loc = self.needs_loc(id).then(|| {
+                    if self.needs_loc(self.func) {
                         "__loc".to_string()
                     } else {
                         self.loc(call.span)
-                    });
-                }
+                    }
+                });
+                self.extra_arg = match (loc, pass_with) {
+                    (Some(l), true) => Some(format!("{l}, __with")),
+                    (None, true) => Some("__with".to_string()),
+                    (l, false) => l,
+                };
                 let sig = self.typed.sigs[id.0 as usize].clone().unwrap();
                 let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
                 let name = format!(

@@ -2,7 +2,15 @@
 
 Goal: web, ORM and dependencies as Ouro libraries over a Rust escape hatch, with the compiler-known code deleted; then `posting` as a library macro; then the primitive types as library records over Rust. One commit per group, `just ci` green after each. Test new behaviour with unit tests and by using it in an example (`CLAUDE.md`, "Tests"); the old fixtures are gone, so the legacy code in `constructs/{web,orm,deps,guards}` is the reference for what to port.
 
-Done: macros, `quote`, compile-time lists, `and`/`or`/`elif` as macros; `Json`, `Eq`, `Show` as derive macros; G1 escape hatch (`rust.T`, `rust_call`); G2 legacy modules renamed `legacy_*`, SQLite and HTTP glue moved into the runtime; G3 `*xs` in list literals, expression and method-position macros, reading compile-time lists.
+Done: macros, `quote`, compile-time lists, `and`/`or`/`elif` as macros; `Json`, `Eq`, `Show` as derive macros; G1 escape hatch (`rust.T`, `rust_call`); G2 legacy modules renamed `legacy_*`, SQLite and HTTP glue moved into the runtime; G3 `*xs` in list literals, expression and method-position macros, reading compile-time lists; G4 `deps` (`Scope`, `dependency`) and `orm` (`Database`, `Session`, `transaction`, `create_tables`, `model`, `add`/`update`/`delete`), tested in `constructs/{dependencies,models}`.
+
+Calls made in G4, for review:
+
+- `definition` reads the current module too; a use reading a later declaration waits until it is expanded.
+- A method without `self` is allowed when a macro made it (`User.unsaved_id()`, `from_row`). Hand-written records still need `self`. Functions have no parameter defaults, so `add` builds the record (`User(id=User.unsaved_id(), ...)`, checked like any constructor) and calls `inserted(session)`; `update` is `replace(row, ...).saved(session)`.
+- `delete` is a macro too (generic methods aren't supported): `session.delete(row)` is `delete_row(session, row)`.
+- A relationship (`author: User`) is the field `author_id: UserId` plus a hidden `_author: User | None` read by the property `author`, which traps with "`Post.author` isn't loaded" at the reader. Optional relationships, enum and date columns are rejected for now.
+- Lenders, methods and properties that can trap take the caller's location (`__loc`), like functions.
 
 ## Design
 
@@ -21,7 +29,6 @@ Done: macros, `quote`, compile-time lists, `and`/`or`/`elif` as macros; `Json`, 
 
 ## Remaining groups
 
-- **G4** `deps` library: `Scope`, `dependency` macro; `scope=`, `lends`, `raises` readable via `definition`. New `orm`: `Database`, `Session`, `connect`, `begin`, `commit`, `rollback`, `transaction`, `create_tables` over `rust_call`; `model`; `add`/`update` macros, `delete`.
 - **G5** ORM queries: `Query[T]`, `query`/`where` to SQL (optional filters, `and`/`or`, `in` subqueries, string methods, errors for what can't run in SQL); `all`, `first`, `count`, `exists`, `delete`; `load` (JOINs), `select`, `order_by`/`.desc`, `limit`/`offset`, `update(field=...)`, `map`.
 - **G6** `web`: `Request`, `Response`, `Route`, `Router`, `handle`/`serve` as Ouro; `router` macro (prefixing, nested `.routes`, duplicate method+path, `names=`); `detail`; request-scoped dependencies by name; app scope; layered `guards=`, outermost first.
 - **G7** `ActionGroup` and `action` (check order, returned vs raised errors); `listing` over a `Query` (`sort`/`search`/`filters` in SQL, `Page[T]`, in-memory paging for `list[T]`, `actions=` per row).

@@ -58,13 +58,15 @@ pub(crate) fn expand_with(
         macro_uses: std::mem::take(&mut program.macro_uses),
         derive_failed: HashSet::new(),
         pending: HashSet::new(),
+        unexpanded: HashSet::new(),
         reading_deferred: false,
         spill: Vec::new(),
     };
     for m in 0..x.infos.len() {
         x.cur = m;
-        let mut out = Vec::new();
-        x.tops(m, &mut out);
+        x.done.push(Vec::new());
+        x.tops(m);
+        let mut out = x.done.pop().unwrap_or_default();
         x.derive(&mut out);
         x.unroll(&mut out);
         for d in &mut out {
@@ -112,6 +114,8 @@ pub(crate) struct Expander<'a> {
     pub derive_failed: HashSet<String>,
     /// Values some unexpanded top-level use is `on`.
     pub pending: HashSet<String>,
+    /// Names of the current module's declarations not yet expanded.
+    pub unexpanded: HashSet<String>,
     pub reading_deferred: bool,
     pub spill: Vec<Decl>,
 }
@@ -158,9 +162,10 @@ impl Expander<'_> {
 
     // ----- declarations ----------------------------------------------------------
 
-    /// The top-level uses of module `m`. One that reads a value uses `on`
-    /// by another waits until no other use `on` that value is left.
-    fn tops(&mut self, m: usize, out: &mut Vec<Decl>) {
+    /// The top-level uses of module `m`, expanded into `done[m]` as they
+    /// finish. A use waits while what it reads isn't expanded yet: a value
+    /// other uses are `on`, or a later declaration of this module.
+    fn tops(&mut self, m: usize) {
         let mut queue: std::collections::VecDeque<Decl> = self.originals[m].clone().into();
         loop {
             let before = queue.len();
@@ -171,9 +176,16 @@ impl Expander<'_> {
                     .chain(&waiting)
                     .filter_map(|x| x.on.as_ref().and_then(on_name))
                     .collect();
-                if let Some(d) = self.top(d, out, 0) {
+                self.unexpanded = queue
+                    .iter()
+                    .chain(&waiting)
+                    .map(|x| x.name.name.clone())
+                    .collect();
+                let mut out = Vec::new();
+                if let Some(d) = self.top(d, &mut out, 0) {
                     waiting.push(d);
                 }
+                self.done[m].append(&mut out);
                 waiting.append(&mut self.spill);
             }
             if waiting.is_empty() {
@@ -185,9 +197,9 @@ impl Expander<'_> {
                     self.diags.push(
                         Diagnostic::error(
                             word,
-                            "this use reads a compile-time list that other uses wait on",
+                            "this use waits on a use that waits on it",
                         )
-                        .with_note("uses that read a list with `definition` wait for every use `on` it, so two of them can't wait on each other"),
+                        .with_note("a use that reads a declaration with `definition` waits until it is expanded, and one that reads a compile-time list waits for every use `on` it"),
                     );
                 }
                 return;
@@ -269,11 +281,13 @@ impl Expander<'_> {
                 cur,
                 contributions,
                 pending,
+                unexpanded,
                 ..
             } = self;
             let mut reading = super::collect::Reading {
                 contributions,
                 pending,
+                unexpanded,
                 deferred: false,
             };
             let mut definition = |asked: Node| {
@@ -306,11 +320,13 @@ impl Expander<'_> {
             cur,
             contributions,
             pending,
+            unexpanded,
             ..
         } = self;
         let mut reading = super::collect::Reading {
             contributions,
             pending,
+            unexpanded,
             deferred: false,
         };
         let mut definition =
@@ -408,7 +424,12 @@ impl Expander<'_> {
         for (t, i) in &ran.collected {
             let target = dec.expr(t);
             let item = dec.expr(i);
-            contributions.push((self.cur, target, item, use_span));
+            let home = self
+                .infos
+                .iter()
+                .position(|m| m.file == target.span.file)
+                .unwrap_or(self.cur);
+            contributions.push((home, target, item, use_span));
         }
         let diags = std::mem::take(&mut dec.diags);
         drop(dec);

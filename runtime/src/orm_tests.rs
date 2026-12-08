@@ -1,4 +1,5 @@
 use super::orm::*;
+use crate::{List, Str};
 
 fn db_with_tables() -> i64 {
     let db = try_connect(":memory:").unwrap();
@@ -115,30 +116,36 @@ fn glue_round_trips_a_row() {
         line: 1,
         col: 1,
     };
-    let db = connect_at(":memory:".to_string(), &loc);
+    let db = connect_at(Str::from(":memory:"), &loc);
     exec_db_at(
         db,
-        "CREATE TABLE t (id INTEGER PRIMARY KEY, n INTEGER NOT NULL, s TEXT, f REAL)".to_string(),
-        vec![],
+        Str::from("CREATE TABLE t (id INTEGER PRIMARY KEY, n INTEGER NOT NULL, s TEXT, f REAL)"),
+        List::from_vec(vec![]),
         &loc,
     );
     let s = begin_at(db, &loc);
     let row = insert_at(
         s,
-        "INSERT INTO t (n, s, f) VALUES (?1, ?2, ?3) RETURNING id, n, s, f".to_string(),
-        vec![
+        Str::from("INSERT INTO t (n, s, f) VALUES (?1, ?2, ?3) RETURNING id, n, s, f"),
+        List::from_vec(vec![
             value_bool(true),
-            value_text("hi".to_string()),
+            value_text(Str::from("hi")),
             value_float(1.5),
-        ],
+        ]),
         &loc,
     );
     assert_eq!(row_int(row.clone(), 1), 1);
     assert!(row_bool(row.clone(), 1));
-    assert_eq!(row_text(row.clone(), 2), "hi");
+    assert_eq!(&*row_text(row.clone(), 2), "hi");
     assert_eq!(row_float(row, 3), 1.5);
     assert_eq!(
-        query_at(s, "SELECT id FROM t".to_string(), vec![], &loc).len(),
+        query_at(
+            s,
+            Str::from("SELECT id FROM t"),
+            List::from_vec(vec![]),
+            &loc
+        )
+        .len(),
         1
     );
     rollback_at(s, &loc);

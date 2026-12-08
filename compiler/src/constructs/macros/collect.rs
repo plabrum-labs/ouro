@@ -38,6 +38,7 @@ type Contribution = (usize, Expr, Expr, crate::driver::span::Span);
 pub(crate) struct Reading<'a> {
     pub contributions: &'a [Contribution],
     pub pending: &'a std::collections::HashSet<String>,
+    pub unexpanded: &'a std::collections::HashSet<String>,
     pub deferred: bool,
 }
 
@@ -65,7 +66,7 @@ fn locate(
     };
     found.ok_or_else(|| {
         format!(
-            "`definition` reads declarations of imported modules, and `{}` isn't imported here",
+            "`definition` reads this module's declarations and imported ones, and `{}` is neither",
             asked.text
         )
     })
@@ -130,8 +131,8 @@ fn value_in(
     Some((t, i))
 }
 
-/// The code of the declaration `asked` names, as module `m` sees it. Only
-/// modules `m` imports are expanded already, so only they can be read. A
+/// The code of the declaration `asked` names, as module `m` sees it: one of
+/// `m`'s already expanded, or one of a module it imports. A
 /// value whose record has a `collected()` field comes with what was
 /// collected into it so far, unless uses `on` it are still unexpanded.
 pub(crate) fn definition(
@@ -143,6 +144,10 @@ pub(crate) fn definition(
     reading: &mut Reading,
 ) -> Node {
     let error = |msg: String| Node::new("error", &msg, vec![asked.clone()], asked.at);
+    if asked.kind == "name" && reading.unexpanded.contains(&asked.text) {
+        reading.deferred = true;
+        return error(format!("`{}` isn't expanded yet", asked.text));
+    }
     let (t, name) = match locate(done, infos, m, asked) {
         Ok(found) => found,
         Err(msg) => return error(msg),

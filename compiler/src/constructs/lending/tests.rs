@@ -133,3 +133,20 @@ fn lending_def_lowers_to_a_borrower_parameter() {
     );
     assert!(!rust.contains("'__tail"), "{rust}");
 }
+
+#[test]
+fn a_lender_that_can_trap_takes_the_location_of_its_with() {
+    let rust = generated(
+        "from orm import connect, transaction\n\n\ndef main() -> None:\n    with transaction(connect(\":memory:\")) as tx:\n        pass\n",
+    );
+    assert!(
+        rust.contains("pub(crate) fn f_transaction(v_db: ::ouro_rt::rust::Connection, __loc: &::ouro_rt::Loc, __with:"),
+        "{rust}"
+    );
+    assert!(rust.contains("f_begin(v_db.clone(), __loc)"), "{rust}");
+    let with = rust
+        .lines()
+        .find(|l| l.contains("f_transaction(__t"))
+        .expect("the with");
+    assert!(with.contains("line: 5, col: 10 }, &mut |v_tx"), "{with}");
+}

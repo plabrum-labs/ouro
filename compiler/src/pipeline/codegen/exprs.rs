@@ -124,7 +124,11 @@ impl Gen<'_> {
                     },
                     Access::Property(f) => {
                         let callee = self.method_path(f);
-                        format!("{callee}({b})")
+                        self.loc_arg(f, e.span);
+                        match self.extra_arg.take() {
+                            Some(loc) => format!("{callee}({b}, {loc})"),
+                            None => format!("{callee}({b})"),
+                        }
                     }
                     Access::Variant(..) => unreachable!("handled above"),
                     Access::Method(_) => unreachable!("handled above"),
@@ -395,12 +399,14 @@ impl Gen<'_> {
                         sig.params[1..].iter().map(|p| p.name.as_str()).collect();
                     let recv = self.expr(base);
                     self.default_names_arg(span);
+                    self.loc_arg(f, span);
                     let v = self.ordered_call(&callee, Some(recv), &names, args, None);
                     let v = self.at_caller(f, span, v);
                     self.failing(span, v)
                 } else {
                     let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
                     self.default_names_arg(span);
+                    self.loc_arg(f, span);
                     let v = self.ordered_call(&callee, None, &names, args, None);
                     let v = self.at_caller(f, span, v);
                     self.failing(span, v)

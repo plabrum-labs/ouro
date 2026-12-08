@@ -31,6 +31,9 @@ impl Gen<'_> {
                 format!("{}: {t}", mangle("v", &p.name))
             })
             .collect();
+        if self.needs_loc(self.func) {
+            params.push("__loc: &::ouro_rt::Loc".to_string());
+        }
         params.push(format!("__with: {}", with_type(&sig.ret, self.typed)));
         self.line(&format!(
             "pub(crate) fn {name}({}) -> ::std::result::Result<(), crate::__Raised> {{",
@@ -128,7 +131,16 @@ impl Gen<'_> {
             self.line(&format!("let {t} = {v};"));
             temps.push(t);
         }
-        let vals: Vec<&str> = order.iter().map(|&i| temps[i].as_str()).collect();
+        let mut vals: Vec<&str> = order.iter().map(|&i| temps[i].as_str()).collect();
+        let loc = match self.typed.res.uses.get(&func.span) {
+            Some(&Res::Func(id)) if self.needs_loc(id) => Some(if self.needs_loc(self.func) {
+                "__loc".to_string()
+            } else {
+                self.loc(inner.span)
+            }),
+            _ => None,
+        };
+        vals.extend(loc.as_deref());
         // The borrower: the block as a closure.
         let lent = rust_type(self.ty(inner), self.typed);
         let param = match name {

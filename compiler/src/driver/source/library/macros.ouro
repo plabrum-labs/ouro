@@ -174,8 +174,9 @@ record TypeParam:
 
 
 # What a macro is given: `action delete on post_actions(session: Session)
-# -> Page:` and its block. `and`, `or` and `elif` get their operands or
-# condition in `args`; `elif` gets what follows it in `rest`.
+# -> Page:` and its block; `fields` are a `model` body's. `and`, `or` and
+# `elif` get their operands or condition in `args`; `elif` gets what follows
+# it in `rest`.
 record Use:
     name: str
     on: Syntax | None
@@ -183,6 +184,7 @@ record Use:
     params: list[Param]
     settings: list[Setting]
     functions: list[Def]
+    fields: list[Field]
     returns: Syntax | None
     body: list[Syntax]
     rest: list[Syntax] | None
@@ -348,6 +350,7 @@ def use_of(u: Syntax) -> Use:
         params=[p for p in params if p.default is None],
         settings=given_settings + line_settings,
         functions=[def_of(f) for f in part(u, 11).children if f.kind == Kind.Def],
+        fields=[field_of(f) for f in part(u, 11).children if f.kind == Kind.Field],
         returns=given(part(u, 3)),
         body=body,
         rest=block_of(part(u, 16)),

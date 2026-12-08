@@ -35,6 +35,8 @@ pub mod lists;
 pub mod macros;
 /// `match` statements and patterns.
 pub mod matching;
+/// The `orm` library: `model`, sessions and transactions.
+pub mod models;
 /// Operators: arithmetic, comparison, `and`/`or`/`not` and `None` tests.
 pub mod operators;
 /// ORM models: `model` declarations from the `orm` library.
