@@ -1,8 +1,7 @@
 # chirp
 
 A small Twitter-like API written with the `web` and `orm` forms: users, posts,
-replies, likes and follows, with bearer-token sign-in. It is adapted from the
-chirp sections of `docs/web-forms.md`, `docs/orm.md` and `docs/serve.md`.
+replies, likes and follows, with bearer-token sign-in.
 
 The modules are flat. `models.ouro` has the tables, `schemas.ouro` the JSON
 records and errors, `dao.ouro` the queries, and `transformers.ouro` turns rows

@@ -21,13 +21,6 @@
 //! relationship that isn't loaded within one function, `load_state` holds its
 //! value states, and `loads_summary` runs it over all functions to a fixed
 //! point and checks calls.
-//!
-//! Decisions: the "ORM models and writes", "ORM queries" and "ORM relationship
-//! loading" sections of `docs/decisions.md` (and JC-035, JC-036, JC-037 in
-//! `docs/judgment-calls.md`).
-//! Design: `docs/orm.md`, plans: `docs/plans/orm-models.md`,
-//! `docs/plans/orm-queries.md`. Fixtures: `tests/fixtures/orm/` (`query_*`
-//! for queries).
 
 pub mod check;
 pub(crate) mod codegen;

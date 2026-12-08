@@ -11,9 +11,6 @@
 //! parameter is not an error here: the read is recorded in the function's
 //! [`FnSummary`], for the callers to check. Calls into user functions give
 //! back nothing known.
-//!
-//! Design: `docs/orm.md` "Not loaded is a compile error"; plan:
-//! `docs/plans/orm-loading.md`.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;

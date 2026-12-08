@@ -1,78 +1,71 @@
 # Ouro
 
-A toy language with Python-like syntax. The compiler is in Rust and generates Rust.
+A statically typed, functional language with Python's syntax. The compiler is Rust and generates Rust, which it builds into a native binary. To see the language, read `examples/` (every example is run by the smoke test, so it is current).
+
+## Principles
+
+In order of priority when they conflict:
+
+1. **If it compiles, it doesn't crash.** An operation that can fail says so in its type (`T | None`, `raises`) or the program is rejected. The only runtime traps: integer overflow, division by zero, stack exhaustion, out of memory.
+2. **The compiler carries the complexity.** Errors are Python `raise`/`try`/`except`, checked and lowered to results; the user never writes `Ok`/`Err`. Types of locals and lambda parameters are inferred; tail calls become loops.
+3. **Readable to anyone who knows Python.** Python syntax wherever the meaning is the same. Departures: no truthiness, no negative indexing, `fn(x) => e` lambdas. When a Python habit doesn't work, the error says what to write instead.
+4. **Values don't change.** No mutation, no reassignment, no shadowing. Iteration is recursion, comprehensions and list methods. `replace(r, f=v)` copies.
+5. **Model the data exactly.** `record X(base)` makes a distinct type; optional is `T | None` and must be checked; `Eq` is opt-in (`implements Eq`); `float` is not `Eq`.
+6. **Explicit where it matters.** Explicit `return`; unused results discarded with `_ = f()`; explicit conversions; importing never registers anything.
+7. **Rust is invisible.** Diagnostics and traps point at Ouro source. Only shipped libraries may use the escape hatch (`rust.T`, `rust_call`).
+8. **A small compiler; the rest is Ouro.** A feature goes in an Ouro library unless it can't be written in Ouro. Declaration keywords are macros. Work in progress: `compiler/src/constructs/macros/PLAN.md`.
 
 ## Layout
 
-- `compiler/src/main.rs`: CLI entry only. `lib.rs`: crate map.
-- `compiler/src/driver/`: runs the pipeline and holds what every stage shares: `cli.rs`, `build/` (generated Cargo project, rustc), `source/` (files, module graph, `source/library/` embedded Ouro library modules), `diag/`, `span.rs`, `stack.rs`.
-- `compiler/src/pipeline/`: the stages, machinery and dispatch only: `lexer/`, `ast/`, `parser/`, `sema/` (types, info, typed, infer, resolve, checker, flow, exhaust, unused, `prelude.ouro`), `codegen/`, `fmt/`.
-- `compiler/src/constructs/<name>/`: one folder per language construct: aliases, contracts, control, dates, enums, errors, functions, imports, lambdas, lists, matching, operators, records, strings.
-- `compiler/src/lsp/`: language server (`analysis`, `builtins`, `project`, `rpc`, `nav/{describe,hover,kwargs}`).
-- `compiler/tests/`: runners (`fixtures.rs`, `fmt.rs`, `lsp.rs`, `editors.rs`, `examples.rs`, `guide.rs`, `cli.rs`, ...).
-- `runtime/src/`: the crate linked into every program: `arith`, `strings`, `lists`, `dates`, `show`, `lib.rs`.
-- `tests/fixtures/<construct>/{pass,fail,trap,warn}/`: pass has `.stdout`, fail has `.stderr`, trap stops at runtime, warn compiles with warnings. A fixture that covers several constructs goes with the one it is mainly about.
-- `tests/fmt/`: formatter cases, `NAME.in.ouro` and `NAME.out.ouro`. Most are named after a construct; a few are topics (`comments`, `blank_lines`, `long_lines`).
-- `editors/`: tree-sitter grammar and Neovim setup. `examples/`: sample programs.
-
-## A construct folder
-
-Files exist only if the construct needs them:
-
-| File | Holds |
-|---|---|
-| `mod.rs` | doc comment: what it is, its section in `decisions.md`, its fixtures folder |
-| `parse.rs` | `impl Parser` methods for its syntax |
-| `check.rs` | `impl Checker` methods: type rules and diagnostics |
-| `codegen.rs` | `impl Gen` methods: what it becomes in Rust |
-| `fmt.rs` | `impl Formatter` methods |
-| `lsp.rs` | hover and navigation special cases |
-| `tests.rs` | unit tests |
-
-Rules:
-
-- New construct code goes in its folder, not in `pipeline/`: a check about records goes in `constructs/records/check.rs`.
-- Older code that mixes several constructs is still in `pipeline/` (all of dates, for example). If a construct's folder doesn't have what you're looking for, grep `pipeline/`.
-- A new construct gets a new folder in `constructs/`.
-- Keep files under about 1,000 lines. Split by topic inside the folder.
-- Tests live in `tests.rs` files, not at the bottom of source files.
-- A language feature is done only when the parser, checker, codegen, formatter, tree-sitter grammar and language server all handle it.
-
-## Comments
-
-Write as few as possible. Names and types should carry the meaning.
-
-- Default to no comment. Add one only for something the code can't say: a non-obvious invariant, a workaround, a surprising choice.
-- No doc comments that restate the name or signature (`/// The quote keyword.` on `quote_kw`).
-- One line where possible. Design rationale goes in `docs/decisions.md` or `docs/architecture.md`, not in code.
-- No history, ticket refs or "step N" notes. That's what git is for.
-- Don't add comments to code you aren't otherwise changing. When you change code, fix or delete comments it made stale.
-- The `mod.rs` doc comment of a construct folder stays, kept to a few lines.
+- `compiler/src/`: the compiler. Read `compiler/src/CLAUDE.md` before changing it.
+- `compiler/tests/smoke.rs`: the one integration test.
+- `runtime/`: `ouro_rt`, the crate linked into every program (arithmetic, strings, lists, dates, show, JSON, regex, SQLite and HTTP glue, macro support).
+- `builtins/`: the shipped macros compiled to Rust (`generated.rs`, written by `just builtins`).
+- `editors/tree-sitter-ouro/`: the grammar. After editing `grammar.js`, run `just grammar` and commit the generated `src/`. `editors/nvim/`: Neovim setup, not tested.
+- `examples/NAME/`: `main.ouro`, `expected.stdout`, `README.md`.
 
 ## Commands
 
-Use `just` recipes, not raw cargo commands. If no recipe fits, add one to the `justfile`.
+Use `just` recipes, not raw cargo. If no recipe fits, add one.
 
-- `just compile`: compile the compiler and its tests without running anything. The fastest check while editing.
-- `just test-construct <name>`: unit tests, `tests/fixtures/<name>/` and `tests/fmt/<name>.*`. Use this while working.
-- `just ci`: `lint` then `test`. Run it once before calling a change done.
-- `just test`, `just lint`, `just fix` (fmt and clippy --fix).
-- `just test-unit [filter]`, `just fixtures [construct]`, `just test-fmt`, `just test-lsp`, `just test-editors`, `just test-examples`.
-- `just snapshots`: rewrite snapshots. Review the diff afterwards.
-- `just run <file>`, `just check <file>`, `just build`, `just parser`, `just grammar`.
+- `just compile`: build everything, run nothing. The fastest check.
+- `just test [filter]`: unit tests. About 2 seconds; run it constantly.
+- `just smoke`: the smoke test.
+- `just ci`: lint, unit tests, smoke. Run once before calling a change done.
+- `just fix`, `just snapshots` (rewrite fmt cases and `expected.stdout`, then review the diff), `just builtins` (after editing shipped macros; run twice), `just grammar`, `just run <file>`, `just check <file>`.
 
-## Which doc to read
+## Tests
 
-| Task | Read |
-|---|---|
-| Language design question, what was decided | `docs/decisions.md`, then `docs/design.md` |
-| Why Ouro is the way it is | `docs/philosophy.md` |
-| How the language behaves (tested examples) | `docs/guide.md` |
-| How the compiler works, how a feature lowers to Rust | `docs/architecture.md` |
-| Where code goes, file layout rules | `docs/layout.md` |
-| What a milestone delivers | `docs/v0.md`, `docs/v1.md` |
-| Open calls made without review | `docs/judgment-calls.md` |
-| History of the overnight build | `docs/build-log.md` |
-| Web demo sketches (nothing built) | `docs/web-forms.md`, `docs/json.md`, `docs/orm.md`, `docs/serve.md`, `docs/ui.md` |
+There are two kinds of test. Write no other kind.
 
-Read the section you need, not the whole file.
+**Unit tests check that something is correct.**
+
+- They live in the `tests.rs` of the folder whose code they test.
+- They run in process: call the lexer, parser, checker, formatter, language server or runtime functions directly. No subprocesses, no rustc, no network, no sleeps. Read files only from test data checked in beside the test.
+- The input is an inline source string, as small as shows the rule.
+- Assert the exact thing the rule decides: the diagnostic message, the type, the formatted text, the value. "Doesn't panic" and "output isn't empty" are not assertions.
+- One test per rule. Before keeping a test, break the code it covers and watch it fail.
+- Each test runs in well under 100 ms. `just test` stays around 2 seconds; if it doesn't, something is wrong.
+
+**The smoke test catches regressions.** `compiler/tests/smoke.rs` runs every example through `check`, `fmt --check`, `run` (against `expected.stdout`), the language server and the tree-sitter grammar.
+
+- Never add a test function to it. To smoke-test a feature, use it in an example, preferably by extending an existing one.
+- An example is a program someone would write, not a feature checklist. Check its `expected.stdout` by hand.
+
+**Never write:**
+
+- sweeps: every prefix, every cut point, every file through every tool;
+- budgets or thresholds (allowed diagnostic counts, timings);
+- tests of docs, tests that a list or registry is complete, or tests of test helpers;
+- tests that start an editor;
+- snapshot tests, except `compiler/src/pipeline/fmt/cases/` and `examples/*/expected.stdout`;
+- a second test of a rule that already has one.
+
+When you change a feature, delete tests that no longer pin down a rule. A few good tests beat many weak ones, and deleting a weak test is an improvement.
+
+## Code
+
+- Keep files under about 1,000 lines; split by topic inside the folder.
+- A language feature is done when the parser, checker, codegen, formatter, tree-sitter grammar and language server all handle it, and an example uses it.
+- Comments: as few as possible; names and types carry the meaning. Write one only for what the code can't say (a non-obvious invariant, a workaround). One line. No doc comments that restate the name, no history, no ticket refs. Don't add comments to code you aren't changing; delete comments your change makes stale.
+- No docs folder. What a future session needs goes in the nearest `CLAUDE.md`, kept short. Rationale for a change goes in its commit message.

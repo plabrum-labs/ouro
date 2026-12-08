@@ -69,17 +69,16 @@ The steps assume the checkout is at `~/repos/ouro`. Use your own path.
    cargo install --path ~/repos/ouro/compiler
    ```
 
-4. **Check it.** Open any fixture, for example
-   `nvim ~/repos/ouro/tests/fixtures/control/pass/control_flow.ouro`, then:
+4. **Check it.** Open any example, for example
+   `nvim ~/repos/ouro/examples/collatz/main.ouro`, then:
 
    - `:Inspect` on `def` should show `@keyword.function`;
    - `o` after a line ending in `:` should indent one level;
    - `zc` inside a function body should fold it;
    - `:checkhealth vim.lsp` should list an active `ouro` client;
-   - changing `return "zero"` to `return 0` should show
-     `expected \`str\`, found \`int\`` on that line;
-   - `K` on the `n` in `if n < 0:` should show `n: int`, and `CTRL-]` on
-     it should jump to the parameter;
+   - a type error should show a diagnostic on its line;
+   - `K` on a parameter should show its type, and `CTRL-]` on a use of it
+     should jump to it;
    - `:write` after messing up the spacing should tidy it.
 
 ## Options
@@ -161,19 +160,3 @@ Neovim has no built-in tree-sitter indentation, so `indentexpr` comes from
 
 After pulling changes to `editors/tree-sitter-ouro`, rebuild the parser
 (step 1) and restart Neovim.
-
-## Tests
-
-`cargo test` (from the repo root) runs the headless checks in `test/`:
-`check.lua` (highlights, indentation, folding) and `lsp.lua` (the language
-server: attach, diagnostics matching `ouro check`, half-typed code, hover,
-go-to-definition, a warning, and format on save matching `ouro fmt`). `cargo test` puts the freshly built
-`ouro` first on `PATH` for the second. To run them directly:
-
-```sh
-make -C editors/tree-sitter-ouro
-nvim --headless --clean -u editors/nvim/test/minimal_init.lua -l editors/nvim/test/check.lua
-cargo build
-PATH="$PWD/target/debug:$PATH" OURO_LSP=1 \
-  nvim --headless --clean -u editors/nvim/test/minimal_init.lua -l editors/nvim/test/lsp.lua
-```

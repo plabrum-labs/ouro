@@ -4,9 +4,6 @@
 //! Parsing them, checking that every error is raised, handled or declared,
 //! and the `Result`-style Rust they become. `raises.rs` infers and propagates
 //! `raises` clauses; `check.rs` checks `raise` and `try`/`except`.
-//!
-//! Decisions: the "Errors" section of `docs/decisions.md`.
-//! Fixtures: `tests/fixtures/errors/`.
 
 mod check;
 mod codegen;

@@ -627,7 +627,7 @@ pub enum Align {
 }
 
 /// A format spec `[<|>][0][width][,][.Nf]` after the `:` of an f-string
-/// placeholder (JC-002), already checked against that grammar by the lexer.
+/// placeholder, already checked against that grammar by the lexer.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FormatSpec {
     pub align: Option<Align>,

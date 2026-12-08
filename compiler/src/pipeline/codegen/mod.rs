@@ -1,5 +1,4 @@
-//! Typed AST → Rust source, as `architecture.md` ("Lowering to Rust")
-//! describes.
+//! Typed AST → Rust source.
 //!
 //! Codegen runs only on a module with no errors, so it never sees
 //! [`Type::Error`], `Error` nodes, or a function without a body.
@@ -20,7 +19,7 @@
 //! struct `d_<Name>`), and their methods and properties associated
 //! functions of `r_<Name>`, so a method name can't collide with anything.
 //!
-//! **Values** follow the table in `architecture.md`: `int` is `i64`, `str`
+//! **Values**: `int` is `i64`, `str`
 //! is `::ouro_rt::Str` (`Rc<str>`), `None` is `()`, `T | None` is
 //! `Option<T>`, `list[T]` is `::ouro_rt::List<T>` (`Rc<[T]>`),
 //! `tuple[A, B]` is `(A, B)`, a record is `r_<Name>`, and a record that

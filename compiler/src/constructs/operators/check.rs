@@ -468,7 +468,7 @@ impl Checker<'_> {
                 _ => Type::Float,
             },
             (Type::Str, Type::Str) if op == BinOp::Add => Type::Str,
-            // JC-018: repetition.
+            // repetition.
             (Type::Str, Type::Int) | (Type::Int, Type::Str) if op == BinOp::Mul => Type::Str,
             (Type::List(_), Type::List(_)) if op == BinOp::Add => match join(&lt, &rt) {
                 Some(j) => {

@@ -2,9 +2,7 @@
 //! one subtyping relation.
 //!
 //! Reachable today: `int`, `float`, `bool`, `str`, `None`, `T | None`, and
-//! named types (records and enums). The other variants keep the shape
-//! `architecture.md` describes so later stages don't need a new
-//! representation. Type aliases are expanded when annotations are lowered
+//! named types (records and enums). Type aliases are expanded when annotations are lowered
 //! and never appear here.
 
 use std::cell::RefCell;

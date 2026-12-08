@@ -1,5 +1,4 @@
 //! Lambdas: `fn(x, y: T) -> R => body`, typed from the expected function type.
-//! See `docs/decisions.md` ("Functions as values").
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;

@@ -1,5 +1,4 @@
-//! Checking `raise`, `try`/`except` and `except` patterns. See
-//! `docs/decisions.md` ("Errors").
+//! Checking `raise`, `try`/`except` and `except` patterns.
 
 use super::raises::*;
 use crate::driver::diag::Diagnostic;

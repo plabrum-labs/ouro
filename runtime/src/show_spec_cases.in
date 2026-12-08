@@ -1,4 +1,4 @@
-// Generated from Python's own `format(value, spec)` for every spec JC-002
+// Generated from Python's own `format(value, spec)` for every spec Ouro
 // accepts. Columns: value, left, zero, width, grouping, Python's output.
 [
 (V::I(0i64), false, false, 0, true, "0"),

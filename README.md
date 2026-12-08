@@ -1,40 +1,21 @@
 # Ouro
 
-Ouro is a statically typed, functional language with Python's syntax. The
-compiler is written in Rust and compiles Ouro programs to native binaries.
-See `docs/` for the design (`design.md`, `decisions.md`, `architecture.md`).
-
-## Running programs
-
-From a fresh checkout, with a Rust toolchain (`cargo`) installed:
+A statically typed, functional language with Python's syntax. The compiler is
+written in Rust and compiles Ouro programs to native binaries. See
+`examples/` for what the language looks like.
 
 ```sh
-cargo run -q -p ouro -- run path/to/program.ouro
+just run examples/collatz/main.ouro   # check, compile and run
+just check path/to/program.ouro       # report errors only
+just ci                               # lint, unit tests, smoke test
 ```
 
-This checks the program, compiles it, and runs it. A program is one
-`.ouro` file with a `def main() -> None:` function. Other commands:
+A program is a `.ouro` file with `def main() -> None:`. Build files go in a
+`.ouro/` directory next to it; compiled programs share one Cargo target
+directory, `$OURO_TARGET_DIR` (default `~/repos/ouro-target`). A runtime
+error prints `runtime error: integer overflow at program.ouro:14:12` and exits
+with status 101. `ouro` itself exits 1 when the program has errors, 2 on bad
+usage, 3 on an internal compiler error.
 
-```sh
-cargo run -q -p ouro -- check program.ouro            # report errors only
-cargo run -q -p ouro -- build program.ouro -o prog    # write a binary
-cargo run -q -p ouro -- emit program.ouro             # show generated code (compiler debugging)
-```
-
-Notes:
-
-- Generated build files go in a `.ouro/` directory next to the program (it
-  ignores itself in git). Compiled programs share one build cache:
-  `$OURO_TARGET_DIR`, or `~/repos/ouro-target` when that is unset.
-- A runtime error such as integer overflow or division by zero prints
-  `runtime error: integer overflow at program.ouro:14:12` and exits with
-  status 101.
-- Exit codes of `ouro` itself: 1 the program has errors, 2 bad usage or an
-  unreadable file, 3 internal compiler error.
-
-## Tests
-
-```sh
-cargo test                      # unit tests and every fixture under tests/fixtures
-UPDATE_SNAPSHOTS=1 cargo test   # rewrite .stdout/.stderr snapshots (review the diff!)
-```
+Editor support: `editors/tree-sitter-ouro` (grammar) and `editors/nvim`
+(Neovim setup, with `ouro lsp`).

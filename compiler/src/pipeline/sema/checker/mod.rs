@@ -24,7 +24,6 @@ mod helpers;
 mod stmts;
 mod types;
 
-/// JC-018.
 pub(crate) const REPEAT_NOTE: &str = "`*` repeats a `str` by an `int`: `\"-\" * 20`";
 
 use std::collections::{HashMap, HashSet};

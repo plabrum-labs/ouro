@@ -7,7 +7,7 @@ use crate::pipeline::sema::typed::{CallKind, StrMethod};
 use crate::pipeline::sema::types::*;
 
 impl Checker<'_> {
-    /// JC-002: which parts of a format spec apply to the value's type.
+    /// which parts of a format spec apply to the value's type.
     pub(crate) fn format_spec(&mut self, x: &Expr, t: &Type, spec: &FormatSpec) {
         let text = self.snippet(spec.span).to_string();
         let shown = self.short(x, "x");

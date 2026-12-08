@@ -314,7 +314,7 @@ impl<'a> Lexer<'a> {
         matches!(after.chars().next(), Some('}' | ':' | '!'))
     }
 
-    /// Parse the format spec `src[start..end]` (JC-002):
+    /// Parse the format spec `src[start..end]`:
     /// `[<|>][0][width][,]`. Reports and returns `None` if it is malformed.
     pub(super) fn format_spec(&mut self, start: usize, end: usize) -> Option<FormatSpec> {
         let text = &self.src[start..end];

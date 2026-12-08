@@ -7,7 +7,7 @@ pub fn str_concat(a: &Str, b: &Str) -> Str {
     Str::from(s)
 }
 
-/// `s * n` (JC-018): `s` repeated `n` times; `n <= 0` or an empty `s` gives
+/// `s * n`: `s` repeated `n` times; `n <= 0` or an empty `s` gives
 /// `""`. A result that overflows or can't be allocated is out of memory.
 pub fn str_repeat(s: &Str, n: i64) -> Str {
     if n <= 0 || s.is_empty() {

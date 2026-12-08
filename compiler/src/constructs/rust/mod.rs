@@ -1,6 +1,5 @@
 //! `rust.Name[T, ...]` types: Rust types from `runtime/src/rust.rs`, usable only in
-//! shipped library modules. See "The Rust escape hatch" in `docs/decisions.md`.
-//! Fixtures are in `tests/fixtures/rust/`.
+//! shipped library modules.
 
 mod check;
 mod codegen;

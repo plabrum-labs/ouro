@@ -8,6 +8,3 @@
 //! checks are branches inside the checker's shared `method_call`, and date parts and
 //! emission are arms in shared dispatch in `pipeline/`. `DatePart` stays in
 //! `pipeline/sema/typed.rs`.
-//!
-//! Decisions: "Dates" in `docs/decisions.md`.
-//! Fixtures: `tests/fixtures/dates/`.

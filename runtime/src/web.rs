@@ -280,8 +280,7 @@ fn accepted_types(col: &FilterCol) -> Vec<&'static str> {
 }
 
 /// Decode a request's optional `filters` value: a list of
-/// `{"type", "column", ...}` objects (see the plan in
-/// `docs/plans/listing-filters.md`). Returns the column index into `cols`
+/// `{"type", "column", ...}` objects. Returns the column index into `cols`
 /// with each filter. Every problem goes into `p`, and the result is `None`
 /// if there were any.
 pub fn decode_filters(

@@ -1,5 +1,4 @@
-//! Hover text for built-ins and the fields of `Date`. Keep the one-liners
-//! consistent with the built-in reference in `docs/guide.md` (§4).
+//! Hover text for built-ins and the fields of `Date`.
 
 use crate::pipeline::sema::resolve::Builtin;
 

@@ -1,6 +1,6 @@
 ---
 description: Run a task unattended as a manager that delegates to Sonnet subagents, commits on a feature branch, squash-merges it into main, and never stops to ask
-argument-hint: <what to do, e.g. "carry out docs/layout.md">
+argument-hint: <what to do, e.g. "carry out compiler/src/constructs/macros/PLAN.md">
 ---
 
 # Task
@@ -17,11 +17,11 @@ You're the **manager** for the task above, in the Ouro repo (a toy language: Pyt
 
 - Delegate all reading and editing of large files to subagents. Don't read source files over about 500 lines yourself.
 - Check work with `git status`, `git diff --stat`, `git diff -M --stat` (moves should show as renames), `wc -l`, `grep`, and test runs. Don't read whole diffs.
-- Read only the docs the task needs. If it names a plan (for example `docs/layout.md`), that plan is the source of truth: follow it, don't redesign it. Don't read `docs/judgment-calls.md`, `docs/build-log.md` or `docs/guide.md` unless the task is about them.
+- Read only the `CLAUDE.md` files and code the task needs. If it names a plan (a `PLAN.md`), that plan is the source of truth: follow it, don't redesign it.
 
 ## Setup
 
-**Resuming.** If the task says to resume a branch, don't do steps 1–2 or Planning. Switch to that branch. If it has uncommitted changes, they're from the interrupted step: keep them with `git stash push -u -m "interrupted"` and redo that step. Read the branch's plan in `docs/plans/` if it has one, check what's done with `git log --oneline main..<branch>`, and carry on from the step the task names.
+**Resuming.** If the task says to resume a branch, don't do steps 1–2 or Planning. Switch to that branch. If it has uncommitted changes, they're from the interrupted step: keep them with `git stash push -u -m "interrupted"` and redo that step. Read the branch's `PLAN.md` if it has one, check what's done with `git log --oneline main..<branch>`, and carry on from the step the task names.
 
 1. Be on `main`. If there are uncommitted changes that aren't yours, commit them on `main` first as `wip: uncommitted work before <task>`, so nothing gets lost or mixed into your commits.
 2. Create the feature branch from `main` and switch to it: `git switch -c <prefix>/<short-name>`, for example `layout/constructs`. If that name is taken, add `-2`.
@@ -36,13 +36,13 @@ Only when Setup step 4 sends you here. At most **one planner per run**.
 
 1. Start it with the Agent tool, `subagent_type: "Plan"`, `model: "opus"`, using the planner template below. The Plan agent can read but not edit, and can't start agents of its own.
 2. Check what comes back against the guards below. If it breaks any, send it back once with SendMessage, naming the guard. If the second answer still breaks one, stop (step 4).
-3. If it passes: write it to `docs/plans/<short-name>.md`, commit it as the first commit on the feature branch (`<prefix>: plan`), and carry it out like any named plan.
+3. If it passes: write it to `PLAN.md` in the folder the work is mostly in (the repo root if none), commit it as the first commit on the feature branch (`<prefix>: plan`), and carry it out like any named plan.
 4. If the planner answers **needs a decision**: stop. Don't write code and don't merge anything, and don't create tickets yourself. Put its open questions in your final summary and end with `RESULT: needs-decision` (see "The last lines").
 
 **Guards.** A plan passes only if:
 - Every step is one subagent's work and one commit. A step may repeat the same change over a named list (for example "move each construct: records, enums, …"); then each item is its own commit. There is **no limit on the number of steps**: a big ticket gets a long plan, not a split. If the run runs low on context partway through, it stops and gets resumed from the committed plan (see "You're running low on context").
 - **It covers the whole ticket.** Nothing is left for later: no "phase 2", "follow-up", "future work", "optional", "nice to have" or TODOs.
-- **It makes no language design decision.** Syntax and semantics come from the ticket or `docs/decisions.md`; if one is missing, the answer is **needs a decision**. The planner does decide internal details itself (names of private functions, file splits, test layout).
+- **It makes no language design decision.** Syntax and semantics come from the ticket, the `CLAUDE.md` files or the existing code; if one is missing, the answer is **needs a decision**. The planner does decide internal details itself (names of private functions, file splits, test layout).
 - Each step names its files, what changes, and its fast check.
 
 ### Planner template
@@ -50,8 +50,8 @@ Only when Setup step 4 sends you here. At most **one planner per run**.
 > You're planning one tt ticket for the Ouro repo (a toy language: Python-like syntax, compiler in Rust), unattended. Nobody will answer questions. The ticket: <ticket text>. Read `CLAUDE.md`, then only the code and doc sections you need (find them with `grep -n`; don't page through whole files).
 >
 > **Answer with exactly one of these:**
-> - **A plan:** goal (two lines), decisions you made (internal details only), then numbered steps, as many as the whole ticket needs. Each step: what changes, the files it touches, and its fast check (`just compile`, `just test-construct <name>`). A step may repeat one change over a named list. The plan must cover the whole ticket, so include no later phases, follow-ups, optional extras or TODOs. Then "Out of scope": things the ticket doesn't ask for, one line each.
-> - **Needs a decision:** the ticket needs a syntax or semantics choice that isn't in the ticket or `docs/decisions.md`. List each question with the options and your recommendation.
+> - **A plan:** goal (two lines), decisions you made (internal details only), then numbered steps, as many as the whole ticket needs. Each step: what changes, the files it touches, and its fast check (`just compile`, `just test <name>`). A step may repeat one change over a named list. The plan must cover the whole ticket, so include no later phases, follow-ups, optional extras or TODOs. Then "Out of scope": things the ticket doesn't ask for, one line each.
+> - **Needs a decision:** the ticket needs a syntax or semantics choice that isn't in the ticket, the `CLAUDE.md` files or the existing code. List each question with the options and your recommendation.
 >
 > Keep each step to two or three lines.
 
@@ -95,7 +95,7 @@ A step passes when the full check passes. **You run the full check once per step
 > - Stay within this step. Don't touch files outside: <paths>.
 > - When moving or copying code, use scripts that cut and paste by line range or by name (Python, `sed`, `awk`). Don't retype code: it wastes tokens and risks changing it.
 > - Find code with `grep -n`, then read only the ranges you need. Don't page through whole files.
-> - Check your work with the fast check only: <command, e.g. `just compile`, then `just test-construct <name>`>. Use `just` recipes, not raw cargo. Don't run the full suite; the manager does that.
+> - Check your work with the fast check only: <command, e.g. `just compile`, then `just test <name>`>. Use `just` recipes, not raw cargo. Don't run the full suite; the manager does that.
 > - Don't ask questions. If something can't be done within these rules, leave it and report it.
 > - Don't commit, and don't `git add` or `git mv`. Move files with plain `mv`; the manager stages.
 > - Do the work yourself. Don't start subagents.

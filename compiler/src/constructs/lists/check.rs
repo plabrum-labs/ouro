@@ -1,5 +1,5 @@
 //! The methods of `list[T]`: `map`, `filter`, `fold`, `sorted`, `any`, `all`
-//! and `find`. See `docs/decisions.md` ("Functions as values").
+//! and `find`.
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;

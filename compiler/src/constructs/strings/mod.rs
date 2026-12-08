@@ -4,9 +4,6 @@
 //! spec parts apply to which type), the Rust that builds an f-string, and the
 //! formatter's quote normalization. Lexing strings stays in
 //! `pipeline/lexer/strings.rs`.
-//!
-//! Decisions: "Types" in `docs/decisions.md` (no strings-specific section yet).
-//! Fixtures: `tests/fixtures/strings/`.
 
 mod check;
 pub(crate) mod codegen;

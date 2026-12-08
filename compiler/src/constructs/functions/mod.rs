@@ -4,10 +4,6 @@
 //! The header and parameters, the signature and body checks, call-argument
 //! matching and type-parameter inference, the Rust functions and calls they
 //! become, and their formatting. Lambdas (`fn(x) => ...`) live in `lambdas`.
-//!
-//! Decisions: the "Calls and construction" and "Functions as values" sections
-//! of `docs/decisions.md`.
-//! Fixtures: `tests/fixtures/functions/`.
 
 mod check;
 mod codegen;

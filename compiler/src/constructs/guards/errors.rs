@@ -1,4 +1,4 @@
-//! Each endpoint's error list (decision 7 of `docs/plans/guards.md`),
+//! Each endpoint's error list,
 //! worked out after resolution and kept in `DepInfo.errors`.
 //!
 //! The list holds `ValidationError` if the member decodes input, what its

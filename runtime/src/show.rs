@@ -61,7 +61,7 @@ impl Show for DateTime {
     }
 }
 
-/// A checked f-string format spec `[<|>][0][width][,]` (JC-002). The
+/// A checked f-string format spec `[<|>][0][width][,]`. The
 /// compiler has already resolved the default alignment and rejected every
 /// combination Python would format differently.
 pub struct Spec {

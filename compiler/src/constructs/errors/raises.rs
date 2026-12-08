@@ -1,5 +1,5 @@
 //! `raises` clauses: lowering them, error type parameters, and where the
-//! errors of a call go. See `docs/decisions.md` ("Errors").
+//! errors of a call go.
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;

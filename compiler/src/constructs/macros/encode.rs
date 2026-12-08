@@ -1,5 +1,5 @@
 //! The syntax tree as macros see it: AST → [`Node`]. The node kinds are
-//! listed in `docs/architecture.md` ("Macros").
+//! the `Kind` enum in `library/macros.ouro`.
 
 use ouro_rt::macros::Node;
 

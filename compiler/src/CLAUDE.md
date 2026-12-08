@@ -1,0 +1,63 @@
+# The compiler
+
+## Layout
+
+- `main.rs`: CLI entry only. `lib.rs`: crate map and the entry points (`check_file`, `compile_file`, `format_source`, `analyze_project`).
+- `driver/`: runs the pipeline and holds what every stage shares: `cli.rs`, `build/` (the generated Cargo project, rustc, the `Checked` probe), `source/` (files, module graph; `source/library/*.ouro` are the shipped Ouro modules), `diag/`, `span.rs`, `stack.rs`.
+- `pipeline/`: the stages, machinery and dispatch only: `lexer/`, `ast/`, `parser/`, `sema/` (types, resolve, infer, checker, flow, exhaust, unused, `prelude.ouro`), `codegen/`, `fmt/`.
+- `constructs/<name>/`: one folder per language construct, holding its parse, check, codegen, fmt and lsp code.
+- `lsp/`: the language server (`analysis`, `builtins`, `project`, `rpc`, `nav/`).
+
+Older code that mixes constructs is still in `pipeline/` (all of dates, for example). If a construct's folder doesn't have it, grep `pipeline/`.
+
+`constructs/{web,orm,deps,guards}` and `library/legacy_*.ouro` are the old compiler-known web framework, being replaced by Ouro libraries (see `constructs/macros/PLAN.md`). Don't extend them.
+
+## A construct folder
+
+Files exist only if the construct needs them: `mod.rs` (a doc comment of a few lines: what the construct is), `parse.rs` (`impl Parser`), `check.rs` (`impl Checker`), `codegen.rs` (`impl Gen`), `fmt.rs` (`impl Formatter`), `lsp.rs` (hover and navigation special cases), `tests.rs`.
+
+New construct code goes in its folder, not in `pipeline/`. A new construct gets a new folder.
+
+## Pipeline
+
+```
+lex       tokens and spans; INDENT/DEDENT; implicit line joining in brackets
+parse     an AST per file
+modules   the module graph from the directory tree; import cycles rejected
+expand    macro uses run and replaced by what they return
+resolve   every name to a DefId; `private` enforced
+check     a type for every expression; coercions and narrowing made explicit
+analyze   return paths, discards, exhaustiveness (Maranget), contract conformance, Eq
+codegen   typed program to Rust source plus a Cargo project in `.ouro/` next to the program
+build     cargo, sharing one target dir (`$OURO_TARGET_DIR`, default `~/repos/ouro-target`)
+```
+
+Every stage returns its output and its diagnostics, and keeps going after an error, so one run reports every independent error and the language server always has a tree, even for half-typed code. Every node carries a `Span { file, start, end }` in bytes; line and column are computed only when rendering. Generated code carries the span of the source it came from.
+
+## Lowering to Rust
+
+| Ouro | Rust |
+|---|---|
+| `int`, `float`, `bool` | `i64`, `f64`, `bool` |
+| `str` | `Rc<str>` |
+| `None`, `T \| None` | `()`, `Option<T>` |
+| `list[T]` | `ouro_rt::List<T>` over `Rc<[T]>` |
+| record `R` | `r_R`, a struct around an `Rc` of the field struct `d_R`; methods are its associated fns |
+| `record N(Base)` | erased to `Base`; the distinction exists only in the checker |
+| enum `E` | `e_E`, a struct around an `Rc` of the Rust enum `d_E` with variants `c_<Case>` |
+
+- Values are immutable, so sharing is free: a copy is an `Rc` increment. Ouro names get prefixes (`f_`, `v_`, `r_`), so they never clash with Rust keywords or the compiler's `__` names.
+- **Errors** are early returns; nothing unwinds. One crate-level `enum __Raised` has a variant per error type; a function that can raise returns `Result<T, __Raised>`. A failing call is a `match` that propagates with `return Err(e)` or `break 'label Err(e)` out of the innermost `try`. `main` can't raise.
+- **Tail calls**: a self call in return position makes the function a `loop` with `mut` parameters. The only mutation in generated code.
+- **Traps**: arithmetic goes through `ouro_rt` helpers that take a static `Loc` and print `runtime error: integer overflow at file.ouro:14:12`.
+- **Lending** (`-> T lends`, `yield`, `with`): the lender takes the borrower as a closure; cleanup is the code after `yield`. See `constructs/lending/`.
+
+## Macros
+
+`constructs/macros/`. The expand stage runs on the linked program, module by module, until no macro use is left: top-level uses (`word name [on x] [(...)] [-> T] [: block]`), expression and method-position uses of imported macros, `and`/`or`/`elif` (shipped macros, no import needed), and `contract C(derive=m)`, which runs `m` for each type implementing `C` and splices the `def`s it returns as methods.
+
+- What a macro author sees is in `driver/source/library/macros.ouro`: `Syntax` (`kind`, `text`, `children`, `at`), `Use`, views (`Param`, `Setting`, `Def`, `Field`, `Definition`), `error(node, msg)`, `definition(name)`, `collect(target, item)`. Code is built with `quote:` and `{x}` / `{..xs}` holes.
+- The compiler encodes the use (`encode.rs`), runs the macro, and decodes the result (`decode.rs`). Decoded nodes get fresh span marks; the `expansions` table maps them back to the macro for messages.
+- Shipped macros are compiled into the compiler: `just builtins` writes `builtins/src/generated.rs`, and a unit test fails when it is stale. A user's macro library is built into its own program under `.ouro/macros/`, run as one process per compile talking JSON lines, with a 10 second limit. The language server builds it in the background.
+- Hygiene: names a quote binds are renamed `name__N`; free names in a library's quote resolve in the macro's module.
+- Type questions go to the checker on the generated code; a macro doesn't check types itself.

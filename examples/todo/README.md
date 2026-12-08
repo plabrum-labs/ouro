@@ -57,4 +57,4 @@ Request 043 has the details (and counts). In short:
 - Indexing a list for a weekday name needs a 4-line helper with a dead
   default (request 042).
 - A `match` on `split(...)` with literal patterns made the parser short and
-  readable; nothing awkward there. `docs/decisions.md` was not needed.
+  readable; nothing awkward there.

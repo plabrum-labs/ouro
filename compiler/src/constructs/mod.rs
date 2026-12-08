@@ -1,5 +1,5 @@
 //! One folder per language construct: its syntax, rules, code generation,
-//! formatting and tests, kept together (see `docs/layout.md`).
+//! formatting and tests, kept together.
 
 /// Type aliases (`type X = ...`).
 pub mod aliases;

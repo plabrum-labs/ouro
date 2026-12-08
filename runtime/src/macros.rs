@@ -1,6 +1,5 @@
 //! The `Syntax` nodes macros take and return, `quote:` filling, and the
-//! line protocol a macro library program speaks (`docs/architecture.md`,
-//! "Macros").
+//! line protocol a macro library program speaks.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;

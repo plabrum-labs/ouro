@@ -1,8 +1,7 @@
 //! Collecting the `dependencies=` layers: the `Router(...)` calls in source
 //! (each numbered), and the lists on groups and members.
 //!
-//! Each list is a literal list of dependency names (decision 1 in
-//! `docs/plans/deps.md`). `resolve.rs` combines the layers.
+//! Each list is a literal list of dependency names. `resolve.rs` combines the layers.
 
 use std::collections::{HashMap, HashSet};
 
