@@ -31,7 +31,7 @@ Use `just` recipes, not raw cargo. If no recipe fits, add one.
 - `just compile`: build everything, run nothing. The fastest check.
 - `just test [filter]`: unit tests. About 2 seconds; run it constantly.
 - `just smoke`: the smoke test.
-- `just ci`: lint, unit tests, smoke. A few seconds. Run once before calling a change done.
+- `just ci`: lint (rustfmt on uncommitted changes, clippy), unit tests, smoke. About 2 seconds. Run before committing.
 - `just examples`: build and run every example against its `expected.stdout`. Slow, and not part of `ci`; run it after changing codegen or the runtime.
 - `just fix`, `just snapshots` (rewrite the formatter cases, then review the diff), `just builtins` (after editing shipped macros; run twice), `just grammar`, `just run <file>`, `just check <file>`.
 

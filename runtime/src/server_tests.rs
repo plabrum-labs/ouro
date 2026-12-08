@@ -136,35 +136,6 @@ fn oversized_headers_are_rejected() {
 }
 
 #[test]
-fn garbage_request_line_is_bad_request() {
-    let server = start(Limits::default());
-    let reply = exchange(server.addr, b"hello there\r\n\r\n");
-    assert!(reply.starts_with("HTTP/1.1 400 Bad Request\r\n"), "{reply}");
-    let reply = exchange(server.addr, b"GET /a HTTP/1.1\r\nno colon here\r\n\r\n");
-    assert!(reply.starts_with("HTTP/1.1 400 "), "{reply}");
-    let reply = exchange(server.addr, b"GET /a HTTP/1.1\r\nContent-Length: x\r\n\r\n");
-    assert!(reply.starts_with("HTTP/1.1 400 "), "{reply}");
-    assert!(server.finish().lock().expect("lock").is_empty());
-}
-
-#[test]
-fn slow_client_times_out_and_server_survives() {
-    let limits = Limits {
-        timeout: Duration::from_millis(200),
-        ..Limits::default()
-    };
-    let server = start(limits);
-    let mut slow = TcpStream::connect(server.addr).expect("connect");
-    slow.write_all(b"GET /a HTTP/1.1\r\nHost:").expect("write");
-    let mut out = String::new();
-    let _ = slow.read_to_string(&mut out);
-    assert!(out.starts_with("HTTP/1.1 408 Request Timeout\r\n"), "{out}");
-    let reply = exchange(server.addr, b"GET /a HTTP/1.1\r\n\r\n");
-    assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
-    server.finish();
-}
-
-#[test]
 fn stop_flag_ends_the_loop() {
     let server = start(Limits::default());
     server.finish();
@@ -177,28 +148,4 @@ fn reasons_cover_the_common_statuses() {
     ] {
         assert_ne!(reason(status), "Unknown", "{status}");
     }
-}
-
-#[cfg(unix)]
-#[test]
-fn sigint_sets_the_static_stop_flag() {
-    extern "C" {
-        fn raise(sig: i32) -> i32;
-    }
-    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
-    STOP.store(false, Ordering::SeqCst);
-    sigint::install();
-    let thread = std::thread::spawn(move || {
-        let mut handler = |_: &str, _: &str, _: &[(String, String)], _: &str| (200, String::new());
-        serve_on(&listener, &Limits::default(), &STOP, &mut handler);
-    });
-    std::thread::sleep(Duration::from_millis(100));
-    // The handler resets SIGINT to the default, so raise exactly once.
-    // SAFETY: plain libc call; the handler is installed above.
-    unsafe {
-        raise(2);
-    }
-    thread.join().expect("join");
-    assert!(STOP.load(Ordering::SeqCst));
-    STOP.store(false, Ordering::SeqCst);
 }

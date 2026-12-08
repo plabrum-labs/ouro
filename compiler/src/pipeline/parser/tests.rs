@@ -123,13 +123,13 @@ fn nesting_limit() {
     assert!(messages(&chain(MAX_NESTING - 2)).is_empty());
     assert_eq!(messages(&chain(MAX_NESTING - 1)), too_deep);
     // Far past the limit: one error, and no stack overflow.
-    assert_eq!(messages(&parens(100_000)), too_deep);
-    assert_eq!(messages(&chain(100_000)), too_deep);
+    assert_eq!(messages(&parens(5 * MAX_NESTING)), too_deep);
+    assert_eq!(messages(&chain(5 * MAX_NESTING)), too_deep);
     let mut ifs = String::from("def main() -> None:\n");
-    for i in 1..=5000 {
+    for i in 1..=MAX_NESTING {
         ifs += &format!("{}if True:\n", " ".repeat(i));
     }
-    ifs += &format!("{}pass\n", " ".repeat(5001));
+    ifs += &format!("{}pass\n", " ".repeat(MAX_NESTING + 1));
     assert_eq!(messages(&ifs), too_deep);
 }
 

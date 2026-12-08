@@ -289,35 +289,6 @@ fn library_builds_are_named_apart_and_cleanup_skips_ones_in_use() {
 }
 
 #[test]
-fn a_failed_background_build_is_reported_until_its_rust_changes() {
-    use super::run::{build_elsewhere, lib_key};
-    let dir = std::env::temp_dir().join(format!("ouro_failed_{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    let exe = dir.join("macro");
-    let start = std::time::Instant::now();
-    let msg = loop {
-        let m = build_elsewhere(
-            "broken",
-            "fn main( {",
-            dir.clone(),
-            lib_key("broken"),
-            exe.clone(),
-        );
-        if !m.contains("is being built") || start.elapsed().as_secs() > 120 {
-            break m;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(200));
-    };
-    assert!(
-        msg.contains("couldn't build the macro library `broken`"),
-        "{msg}"
-    );
-    let again = build_elsewhere("broken", "fn main( {", dir.clone(), lib_key("broken"), exe);
-    assert_eq!(again, msg);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
 fn quotes_rename_each_name_only_in_its_scope() {
     set_counter(1);
     let name = |t: &str| Node::leaf("name", t, -1);

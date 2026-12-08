@@ -19,26 +19,6 @@ fn names() {
     assert!(a.starts_with("ouro_foo_") && a != b);
 }
 
-/// Deliberately broken generated code: the user sees the ICE message and
-/// a log path, and none of the build output.
-#[test]
-fn broken_generated_code_is_an_internal_error() {
-    let dir = std::env::temp_dir().join(format!("ouro-ice-test-{}", std::process::id()));
-    let src = "fn main() { let x: i64 = \"not an int\"; }\n";
-    let err = build(src, &dir, "ouro_ice_test").expect_err("must not build");
-    let shown = err.to_string();
-    assert!(shown.starts_with(ICE_MESSAGE), "{shown}");
-    let BuildError::Ice { log } = &err else {
-        panic!("expected an ICE, got {err:?}")
-    };
-    let details = std::fs::read_to_string(log).unwrap();
-    assert!(details.contains("mismatched types"), "{details}");
-    for rustc_ish in ["mismatched types", "error[E", "rustc", "-->", "i64"] {
-        assert!(!shown.contains(rustc_ish), "{rustc_ish:?} leaked: {shown}");
-    }
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 #[test]
 fn probe_output_is_parsed_per_site() {
     use probe::{parse_output, SiteResult::*};

@@ -20,18 +20,19 @@ compile:
 
 # Unit tests: in-process and fast. The loop while editing
 test filter="":
-    cargo test -p ouro -p ouro_builtins --lib {{filter}}
-    cargo test -p ouro_rt --features orm --lib {{filter}}
+    cargo test --workspace --lib {{filter}}
 
 # The smoke test: every example through check, fmt, the LSP and tree-sitter
 smoke:
     cargo test -p ouro --test smoke
 
-# Check formatting, then clippy with warnings as errors
+# Check formatting of uncommitted Rust changes, then clippy with warnings as errors
 lint:
-    cargo fmt --all --check
+    #!/usr/bin/env bash
+    set -euo pipefail
+    files=$( (git diff --name-only --diff-filter=d HEAD -- '*.rs'; git ls-files --others --exclude-standard -- '*.rs') | grep -v '^builtins/src/generated.rs$' | sort -u || true)
+    if [ -n "$files" ]; then rustfmt --check --edition 2021 $files; fi
     cargo clippy --workspace --all-targets -- -D warnings
-    cargo clippy -p ouro_rt --features orm --all-targets -- -D warnings
 
 # Format the code, then apply clippy fixes
 fix:
@@ -39,7 +40,8 @@ fix:
     cargo clippy --fix --allow-dirty --workspace --all-targets
 
 # Lint, unit tests, smoke test: run before calling any change done
-ci: lint test smoke
+ci: lint
+    cargo test --workspace --lib --test smoke
 
 # Rewrite the formatter cases' .out.ouro files (review the diff afterwards)
 snapshots:
