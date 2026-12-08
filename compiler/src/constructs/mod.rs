@@ -9,7 +9,9 @@ pub mod contracts;
 pub mod control;
 /// Dates: the built-in `Date` and `DateTime` types, `Date.of`, `DateTime.of` and date parts.
 pub mod dates;
-/// Dependencies: the `dependency` form from the `deps` library.
+/// The `deps` library: `Scope` and the `dependency` macro.
+pub mod dependencies;
+/// Legacy dependencies: the compiler-known `dependency` form from `legacy_deps`.
 pub mod deps;
 /// Enums: declarations with payload cases, and constructing a case.
 pub mod enums;

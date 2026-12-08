@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 /// Every embedded module as `(name, source)`.
 const MODULES: &[(&str, &str)] = &[
     ("checks", include_str!("library/checks.ouro")),
+    ("deps", include_str!("library/deps.ouro")),
     ("json", include_str!("library/json.ouro")),
     ("legacy_deps", include_str!("library/legacy_deps.ouro")),
     ("legacy_web", include_str!("library/legacy_web.ouro")),
@@ -74,4 +75,16 @@ pub(crate) fn names() -> Vec<&'static str> {
         .map(|(n, _)| *n)
         .filter(|n| available(n))
         .collect()
+}
+
+/// The shipped modules that define macros, `macros` first.
+pub(crate) fn macro_modules() -> Vec<&'static str> {
+    let mut names: Vec<&str> = MODULES
+        .iter()
+        .filter(|(n, src)| !is_test_only(n) && src.lines().any(|l| l.starts_with("macro ")))
+        .map(|(n, _)| *n)
+        .filter(|n| *n != "macros")
+        .collect();
+    names.insert(0, "macros");
+    names
 }

@@ -1,0 +1,80 @@
+# Dependencies: `Scope` and the `dependency` macro.
+
+from macros import Kind, Setting, Syntax, Use, error
+
+
+enum Scope implements Eq:
+    App
+    Request
+
+
+private def absent(at: int) -> Syntax:
+    return Syntax(kind=Kind.Absent, text="", children=[], at=at)
+
+
+private def slot(s: Syntax, i: int) -> Syntax:
+    c = s.children[i] except: return absent(s.at)
+    return c
+
+
+# `dependency user(session: Session) -> User lends raises E:` becomes the
+# function `user(session: Session) -> User lends raises E` and the constant
+# `scope_of_user = Scope.Request`, which other macros read with `definition`.
+macro dependency(use: Use) -> Syntax:
+    if use.returns is None:
+        return error(use.syntax, "a dependency needs a return type")
+    given = use.setting("scope")
+    which = scope_name(given)
+    if which is None:
+        return error(given_value(given), "`scope=` must be `Scope.App` or `Scope.Request`")
+    untyped = [p for p in use.params if p.type is None]
+    first = untyped[0] except: return build(use, which)
+    return error(first.syntax, "the parameter `" + first.name + "` needs a type")
+
+
+private def given_value(s: Setting | None) -> Syntax | None:
+    if s is None:
+        return None
+    return s.value
+
+
+private def scope_name(s: Setting | None) -> str | None:
+    if s is None:
+        return "Request"
+    v = s.value
+    base = v.children[0] except: return None
+    if v.kind == Kind.Field and base.text == "Scope" and (v.text == "App" or v.text == "Request"):
+        return v.text
+    return None
+
+
+private def build(use: Use, which: str) -> Syntax:
+    params = slot(use.syntax, 2)
+    kept = [p for p in params.children if p.text != "scope"]
+    new_params = Syntax(kind=params.kind, text=params.text, children=kept, at=params.at)
+    nothing = absent(use.syntax.at)
+    kids = [
+        slot(use.syntax, 0),
+        slot(use.syntax, 1),
+        new_params,
+        slot(use.syntax, 3),
+        slot(use.syntax, 4),
+        slot(use.syntax, 5),
+        nothing,
+        nothing,
+        nothing,
+        slot(use.syntax, 9),
+        slot(use.syntax, 10),
+        nothing,
+        nothing,
+        nothing,
+        nothing,
+        nothing,
+        nothing,
+        nothing,
+    ]
+    function = Syntax(kind=Kind.Def, text=use.name, children=kids, at=use.syntax.at)
+    init = quote: Scope.{which}
+    slots = [nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, init, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing, nothing]
+    scope = Syntax(kind=Kind.Value, text="scope_of_" + use.name, children=slots, at=use.syntax.at)
+    return Syntax(kind=Kind.Decls, text="", children=[function, scope], at=use.syntax.at)

@@ -152,7 +152,7 @@ impl Expander<'_> {
         self.has_macro(t, word).then(|| LibMacro {
             module: t,
             file: self.infos[t].file,
-            builtin: false,
+            builtin: self.infos[t].library && ouro_builtins::has_macro(word),
         })
     }
 

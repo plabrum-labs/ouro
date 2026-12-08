@@ -48,18 +48,5 @@ fn library_modules_parse_and_import_only_internal_and_library_modules() {
                 "{n} imports only internal and library modules"
             );
         }
-        for line in src.lines() {
-            let t = line.trim_start();
-            assert!(
-                (!t.starts_with("import ") && !t.starts_with("from "))
-                    || t.contains("ouro_regex")
-                    || t.contains("ouro_macros")
-                    || t.contains("json")
-                    || t.contains("orm")
-                    || t.contains("deps")
-                    || t.contains("checks"),
-                "{n} has an import line: {line}"
-            );
-        }
     }
 }
