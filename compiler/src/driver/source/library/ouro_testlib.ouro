@@ -1,5 +1,6 @@
 # A tiny library module used only by the compiler's own tests.
 
+
 record Greeting:
     text: str
 

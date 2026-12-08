@@ -2,7 +2,26 @@
 # the compiler for. The built-in macros `and`, `or` and `elif` are here too.
 
 from checks import Invalid
-from json import Decoded, JsonValue, Names, Problems, case_of, checked_at, field, field_or, from_json_of, join_problems, key_path, problems_at, problems_of, text_of, to_json_of, unknown_case, unknown_keys, wire
+from json import (
+    Decoded,
+    JsonValue,
+    Names,
+    Problems,
+    case_of,
+    checked_at,
+    field,
+    field_or,
+    from_json_of,
+    join_problems,
+    key_path,
+    problems_at,
+    problems_of,
+    text_of,
+    to_json_of,
+    unknown_case,
+    unknown_keys,
+    wire,
+)
 from ouro_macros import host_definition
 
 
@@ -130,14 +149,30 @@ record Syntax:
 
     # `f(args, k=v)`
     def call(f: Syntax, args: list[Syntax], kwargs: list[Setting] = []) -> Syntax:
-        positional = [Syntax(kind=Kind.Arg, text="", children=[a], at=USER) for a in args]
-        named = [Syntax(kind=Kind.Arg, text=k.name, children=[k.value], at=USER) for k in kwargs]
-        return Syntax(kind=Kind.Call, text="", children=[f] + positional + named, at=USER)
+        positional = [
+            Syntax(kind=Kind.Arg, text="", children=[a], at=USER)
+            for a in args
+        ]
+        named = [
+            Syntax(kind=Kind.Arg, text=k.name, children=[k.value], at=USER)
+            for k in kwargs
+        ]
+        return Syntax(
+            kind=Kind.Call,
+            text="",
+            children=[f] + positional + named,
+            at=USER,
+        )
 
 
 # `t | None`
 def optional(t: Syntax) -> Syntax:
-    return Syntax(kind=Kind.TUnion, text="", children=[t, Syntax(kind=Kind.TNone, text="", children=[], at=-1)], at=t.at)
+    return Syntax(
+        kind=Kind.TUnion,
+        text="",
+        children=[t, Syntax(kind=Kind.TNone, text="", children=[], at=-1)],
+        at=t.at,
+    )
 
 
 # A parameter: `session: Session`, or `path="/posts"` in a use's parentheses.
@@ -166,9 +201,21 @@ record Def:
 
     # The same function with other parameters.
     def with_params(self, ps: list[Param]) -> Def:
-        params = Syntax(kind=Kind.Params, text="", children=[p.syntax for p in ps], at=self.syntax.at)
+        params = Syntax(
+            kind=Kind.Params,
+            text="",
+            children=[p.syntax for p in ps],
+            at=self.syntax.at,
+        )
         kids = [params if i == 2 else c for i, c in enumerate(self.syntax.children)]
-        return def_of(Syntax(kind=self.syntax.kind, text=self.syntax.text, children=kids, at=self.syntax.at))
+        return def_of(
+            Syntax(
+                kind=self.syntax.kind,
+                text=self.syntax.text,
+                children=kids,
+                at=self.syntax.at,
+            ),
+        )
 
 
 # A field of a record.
@@ -236,14 +283,30 @@ record Use:
         kept = [0, 1, 3, 4, 5, 9, 10]
         typed = [p.syntax for p in params_of(self.syntax) if p.type is not None]
         params = Syntax(kind=Kind.Params, text="", children=typed, at=self.syntax.at)
-        kids = [params if i == 2 else (part(self.syntax, i) if i in kept else absent(self.syntax.at)) for i in range(18)]
-        return def_of(Syntax(kind=Kind.Def, text=self.name, children=kids, at=self.syntax.at))
+        kids = [
+            params
+            if i == 2
+            else (part(self.syntax, i) if i in kept else absent(self.syntax.at))
+            for i in range(18)
+        ]
+        return def_of(
+            Syntax(kind=Kind.Def, text=self.name, children=kids, at=self.syntax.at),
+        )
 
     # The use as a record named like it, with `members` (fields, methods and
     # properties) and the contracts it `implements`.
-    def as_record(self, members: list[Syntax] = [], implements: list[Syntax] = []) -> Syntax:
+    def as_record(
+        self,
+        members: list[Syntax] = [],
+        implements: list[Syntax] = [],
+    ) -> Syntax:
         kids = [record_slot(self, i, members, implements) for i in range(18)]
-        return Syntax(kind=Kind.Record, text=self.name, children=kids, at=self.syntax.at)
+        return Syntax(
+            kind=Kind.Record,
+            text=self.name,
+            children=kids,
+            at=self.syntax.at,
+        )
 
 
 # A declaration `definition` read: `fields`, `base` and `methods` for a
@@ -279,7 +342,12 @@ def definition(name: Syntax | None) -> Definition:
 
 
 private def part(s: Syntax, i: int) -> Syntax:
-    c = s.children[i] except: return Syntax(kind=Kind.Absent, text="", children=[], at=s.at)
+    c = s.children[i] except: return Syntax(
+        kind=Kind.Absent,
+        text="",
+        children=[],
+        at=s.at,
+    )
     return c
 
 
@@ -296,7 +364,12 @@ private def statements(s: Syntax) -> list[Syntax]:
 
 
 private def param_of(p: Syntax) -> Param:
-    return Param(name=p.text, type=given(part(p, 0)), default=given(part(p, 1)), syntax=p)
+    return Param(
+        name=p.text,
+        type=given(part(p, 0)),
+        default=given(part(p, 1)),
+        syntax=p,
+    )
 
 
 private def params_of(d: Syntax) -> list[Param]:
@@ -342,7 +415,11 @@ private def variants_of(d: Syntax) -> list[Variant] | None:
     if d.kind != Kind.Enum:
         return None
     return [
-        Variant(name=v.text, fields=[field_of(f) for f in part(v, 0).children], syntax=v)
+        Variant(
+            name=v.text,
+            fields=[field_of(f) for f in part(v, 0).children],
+            syntax=v,
+        )
         for v in part(d, 12).children
     ]
 
@@ -354,7 +431,10 @@ private def base_of(d: Syntax) -> Syntax | None:
 
 
 private def type_params_of(d: Syntax) -> list[TypeParam]:
-    return [TypeParam(name=t.text, bound=given(part(t, 0)), syntax=t) for t in part(d, 1).children]
+    return [
+        TypeParam(name=t.text, bound=given(part(t, 0)), syntax=t)
+        for t in part(d, 1).children
+    ]
 
 
 private def block_of(s: Syntax) -> list[Syntax] | None:
@@ -385,9 +465,15 @@ def use_of(u: Syntax) -> Use:
     params = params_of(u)
     body = statements(part(u, 10))
     given_settings = [
-        Setting(name=p.name, value=part(p.syntax, 1), syntax=p.syntax) for p in params if p.default is not None
+        Setting(name=p.name, value=part(p.syntax, 1), syntax=p.syntax)
+        for p in params
+        if p.default is not None
     ]
-    line_settings = [Setting(name=s.text, value=part(s, 1), syntax=s) for s in body if s.kind == Kind.Let]
+    line_settings = [
+        Setting(name=s.text, value=part(s, 1), syntax=s)
+        for s in body
+        if s.kind == Kind.Let
+    ]
     return Use(
         name=u.text,
         on=given(part(u, 14)),
@@ -426,11 +512,21 @@ macro elif(use: Use) -> Syntax:
             {..use.rest}
 
 
-private def record_slot(use: Use, i: int, members: list[Syntax], implements: list[Syntax]) -> Syntax:
+private def record_slot(
+    use: Use,
+    i: int,
+    members: list[Syntax],
+    implements: list[Syntax],
+) -> Syntax:
     if i == 1:
         return Syntax(kind=Kind.Tparams, text="", children=[], at=-1)
     if i == 6 and len(implements) > 0:
-        return Syntax(kind=Kind.Implements, text="", children=implements, at=use.syntax.at)
+        return Syntax(
+            kind=Kind.Implements,
+            text="",
+            children=implements,
+            at=use.syntax.at,
+        )
     if i == 9:
         return part(use.syntax, 9)
     if i == 11:
@@ -453,7 +549,12 @@ private def fstr_expr(x: Syntax) -> Syntax:
 
 
 private def shown(name: str, fields: list[Field], bind: str) -> Syntax:
-    first = fields[0] except: return Syntax(kind=Kind.Fstr, text="", children=[fstr_lit(name + "()")], at=-1)
+    first = fields[0] except: return Syntax(
+        kind=Kind.Fstr,
+        text="",
+        children=[fstr_lit(name + "()")],
+        at=-1,
+    )
     parts = [
         p
         for f in fields
@@ -472,7 +573,12 @@ private def value_of(f: Field, bind: str) -> Syntax:
 
 
 private def with_pattern(arm: Syntax, pattern: Syntax) -> Syntax:
-    return Syntax(kind=Kind.Case, text="", children=[pattern, part(arm, 1), part(arm, 2)], at=-1)
+    return Syntax(
+        kind=Kind.Case,
+        text="",
+        children=[pattern, part(arm, 1), part(arm, 2)],
+        at=-1,
+    )
 
 
 private def ctor_pattern(v: Variant, prefix: str) -> Syntax:
@@ -480,7 +586,9 @@ private def ctor_pattern(v: Variant, prefix: str) -> Syntax:
         Syntax(
             kind=Kind.Parg,
             text="",
-            children=[Syntax(kind=Kind.PBind, text=prefix + f.name, children=[], at=-1)],
+            children=[
+                Syntax(kind=Kind.PBind, text=prefix + f.name, children=[], at=-1),
+            ],
             at=-1,
         )
         for f in v.fields
@@ -558,7 +666,10 @@ private def eq_arm(v: Variant, several: bool) -> Syntax:
                 match other:
                     {..inner}
     conds = [
-        located(quote: {name_of("a_" + f.name)} == {name_of("b_" + f.name)}, f.syntax.at)
+        located(
+            quote: {name_of("a_" + f.name)} == {name_of("b_" + f.name)},
+            f.syntax.at,
+        )
         for f in v.fields
     ]
     all_same = conj(conds, 0)
@@ -593,20 +704,32 @@ macro eq_derive(use: Use) -> Syntax | None:
             def eq(self, other: Self) -> bool:
                 return {same}
     fields = d.fields except: return error(use.on, "`Eq` is for records and enums")
-    conds = [located(quote: self.{f.name} == other.{f.name}, f.syntax.at) for f in fields]
+    conds = [
+        located(quote: self.{f.name} == other.{f.name}, f.syntax.at)
+        for f in fields
+    ]
     all_same = conj(conds, 0)
     return quote:
         def eq(self, other: Self) -> bool:
             return {all_same}
 
 
-
 private def let_plain(name: str, value: Syntax) -> Syntax:
-    return Syntax(kind=Kind.Let, text=name, children=[absent(-1), value, absent(-1)], at=-1)
+    return Syntax(
+        kind=Kind.Let,
+        text=name,
+        children=[absent(-1), value, absent(-1)],
+        at=-1,
+    )
 
 
 private def let_typed(template: Syntax, name: str, value: Syntax) -> Syntax:
-    return Syntax(kind=Kind.Let, text=name, children=[part(template, 0), value, absent(-1)], at=template.at)
+    return Syntax(
+        kind=Kind.Let,
+        text=name,
+        children=[part(template, 0), value, absent(-1)],
+        at=template.at,
+    )
 
 
 private def wire_key(f: Field) -> Syntax:
@@ -634,7 +757,10 @@ private def field_read(f: Field) -> Syntax:
     default = f.default
     if default is None:
         return located(quote: field({obj}, {key}, {path}, {names}), f.syntax.at)
-    return located(quote: field_or({obj}, {key}, {path}, {names}, {default}), f.syntax.at)
+    return located(
+        quote: field_or({obj}, {key}, {path}, {names}, {default}),
+        f.syntax.at,
+    )
 
 
 private def decoded_let(f: Field) -> Syntax:
@@ -648,7 +774,12 @@ private def decoded_let(f: Field) -> Syntax:
 
 
 private def case_pattern(name: str, bound: str) -> Syntax:
-    arg = Syntax(kind=Kind.Parg, text="", children=[Syntax(kind=Kind.PBind, text=bound, children=[], at=-1)], at=-1)
+    arg = Syntax(
+        kind=Kind.Parg,
+        text="",
+        children=[Syntax(kind=Kind.PBind, text=bound, children=[], at=-1)],
+        at=-1,
+    )
     return Syntax(
         kind=Kind.PCtor,
         text=name,
@@ -659,7 +790,8 @@ private def case_pattern(name: str, bound: str) -> Syntax:
 
 private def built(callee: Syntax, fields: list[Field]) -> Syntax:
     args = [
-        Syntax(kind=Kind.Arg, text=f.name, children=[name_of("v_" + f.name)], at=-1) for f in fields
+        Syntax(kind=Kind.Arg, text=f.name, children=[name_of("v_" + f.name)], at=-1)
+        for f in fields
     ]
     return Syntax(kind=Kind.Call, text="", children=[callee] + args, at=-1)
 
@@ -678,7 +810,12 @@ private def finished(made: Syntax, checked: bool) -> list[Syntax]:
     return [plain]
 
 
-private def unwrapped(fields: list[Field], i: int, made: Syntax, checked: bool) -> list[Syntax]:
+private def unwrapped(
+    fields: list[Field],
+    i: int,
+    made: Syntax,
+    checked: bool,
+) -> list[Syntax]:
     f = fields[i] except: return finished(made, checked)
     inner = unwrapped(fields, i + 1, made, checked)
     arm = quote:
@@ -695,18 +832,30 @@ private def unwrapped(fields: list[Field], i: int, made: Syntax, checked: bool) 
     return [chosen]
 
 
-private def object_block(fields: list[Field], extra: list[str], made: Syntax, checked: bool) -> list[Syntax]:
+private def object_block(
+    fields: list[Field],
+    extra: list[str],
+    made: Syntax,
+    checked: bool,
+) -> list[Syntax]:
     obj = name_of("obj")
     path = name_of("path")
     known = [wire_key(f) for f in fields]
     extras = [quote: {k} for k in extra]
     lets = [decoded_let(f) for f in fields]
     parts = [quote: problems_of({name_of("d_" + f.name)}) for f in fields]
-    joined = quote: join_problems([unknown_keys({obj}, [{..extras}, {..known}], {path}), {..parts}])
+    joined = quote: join_problems(
+        [unknown_keys({obj}, [{..extras}, {..known}], {path}), {..parts}],
+    )
     found = quote:
         if {name_of("problems")} is not None:
             return Decoded.Failed({name_of("problems")})
-    return lets + [let_plain("problems", joined), found] + unwrapped(fields, 0, made, checked)
+    return lets + [let_plain("problems", joined), found] + unwrapped(
+        fields,
+        0,
+        made,
+        checked,
+    )
 
 
 private def object_start() -> list[Syntax]:
@@ -716,11 +865,17 @@ private def object_start() -> list[Syntax]:
     members = quote: {value}.as_object()
     none = quote:
         if {obj} is None:
-            return Decoded.Failed(problems_at({path}, "expected an object, got " + {value}.kind()))
+            return Decoded.Failed(
+                problems_at({path}, "expected an object, got " + {value}.kind()),
+            )
     return [let_plain("obj", members), none]
 
 
-private def json_record(type_node: Syntax, fields: list[Field], checked: bool) -> Syntax:
+private def json_record(
+    type_node: Syntax,
+    fields: list[Field],
+    checked: bool,
+) -> Syntax:
     made = built(type_node, fields)
     body = object_start() + object_block(fields, [], made, checked)
     members = [self_member(f) for f in fields]
@@ -736,7 +891,10 @@ private def json_wrapper(type_node: Syntax, base: Syntax, checked: bool) -> Synt
     made = Syntax(
         kind=Kind.Call,
         text="",
-        children=[type_node, Syntax(kind=Kind.Arg, text="", children=[name_of("b")], at=-1)],
+        children=[
+            type_node,
+            Syntax(kind=Kind.Arg, text="", children=[name_of("b")], at=-1),
+        ],
         at=-1,
     )
     ok = quote:
@@ -812,7 +970,9 @@ private def json_enum(type_node: Syntax, variants: list[Variant]) -> Syntax:
             def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]:
                 {as_text}
                 if {text} is None:
-                    return Decoded.Failed(problems_at(path, "expected a string, got " + value.kind()))
+                    return Decoded.Failed(
+                        problems_at(path, "expected a string, got " + value.kind()),
+                    )
                 {..tests}
                 return Decoded.Failed(unknown_case(path, {text}))
     arms = [payload_to_json(v) for v in variants]
@@ -820,7 +980,11 @@ private def json_enum(type_node: Syntax, variants: list[Variant]) -> Syntax:
     start = object_start()
     template = quote:
         d: Decoded[str] = 0
-    tag = let_typed(template, "tag", quote: case_of({name_of("obj")}, {name_of("path")}))
+    tag = let_typed(
+        template,
+        "tag",
+        quote: case_of({name_of("obj")}, {name_of("path")}),
+    )
     tag_problems = let_plain("tag_problems", quote: problems_of({name_of("tag")}))
     kind = let_plain("kind", quote: text_of({name_of("tag")}))
     return quote:
@@ -836,7 +1000,9 @@ private def json_enum(type_node: Syntax, variants: list[Variant]) -> Syntax:
                 return Decoded.Failed({name_of("tag_problems")})
             {kind}
             {..tests}
-            return Decoded.Failed(unknown_case(key_path(path, "type"), {name_of("kind")}))
+            return Decoded.Failed(
+                unknown_case(key_path(path, "type"), {name_of("kind")}),
+            )
 
 
 # `contract Json(derive=json_derive)`: `to_json` and `from_json` from the

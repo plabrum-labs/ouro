@@ -9,13 +9,19 @@ record Database(rust.Connection)
 record Session(rust.Session):
     # `session.delete(row)`: deletes the row by its id.
     def delete[T: Model](self, row: T) -> None:
-        _ = exec_at(self, "DELETE FROM " + T.table() + " WHERE id = ?1", [value_int(row.key())])
+        _ = exec_at(
+            self,
+            "DELETE FROM " + T.table() + " WHERE id = ?1",
+            [value_int(row.key())],
+        )
 
 
 # What `model` makes a record implement.
 contract Model:
     def table() -> str
+
     def from_row(row: Row) -> Self
+
     def key(self) -> int
 
 
@@ -138,7 +144,9 @@ private def bare(t: Syntax) -> Syntax:
 
 
 private def is_optional(t: Syntax) -> bool:
-    return t.kind == Kind.TUnion and len([c for c in t.children if c.kind == Kind.TNone]) > 0
+    return t.kind == Kind.TUnion and len(
+        [c for c in t.children if c.kind == Kind.TNone],
+    ) > 0
 
 
 # The table name in a model's `table()`.
@@ -223,7 +231,15 @@ private def column_of(f: Field, i: int, owner: str, id_type: str, table: str) ->
         return plain(f, i, "id", table)
     if n == owner:
         if is_optional(f.type):
-            return bad(f, i, "a relationship can't be optional yet; store the id instead: `" + f.name + "_id: " + id_type + " | None`")
+            return bad(
+                f,
+                i,
+                "a relationship can't be optional yet; store the id instead: `"
+                + f.name
+                + "_id: "
+                + id_type
+                + " | None`",
+            )
         return related(f, i, id_type, table)
     d = definition(Syntax(kind=Kind.Name, text=n, children=[], at=t.at))
     if wraps_int(d):
@@ -231,9 +247,23 @@ private def column_of(f: Field, i: int, owner: str, id_type: str, table: str) ->
     other = table_of(d)
     if other is not None:
         if is_optional(f.type):
-            return bad(f, i, "a relationship can't be optional yet; store the id instead: `" + f.name + "_id: " + id_type_of(d) + " | None`")
+            return bad(
+                f,
+                i,
+                "a relationship can't be optional yet; store the id instead: `"
+                + f.name
+                + "_id: "
+                + id_type_of(d)
+                + " | None`",
+            )
         return related(f, i, id_type_of(d), other)
-    return bad(f, i, "`" + n + "` can't be a column: use int, float, bool, str, an id type or a model")
+    return bad(
+        f,
+        i,
+        "`"
+        + n
+        + "` can't be a column: use int, float, bool, str, an id type or a model",
+    )
 
 
 private def sql_type(c: Column) -> str:
@@ -246,7 +276,9 @@ private def sql_type(c: Column) -> str:
 
 private def ddl(table: str, columns: list[Column]) -> str:
     parts = [ddl_column(c) for c in columns]
-    return "CREATE TABLE IF NOT EXISTS " + table + " (" + ", ".join(["id INTEGER PRIMARY KEY"] + parts) + ")"
+    return "CREATE TABLE IF NOT EXISTS " + table + " (" + ", ".join(
+        ["id INTEGER PRIMARY KEY"] + parts,
+    ) + ")"
 
 
 private def ddl_column(c: Column) -> str:
@@ -309,17 +341,33 @@ private def members_of(c: Column, owner: str) -> list[Syntax]:
     return quoted.children
 
 
-private def methods(use: Use, table: str, id_type: str, columns: list[Column]) -> list[Syntax]:
+private def methods(
+    use: Use,
+    table: str,
+    id_type: str,
+    columns: list[Column],
+) -> list[Syntax]:
     me = Syntax.name(use.name)
-    reads = [quote: id={Syntax.name(id_type)}(row_int(row, 0))] + [read(c) for c in columns]
+    reads = [quote: id={Syntax.name(id_type)}(row_int(row, 0))] + [
+        read(c)
+        for c in columns
+    ]
     names = [c.name for c in columns]
     returning = ", ".join(["id"] + names)
     numbered = ["?" + str(i + 1) for i, _ in enumerate(names)]
-    insert_sql = "INSERT INTO " + table + " DEFAULT VALUES RETURNING " + returning if len(names) == 0 else "INSERT INTO " + table + " (" + ", ".join(names) + ") VALUES (" + ", ".join(numbered) + ") RETURNING " + returning
+    insert_sql = "INSERT INTO " + table + " DEFAULT VALUES RETURNING " + returning if len(
+        names,
+    ) == 0 else "INSERT INTO " + table + " (" + ", ".join(
+        names,
+    ) + ") VALUES (" + ", ".join(numbered) + ") RETURNING " + returning
     sets = [n + " = ?" + str(i + 1) for i, n in enumerate(names)]
-    update_sql = "UPDATE " + table + " SET " + ", ".join(sets) + " WHERE id = ?" + str(len(names) + 1) + " RETURNING " + returning
+    update_sql = "UPDATE " + table + " SET " + ", ".join(sets) + " WHERE id = ?" + str(
+        len(names) + 1,
+    ) + " RETURNING " + returning
     inserted = [value_for(c, quote: self.{c.name}) for c in columns]
-    updated = [value_for(c, quote: self.{c.name}) for c in columns] + [quote: value_int(self.id.value)]
+    updated = [value_for(c, quote: self.{c.name}) for c in columns] + [
+        quote: value_int(self.id.value),
+    ]
     fixed = quote:
         def table() -> str:
             return {table}
@@ -343,14 +391,28 @@ macro model(use: Use) -> Syntax:
     given = use.setting("table")
     table = "" if given is None else given.value.text
     if given is None or given.value.kind != Kind.Str:
-        return error(use.syntax, "a model needs its table's name, as in `model User(table=\"users\")`")
+        return error(
+            use.syntax,
+            'a model needs its table\'s name, as in `model User(table="users")`',
+        )
     ids = [f for f in use.fields if f.name == "id"]
-    id_field = ids[0] except: return error(use.syntax, "a model needs an `id` field, as in `id: UserId`")
+    id_field = ids[0] except: return error(
+        use.syntax,
+        "a model needs an `id` field, as in `id: UserId`",
+    )
     id_text = id_field.type.text
-    if id_field.type.kind != Kind.TName or len(id_field.type.children) > 0 or id_text == "int" or id_text == "str" or id_text == "bool" or id_text == "float":
-        return error(id_field.type, "the `id` field's type is a new name for the model's ids, as in `id: UserId`")
+    if id_field.type.kind != Kind.TName or len(
+        id_field.type.children,
+    ) > 0 or id_text == "int" or id_text == "str" or id_text == "bool" or id_text == "float":
+        return error(
+            id_field.type,
+            "the `id` field's type is a new name for the model's ids, as in `id: UserId`",
+        )
     id_type = id_field.type.text
-    columns = [column_of(f, i + 1, use.name, id_type, table) for i, f in enumerate([f for f in use.fields if f.name != "id"])]
+    columns = [
+        column_of(f, i + 1, use.name, id_type, table)
+        for i, f in enumerate([f for f in use.fields if f.name != "id"])
+    ]
     problems = [p for c in columns for p in [c.problem] if p is not None]
     if len(problems) > 0:
         return Syntax(kind=Kind.Decls, text="", children=problems, at=use.syntax.at)
@@ -358,7 +420,11 @@ macro model(use: Use) -> Syntax:
     id_name = Syntax.name(id_type)
     id_member = quote:
         {id_field.name}: {id_field.type} = {id_name}.unsaved()
-    members = [id_member] + [m for c in columns for m in members_of(c, use.name)] + methods(use, table, id_type, columns)
+    members = [id_member] + [
+        m
+        for c in columns
+        for m in members_of(c, use.name)
+    ] + methods(use, table, id_type, columns)
     record = use.as_record(members=members, implements=[quote: Model])
     return quote:
         record {id_name}(int):
@@ -372,9 +438,15 @@ macro model(use: Use) -> Syntax:
 # placeholder), inserts it, and returns the row as stored.
 macro add(use: Use) -> Syntax:
     session = use.on
-    target = use.args[0] except: return error(use.syntax, "`add` takes a model and its fields, as in `session.add(User, name=\"Ann\")`")
+    target = use.args[0] except: return error(
+        use.syntax,
+        '`add` takes a model and its fields, as in `session.add(User, name="Ann")`',
+    )
     if session is None:
-        return error(use.syntax, "`add` is a method of a session: `session.add(User, ...)`")
+        return error(
+            use.syntax,
+            "`add` is a method of a session: `session.add(User, ...)`",
+        )
     return quote: {Syntax.call(target, [], use.settings)}.inserted({session})
 
 
@@ -382,7 +454,13 @@ macro add(use: Use) -> Syntax:
 # changed, and returns it.
 macro update(use: Use) -> Syntax:
     session = use.on
-    row = use.args[0] except: return error(use.syntax, "`update` takes a row and the fields to change, as in `session.update(user, name=\"Bo\")`")
+    row = use.args[0] except: return error(
+        use.syntax,
+        '`update` takes a row and the fields to change, as in `session.update(user, name="Bo")`',
+    )
     if session is None:
-        return error(use.syntax, "`update` is a method of a session: `session.update(user, ...)`")
+        return error(
+            use.syntax,
+            "`update` is a method of a session: `session.update(user, ...)`",
+        )
     return quote: {Syntax.call(quote: replace, [row], use.settings)}.saved({session})

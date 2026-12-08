@@ -15,6 +15,7 @@ enum Decoded[T]:
 
 contract Json(derive=json_derive):
     def to_json(self, names: Names) -> JsonValue
+
     def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]
 
     def encode(self, names: Names) -> str:
@@ -158,10 +159,16 @@ def key_path(path: str, key: str) -> str:
 
 
 # One problem for each member of `members` whose key isn't in `known`.
-def unknown_keys(members: list[tuple[str, JsonValue]], known: list[str], path: str) -> Problems | None:
+def unknown_keys(
+    members: list[tuple[str, JsonValue]],
+    known: list[str],
+    path: str,
+) -> Problems | None:
     keys = members.map(_key_of)
     unknown = keys.filter(fn(k) => k not in known)
-    return join_problems(unknown.map(fn(k) => problems_at(key_path(path, k), "unknown field")))
+    return join_problems(
+        unknown.map(fn(k) => problems_at(key_path(path, k), "unknown field")),
+    )
 
 
 def _key_of(member: tuple[str, JsonValue]) -> str:
@@ -244,7 +251,12 @@ def _lookup(members: list[tuple[str, JsonValue]], key: str) -> JsonValue | None:
 
 
 # The member `key` of an object, decoded; a missing one is a problem.
-def field[T: Json](members: list[tuple[str, JsonValue]], key: str, path: str, names: Names) -> Decoded[T]:
+def field[T: Json](
+    members: list[tuple[str, JsonValue]],
+    key: str,
+    path: str,
+    names: Names,
+) -> Decoded[T]:
     where = key_path(path, key)
     found = _lookup(members, key)
     if found is None:
@@ -254,7 +266,11 @@ def field[T: Json](members: list[tuple[str, JsonValue]], key: str, path: str, na
 
 # Like `field`, with `default` for a missing member.
 def field_or[T: Json](
-    members: list[tuple[str, JsonValue]], key: str, path: str, names: Names, default: T
+    members: list[tuple[str, JsonValue]],
+    key: str,
+    path: str,
+    names: Names,
+    default: T,
 ) -> Decoded[T]:
     found = _lookup(members, key)
     if found is None:
@@ -310,7 +326,9 @@ def int_from_json(value: JsonValue, path: str, names: Names) -> Decoded[int]:
         case Float(x):
             if x >= 9000000000000000000.0 or x <= -9000000000000000000.0:
                 return Decoded.Failed(problems_at(path, "out of range for int"))
-            return Decoded.Failed(problems_at(path, "expected an integer, got a fraction"))
+            return Decoded.Failed(
+                problems_at(path, "expected an integer, got a fraction"),
+            )
         case _:
             return Decoded.Failed(wrong_kind(path, "an integer", value))
 
@@ -352,7 +370,9 @@ def date_from_json(value: JsonValue, path: str, names: Names) -> Decoded[Date]:
         case Text(x):
             parsed = parse_date(x)
             if parsed is None:
-                return Decoded.Failed(problems_at(path, 'expected a date like "2026-02-14"'))
+                return Decoded.Failed(
+                    problems_at(path, 'expected a date like "2026-02-14"'),
+                )
             return Decoded.Value(parsed)
         case _:
             return Decoded.Failed(wrong_kind(path, "a string", value))
@@ -367,7 +387,12 @@ def datetime_from_json(value: JsonValue, path: str, names: Names) -> Decoded[Dat
         case Text(x):
             parsed = parse_datetime(x)
             if parsed is None:
-                return Decoded.Failed(problems_at(path, 'expected a datetime like "2026-02-14T09:30:00+01:00"'))
+                return Decoded.Failed(
+                    problems_at(
+                        path,
+                        'expected a datetime like "2026-02-14T09:30:00+01:00"',
+                    ),
+                )
             return Decoded.Value(parsed)
         case _:
             return Decoded.Failed(wrong_kind(path, "a string", value))
@@ -379,7 +404,11 @@ def option_to_json[T: Json](x: T | None, names: Names) -> JsonValue:
     return x.to_json(names)
 
 
-def option_from_json[T: Json](value: JsonValue, path: str, names: Names) -> Decoded[T | None]:
+def option_from_json[T: Json](
+    value: JsonValue,
+    path: str,
+    names: Names,
+) -> Decoded[T | None]:
     if value.is_null():
         return Decoded.Value(None)
     decoded: Decoded[T] = T.from_json(value, path, names)
@@ -394,7 +423,11 @@ def list_to_json[T: Json](xs: list[T], names: Names) -> JsonValue:
     return JsonValue.Array(xs.map(fn(x) => x.to_json(names)))
 
 
-def list_from_json[T: Json](value: JsonValue, path: str, names: Names) -> Decoded[list[T]]:
+def list_from_json[T: Json](
+    value: JsonValue,
+    path: str,
+    names: Names,
+) -> Decoded[list[T]]:
     items = value.as_array()
     if items is None:
         return Decoded.Failed(wrong_kind(path, "an array", value))
@@ -403,7 +436,12 @@ def list_from_json[T: Json](value: JsonValue, path: str, names: Names) -> Decode
 
 
 def _items_from_json[T: Json](
-    items: list[JsonValue], i: int, path: str, names: Names, done: list[T], found: list[Problems | None]
+    items: list[JsonValue],
+    i: int,
+    path: str,
+    names: Names,
+    done: list[T],
+    found: list[Problems | None],
 ) -> Decoded[list[T]]:
     item = items[i] except:
         joined = join_problems(found)

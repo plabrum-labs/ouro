@@ -17,7 +17,10 @@ macro dependency(use: Use) -> Syntax:
     given = use.setting("scope")
     which = scope_name(given)
     if which is None:
-        return error(given_value(given), "`scope=` must be `Scope.App` or `Scope.Request`")
+        return error(
+            given_value(given),
+            "`scope=` must be `Scope.App` or `Scope.Request`",
+        )
     untyped = [p for p in use.params if p.type is None]
     first = untyped[0] except: return build(use, which)
     return error(first.syntax, "the parameter `" + first.name + "` needs a type")
@@ -34,7 +37,9 @@ private def scope_name(s: Setting | None) -> str | None:
         return "Request"
     v = s.value
     base = v.children[0] except: return None
-    if v.kind == Kind.Field and base.text == "Scope" and (v.text == "App" or v.text == "Request"):
+    if v.kind == Kind.Field and base.text == "Scope" and (
+        v.text == "App" or v.text == "Request"
+    ):
         return v.text
     return None
 

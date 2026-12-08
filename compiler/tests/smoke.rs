@@ -160,6 +160,11 @@ fn examples_pass_every_tool() {
             .flat_map(|h| h.join().unwrap())
             .collect()
     });
+    let library = "compiler/src/driver/source/library";
+    let out = ouro(&["fmt", "--check", library]);
+    if !out.status.success() {
+        failures.push(format!("shipped libraries: {}", text(&out.stdout)));
+    }
     let files: Vec<String> = all.iter().flat_map(|d| sources(d)).collect();
     failures.extend(tree_sitter(&files));
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));

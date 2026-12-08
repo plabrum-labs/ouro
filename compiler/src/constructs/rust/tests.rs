@@ -46,6 +46,20 @@ fn an_extern_def_cant_raise() {
 }
 
 #[test]
+fn an_extern_def_cant_lend() {
+    let errors = crate::pipeline::sema::checker::tests::diags(
+        "extern def f(x: int) -> int lends\n\n\ndef main() -> None:\n    pass\n",
+    );
+    assert_eq!(
+        errors,
+        [
+            "`extern def` is only for shipped library modules",
+            "an `extern def` can't lend: a runtime function returns its result",
+        ]
+    );
+}
+
+#[test]
 fn an_extern_def_is_one_typed_call_into_the_runtime_module_of_its_file() {
     use std::path::{Path, PathBuf};
     let main = PathBuf::from("/proj/main.ouro");
