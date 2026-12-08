@@ -23,7 +23,7 @@ test filter="":
     cargo test -p ouro -p ouro_builtins --lib {{filter}}
     cargo test -p ouro_rt --features orm --lib {{filter}}
 
-# The smoke test: every example through check, fmt, run, the LSP and tree-sitter
+# The smoke test: every example through check, fmt, the LSP and tree-sitter
 smoke:
     cargo test -p ouro --test smoke
 
@@ -41,9 +41,13 @@ fix:
 # Lint, unit tests, smoke test: run before calling any change done
 ci: lint test smoke
 
-# Rewrite fmt cases and examples' expected.stdout (review the diff afterwards)
+# Rewrite the formatter cases' .out.ouro files (review the diff afterwards)
 snapshots:
-    UPDATE_SNAPSHOTS=1 cargo test -p ouro
+    UPDATE_SNAPSHOTS=1 cargo test -p ouro --lib fmt::tests::cases
+
+# Build and run every example against its expected.stdout (not part of ci)
+examples:
+    for d in examples/*/; do just --justfile "$d/justfile" test || exit 1; done
 
 # Build the Neovim parser (editors/tree-sitter-ouro/build/ouro.so)
 parser:

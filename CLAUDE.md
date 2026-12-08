@@ -1,6 +1,6 @@
 # Ouro
 
-A statically typed, functional language with Python's syntax. The compiler is Rust and generates Rust, which it builds into a native binary. To see the language, read `examples/` (every example is run by the smoke test, so it is current).
+A statically typed, functional language with Python's syntax. The compiler is Rust and generates Rust, which it builds into a native binary. To see the language, read `examples/` (the smoke test checks every one, so they are current).
 
 ## Principles
 
@@ -22,7 +22,7 @@ In order of priority when they conflict:
 - `runtime/`: `ouro_rt`, the crate linked into every program (arithmetic, strings, lists, dates, show, JSON, regex, SQLite and HTTP glue, macro support).
 - `builtins/`: the shipped macros compiled to Rust (`generated.rs`, written by `just builtins`).
 - `editors/tree-sitter-ouro/`: the grammar. After editing `grammar.js`, run `just grammar` and commit the generated `src/`. `editors/nvim/`: Neovim setup, not tested.
-- `examples/NAME/`: `main.ouro`, `expected.stdout`, `README.md`.
+- `examples/NAME/`: a program with `main.ouro`, `expected.stdout`, `README.md` and a `justfile` (`just run`, `just test`, `just update`, from `examples/example.just`). Examples are programs, not compiler tests: they test their own output.
 
 ## Commands
 
@@ -31,12 +31,13 @@ Use `just` recipes, not raw cargo. If no recipe fits, add one.
 - `just compile`: build everything, run nothing. The fastest check.
 - `just test [filter]`: unit tests. About 2 seconds; run it constantly.
 - `just smoke`: the smoke test.
-- `just ci`: lint, unit tests, smoke. Run once before calling a change done.
-- `just fix`, `just snapshots` (rewrite fmt cases and `expected.stdout`, then review the diff), `just builtins` (after editing shipped macros; run twice), `just grammar`, `just run <file>`, `just check <file>`.
+- `just ci`: lint, unit tests, smoke. A few seconds. Run once before calling a change done.
+- `just examples`: build and run every example against its `expected.stdout`. Slow, and not part of `ci`; run it after changing codegen or the runtime.
+- `just fix`, `just snapshots` (rewrite the formatter cases, then review the diff), `just builtins` (after editing shipped macros; run twice), `just grammar`, `just run <file>`, `just check <file>`.
 
 ## Tests
 
-There are two kinds of test. Write no other kind.
+The compiler has two kinds of test. Write no other kind. Neither builds or runs an Ouro program.
 
 **Unit tests check that something is correct.**
 
@@ -47,10 +48,10 @@ There are two kinds of test. Write no other kind.
 - One test per rule. Before keeping a test, break the code it covers and watch it fail.
 - Each test runs in well under 100 ms. `just test` stays around 2 seconds; if it doesn't, something is wrong.
 
-**The smoke test catches regressions.** `compiler/tests/smoke.rs` runs every example through `check`, `fmt --check`, `run` (against `expected.stdout`), the language server and the tree-sitter grammar.
+**The smoke test catches regressions.** `compiler/tests/smoke.rs` puts every example through `ouro check` (no errors, no warnings), `ouro fmt --check`, the language server (no diagnostics) and the tree-sitter grammar (no ERROR nodes).
 
 - Never add a test function to it. To smoke-test a feature, use it in an example, preferably by extending an existing one.
-- An example is a program someone would write, not a feature checklist. Check its `expected.stdout` by hand.
+- An example is a program someone would write, not a feature checklist, and it should run in well under a second. Check its `expected.stdout` by hand.
 
 **Never write:**
 
@@ -58,7 +59,8 @@ There are two kinds of test. Write no other kind.
 - budgets or thresholds (allowed diagnostic counts, timings);
 - tests of docs, tests that a list or registry is complete, or tests of test helpers;
 - tests that start an editor;
-- snapshot tests, except `compiler/src/pipeline/fmt/cases/` and `examples/*/expected.stdout`;
+- snapshot tests, except `compiler/src/pipeline/fmt/cases/`;
+- compiler tests that build or run Ouro programs;
 - a second test of a rule that already has one.
 
 When you change a feature, delete tests that no longer pin down a rule. A few good tests beat many weak ones, and deleting a weak test is an improvement.

@@ -1,5 +1,6 @@
-//! The smoke test: every program in `examples/` goes through every tool.
-//! It catches regressions; correctness lives in unit tests. See `compiler/tests/CLAUDE.md`.
+//! The smoke test: every program in `examples/` goes through the compiler's
+//! tools without being built or run (each example tests its own output).
+//! It catches regressions; correctness lives in unit tests. See "Tests" in `CLAUDE.md`.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -47,8 +48,7 @@ fn sources(dir: &str) -> Vec<String> {
     })
 }
 
-/// `ouro check` is silent, `ouro fmt --check` passes, and `ouro run` prints
-/// `expected.stdout` (`UPDATE_SNAPSHOTS=1` rewrites it: review the diff).
+/// `ouro check` is silent and `ouro fmt --check` passes.
 fn cli(dir: &str) -> Vec<String> {
     let mut failures = Vec::new();
     for args in [&["check", dir][..], &["fmt", "--check", dir]] {
@@ -62,20 +62,6 @@ fn cli(dir: &str) -> Vec<String> {
                 text(&out.stderr)
             ));
         }
-    }
-    let out = ouro(&["run", &format!("{dir}/main.ouro")]);
-    let got = text(&out.stdout);
-    let expected_path = root().join(dir).join("expected.stdout");
-    if std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
-        std::fs::write(&expected_path, &got).unwrap();
-    }
-    let expected = std::fs::read_to_string(&expected_path).unwrap_or_default();
-    if !out.status.success() || !out.stderr.is_empty() || got != expected {
-        failures.push(format!(
-            "`ouro run {dir}/main.ouro`: {}\n{}--- expected\n{expected}--- got\n{got}",
-            out.status,
-            text(&out.stderr)
-        ));
     }
     failures
 }
