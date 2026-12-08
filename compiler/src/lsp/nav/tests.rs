@@ -609,3 +609,34 @@ fn hover_marks_a_function_the_runtime_provides() {
         Some("extern def enumerate(xs: list[int]) -> list[tuple[int, int]]")
     );
 }
+
+#[test]
+fn hover_on_a_field_reference_shows_the_field_type() {
+    use std::path::{Path, PathBuf};
+    let src = "from orm import Field\n\n\nrecord Post:\n    text: str\n\n\ndef main() -> None:\n    f = Post.text\n";
+    let main = PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let read = |p: &Path| {
+        (p == Path::new("/proj/main.ouro"))
+            .then(|| src.to_string())
+            .ok_or_else(|| "missing".to_string())
+    };
+    let mut map = SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read).into_analysis();
+    let file = (0..map.len())
+        .map(|i| FileId(i as u32))
+        .find(|f| map.file(*f).path.ends_with("main.ouro"))
+        .unwrap();
+    assert!(
+        a.diagnostics.iter().all(|d| !d.is_error()),
+        "{:?}",
+        a.diagnostics
+    );
+    let pos = src.match_indices("text").nth(1).unwrap().0;
+    let hover = at(&a, file, pos).and_then(|f| f.hover);
+    assert_eq!(hover.as_deref(), Some("text: Field[Post, str]"));
+}

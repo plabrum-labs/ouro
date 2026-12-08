@@ -2,7 +2,31 @@ use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
+use crate::pipeline::sema::typed::OperatorCall;
 use crate::pipeline::sema::types::*;
+
+const NO_BITWISE: &str = "Ouro has no bitwise operators: `&`, `|` and `~` are for types that define them with the contracts `BitAnd`, `BitOr` and `Invert`; for `bool`, write `and`, `or` and `not`";
+
+/// What checking the operands of an operator found.
+enum Operands {
+    Defined(Type),
+    Builtin(Type, Type),
+}
+
+/// The prelude contract and hook through which a type defines `op`.
+pub(crate) fn operator_names(op: BinOp) -> Option<(&'static str, &'static str)> {
+    Some(match op {
+        BinOp::Eq => ("Equals", "equals"),
+        BinOp::NotEq => ("NotEquals", "not_equals"),
+        BinOp::Lt => ("Lt", "lt"),
+        BinOp::LtEq => ("Le", "le"),
+        BinOp::Gt => ("Gt", "gt"),
+        BinOp::GtEq => ("Ge", "ge"),
+        BinOp::BitAnd => ("BitAnd", "bit_and"),
+        BinOp::BitOr => ("BitOr", "bit_or"),
+        _ => return None,
+    })
+}
 
 impl Checker<'_> {
     /// The facts that hold when `cond` is true, and when it is false.
@@ -92,6 +116,24 @@ impl Checker<'_> {
             (_, Type::Error) => Type::Error,
             (UnaryOp::Neg, Type::Int | Type::Float) => t,
             (UnaryOp::Not, Type::Bool) => Type::Bool,
+            (UnaryOp::Invert, _) => {
+                if let Some((c, args)) = self.operator_impl(("Invert", "invert"), &t) {
+                    self.typed.operators.insert(
+                        op_span,
+                        OperatorCall {
+                            contract: c,
+                            args: args.clone(),
+                            hook: "invert",
+                        },
+                    );
+                    return args.into_iter().next().unwrap_or(Type::Error);
+                }
+                self.err(
+                    Diagnostic::error(op_span, format!("`~` doesn't work on {}", article(&t)))
+                        .with_note(NO_BITWISE),
+                );
+                Type::Error
+            }
             (UnaryOp::Neg, Type::Optional(_)) => {
                 self.might_be_none(operand, &t);
                 Type::Error
@@ -264,7 +306,10 @@ impl Checker<'_> {
                 Type::Bool
             }
             BinOp::Eq | BinOp::NotEq => {
-                let (lt, rt) = self.synth_pair(lhs, rhs);
+                let (lt, rt) = match self.operator_operands(op, op_span, lhs, rhs) {
+                    Operands::Defined(t) => return t,
+                    Operands::Builtin(lt, rt) => (lt, rt),
+                };
                 for (call, other) in [(lhs, rhs), (rhs, lhs)] {
                     let minus_one = matches!(
                         &strip_parens(other).kind,
@@ -340,8 +385,10 @@ impl Checker<'_> {
                 Type::Bool
             }
             BinOp::Lt | BinOp::LtEq | BinOp::Gt | BinOp::GtEq => {
-                let lt = self.synth(lhs);
-                let rt = self.synth(rhs);
+                let (lt, rt) = match self.operator_operands(op, op_span, lhs, rhs) {
+                    Operands::Defined(t) => return t,
+                    Operands::Builtin(lt, rt) => (lt, rt),
+                };
                 // A record wrapping an unknown type is unknown too.
                 if self.typed.erase(&lt).is_error() || self.typed.erase(&rt).is_error() {
                     return Type::Bool;
@@ -386,8 +433,84 @@ impl Checker<'_> {
                 }
                 Type::Bool
             }
+            BinOp::BitAnd | BinOp::BitOr => match self.operator_operands(op, op_span, lhs, rhs) {
+                Operands::Defined(t) => t,
+                Operands::Builtin(lt, rt) => {
+                    if !lt.is_error() && !rt.is_error() {
+                        self.err(
+                            Diagnostic::error(
+                                op_span,
+                                format!("`{}` doesn't work on {}", op.as_str(), article(&lt)),
+                            )
+                            .with_note(NO_BITWISE),
+                        );
+                    }
+                    Type::Error
+                }
+            },
             _ => self.arith(op, op_span, lhs, rhs),
         }
+    }
+
+    /// The contract and its type arguments through which `t` defines an
+    /// operator, given the contract's and hook's names.
+    fn operator_impl(&self, (contract, _): (&str, &str), t: &Type) -> Option<(DefId, Vec<Type>)> {
+        let c = self.typed.res.prelude_item(contract)?;
+        Some((c, self.impl_args(t, c)?))
+    }
+
+    /// Both operands of a comparison or `&`/`|`: their types when `lhs`'s
+    /// type doesn't define the operator (the built-in rules apply), or the
+    /// result type of the contract's hook.
+    fn operator_operands(&mut self, op: BinOp, op_span: Span, lhs: &Expr, rhs: &Expr) -> Operands {
+        let (contract, hook) = operator_names(op).expect("an operator with a contract");
+        if is_empty_list(lhs) {
+            let (lt, rt) = self.synth_pair(lhs, rhs);
+            return Operands::Builtin(lt, rt);
+        }
+        let lt = self.synth(lhs);
+        let Some((c, args)) = self.operator_impl((contract, hook), &lt) else {
+            let rt = if matches!(op, BinOp::Eq | BinOp::NotEq) {
+                self.synth_hinted(rhs, &lt)
+            } else {
+                self.synth(rhs)
+            };
+            return Operands::Builtin(lt, rt);
+        };
+        let [operand, result] = &args[..] else {
+            self.synth(rhs);
+            return Operands::Defined(Type::Error);
+        };
+        let rt = self.synth_hinted(rhs, operand);
+        if !rt.is_error() && !operand.is_error() {
+            if is_subtype(&rt, operand) {
+                if rt != *operand {
+                    self.typed.coercions.insert(rhs.span, operand.clone());
+                }
+            } else {
+                self.err(
+                    Diagnostic::error(
+                        op_span,
+                        format!("can't use `{}` on `{lt}` and `{rt}`", op.as_str()),
+                    )
+                    .with_label(lhs.span, format!("this is `{lt}`"))
+                    .with_label(rhs.span, format!("this is `{rt}`"))
+                    .with_note(format!(
+                        "`{}` on `{lt}` takes `{operand}` on the right",
+                        op.as_str()
+                    )),
+                );
+            }
+        }
+        self.typed.operators.insert(
+            op_span,
+            OperatorCall {
+                contract: c,
+                args: args.clone(),
+                hook,
+            },
+        );
+        Operands::Defined(result.clone())
     }
 
     /// `None`, or an expression of unknown type (already reported) standing

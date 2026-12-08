@@ -59,6 +59,7 @@ fn sexpr(e: &Expr) -> String {
             let o = match op {
                 UnaryOp::Neg => "-",
                 UnaryOp::Not => "not",
+                UnaryOp::Invert => "~",
             };
             format!("({o} {})", sexpr(operand))
         }

@@ -11,7 +11,7 @@ use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::Res;
 use crate::pipeline::sema::resolve::{did_you_mean, FuncId};
 use crate::pipeline::sema::typed::{Access, CallKind, MemberRef};
-use crate::pipeline::sema::types::{DefId, Type};
+use crate::pipeline::sema::types::{DefId, Type, TypeParamId};
 
 impl Checker<'_> {
     pub(crate) fn signatures(&mut self) {
@@ -677,6 +677,20 @@ impl Checker<'_> {
             self.unify_arg(&mut inf, &pat, &found, expr);
             inf.pending[i].found = Some(found);
         }
+        // `T: Model[K]` determines `K` once `T` is known.
+        for p in inf.params.clone() {
+            let cs = self.typed.param_contracts.get(&p.id).cloned();
+            for (c, cargs) in cs.into_iter().flatten() {
+                let Some((_, t)) = inf.map().into_iter().find(|(id, _)| *id == p.id) else {
+                    continue;
+                };
+                if let Some(have) = self.impl_args(&t, c) {
+                    for (pat, found) in cargs.iter().zip(&have) {
+                        let _ = inf.unify(pat, found, call.span);
+                    }
+                }
+            }
+        }
         let map = inf.map();
         let mut args = Vec::new();
         let mut missing = None;
@@ -690,7 +704,7 @@ impl Checker<'_> {
         }
         let mut ok = true;
         if let Some(name) = missing {
-            if inf.saw_error {
+            if inf.saw_error || !self.contract_bounds_hold(&inf, &map, call, what) {
                 return None;
             }
             let mut d = Diagnostic::error(
@@ -801,29 +815,49 @@ impl Checker<'_> {
                 ok = false;
             }
         }
+        ok &= self.contract_bounds_hold(&inf, &map, call, what);
+        ok.then_some(args)
+    }
+}
+
+impl Checker<'_> {
+    /// Each parameter bound to a contract (`T: Model[K]`) got a type that
+    /// implements it with those arguments; reports the ones that didn't.
+    fn contract_bounds_hold(
+        &mut self,
+        inf: &Infer,
+        map: &[(TypeParamId, Type)],
+        call: &Expr,
+        what: &str,
+    ) -> bool {
+        let mut ok = true;
         for p in &inf.params {
             let Some((_, t)) = map.iter().find(|(id, _)| *id == p.id) else {
                 continue;
             };
             let cs = self.typed.param_contracts.get(&p.id).cloned();
-            for c in cs.into_iter().flatten() {
-                if !self.implements_contract(t, c) {
+            for (c, cargs) in cs.into_iter().flatten() {
+                let want: Vec<Type> = cargs.iter().map(|a| a.subst(map)).collect();
+                let args_fit = self.impl_args(t, c).is_none_or(|have| {
+                    have.iter()
+                        .zip(&want)
+                        .all(|(h, w)| h == w || h.is_error() || w.is_error())
+                });
+                if !self.implements_contract(t, c) || !args_fit {
                     let at = inf
                         .bound
                         .iter()
                         .find(|b| b.id == p.id)
                         .and_then(|b| b.at)
                         .unwrap_or(call.span);
-                    self.contract_bound_error(at, t, &p.name, what, c);
+                    self.contract_bound_error(at, t, &p.name, what, c, &want);
                     ok = false;
                 }
             }
         }
-        ok.then_some(args)
+        ok
     }
-}
 
-impl Checker<'_> {
     /// A top-level `def` used as a value.
     pub(crate) fn func_value(&mut self, span: Span, f: FuncId, name: &str) -> Type {
         if let Some(t) = self.guard_value(span, f) {

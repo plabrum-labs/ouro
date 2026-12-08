@@ -74,6 +74,7 @@ impl Gen<'_> {
         &self,
         cid: DefId,
         h: &crate::pipeline::sema::info::HookInfo,
+        cmap: &[(crate::pipeline::sema::types::TypeParamId, Type)],
     ) -> String {
         let typed = self.typed;
         let sig = typed.sigs[h.func.0 as usize]
@@ -83,8 +84,9 @@ impl Gen<'_> {
             crate::pipeline::sema::types::TypeParamId(u32::MAX),
             "__Self".into(),
         );
-        let ty =
-            |t: &Type| rust_type(&t.replace_named(cid, &me), typed).replace("t___Self", "Self");
+        let ty = |t: &Type| {
+            rust_type(&t.subst(cmap).replace_named(cid, &me), typed).replace("t___Self", "Self")
+        };
         let selfish = sig.params.first().is_some_and(|p| p.name == "self");
         let params: Vec<String> = sig
             .params
@@ -117,9 +119,13 @@ impl Gen<'_> {
         let typed = self.typed;
         let info = typed.contract(id).expect("a contract");
         let name = &typed.types[id.0 as usize].name;
-        self.line(&format!("pub(crate) trait {}: Sized {{", mangle("k", name)));
+        let gen = generic_params(&typed.types[id.0 as usize].params, false, typed);
+        self.line(&format!(
+            "pub(crate) trait {}{gen}: Sized {{",
+            mangle("k", name)
+        ));
         for h in &info.hooks {
-            let sig = self.trait_sig(id, h);
+            let sig = self.trait_sig(id, h, &[]);
             self.line(&format!("    {sig};"));
         }
         self.line("}");
@@ -153,12 +159,20 @@ impl Gen<'_> {
             }
             let info = typed.contract(cid).expect("a contract");
             let params = if name.name == "Eq" { eq_params } else { params };
+            let cargs = typed
+                .type_impls
+                .get(&id)
+                .and_then(|is| is.iter().find(|(c, _)| *c == cid))
+                .map(|(_, a)| a.clone())
+                .unwrap_or_default();
+            let cmap = typed.types[cid.0 as usize].instance(&cargs);
             self.line(&format!(
-                "impl{params} {} for {rec}{args} {{",
-                self.contract_trait(cid)
+                "impl{params} {}{} for {rec}{args} {{",
+                self.contract_trait(cid),
+                generics(&cargs, typed)
             ));
             for h in &info.hooks {
-                let sig = self.trait_sig(cid, h);
+                let sig = self.trait_sig(cid, h, &cmap);
                 let sigp = typed.sigs[h.func.0 as usize].as_ref().expect("a signature");
                 let call: Vec<String> = sigp.params.iter().map(|p| mangle("v", &p.name)).collect();
                 self.line(&format!(

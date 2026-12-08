@@ -89,7 +89,7 @@ impl Gen<'_> {
         for (params, ty, stem, turbofish) in targets {
             self.line(&format!("impl{params} {trait_path} for {ty} {{"));
             for h in &info.hooks {
-                let sig = self.trait_sig(cid, h);
+                let sig = self.trait_sig(cid, h, &[]);
                 let sigp = typed.sigs[h.func.0 as usize].as_ref().expect("a signature");
                 let args: Vec<String> = sigp.params.iter().map(|p| mangle("v", &p.name)).collect();
                 let call = match h.name.as_str() {

@@ -228,6 +228,7 @@ impl Enc {
                 let op = match op {
                     UnaryOp::Neg => "-",
                     UnaryOp::Not => "not",
+                    UnaryOp::Invert => "~",
                 };
                 ("unary", op.into(), vec![self.expr(operand)])
             }

@@ -427,6 +427,14 @@ impl Resolution {
         }
     }
 
+    /// The type `name` of the prelude.
+    pub fn prelude_item(&self, name: &str) -> Option<DefId> {
+        match self.scopes.get(self.prelude()?)?.own.get(name)? {
+            Item::Type(id) => Some(*id),
+            _ => None,
+        }
+    }
+
     /// The prelude's module, if the program has one.
     pub fn prelude(&self) -> Option<usize> {
         self.modules

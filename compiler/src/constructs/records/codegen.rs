@@ -1,6 +1,7 @@
+use crate::pipeline::ast::Expr;
 use crate::pipeline::codegen::Gen;
 use crate::pipeline::codegen::{
-    drop_walk, generic_params, item_path, mangle, rc_field, rust_type, turbofish,
+    conv, drop_walk, fn_dyn, generic_params, item_path, mangle, rc_field, rust_type, turbofish,
 };
 use crate::pipeline::sema::types::{DefId, Type};
 
@@ -75,6 +76,40 @@ impl Gen<'_> {
                 self.partial_eq_impl(&r, &eq_bounded, &gen);
             }
         }
+    }
+
+    /// `Record.field`: the `Field` record of the shipped `orm` module, with
+    /// the field's name and a function that reads it.
+    pub(crate) fn field_ref(&mut self, e: &Expr, record: DefId, i: usize) -> String {
+        let Type::Named(field, _, targs) = self.ty(e).clone() else {
+            unreachable!("a field reference is a `Field`")
+        };
+        let f = &self.typed.record(record).expect("a record").fields[i];
+        let row = self.ty_of_record(record);
+        let read = format!("(__a0).0.{}.clone()", mangle("v", &f.name));
+        let read = conv(read, &f.ty, &[], false, 0);
+        let func = format!(
+            "::ouro_rt::Func::<{}>(::std::rc::Rc::new(|__a0: {}| ::std::result::Result::Ok({read})))",
+            fn_dyn(std::slice::from_ref(&row), &f.ty, false, self.typed),
+            rust_type(&row, self.typed)
+        );
+        let fields = [
+            format!(
+                "{}: ::ouro_rt::Str::from({})",
+                mangle("v", "name"),
+                crate::constructs::strings::codegen::str_lit(&f.name)
+            ),
+            format!("{}: {func}", mangle("v", "read")),
+        ];
+        self.build(field, &fields, &targs)
+    }
+
+    fn ty_of_record(&self, id: DefId) -> Type {
+        Type::Named(
+            id,
+            self.typed.types[id.0 as usize].name.as_str().into(),
+            Vec::new(),
+        )
     }
 
     /// `r_R(Rc::new(d_R { fields }))`.

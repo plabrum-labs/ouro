@@ -28,6 +28,13 @@ Principle 8 decides where code goes: a feature belongs in an Ouro library unless
 
 Then update the tables in `.claude/skills/writing-ouro/SKILL.md`.
 
+## Contracts and operators
+
+- A contract for types (it has a hook with `self`) may take type parameters. `Typed::type_impls` has what each record implements with its arguments, `param_contracts` what each generic parameter is bound to (`T: Model[K]`, with its arguments); `Checker::impl_args(t, c)` reads either. `finish_infer` infers `K` from `T`'s implementation. Codegen: the contract is a Rust trait `k_Model<K>`, and bounds and calls spell the arguments.
+- Operators on a left type that implements the prelude contract (`operator_names` in `constructs/operators/check.rs`) are resolved there into `typed.operators` and lowered as a trait call (`operator_call`); everything else is the built-in rules. A new operator contract is a contract in `prelude.ouro` plus a row in `operator_names`.
+- `Record.field` is `field_ref` (`constructs/records/check.rs`): a `Field[Record, T]` built by codegen from `library_item("orm", "Field")`, the one place the compiler names the `orm` library for this.
+- In a generic method of `Condition[T]`, `Condition(...)` can't infer `T` from the return type (it is the same parameter): use `replace(self, ...)`.
+
 ## Tests
 
 Unit tests only, in the `tests.rs` of the folder whose code they test. One test per rule. Assert the exact message, type or text. Before keeping a test, break the code and watch the test fail. Never build or run an Ouro program from a test. The full rules are in `CLAUDE.md`.
@@ -57,8 +64,9 @@ Useful shapes:
 
 ## Writing macros (shipped or user)
 
-What a macro gets is described in `driver/source/library/macros.ouro`: `Use` (`name`, `on`, `args`, `params`, `settings`, `functions`, `fields`, `returns`, `body`, `syntax`), `definition(name)`, `collect(target, item)` and `error(node, msg)`. Build code with `quote:`, using `{x}` and `{..xs}` holes. Read `orm.ouro` and `deps.ouro` for working macros, and `macros.ouro` (the `show`, `eq` and `json` derives) for the older hand-built style.
+What a macro gets is described in `driver/source/library/macros.ouro`: `Use` (`name`, `on`, `args`, `params`, `settings`, `functions`, `fields`, `returns`, `body`, `syntax`; a field is a `FieldDef`), `definition(name)`, `collect(target, item)` and `error(node, msg)`. Build code with `quote:`, using `{x}` and `{..xs}` holes. Read `orm.ouro` and `deps.ouro` for working macros, and `macros.ouro` (the `show`, `eq` and `json` derives) for the older hand-built style.
 
+- **`Model[{x}]` in an expression quote is a type with arguments** where a type goes (`implements=[quote: Model[{id_name}]]`).
 - **Holes go anywhere a declaration has something to fill**: names (`def {n}()`, `record {n}`, `property {n}(self)`, `{n}: T = v` fields, `{n} = v` constants, `f({k}=v)`), parameter lists (`def f(self, {..ps})`), types, bases, `implements {..cs}`, a lone `{..members}` line in a record body or in a quote's declarations, and arguments (`f({..args})`). A hole of the wrong kind is an error at the hole.
 - **A quote's block is declarations when its first line is a keyword declaration, or `{n} = v` or `{n}: T`**; a block of fields and methods without a keyword first line starts with a hole-named field. A lone `{x}` first line is a statement. In a declarations block, `name: T` lines are fields, and `name = v` a constant.
 - **Builders instead of slot lists**: `Syntax.name(text)` (a name as the user's module sees it: use it for the use's own names), `Syntax.str(text)`, `Syntax.call(f, args, kwargs=[])`, `optional(t)`, `use.as_def()` and `def.with_params(ps)`, `use.as_record(members=..., implements=...)`. A `Param`, `Setting` or `let` line of a use spliced into a call becomes the keyword argument `name=value`. Only `macros.ouro` knows the slot positions of a declaration node (`constructs/macros/encode.rs` `mod slot`).

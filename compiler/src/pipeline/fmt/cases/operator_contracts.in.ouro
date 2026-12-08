@@ -1,0 +1,17 @@
+contract Model[K]:
+    def key(self) -> K
+
+
+record User implements Model[UserId], Lt[int,Cond]:
+    id: UserId
+
+    def key(self) -> UserId:
+        return self.id
+
+
+def first[K, T: Model[K]](x: T) -> K:
+    return x.key()
+
+
+def both(a: Cond, b: Cond, c: Cond) -> Cond:
+    return ~a&b|c

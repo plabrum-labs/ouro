@@ -347,12 +347,12 @@ impl<'a> Lexer<'a> {
             ('<', _) => (T::Lt, 1),
             ('>', _) => (T::Gt, 1),
             ('|', _) => (T::Pipe, 1),
+            ('&', _) => (T::Amp, 1),
+            ('~', _) => (T::Tilde, 1),
             _ => {
                 self.bump();
                 let message = match c {
-                    '&' | '^' | '~' => {
-                        format!("unexpected character `{c}`; Ouro has no bitwise operators")
-                    }
+                    '^' => "unexpected character `^`; Ouro has no bitwise operators".to_string(),
                     '!' => "unexpected character `!`; use `not` for negation".to_string(),
                     ';' => "unexpected `;`; put each statement on its own line".to_string(),
                     _ => format!("unexpected character `{c}`"),

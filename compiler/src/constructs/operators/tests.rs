@@ -154,3 +154,45 @@ fn is_none_rules() {
         ["unknown name `Noen`"]
     );
 }
+
+const COND: &str = "record Cond implements BitAnd[Cond, Cond], BitOr[Cond, Cond], Invert[Cond]:\n    sql: str\n\n    def bit_and(self, other: Cond) -> Cond:\n        return self\n\n    def bit_or(self, other: Cond) -> Cond:\n        return self\n\n    def invert(self) -> Cond:\n        return self\n\n\nrecord Col implements Gt[int, Cond], Equals[str, Cond]:\n    name: str\n\n    def gt(self, other: int) -> Cond:\n        return Cond(sql=self.name)\n\n    def equals(self, other: str) -> Cond:\n        return Cond(sql=self.name)\n\n\n";
+
+#[test]
+fn bitwise_operators_bind_between_comparison_and_addition() {
+    assert_eq!(expr_of("a | b & c"), "(| a (& b c))");
+    assert_eq!(expr_of("a < b | c + d"), "(< a (| b (+ c d)))");
+    assert_eq!(expr_of("~a & b"), "(& (~ a) b)");
+}
+
+#[test]
+fn an_operator_contract_gives_the_operator_its_result_type() {
+    ok(&format!(
+        "{COND}def f(c: Col) -> Cond:\n    return ~((c > 1) & (c == \"x\")) | (c > 2)\n"
+    ));
+    assert_eq!(
+        diags(&format!("{COND}def f(c: Col) -> int:\n    return c > 1\n")),
+        ["expected `int`, found `Cond`"]
+    );
+}
+
+#[test]
+fn an_operator_contract_checks_the_right_operand() {
+    assert_eq!(
+        diags(&format!(
+            "{COND}def f(c: Col) -> Cond:\n    return c > \"a\"\n"
+        )),
+        ["can't use `>` on `Col` and `str`"]
+    );
+}
+
+#[test]
+fn bitwise_operators_need_a_contract() {
+    assert_eq!(
+        diags("def f(a: int, b: int) -> int:\n    return a & b\n"),
+        ["`&` doesn't work on an `int`"]
+    );
+    assert_eq!(
+        diags("def f(a: bool) -> bool:\n    return ~a\n"),
+        ["`~` doesn't work on a `bool`"]
+    );
+}

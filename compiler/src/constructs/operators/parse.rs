@@ -87,16 +87,16 @@ impl Parser<'_> {
     }
 
     pub(crate) fn comparison(&mut self) -> PResult<Expr> {
-        let lhs = self.additive()?;
+        let lhs = self.bit_or()?;
         let Some((op, op_span)) = self.comparison_op() else {
             return Ok(lhs);
         };
-        let rhs = self.additive()?;
+        let rhs = self.bit_or()?;
         if let Some((op2, span2)) = self.comparison_op() {
             let snippet = |e: &Expr| self.src[e.span.start..e.span.end].to_string();
             let (a, b) = (snippet(&lhs), snippet(&rhs));
             let (o1, o2) = (op.as_str(), op2.as_str());
-            let note = match self.additive() {
+            let note = match self.bit_or() {
                 Ok(c) if !(a.clone() + &b + &snippet(&c)).contains('\n') => {
                     let c = snippet(&c);
                     format!("write `{a} {o1} {b} and {b} {o2} {c}`")
@@ -108,6 +108,32 @@ impl Parser<'_> {
             return Err(Recover);
         }
         Ok(Self::binary(lhs, op, op_span, rhs))
+    }
+
+    pub(crate) fn bit_or(&mut self) -> PResult<Expr> {
+        self.chain(|p| {
+            let mut lhs = p.bit_and()?;
+            while p.at(&T::Pipe) {
+                p.deeper()?;
+                let op_span = p.bump().span;
+                let rhs = p.bit_and()?;
+                lhs = Self::binary(lhs, BinOp::BitOr, op_span, rhs);
+            }
+            Ok(lhs)
+        })
+    }
+
+    pub(crate) fn bit_and(&mut self) -> PResult<Expr> {
+        self.chain(|p| {
+            let mut lhs = p.additive()?;
+            while p.at(&T::Amp) {
+                p.deeper()?;
+                let op_span = p.bump().span;
+                let rhs = p.additive()?;
+                lhs = Self::binary(lhs, BinOp::BitAnd, op_span, rhs);
+            }
+            Ok(lhs)
+        })
     }
 
     pub(crate) fn additive(&mut self) -> PResult<Expr> {
@@ -147,6 +173,18 @@ impl Parser<'_> {
     }
 
     pub(crate) fn unary(&mut self) -> PResult<Expr> {
+        if self.at(&T::Tilde) {
+            let op_span = self.bump().span;
+            let operand = self.nested(|p| p.unary())?;
+            return Ok(Expr {
+                span: op_span.to(operand.span),
+                kind: ExprKind::Unary {
+                    op: UnaryOp::Invert,
+                    op_span,
+                    operand: Box::new(operand),
+                },
+            });
+        }
         if !self.at(&T::Minus) {
             return self.power();
         }

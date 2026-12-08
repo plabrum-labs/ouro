@@ -801,6 +801,7 @@ impl<'a> Formatter<'a> {
                 let op = match op {
                     UnaryOp::Neg => "-",
                     UnaryOp::Not => "not ",
+                    UnaryOp::Invert => "~",
                 };
                 Doc::Concat(vec![text(op), self.expr(operand, end)])
             }
@@ -938,8 +939,10 @@ pub(crate) fn level(op: BinOp) -> Option<u8> {
     Some(match op {
         BinOp::Or => 0,
         BinOp::And => 1,
-        BinOp::Add | BinOp::Sub => 2,
-        BinOp::Mul | BinOp::Div | BinOp::FloorDiv | BinOp::Mod => 3,
+        BinOp::BitOr => 2,
+        BinOp::BitAnd => 3,
+        BinOp::Add | BinOp::Sub => 4,
+        BinOp::Mul | BinOp::Div | BinOp::FloorDiv | BinOp::Mod => 5,
         _ => return None,
     })
 }

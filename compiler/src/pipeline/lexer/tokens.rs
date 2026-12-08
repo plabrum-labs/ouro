@@ -73,6 +73,8 @@ pub enum TokenKind {
     Gt,
     GtEq,
     Pipe,
+    Amp,
+    Tilde,
     /// `+=`, `-=`, ...: lexed specially so the parser can explain that
     /// bindings are immutable. Holds the operator text.
     AugAssign(&'static str),

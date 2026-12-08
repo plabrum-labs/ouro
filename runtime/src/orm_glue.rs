@@ -84,6 +84,40 @@ pub fn value_null() -> Value {
     Opaque(orm::Value::Null)
 }
 
+/// An `int`, `bool`, `float` or `str` (an id type is its `int`), or one of
+/// them or `None` as `T | None`; any other type binds as NULL.
+pub fn value_of<V: 'static>(x: V) -> Value {
+    fn scalar(a: &dyn std::any::Any) -> Option<orm::Value> {
+        if let Some(v) = a.downcast_ref::<i64>() {
+            Some(orm::Value::Int(*v))
+        } else if let Some(v) = a.downcast_ref::<bool>() {
+            Some(orm::Value::Int(i64::from(*v)))
+        } else if let Some(v) = a.downcast_ref::<f64>() {
+            Some(orm::Value::Float(*v))
+        } else {
+            a.downcast_ref::<Str>()
+                .map(|v| orm::Value::Text(v.to_string()))
+        }
+    }
+    fn optional<T: 'static>(a: &dyn std::any::Any) -> Option<orm::Value> {
+        let o = a.downcast_ref::<Option<T>>()?;
+        Some(
+            o.as_ref()
+                .and_then(|v| scalar(v))
+                .unwrap_or(orm::Value::Null),
+        )
+    }
+    let a: &dyn std::any::Any = &x;
+    Opaque(
+        scalar(a)
+            .or_else(|| optional::<i64>(a))
+            .or_else(|| optional::<bool>(a))
+            .or_else(|| optional::<f64>(a))
+            .or_else(|| optional::<Str>(a))
+            .unwrap_or(orm::Value::Null),
+    )
+}
+
 fn column(row: &Row, column: i64) -> orm::Value {
     let mut row = row.0.clone();
     row.skip(usize::try_from(column).unwrap_or(0));

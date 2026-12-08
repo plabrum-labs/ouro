@@ -90,6 +90,9 @@ impl Gen<'_> {
                 if let Access::Method(f) = self.typed.accesses[&e.span] {
                     return self.func_value(f, self.method_path(f));
                 }
+                if let Access::FieldRef(id, i) = self.typed.accesses[&e.span] {
+                    return self.field_ref(e, id, i);
+                }
                 let b = self.expr(base);
                 match self.typed.accesses[&e.span] {
                     Access::ContractConst(cid, i) => {
@@ -131,7 +134,7 @@ impl Gen<'_> {
                         }
                     }
                     Access::Variant(..) => unreachable!("handled above"),
-                    Access::Method(_) => unreachable!("handled above"),
+                    Access::Method(_) | Access::FieldRef(..) => unreachable!("handled above"),
                 }
             }
             ExprKind::Lambda(l) => self.lambda(e, l),
@@ -153,8 +156,12 @@ impl Gen<'_> {
                     }
                 }
                 let v = self.expr(operand);
+                if let Some(call) = self.typed.operators.get(op_span) {
+                    return self.operator_call(call, self.ty(operand).clone(), &[v]);
+                }
                 match (op, self.ty(operand)) {
                     (UnaryOp::Not, _) => format!("(!{v})"),
+                    (UnaryOp::Invert, _) => unreachable!("`~` reached codegen without a contract"),
                     (UnaryOp::Neg, Type::Int) => {
                         format!("::ouro_rt::neg({v}, {})", self.loc(*op_span))
                     }
@@ -433,15 +440,17 @@ impl Gen<'_> {
             CallKind::BoundHook {
                 hook,
                 contract,
+                args: cargs,
                 tparam,
                 receiver,
             } => {
                 let sig = self.typed.sigs[hook.0 as usize].clone().unwrap();
                 let name = &self.typed.res.func_decl(self.module, hook).name.name;
                 let callee = format!(
-                    "<{} as {}>::{}",
+                    "<{} as {}{}>::{}",
                     mangle("t", &tparam),
                     self.contract_trait(contract),
+                    generics(&cargs, self.typed),
                     mangle("f", name)
                 );
                 let ExprKind::Field { base, .. } = &func.kind else {

@@ -562,6 +562,7 @@ pub struct Expr {
 pub enum UnaryOp {
     Neg,
     Not,
+    Invert,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -585,6 +586,8 @@ pub enum BinOp {
     NotIn,
     And,
     Or,
+    BitAnd,
+    BitOr,
 }
 
 impl BinOp {
@@ -609,6 +612,8 @@ impl BinOp {
             BinOp::NotIn => "not in",
             BinOp::And => "and",
             BinOp::Or => "or",
+            BinOp::BitAnd => "&",
+            BinOp::BitOr => "|",
         }
     }
 

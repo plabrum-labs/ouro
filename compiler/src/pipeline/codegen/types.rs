@@ -204,7 +204,7 @@ pub(crate) fn turbofish(args: &[Type], typed: &Typed) -> String {
 }
 
 /// `<A, B>` for type arguments, or nothing when there are none.
-pub(super) fn generics(args: &[Type], typed: &Typed) -> String {
+pub(crate) fn generics(args: &[Type], typed: &Typed) -> String {
     if args.is_empty() {
         return String::new();
     }
@@ -261,7 +261,13 @@ pub(crate) fn generic_params(
                 .get(&p.id)
                 .into_iter()
                 .flatten()
-                .map(|&c| format!(" + {}", contract_trait_path(typed, c)))
+                .map(|(c, args)| {
+                    format!(
+                        " + {}{}",
+                        contract_trait_path(typed, *c),
+                        generics(args, typed)
+                    )
+                })
                 .collect();
             match (bounds, p.eq, p.ord) {
                 (false, ..) => n,

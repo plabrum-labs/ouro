@@ -34,11 +34,13 @@ const PREC = {
   and: 2,
   not: 3,
   compare: 4,
-  additive: 5,
-  multiplicative: 6,
-  unary: 7,
-  power: 8,
-  call: 9,
+  bit_or: 5,
+  bit_and: 6,
+  additive: 7,
+  multiplicative: 8,
+  unary: 9,
+  power: 10,
+  call: 11,
 };
 
 /** One or more `rule`, separated by commas, with an optional trailing comma. */
@@ -852,6 +854,8 @@ module.exports = grammar({
 
     binary_operator: $ => {
       const table = [
+        [prec.left, PREC.bit_or, '|'],
+        [prec.left, PREC.bit_and, '&'],
         [prec.left, PREC.additive, choice('+', '-')],
         [prec.left, PREC.multiplicative, choice('*', '/', '//', '%')],
         [prec.right, PREC.power, '**'],
@@ -864,7 +868,7 @@ module.exports = grammar({
     },
 
     unary_operator: $ => prec(PREC.unary, seq(
-      field('operator', '-'),
+      field('operator', choice('-', '~')),
       field('argument', $.expression),
     )),
 

@@ -29,6 +29,9 @@ pub enum Access {
     Descriptor(DefId),
     /// `Record.method` used as a function value: the method.
     Method(FuncId),
+    /// `Record.field` outside a call: a `Field[Record, T]` for the field's
+    /// record and index.
+    FieldRef(DefId, usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +75,7 @@ pub enum CallKind {
     BoundHook {
         hook: FuncId,
         contract: DefId,
+        args: Vec<Type>,
         tparam: String,
         receiver: bool,
     },
@@ -82,6 +86,15 @@ pub enum CallKind {
     ListMethod(ListMethod),
     /// `s.contains(x)` and the other `str` methods.
     StrMethod(StrMethod),
+}
+
+/// An operator whose left operand's type defines it through a contract
+/// (`Lt[O, R]`): the call codegen makes.
+#[derive(Clone, Debug)]
+pub struct OperatorCall {
+    pub contract: DefId,
+    pub args: Vec<Type>,
+    pub hook: &'static str,
 }
 
 /// The methods of `list[T]`.
@@ -213,7 +226,14 @@ pub struct Typed {
     pub param_eq: HashSet<TypeParamId>,
     /// Generic parameters declared `T: Ord`.
     pub param_ord: HashSet<TypeParamId>,
-    pub param_contracts: HashMap<TypeParamId, Vec<DefId>>,
+    /// The contracts a generic parameter is bound to (`T: Model[K]`), with
+    /// their type arguments.
+    pub param_contracts: HashMap<TypeParamId, Vec<(DefId, Vec<Type>)>>,
+    /// The contracts for types a record or enum implements, with their type
+    /// arguments in terms of its own parameters (`implements Lt[V, Condition]`).
+    pub type_impls: HashMap<DefId, Vec<(DefId, Vec<Type>)>>,
+    /// Operators resolved to a contract hook, keyed by the operator's span.
+    pub operators: HashMap<Span, OperatorCall>,
     /// The type arguments each generic call or construction was
     /// instantiated with, keyed by the call's span.
     pub instances: HashMap<Span, Vec<Type>>,

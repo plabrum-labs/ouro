@@ -115,7 +115,7 @@ fn delete_takes_a_row() {
     let src = main_with("    session.delete(5)\n");
     assert_eq!(
         errors(&src),
-        ["`int` can't be used for `T`, which must implement `Model`"]
+        ["`int` can't be used for `T`, which must implement `Model[K]`"]
     );
 }
 
@@ -140,5 +140,31 @@ fn methods_and_properties_that_can_trap_take_the_callers_location() {
     assert!(
         rust.contains("v_session.clone(), &::ouro_rt::Loc { file: __FILE, line: 19, col: 9 })"),
         "{rust}"
+    );
+}
+
+#[test]
+fn a_field_named_outside_a_call_is_a_field_value() {
+    let src = main_with("    a: int = User.handle\n");
+    assert_eq!(errors(&src), ["expected `int`, found `Field[User, str]`"]);
+}
+
+#[test]
+fn comparing_a_field_with_a_value_makes_a_condition() {
+    let src = main_with("    a: int = User.handle == \"x\"\n");
+    assert_eq!(errors(&src), ["expected `int`, found `Condition[User]`"]);
+    let src = main_with("    a = User.handle > 3\n");
+    assert_eq!(
+        errors(&src),
+        ["can't use `>` on `Field[User, str]` and `int`"]
+    );
+}
+
+#[test]
+fn a_field_of_a_generic_record_cant_be_referenced() {
+    let src = "record Page[T]:\n    items: list[T]\n\n\ndef f() -> None:\n    x = Page.items\n\n\ndef main() -> None:\n    pass\n";
+    assert_eq!(
+        errors(src),
+        ["a field of the generic record `Page` can't be referenced yet"]
     );
 }

@@ -54,6 +54,12 @@ impl Expander<'_> {
         for d in decls.iter_mut().filter(|d| is_type_contract(d)) {
             for m in &mut d.members {
                 if let Member::Decl(h) = m {
+                    if h.body.is_some() && !d.type_params.is_empty() {
+                        self.diags.push(Diagnostic::error(
+                            h.name.span,
+                            "a contract with type parameters can't have default hooks yet",
+                        ));
+                    }
                     h.body = None;
                 }
             }
@@ -66,12 +72,9 @@ impl Expander<'_> {
                 continue;
             };
             for target in rel.targets() {
-                let TypeExprKind::Name { name, args } = &target.kind else {
+                let TypeExprKind::Name { name, .. } = &target.kind else {
                     continue;
                 };
-                if !args.is_empty() {
-                    continue;
-                }
                 let Some(contract) = self.type_contract(&name.name) else {
                     continue;
                 };
@@ -100,6 +103,9 @@ impl Expander<'_> {
                             )
                             .with_note("the contract has no default for it"),
                         );
+                        continue;
+                    }
+                    if !contract.type_params.is_empty() {
                         continue;
                     }
                     if let Some(method) = self.copy_hook(hook, d, &name.name, target.span) {

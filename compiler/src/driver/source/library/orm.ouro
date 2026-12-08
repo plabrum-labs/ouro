@@ -1,6 +1,6 @@
 # The ORM: `Database`, `Session`, transactions, and the `model` macro.
 
-from macros import Definition, Field, Kind, Syntax, Use, collect, definition, error
+from macros import Definition, FieldDef, Kind, Syntax, Use, collect, definition, error
 
 
 record Database(rust.Connection)
@@ -8,21 +8,82 @@ record Database(rust.Connection)
 
 record Session(rust.Session):
     # `session.delete(row)`: deletes the row by its id.
-    def delete[T: Model](self, row: T) -> None:
+    def delete[K, T: Model[K]](self, row: T) -> None:
         _ = exec_at(
             self,
             "DELETE FROM " + T.table() + " WHERE id = ?1",
-            [value_int(row.key())],
+            [value_of(row.key())],
         )
 
+    # `session.select_where(Post.likes > 3)`: the rows of the condition's model.
+    def select_where[K, T: Model[K]](self, cond: Condition[T]) -> list[T]:
+        sql = "SELECT " + T.columns() + " FROM " + T.table() + " WHERE " + cond.sql
+        return [T.from_row(r) for r in query_at(self, sql, cond.params)]
 
-# What `model` makes a record implement.
-contract Model:
+
+# What `model` makes a record implement: its table, its columns in the order
+# `from_row` reads them, and its id, of type `K`.
+contract Model[K]:
     def table() -> str
+
+    def columns() -> str
 
     def from_row(row: Row) -> Self
 
-    def key(self) -> int
+    def key(self) -> K
+
+
+# An SQL test on the rows of model `T`, built with the operators of `Field`
+# and combined with `&`, `|` and `~`. `of` only marks `T`.
+record Condition[T] implements BitAnd[Condition[T], Condition[T]], BitOr[Condition[T], Condition[T]], Invert[Condition[T]]:
+    sql: str
+    params: list[Value]
+    of: T | None = None
+
+    def bit_and(self, other: Condition[T]) -> Condition[T]:
+        return replace(
+            self,
+            sql="(" + self.sql + " AND " + other.sql + ")",
+            params=self.params + other.params,
+        )
+
+    def bit_or(self, other: Condition[T]) -> Condition[T]:
+        return replace(
+            self,
+            sql="(" + self.sql + " OR " + other.sql + ")",
+            params=self.params + other.params,
+        )
+
+    def invert(self) -> Condition[T]:
+        return replace(self, sql="NOT " + self.sql)
+
+
+# What `Post.likes` is: the field `likes` of `Post`, as a value. Comparing it
+# with a value of its type makes a `Condition`.
+record Field[T, V] implements Equals[V, Condition[T]], NotEquals[V, Condition[T]], Lt[V, Condition[T]], Le[V, Condition[T]], Gt[V, Condition[T]], Ge[V, Condition[T]]:
+    name: str
+    read: fn(T) -> V
+
+    def get(self, row: T) -> V:
+        return self.read(row)
+
+    def equals(self, other: V) -> Condition[T]:
+        return Condition(sql=self.name + " = ?", params=[value_of(other)])
+
+    def not_equals(self, other: V) -> Condition[T]:
+        return Condition(sql=self.name + " != ?", params=[value_of(other)])
+
+    def lt(self, other: V) -> Condition[T]:
+        return Condition(sql=self.name + " < ?", params=[value_of(other)])
+
+    def le(self, other: V) -> Condition[T]:
+        return Condition(sql=self.name + " <= ?", params=[value_of(other)])
+
+    def gt(self, other: V) -> Condition[T]:
+        return Condition(sql=self.name + " > ?", params=[value_of(other)])
+
+    def ge(self, other: V) -> Condition[T]:
+        return Condition(sql=self.name + " >= ?", params=[value_of(other)])
 
 
 record Row(rust.Row)
@@ -86,6 +147,9 @@ extern def value_text(x: str) -> Value
 extern def value_null() -> Value
 
 
+extern def value_of[V](x: V) -> Value
+
+
 extern def row_int(row: Row, i: int) -> int
 
 
@@ -128,8 +192,8 @@ record Column:
     kind: str
     optional: bool
     references: str | None
-    relation: Field | None
-    field: Field
+    relation: FieldDef | None
+    field: FieldDef
     index: int
     problem: Syntax | None
 
@@ -177,7 +241,7 @@ private def wraps_int(d: Definition) -> bool:
     return d.kind == Kind.Record and base.kind == Kind.TName and base.text == "int"
 
 
-private def plain(f: Field, i: int, kind: str, references: str | None) -> Column:
+private def plain(f: FieldDef, i: int, kind: str, references: str | None) -> Column:
     return Column(
         name=f.name,
         type=f.type,
@@ -191,7 +255,7 @@ private def plain(f: Field, i: int, kind: str, references: str | None) -> Column
     )
 
 
-private def related(f: Field, i: int, id_type: str, table: str) -> Column:
+private def related(f: FieldDef, i: int, id_type: str, table: str) -> Column:
     return Column(
         name=f.name + "_id",
         type=Syntax.name(id_type),
@@ -205,7 +269,7 @@ private def related(f: Field, i: int, id_type: str, table: str) -> Column:
     )
 
 
-private def bad(f: Field, i: int, message: str) -> Column:
+private def bad(f: FieldDef, i: int, message: str) -> Column:
     c = plain(f, i, "", None)
     return Column(
         name=c.name,
@@ -220,7 +284,13 @@ private def bad(f: Field, i: int, message: str) -> Column:
     )
 
 
-private def column_of(f: Field, i: int, owner: str, id_type: str, table: str) -> Column:
+private def column_of(
+    f: FieldDef,
+    i: int,
+    owner: str,
+    id_type: str,
+    table: str,
+) -> Column:
     t = bare(f.type)
     if t.kind != Kind.TName or len(t.children) > 0:
         return bad(f, i, "a column is an int, float, bool, str, an id type or a model")
@@ -348,10 +418,8 @@ private def methods(
     columns: list[Column],
 ) -> list[Syntax]:
     me = Syntax.name(use.name)
-    reads = [quote: id={Syntax.name(id_type)}(row_int(row, 0))] + [
-        read(c)
-        for c in columns
-    ]
+    id_name = Syntax.name(id_type)
+    reads = [quote: id={id_name}(row_int(row, 0))] + [read(c) for c in columns]
     names = [c.name for c in columns]
     returning = ", ".join(["id"] + names)
     numbered = ["?" + str(i + 1) for i, _ in enumerate(names)]
@@ -372,8 +440,11 @@ private def methods(
         def table() -> str:
             return {table}
 
-        def key(self) -> int:
-            return self.id.value
+        def columns() -> str:
+            return {returning}
+
+        def key(self) -> {id_name}:
+            return self.id
 
         def from_row(row: Row) -> {me}:
             return {me}({..reads})
@@ -425,7 +496,7 @@ macro model(use: Use) -> Syntax:
         for c in columns
         for m in members_of(c, use.name)
     ] + methods(use, table, id_type, columns)
-    record = use.as_record(members=members, implements=[quote: Model])
+    record = use.as_record(members=members, implements=[quote: Model[{id_name}]])
     return quote:
         record {id_name}(int):
             def unsaved() -> {id_name}:

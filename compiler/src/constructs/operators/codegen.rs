@@ -1,13 +1,29 @@
 use crate::driver::span::Span;
 use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;
+use crate::pipeline::sema::typed::OperatorCall;
 use crate::pipeline::sema::types::*;
 
 impl Gen<'_> {
+    /// An operator its left operand's type defines through a contract.
+    pub(crate) fn operator_call(&self, call: &OperatorCall, lt: Type, args: &[String]) -> String {
+        format!(
+            "<{} as {}{}>::{}({})",
+            rust_type(&lt, self.typed),
+            self.contract_trait(call.contract),
+            generics(&call.args, self.typed),
+            mangle("f", call.hook),
+            args.join(", ")
+        )
+    }
+
     pub(crate) fn binary(&mut self, op: BinOp, op_span: Span, lhs: &Expr, rhs: &Expr) -> String {
         let a = self.expr(lhs);
         let b = self.expr(rhs);
         let lt = self.ty(lhs).clone();
+        if let Some(call) = self.typed.operators.get(&op_span) {
+            return self.operator_call(call, lt, &[a, b]);
+        }
         let helper =
             |name: &str, g: &Self| format!("::ouro_rt::{name}({a}, {b}, {})", g.loc(op_span));
         match op {

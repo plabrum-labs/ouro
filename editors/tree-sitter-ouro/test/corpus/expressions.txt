@@ -411,3 +411,29 @@ def main() -> None:
                 (string_content)))
             (string
               (string_content))))))))
+
+================================================================================
+Operator contracts: `&`, `|` and `~`
+================================================================================
+
+def f() -> None:
+    _ = a > 1 & b | ~c
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters)
+    (none)
+    (block
+      (binding
+        (identifier)
+        (comparison_operator
+          (identifier)
+          (binary_operator
+            (binary_operator
+              (integer)
+              (identifier))
+            (unary_operator
+              (identifier))))))))

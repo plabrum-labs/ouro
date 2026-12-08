@@ -614,3 +614,19 @@ fn a_field_default_cant_raise() {
         ["a field default can't call `boom`, which can raise `E`"]
     );
 }
+
+#[test]
+fn a_field_and_a_static_method_cant_share_a_name() {
+    assert_eq!(
+        diags("record R:\n    a: int\n\n    def a() -> int:\n        return 1\n"),
+        ["`a` is already declared in `R`"]
+    );
+}
+
+#[test]
+fn a_field_reference_needs_the_orm_field_record() {
+    assert_eq!(
+        diags("record R:\n    a: int\n\n\ndef f() -> None:\n    x = R.a\n"),
+        ["`R.a` is a field reference, which needs `Field`"]
+    );
+}

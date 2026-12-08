@@ -61,3 +61,60 @@ fn contract_raises() {
             ["`Raiser.read` can raise `Oops`, which `Source.read` doesn't declare"]
         );
 }
+
+const MODEL: &str = "contract Model[K]:\n    def key(self) -> K\n\n    def has(self, k: K) -> bool\n\n\nrecord UserId(int)\n\n\nrecord OrderId(int)\n\n\nrecord User implements Model[UserId]:\n    id: UserId\n\n    def key(self) -> UserId:\n        return self.id\n\n    def has(self, k: UserId) -> bool:\n        return self.id == k\n\n\ndef key_of[K, T: Model[K]](x: T) -> K:\n    return x.key()\n\n\n";
+
+#[test]
+fn a_bound_with_type_arguments_infers_the_arguments_from_the_implementation() {
+    errs_ok(&format!(
+        "{MODEL}def f(u: User) -> UserId:\n    return key_of(u)\n"
+    ));
+    assert_eq!(
+        errs(&format!(
+            "{MODEL}def f(u: User) -> int:\n    return key_of(u)\n"
+        )),
+        ["expected `int`, found `UserId`"]
+    );
+}
+
+#[test]
+fn a_type_must_implement_the_bound_with_the_same_type_arguments() {
+    let src = "def g[K, T: Model[K]](x: T, k: K) -> K:\n    return k\n\n\ndef f(u: User) -> OrderId:\n    return g(u, OrderId(1))\n";
+    assert_eq!(
+        errs(&format!("{MODEL}{src}")),
+        ["`User` can't be used for `T`, which must implement `Model[OrderId]`"]
+    );
+}
+
+#[test]
+fn a_hook_must_have_the_signature_the_type_arguments_give() {
+    let src = "contract Model[K]:\n    def key(self) -> K\n\n\nrecord User implements Model[str]:\n    id: int\n\n    def key(self) -> int:\n        return self.id\n";
+    assert_eq!(
+        errs(src),
+        ["`key` must have the signature of the hook in `Model`"]
+    );
+}
+
+#[test]
+fn a_contract_takes_as_many_type_arguments_as_it_declares() {
+    let src = "contract Model[K]:\n    def key(self) -> K\n\n\nrecord User implements Model:\n    id: int\n\n    def key(self) -> int:\n        return self.id\n";
+    assert_eq!(
+        errs(src),
+        ["`Model` takes 1 type argument, as in `Model[K]`"]
+    );
+}
+
+#[test]
+fn a_type_implements_a_contract_once() {
+    let src = "contract Model[K]:\n    def key(self) -> K\n\n\nrecord User implements Model[int], Model[str]:\n    id: int\n\n    def key(self) -> int:\n        return self.id\n";
+    assert_eq!(errs(src), ["`User` implements `Model` twice"]);
+}
+
+#[test]
+fn a_contract_with_type_parameters_has_no_default_hooks() {
+    let src = "contract Model[K]:\n    def key(self) -> K\n\n    def twice(self) -> int:\n        return 2\n";
+    assert_eq!(
+        errs(src),
+        ["a contract with type parameters can't have default hooks yet"]
+    );
+}

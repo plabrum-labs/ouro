@@ -3,12 +3,13 @@ use std::collections::HashMap;
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::ast::*;
-use crate::pipeline::sema::checker::Checker;
 use crate::pipeline::sema::checker::{article, is_lambda, Ctx};
+use crate::pipeline::sema::checker::{strip_parens, Checker};
 use crate::pipeline::sema::infer::{Infer, Pending, PendingCtx};
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::did_you_mean;
 use crate::pipeline::sema::resolve::FuncId;
+use crate::pipeline::sema::resolve::Res;
 use crate::pipeline::sema::typed::{Access, CallKind, DatePart, MemberRef};
 use crate::pipeline::sema::types::{DefId, Type};
 
@@ -205,6 +206,53 @@ impl Checker<'_> {
         }
     }
 
+    /// `Record.field`: a `Field[Record, T]`, the field as a value with its
+    /// `name` and a `get` that reads it from a row. `None` unless `base` names
+    /// a record with that field.
+    pub(crate) fn field_ref(&mut self, e: &Expr, base: &Expr, name: &Ident) -> Option<Type> {
+        let sb = strip_parens(base);
+        if !matches!(sb.kind, ExprKind::Name(_)) {
+            return None;
+        }
+        let Some(Res::Type(id)) = self.typed.res.uses.get(&sb.span).copied() else {
+            return None;
+        };
+        let info = self.typed.record(id)?;
+        let i = info.fields.iter().position(|f| f.name == name.name)?;
+        let (fty, private) = (info.fields[i].ty.clone(), info.fields[i].private);
+        let tname = self.typed.types[id.0 as usize].name.clone();
+        self.typed.expr_types.insert(base.span, Type::Error);
+        let Some(field) = self.typed.res.library_item("orm", "Field") else {
+            self.err(
+                Diagnostic::error(
+                    e.span,
+                    format!(
+                        "`{tname}.{}` is a field reference, which needs `Field`",
+                        name.name
+                    ),
+                )
+                .with_note("add `from orm import Field`"),
+            );
+            return Some(Type::Error);
+        };
+        if private && !self.in_file_of(id, name.span) {
+            self.private_member(id, name, "field");
+        }
+        if !self.typed.types[id.0 as usize].params.is_empty() {
+            self.err(Diagnostic::error(
+                e.span,
+                format!("a field of the generic record `{tname}` can't be referenced yet"),
+            ));
+            return Some(Type::Error);
+        }
+        self.typed
+            .member_refs
+            .insert(name.span, MemberRef::Field(id, i));
+        self.typed.accesses.insert(e.span, Access::FieldRef(id, i));
+        let row = self.named_type(id);
+        Some(Type::Named(field, "Field".into(), vec![row, fty]))
+    }
+
     /// `base.name`: a field, a property, or a wrapped value's `.value`.
     pub(crate) fn field(&mut self, e: &Expr, base: &Expr, name: &Ident) -> Type {
         if let Some(id) = self.enum_type_name(base) {
@@ -223,6 +271,9 @@ impl Checker<'_> {
             }
         }
         if let Some(t) = self.method_value(e, base, name) {
+            return t;
+        }
+        if let Some(t) = self.field_ref(e, base, name) {
             return t;
         }
         let bt = self.synth(base);

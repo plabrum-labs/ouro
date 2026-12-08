@@ -219,7 +219,7 @@ record Def:
 
 
 # A field of a record.
-record Field:
+record FieldDef:
     name: str
     type: Syntax
     default: Syntax | None
@@ -239,7 +239,7 @@ record Method:
 # A case of an enum, and the fields of its payload.
 record Variant:
     name: str
-    fields: list[Field]
+    fields: list[FieldDef]
     syntax: Syntax
 
 
@@ -261,7 +261,7 @@ record Use:
     params: list[Param]
     settings: list[Setting]
     functions: list[Def]
-    fields: list[Field]
+    fields: list[FieldDef]
     returns: Syntax | None
     body: list[Syntax]
     rest: list[Syntax] | None
@@ -315,7 +315,7 @@ record Use:
 record Definition:
     name: str
     kind: Kind
-    fields: list[Field] | None
+    fields: list[FieldDef] | None
     methods: list[Method]
     variants: list[Variant] | None
     base: Syntax | None
@@ -386,11 +386,11 @@ private def def_of(d: Syntax) -> Def:
     )
 
 
-private def field_of(f: Syntax) -> Field:
-    return Field(name=f.text, type=part(f, 0), default=given(part(f, 1)), syntax=f)
+private def field_of(f: Syntax) -> FieldDef:
+    return FieldDef(name=f.text, type=part(f, 0), default=given(part(f, 1)), syntax=f)
 
 
-private def fields_of(d: Syntax) -> list[Field] | None:
+private def fields_of(d: Syntax) -> list[FieldDef] | None:
     if d.kind != Kind.Record:
         return None
     return [field_of(f) for f in part(d, 11).children if f.kind == Kind.Field]
@@ -548,7 +548,7 @@ private def fstr_expr(x: Syntax) -> Syntax:
     return Syntax(kind=Kind.FstrExpr, text="", children=[x, absent(-1)], at=-1)
 
 
-private def shown(name: str, fields: list[Field], bind: str) -> Syntax:
+private def shown(name: str, fields: list[FieldDef], bind: str) -> Syntax:
     first = fields[0] except: return Syntax(
         kind=Kind.Fstr,
         text="",
@@ -566,7 +566,7 @@ private def shown(name: str, fields: list[Field], bind: str) -> Syntax:
     return Syntax(kind=Kind.Fstr, text="", children=parts + [fstr_lit(")")], at=-1)
 
 
-private def value_of(f: Field, bind: str) -> Syntax:
+private def value_of(f: FieldDef, bind: str) -> Syntax:
     if bind == "":
         return quote: self.{f.name}
     return Syntax(kind=Kind.Name, text=bind + f.name, children=[], at=-1)
@@ -732,24 +732,24 @@ private def let_typed(template: Syntax, name: str, value: Syntax) -> Syntax:
     )
 
 
-private def wire_key(f: Field) -> Syntax:
+private def wire_key(f: FieldDef) -> Syntax:
     return quote: wire({name_of("names")}, {f.name})
 
 
-private def json_member(f: Field, value: Syntax) -> Syntax:
+private def json_member(f: FieldDef, value: Syntax) -> Syntax:
     call = located(quote: to_json_of({value}, {name_of("names")}), f.syntax.at)
     return quote: ({wire_key(f)}, {call})
 
 
-private def self_member(f: Field) -> Syntax:
+private def self_member(f: FieldDef) -> Syntax:
     return json_member(f, located(quote: self.{f.name}, f.syntax.at))
 
 
-private def bound_member(f: Field) -> Syntax:
+private def bound_member(f: FieldDef) -> Syntax:
     return json_member(f, located(name_of("v_" + f.name), f.syntax.at))
 
 
-private def field_read(f: Field) -> Syntax:
+private def field_read(f: FieldDef) -> Syntax:
     names = name_of("names")
     obj = name_of("obj")
     path = name_of("path")
@@ -763,7 +763,7 @@ private def field_read(f: Field) -> Syntax:
     )
 
 
-private def decoded_let(f: Field) -> Syntax:
+private def decoded_let(f: FieldDef) -> Syntax:
     path = name_of("path")
     key = wire_key(f)
     template = quote:
@@ -788,7 +788,7 @@ private def case_pattern(name: str, bound: str) -> Syntax:
     )
 
 
-private def built(callee: Syntax, fields: list[Field]) -> Syntax:
+private def built(callee: Syntax, fields: list[FieldDef]) -> Syntax:
     args = [
         Syntax(kind=Kind.Arg, text=f.name, children=[name_of("v_" + f.name)], at=-1)
         for f in fields
@@ -811,7 +811,7 @@ private def finished(made: Syntax, checked: bool) -> list[Syntax]:
 
 
 private def unwrapped(
-    fields: list[Field],
+    fields: list[FieldDef],
     i: int,
     made: Syntax,
     checked: bool,
@@ -833,7 +833,7 @@ private def unwrapped(
 
 
 private def object_block(
-    fields: list[Field],
+    fields: list[FieldDef],
     extra: list[str],
     made: Syntax,
     checked: bool,
@@ -873,7 +873,7 @@ private def object_start() -> list[Syntax]:
 
 private def json_record(
     type_node: Syntax,
-    fields: list[Field],
+    fields: list[FieldDef],
     checked: bool,
 ) -> Syntax:
     made = built(type_node, fields)

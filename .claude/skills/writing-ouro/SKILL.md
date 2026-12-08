@@ -64,6 +64,17 @@ contract Describe:
     def describe(self) -> str
 
 
+contract Model[K]:                 # a contract takes type parameters; `implements Model[UserId]` fixes them
+    def key(self) -> K
+
+
+record Score implements Lt[Score, bool]:   # operator contracts: `a < b` calls `lt`, with any result type
+    n: int
+
+    def lt(self, other: Score) -> bool:
+        return self.n < other.n
+
+
 def abs_int(n: int) -> int:
     return n if n >= 0 else 0 - n
 
@@ -96,6 +107,10 @@ def total(xs: list[int], acc: int) -> int:   # iteration is recursion; tail call
 
 def describe_all[T: Describe](xs: list[T]) -> list[str]:   # generic with a contract bound
     return [x.describe() for x in xs]
+
+
+def key_of[K, T: Model[K]](x: T) -> K:   # `K` is inferred from `T`'s implementation
+    return x.key()
 
 
 def opened(name: str) -> str lends:       # a lender: the code after yield is cleanup
@@ -143,6 +158,8 @@ def main() -> None:
 | `{"a": 1}` dicts, sets | Not in the language. Use `list[tuple[str, V]]` and a lookup function, or records. |
 | `split(s, ",")`, `join(xs, ", ")`, `s.find("x") == -1` | The methods `s.split(",")`, `", ".join(xs)`; `find` returns `int \| None`, check `is None`. |
 | Ignoring a result: `f()` | `_ = f()`. A function returning `None` can be called as a statement. |
+| `a & b`, `a | b`, `~a` on `int` or `bool` | No bitwise operators. For `bool`, `and`, `or`, `not`. `&`, `|` and `~` are for types that implement `BitAnd`, `BitOr` and `Invert`. |
+| `if post.likes > 3:` on a `Field` or other operator-contract result | The result isn't a `bool` (it's a `Condition`): pass it on instead of testing it. |
 | `x == 1.0` on floats, `==` on your records | `float` isn't `Eq`. A record or enum needs `implements Eq`; a `record X(int)` compares like its base. |
 
 ## Built-ins
@@ -151,7 +168,8 @@ def main() -> None:
 - `list[T]` methods: `map`, `filter`, `fold(init, f)`, `find`, `any`, `all`, `sorted()`, `sorted(key=f)`; `xs + ys` concatenates.
 - `str` methods: `contains`, `startswith`, `endswith`, `find` (`int | None`), `lower`, `upper`, `strip`, `chars`, `split(sep)`, `sep.join(parts)`, `replace(old, new)`, `removeprefix`, `removesuffix`. f-strings take format specs: `{n:05}`, `{x:.2f}`.
 - Dates: `Date.of(y, m, d)`, `DateTime.of(...)`, `d.year`, `d.month`, `d.day`, `d.weekday`.
-- Contracts in the prelude: `Eq`, `Show`, and `Outcome` (`Ok`/`Failed`, what a lender's `yield` returns).
+- Contracts in the prelude: `Eq`, `Show`, and `Outcome` (`Ok`/`Failed`, what a lender's `yield` returns). Operator contracts, each with its hook: `Equals[O, R]` (`equals`, for `==`), `NotEquals` (`not_equals`), `Lt` (`lt`), `Le` (`le`), `Gt` (`gt`), `Ge` (`ge`), `BitAnd` (`bit_and`, for `&`), `BitOr` (`bit_or`, for `|`) take the right operand's type `O` and return any type `R`; `Invert[R]` (`invert`, for `~`). `Eq` still means `==` returns `bool`; `and`, `or`, `not` and `is None` are always `bool`. A type implements a contract once. A contract with type parameters has no default hooks yet.
+- `Record.field` outside a call, for a non-generic record, is a `Field[Record, T]` with `.name` and `.get(row)` (`Field` is in `orm`, so `from orm import Field` first). A record can't declare a field and a method with the same name.
 
 The only runtime traps are integer overflow, division by zero, stack exhaustion and out of memory. Anything else that can fail must say so in its type (`T | None`, `raises`), or the program is rejected.
 
@@ -162,8 +180,8 @@ Read the module's source in `compiler/src/driver/source/library/<name>.ouro` bef
 - `json`: `implements Json` on records and enums, `encode`/`decode`.
 - `checks`: validation rules that raise `Invalid`.
 - `deps`: `Scope` and `dependency`.
-- `macros`: what a macro library writes with: `Syntax`, `Use`, `quote:` with holes in names, parameters and members, and the builders `Syntax.name`, `Syntax.call`, `use.as_def()`, `use.as_record(...)`. The `extending-the-compiler` skill says how.
-- `orm`: `connect`, `transaction`, `create_tables`, `model`, `session.add/update` (import `add`, `update`) and `session.delete(row)`, a method.
+- `macros`: what a macro library writes with: `Syntax`, the views `Param`, `Setting`, `Def`, `FieldDef`, `Definition`, `Use`, `quote:` with holes in names, parameters and members, and the builders `Syntax.name`, `Syntax.call`, `use.as_def()`, `use.as_record(...)`. The `extending-the-compiler` skill says how.
+- `orm`: `connect`, `transaction`, `create_tables`, `model` (the record implements `Model[UserId]`), `session.add/update` (import `add`, `update`), `session.delete(row)` and `session.select_where(cond)`, methods. `Post.likes > 3`, `==`, `!=`, `<`, `<=`, `>=` build a `Condition`, which `&`, `|` and `~` combine; the value must be a column's type (an `int`, `float`, `bool`, `str`, an id, or `T | None` of them; anything else binds as NULL).
 - A shipped module may declare a runtime function with `extern def f(x: int) -> int` (no body; `_at` in the name passes the caller's location): `orm.ouro` and the prelude do.
 - `legacy_web`, `legacy_orm`, `legacy_deps`: the old compiler-known framework that `examples/chirp` uses, being replaced.
 

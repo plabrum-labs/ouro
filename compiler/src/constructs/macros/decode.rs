@@ -264,6 +264,7 @@ impl Dec<'_> {
                 let op = match n.text.as_str() {
                     "-" => UnaryOp::Neg,
                     "not" => UnaryOp::Not,
+                    "~" => UnaryOp::Invert,
                     _ => return self.malformed(n, "a unary operator"),
                 };
                 let operand = Box::new({
@@ -432,6 +433,23 @@ impl Dec<'_> {
                 name: self.ident(&n.text, n.at),
                 args: n.children.iter().map(|c| self.ty(c)).collect(),
             },
+            // `Model[X]` in an expression quote, where a type goes.
+            "index" => {
+                let base = self.kid(n, 0, "a type name")?;
+                let index = self.kid(n, 1, "a type argument")?;
+                if base.kind != "name" || !base.children.is_empty() {
+                    return self.malformed(n, "a type");
+                }
+                let args = if index.kind == "tuple" {
+                    index.children.iter().map(|c| self.ty(c)).collect()
+                } else {
+                    vec![self.ty(index)]
+                };
+                TypeExprKind::Name {
+                    name: self.ident(&base.text, base.at),
+                    args,
+                }
+            }
             "t_none" => TypeExprKind::None,
             "t_union" => TypeExprKind::Union(n.children.iter().map(|c| self.ty(c)).collect()),
             "t_fn" => {
@@ -1024,7 +1042,7 @@ pub(crate) fn binop(text: &str) -> Option<BinOp> {
     use BinOp::*;
     [
         Add, Sub, Mul, Div, FloorDiv, Mod, Pow, Eq, NotEq, Lt, LtEq, Gt, GtEq, Is, IsNot, In,
-        NotIn, And, Or,
+        NotIn, And, Or, BitAnd, BitOr,
     ]
     .into_iter()
     .find(|op| op.as_str() == text)

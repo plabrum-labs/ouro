@@ -111,6 +111,7 @@ impl Checker<'_> {
                 self.check_capitalized(&decl.name, "type name");
             }
         }
+        self.record_contracts();
         self.models();
         for i in 0..count {
             let id = DefId(i as u32);
@@ -131,6 +132,7 @@ impl Checker<'_> {
     /// type's own `Eq` is conditional on them.
     pub(crate) fn declare_tparams(&mut self, decl: &Decl, is_type: bool) -> Vec<TypeParamInfo> {
         let mut out: Vec<TypeParamInfo> = Vec::new();
+        let mut bounds = Vec::new();
         for p in &decl.type_params {
             if let Some(first) = out.iter().find(|o| o.name == p.name.name) {
                 let first = first.span;
@@ -189,14 +191,28 @@ impl Checker<'_> {
             if ord {
                 self.typed.param_ord.insert(id);
             }
-            if let Some(c) = contract {
-                self.typed.param_contracts.entry(id).or_default().push(c);
+            if let (Some(c), Some(b)) = (contract, &p.bound) {
+                bounds.push((id, c, b));
             }
             if is_type && decl.head == DeclHead::Record {
                 for target in decl.relation.iter().flat_map(|r| r.targets()) {
                     let is_eq = matches!(&target.kind, TypeExprKind::Name { name, .. } if name.name == "Eq");
-                    if let Some(c) = self.type_contract_named(target).filter(|_| !is_eq) {
-                        self.typed.param_contracts.entry(id).or_default().push(c);
+                    let plain = |c: DefId| {
+                        self.typed
+                            .res
+                            .type_decl(self.module, c)
+                            .type_params
+                            .is_empty()
+                    };
+                    if let Some(c) = self
+                        .type_contract_named(target)
+                        .filter(|c| !is_eq && plain(*c))
+                    {
+                        self.typed
+                            .param_contracts
+                            .entry(id)
+                            .or_default()
+                            .push((c, Vec::new()));
                     }
                 }
             }
@@ -208,6 +224,18 @@ impl Checker<'_> {
                 ord,
             });
         }
+        // A bound's arguments may name any parameter of the same list.
+        let mark = self.tparams.len();
+        self.push_tparams(&out);
+        for (id, c, b) in bounds {
+            let args = self.contract_args(b, c);
+            self.typed
+                .param_contracts
+                .entry(id)
+                .or_default()
+                .push((c, args));
+        }
+        self.tparams.truncate(mark);
         out
     }
 
