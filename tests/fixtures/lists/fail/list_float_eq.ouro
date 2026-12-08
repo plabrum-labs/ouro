@@ -1,6 +1,0 @@
-# `float` isn't `Eq`, so neither is `list[float]` (or a tuple holding one).
-
-
-def main() -> None:
-    print([1.0, 2.0] == [1.0, 2.0])
-    print((1, 2.5) != (1, 2.5))

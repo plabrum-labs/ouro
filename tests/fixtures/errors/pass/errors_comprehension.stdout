@@ -1,8 +1,0 @@
-ok: [1, 2, 3]
-mid: odd value 3
-[1, 7]
-too big 500
-[1, 2, 2, 3]
-pairs failed on 5
-2
-nested failed on 7

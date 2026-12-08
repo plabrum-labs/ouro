@@ -1,4 +1,0 @@
-# `.2d` is rejected (JC-017).
-def main() -> None:
-    n = 7
-    print(f"{n:.2d}")

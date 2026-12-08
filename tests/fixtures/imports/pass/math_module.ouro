@@ -1,9 +1,0 @@
-from math import exp, log
-
-
-def main() -> None:
-    print(exp(0.0), exp(1.0), exp(-1.0))
-    print(log(1.0), log(2.718281828459045), log(100.0))
-    print(log(0.0), log(-1.0), exp(1000.0), exp(-1000.0))
-    print(exp(x=2.0))
-    print(log(exp(3.0)))

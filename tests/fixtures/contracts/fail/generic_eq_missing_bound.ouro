@@ -1,9 +1,0 @@
-# Without a bound, `==` on a `T` isn't allowed.
-
-
-def same_value[T](a: T, b: T) -> bool:
-    return a == b
-
-
-def main() -> None:
-    print(same_value(1, 1))

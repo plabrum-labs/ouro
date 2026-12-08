@@ -1,8 +1,0 @@
-error: `filters=` needs a listing that returns a query
-   --> tests/fixtures/web/fail/filters_on_list.ouro:36:41
-    |
- 36 | listing items(session: Session, filters=[Item.name]) -> list[ItemOut]:
-    |                                         ^^^^^^^^^^^ this listing returns a plain list
-    |
-    = note: return `session.query(...)` (maybe with `.map(...)`), so the filter runs in SQL
-

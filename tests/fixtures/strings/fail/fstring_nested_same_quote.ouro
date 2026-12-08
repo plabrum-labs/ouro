@@ -1,7 +1,0 @@
-# A string inside an f-string's `{}` can't reuse the f-string's quote. The
-# binding still exists afterwards, so `print(x)` reports nothing more.
-
-
-def main() -> None:
-    x = f"{"a"}"
-    print(x)

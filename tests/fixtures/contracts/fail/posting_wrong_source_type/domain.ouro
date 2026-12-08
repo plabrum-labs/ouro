@@ -1,8 +1,0 @@
-record Invoice:
-    id: str
-    cents: int
-    approved: bool
-
-
-record Order:
-    id: str

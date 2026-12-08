@@ -1,5 +1,0 @@
-print("hello")
-
-
-def main() -> None:
-    print("hello")

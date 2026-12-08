@@ -1,8 +1,0 @@
-error: `User` can't be used for `T`, which must implement `Json`
-  --> tests/fixtures/json/fail/field_not_json.ouro:8:5
-   |
- 8 |     author: User
-   |     ^^^^^^^^^^^^ `to_json_of` needs `T: Json`, but this is `User`
-   |
-   = note: declare it as `record User implements Json:`
-

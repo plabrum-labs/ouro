@@ -1,7 +1,0 @@
-record Account:
-    private balance: int
-    name: str
-
-
-def open_account(name: str) -> Account:
-    return Account(balance=1, name=name)

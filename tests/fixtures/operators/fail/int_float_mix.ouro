@@ -1,9 +1,0 @@
-# No implicit mixing of `int` and `float`.
-
-
-def scale(count: int, factor: float) -> float:
-    return count * factor
-
-
-def main() -> None:
-    print(scale(3, 1.5))

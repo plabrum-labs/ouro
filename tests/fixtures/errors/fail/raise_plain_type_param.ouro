@@ -1,5 +1,0 @@
-def f[T](x: T) -> None:
-    raise x
-
-def main() -> None:
-    f(1)

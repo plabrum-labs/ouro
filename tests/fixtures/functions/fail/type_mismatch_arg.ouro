@@ -1,9 +1,0 @@
-# A `str` passed where an `int` parameter is declared.
-
-
-def double(n: int) -> int:
-    return n * 2
-
-
-def main() -> None:
-    print(double("four"))

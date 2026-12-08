@@ -1,4 +1,0 @@
-# `0` can't be combined with `,`.
-def main() -> None:
-    n = 1234
-    print(f"{n:08,}")

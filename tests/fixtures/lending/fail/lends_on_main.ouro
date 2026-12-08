@@ -1,5 +1,0 @@
-# `main` can't lend.
-
-
-def main() -> None lends:
-    print("x")

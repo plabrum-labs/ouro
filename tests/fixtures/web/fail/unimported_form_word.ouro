@@ -1,5 +1,0 @@
-group posts(path="/posts")
-
-
-def main() -> None:
-    print("hi")

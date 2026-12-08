@@ -1,4 +1,0 @@
-# `.1f` on a str needs a float (JC-017).
-def main() -> None:
-    s = "ab"
-    print(f"{s:.1f}")

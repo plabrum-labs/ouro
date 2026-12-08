@@ -1,4 +1,0 @@
-# The `=` debug form is not in the subset.
-def main() -> None:
-    total = 12
-    print(f"{total=}")

@@ -1,9 +1,0 @@
-# `float` isn't `Eq`, so `==` on floats is rejected.
-
-
-def is_half(x: float) -> bool:
-    return x == 0.5
-
-
-def main() -> None:
-    print(is_half(0.5))

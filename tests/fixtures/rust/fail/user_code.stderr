@@ -1,8 +1,0 @@
-error: `rust.` types are only for shipped library modules
-  --> tests/fixtures/rust/fail/user_code.ouro:1:14
-   |
- 1 | record Count(rust.i64)
-   |              ^^^^^^^^
-   |
-   = note: Rust types are not part of the language for programs
-

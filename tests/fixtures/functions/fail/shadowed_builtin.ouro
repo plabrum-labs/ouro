@@ -1,6 +1,0 @@
-# Built-in names can't be rebound either.
-
-
-def main() -> None:
-    str = "hello"
-    print(str)

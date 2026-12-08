@@ -1,5 +1,0 @@
-def fail[E](e: E) -> None raises E:
-    raise e
-
-def main() -> None:
-    fail(1)

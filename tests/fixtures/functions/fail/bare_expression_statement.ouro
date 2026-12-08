@@ -1,7 +1,0 @@
-# Only calls can stand alone as statements.
-
-
-def main() -> None:
-    x = 1
-    x + 1
-    print(x)

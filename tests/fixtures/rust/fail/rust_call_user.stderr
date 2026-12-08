@@ -1,8 +1,0 @@
-error: `rust_call` is only for shipped library modules
-  --> tests/fixtures/rust/fail/rust_call_user.ouro:2:5
-   |
- 2 |     rust_call("rust::count_from", 1)
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-   |
-   = note: Rust functions are not part of the language for programs
-

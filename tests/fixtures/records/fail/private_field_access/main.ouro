@@ -1,6 +1,0 @@
-from accounts import open_account
-
-
-def main() -> None:
-    acct = open_account("ada")
-    print(acct.balance)

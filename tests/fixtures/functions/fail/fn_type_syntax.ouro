@@ -1,2 +1,0 @@
-def apply(f: fn(int), x: int) -> int:
-    return f(x)

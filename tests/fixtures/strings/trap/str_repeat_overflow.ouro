@@ -1,4 +1,0 @@
-# `s * n` whose size overflows is out of memory (JC-018).
-def main() -> None:
-    n = 9223372036854775807
-    print(len("abc" * n))

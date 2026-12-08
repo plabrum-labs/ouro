@@ -1,5 +1,0 @@
-from helpers import missing, helper
-
-
-def main() -> None:
-    print(helper(1))

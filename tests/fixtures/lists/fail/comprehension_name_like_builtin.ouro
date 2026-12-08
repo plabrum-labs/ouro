@@ -1,4 +1,0 @@
-def main() -> None:
-    flags = [True, False]
-    ys = [all for all in flags]
-    print(all)

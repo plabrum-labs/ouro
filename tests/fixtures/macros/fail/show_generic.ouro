@@ -1,9 +1,0 @@
-# The default `show` formats each field in an f-string, which a `T` field can't be.
-
-
-record Box[T] implements Show:
-    item: T
-
-
-def main() -> None:
-    pass

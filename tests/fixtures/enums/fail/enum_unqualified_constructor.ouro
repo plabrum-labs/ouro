@@ -1,8 +1,0 @@
-enum Shape:
-    Circle(radius: int)
-    Empty
-
-
-def main() -> None:
-    _s = Circle(radius=2)
-    print(1)

@@ -1,7 +1,0 @@
-def halve(n: int, d: int) -> int:
-    return n // d
-
-
-def main() -> None:
-    print(halve(10, 2))
-    print(halve(10, 0))

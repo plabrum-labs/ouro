@@ -1,4 +1,0 @@
-# `list * int` stays a type error (JC-018).
-def main() -> None:
-    n = 7
-    print([1, 2] * n)

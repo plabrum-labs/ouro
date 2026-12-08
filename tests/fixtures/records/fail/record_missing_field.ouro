@@ -1,9 +1,0 @@
-record Invoice:
-    id: str
-    total: int
-    paid: bool = False
-
-
-def main() -> None:
-    inv = Invoice(id="inv-1")
-    print(inv.id)

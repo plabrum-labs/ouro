@@ -1,9 +1,0 @@
-from json import Json
-
-record Plain:
-    n: int
-
-
-def main() -> None:
-    p = Plain(n=1)
-    print(p.encode())

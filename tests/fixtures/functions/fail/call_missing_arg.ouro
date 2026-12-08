@@ -1,9 +1,0 @@
-# A call that leaves out a required argument.
-
-
-def greet(name: str, greeting: str) -> str:
-    return f"{greeting}, {name}"
-
-
-def main() -> None:
-    print(greet("Ada"))

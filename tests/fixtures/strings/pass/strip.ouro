@@ -1,19 +1,0 @@
-# `strip` removes leading and trailing Unicode whitespace, and nothing inside.
-
-
-def show(s: str) -> str:
-    return "[" + strip(s) + "]"
-
-
-def main() -> None:
-    print(show(""))
-    print(show("   "))
-    print(show("plain"))
-    print(show("  a b  "))
-    print(show("\t\n\r a\u000b\u000c"))
-    print(show("  x　 "))
-    print(show("\u0085y "))
-    print(show("a \t b"))
-    # Unlike Python, the ASCII separators U+001C..U+001F are not whitespace.
-    print(len(strip("\u001cx\u001f")))
-    print(parse_int(strip(" 5 ")))

@@ -1,3 +1,0 @@
-record Point implements Eq:
-    x: int
-    y: int

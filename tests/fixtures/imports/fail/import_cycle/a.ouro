@@ -1,5 +1,0 @@
-from b import fb
-
-
-def fa(n: int) -> int:
-    return fb(n)

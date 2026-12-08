@@ -1,4 +1,0 @@
-from math import sqrt, exp
-
-def main() -> None:
-    print(exp(1.0))

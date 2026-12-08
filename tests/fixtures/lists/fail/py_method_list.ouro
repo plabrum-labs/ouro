@@ -1,4 +1,0 @@
-def main() -> None:
-    xs = [1, 2]
-    ys = xs.append(3)
-    print(ys)

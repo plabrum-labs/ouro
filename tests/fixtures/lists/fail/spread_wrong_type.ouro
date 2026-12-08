@@ -1,4 +1,0 @@
-def main() -> None:
-    xs = ["a"]
-    ys = [1, *xs]
-    print(ys)

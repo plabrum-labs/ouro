@@ -1,9 +1,0 @@
-# A call whose result isn't `None` can't be silently dropped.
-
-
-def compute(n: int) -> int:
-    return n * n
-
-
-def main() -> None:
-    compute(4)

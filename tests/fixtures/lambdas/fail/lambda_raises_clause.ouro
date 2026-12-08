@@ -1,7 +1,0 @@
-record E1:
-    n: int
-
-
-def main() -> None:
-    f = fn(x: int) -> int raises E1 => x
-    print(f(1))

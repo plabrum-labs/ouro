@@ -1,4 +1,0 @@
-# Custom fill characters are not in the subset.
-def main() -> None:
-    n = 42
-    print(f"{n:*>8}")

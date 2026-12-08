@@ -1,5 +1,0 @@
-def get(xs: list[int], i: int) -> int:
-    return xs[i] except: 0
-
-def main() -> None:
-    print(get([1], 0))

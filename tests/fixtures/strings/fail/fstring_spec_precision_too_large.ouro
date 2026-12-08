@@ -1,4 +1,0 @@
-# Precision above 100 is rejected (JC-017).
-def main() -> None:
-    x = 3.14159
-    print(f"{x:.101f}")

@@ -1,8 +1,0 @@
-# Optionals take no spec: narrow first, or format the text.
-def find(n: int) -> int | None:
-    return n if n > 0 else None
-
-
-def main() -> None:
-    count = find(3)
-    print(f"[{count:>4}]")

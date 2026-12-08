@@ -1,4 +1,0 @@
-# `_` grouping is not in the subset; `,` is.
-def main() -> None:
-    n = 1000000
-    print(f"{n:_}")

@@ -1,8 +1,0 @@
-# The smallest and largest `int` literals, and conversions.
-
-
-def main() -> None:
-    smallest = -9223372036854775808
-    largest = 9223372036854775807
-    print(smallest, largest)
-    print(float(largest), int(2.5), str(smallest), str(1.5), str(True))

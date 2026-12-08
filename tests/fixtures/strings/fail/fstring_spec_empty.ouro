@@ -1,4 +1,0 @@
-# An empty spec.
-def main() -> None:
-    n = 7
-    print(f"{n:}")

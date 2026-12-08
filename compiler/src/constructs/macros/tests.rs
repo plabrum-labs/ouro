@@ -243,7 +243,7 @@ fn quotes_rename_what_they_bind() {
 #[test]
 fn hover_on_a_macro_use_shows_the_macro() {
     let main = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../tests/fixtures/macros/pass/user_macros/main.ouro");
+        .join("src/constructs/macros/testdata/user_macros/main.ouro");
     let spec = crate::lsp::project::spec_for(&main);
     let mut map = crate::driver::span::SourceMap::new();
     let read = |p: &std::path::Path| std::fs::read_to_string(p).map_err(|e| e.to_string());

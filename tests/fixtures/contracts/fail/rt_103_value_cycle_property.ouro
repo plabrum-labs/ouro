@@ -1,8 +1,0 @@
-record R:
-    n: int
-    property p(self) -> int:
-        return W
-
-W = R(n=1).p
-def main() -> None:
-    print(W)

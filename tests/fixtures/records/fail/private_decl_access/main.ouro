@@ -1,7 +1,0 @@
-from helpers import secret
-import helpers
-
-
-def main() -> None:
-    print(secret(1))
-    print(helpers.secret(2))

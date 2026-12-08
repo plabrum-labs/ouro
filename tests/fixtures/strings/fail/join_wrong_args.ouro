@@ -1,4 +1,0 @@
-def main() -> None:
-    print(join([1, 2], ","))
-    print(join(["a"]))
-    print(join(["a"], 5))

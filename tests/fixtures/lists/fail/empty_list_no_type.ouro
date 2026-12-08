@@ -1,9 +1,0 @@
-# An empty list needs its element type from where it is used.
-
-
-def main() -> None:
-    nothing = []
-    print(len(nothing))
-    print(sum([]))
-    ok: list[int] = []
-    print(len(ok))

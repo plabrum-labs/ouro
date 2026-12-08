@@ -1,7 +1,0 @@
-def count[T](p: list[T]) -> int:
-    return len(p)
-
-
-def main() -> None:
-    xs = [1, 2, 3]
-    print(count(xs.fold([], fn(acc, x) => acc + [x])))

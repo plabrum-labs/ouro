@@ -1,8 +1,0 @@
-error: nothing provides `Plain`
-   --> tests/fixtures/web/fail/dependency_parameter.ouro:31:27
-    |
- 31 | action posts.delete(post, session: Plain) -> None:
-    |                           ^^^^^^^ `posts.delete` needs a `Plain`
-    |
-    = note: a parameter whose type isn't `Json` is a dependency; list one that returns `Plain` in `dependencies=` of the Router, the group or `posts.delete`
-

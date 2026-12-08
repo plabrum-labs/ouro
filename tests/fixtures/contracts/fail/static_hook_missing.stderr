@@ -1,8 +1,0 @@
-error: `P` implements `Named`, so it needs a method `make`
-  --> tests/fixtures/contracts/fail/static_hook_missing.ouro:6:21
-   |
- 6 | record P implements Named:
-   |                     ^^^^^
-   |
-   = note: the contract has no default for it
-

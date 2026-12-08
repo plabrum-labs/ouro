@@ -1,7 +1,0 @@
-record Account:
-    private balance: int
-    name: str
-
-
-def make(n: int) -> Account:
-    return Account(balance=n, name="x")

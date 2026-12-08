@@ -1,7 +1,0 @@
-def main() -> None:
-    text = "a b c"
-    parts = text.split(" ")
-    print(len(parts))
-    print("-".join(parts))
-    print(text.strip())
-    print(text.upper())

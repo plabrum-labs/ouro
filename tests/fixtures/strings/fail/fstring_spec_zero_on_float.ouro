@@ -1,4 +1,0 @@
-# `0` is for `int` only.
-def main() -> None:
-    x = 1.5
-    print(f"{x:06}")

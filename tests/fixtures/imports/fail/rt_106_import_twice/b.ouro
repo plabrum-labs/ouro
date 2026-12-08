@@ -1,5 +1,0 @@
-X = 2
-record Point:
-    y: int
-def helper() -> int:
-    return 20

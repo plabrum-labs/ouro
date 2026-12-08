@@ -1,9 +1,0 @@
-# `Eq` and `Ord` are the only bounds, besides contracts for types.
-
-
-def biggest[T: Hash](a: T, b: T) -> T:
-    return a
-
-
-def main() -> None:
-    print(biggest(1, 2))

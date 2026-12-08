@@ -1,4 +1,0 @@
-# `#` (alternate form) is not in the subset.
-def main() -> None:
-    n = 255
-    print(f"{n:#x}")

@@ -1,3 +1,0 @@
-record Account:
-    private balance: int
-    name: str

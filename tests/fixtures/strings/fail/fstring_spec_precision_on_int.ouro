@@ -1,4 +1,0 @@
-# `.1f` on an int says to convert first (JC-017).
-def main() -> None:
-    n = 7
-    print(f"{n:.1f}")

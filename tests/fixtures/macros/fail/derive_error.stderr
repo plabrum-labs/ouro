@@ -1,6 +1,0 @@
-error: `Describe` needs a field to describe
-  --> tests/fixtures/macros/fail/derive_error/main.ouro:4:29
-   |
- 4 | record Wrap(int) implements Describe
-   |                             ^^^^^^^^
-

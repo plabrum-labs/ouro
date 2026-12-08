@@ -1,8 +1,0 @@
-error: `Plain` can't be used for `T`, which must implement `Json`
-   --> tests/fixtures/json/fail/generic_arg_not_json.ouro:11:20
-    |
- 11 |     p = Page(items=[Plain(n=1)])
-    |                    ^^^^^^^^^^^^ `Page` needs `T: Json`, but this is `Plain`
-    |
-    = note: declare it as `record Plain implements Json:`
-

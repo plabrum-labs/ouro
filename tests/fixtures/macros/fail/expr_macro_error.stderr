@@ -1,6 +1,0 @@
-error: `positive` takes the literal 7
-  --> tests/fixtures/macros/fail/expr_macro_error/main.ouro:5:20
-   |
- 5 |     print(positive(3 + 4))
-   |                    ^^^^^
-

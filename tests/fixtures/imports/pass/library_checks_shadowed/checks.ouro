@@ -1,2 +1,0 @@
-def length(s: str, min_len: int, max_len: int) -> str:
-    return f"mine {s} {min_len} {max_len}"

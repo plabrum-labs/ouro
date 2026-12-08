@@ -1,8 +1,0 @@
-def same(d: Date) -> bool:
-    return d == 5
-
-
-def main() -> None:
-    d = Date.of(2026, 1, 1)
-    if d is not None:
-        print(same(d))

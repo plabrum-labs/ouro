@@ -1,8 +1,0 @@
-def f() -> int:
-    try:
-        return 1
-    except:
-        return 0
-
-def main() -> None:
-    print("ok")

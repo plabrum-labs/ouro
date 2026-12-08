@@ -1,7 +1,0 @@
-from legacy_orm import model
-model User():
-    id: UserId
-
-
-def main() -> None:
-    print("hi")

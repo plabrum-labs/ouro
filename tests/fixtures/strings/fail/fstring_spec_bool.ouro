@@ -1,4 +1,0 @@
-# `bool` takes no spec (Python would print `     1`).
-def main() -> None:
-    done = True
-    print(f"[{done:>6}]")

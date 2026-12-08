@@ -1,8 +1,0 @@
-def steps_from(
-    if n == 1:
-        return 1
-    return 2
-
-
-def main() -> None:
-    print(1)

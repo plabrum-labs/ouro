@@ -1,6 +1,0 @@
-error: `tuple[int, int]` can't be used for `T`, which must implement `Json`
-  --> tests/fixtures/json/fail/tuple_field.ouro:4:5
-   |
- 4 |     xy: tuple[int, int]
-   |     ^^^^^^^^^^^^^^^^^^^ `to_json_of` needs `T: Json`, but this is `tuple[int, int]`
-

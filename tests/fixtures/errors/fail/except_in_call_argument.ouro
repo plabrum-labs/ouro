@@ -1,5 +1,0 @@
-def f(x: int) -> int | None:
-    return None
-
-def main() -> None:
-    print(f(1) except: 0)

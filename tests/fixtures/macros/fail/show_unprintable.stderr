@@ -1,8 +1,0 @@
-error: a `list[int]` value can't be formatted in an f-string
-  --> tests/fixtures/macros/fail/show_unprintable.ouro:4:23
-   |
- 4 | record Bag implements Show:
-   |                       ^^^^
-   |
-   = note: f-strings can format `int`, `float`, `bool`, `str`, and optionals of those
-

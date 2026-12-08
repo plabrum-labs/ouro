@@ -1,7 +1,0 @@
-def negate(n: int) -> int:
-    return -n
-
-
-def main() -> None:
-    print(negate(5))
-    print(negate(-9223372036854775808))

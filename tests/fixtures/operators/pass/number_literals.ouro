@@ -1,7 +1,0 @@
-# Number literals follow Python's rules. These are all valid.
-
-
-def main() -> None:
-    print(0, 00, 0_0, 1_000_000)
-    print(0.5, 007.5, 0e0, 1_0.0_1, 1e1_0)
-    print(0x_1F, 0o1_7, 0b1_01)

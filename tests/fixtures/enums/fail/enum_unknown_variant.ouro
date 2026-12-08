@@ -1,8 +1,0 @@
-enum Shape:
-    Circle(radius: int)
-    Empty
-
-
-def main() -> None:
-    _a = Shape.Circl(radius=2)
-    _b = Shape.Triangle

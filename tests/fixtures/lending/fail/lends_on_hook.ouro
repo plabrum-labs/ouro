@@ -1,9 +1,0 @@
-# A contract hook can't lend.
-
-
-contract Source[T]:
-    def open(subject: T) -> int lends
-
-
-def main() -> None:
-    print("x")

@@ -1,5 +1,0 @@
-from a import X, helper
-from b import X, helper
-
-def main() -> None:
-    print(X)

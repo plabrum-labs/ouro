@@ -1,4 +1,0 @@
-# Sign options are not in the subset.
-def main() -> None:
-    change = 5
-    print(f"{change:+}")

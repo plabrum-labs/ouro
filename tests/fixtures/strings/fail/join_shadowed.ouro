@@ -1,7 +1,0 @@
-def join(a: str, b: str) -> str:
-    return a + b
-
-
-def main() -> None:
-    join = 3
-    print(join)

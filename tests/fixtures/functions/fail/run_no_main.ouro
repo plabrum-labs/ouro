@@ -1,6 +1,0 @@
-# `ouro check` accepts a file without `main` (a library module), but
-# `ouro run` needs one.
-
-
-def helper() -> int:
-    return 1

@@ -1,9 +1,0 @@
-# The returned value doesn't match the declared return type.
-
-
-def label(n: int) -> int:
-    return f"item {n}"
-
-
-def main() -> None:
-    print(label(1))

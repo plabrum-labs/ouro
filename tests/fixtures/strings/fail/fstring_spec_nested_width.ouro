@@ -1,5 +1,0 @@
-# A width computed at runtime is not in the subset.
-def main() -> None:
-    n = 7
-    w = 4
-    print(f"{n:>{w}}")

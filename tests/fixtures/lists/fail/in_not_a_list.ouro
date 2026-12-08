@@ -1,4 +1,0 @@
-def main() -> None:
-    name = "abc"
-    print("a" in name)
-    print(3 not in 5)

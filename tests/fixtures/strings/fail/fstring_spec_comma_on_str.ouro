@@ -1,4 +1,0 @@
-# `,` is for `int` only.
-def main() -> None:
-    s = "1234"
-    print(f"{s:,}")

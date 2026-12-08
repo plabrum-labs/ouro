@@ -1,5 +1,0 @@
-def f() -> None:
-    raise "x"
-
-def main() -> None:
-    print("ok")

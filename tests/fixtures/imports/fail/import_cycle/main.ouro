@@ -1,5 +1,0 @@
-from a import fa
-
-
-def main() -> None:
-    print(fa(1))

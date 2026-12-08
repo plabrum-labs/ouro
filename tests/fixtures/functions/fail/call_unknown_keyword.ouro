@@ -1,9 +1,0 @@
-# A keyword argument that names no parameter.
-
-
-def greet(name: str, greeting: str) -> str:
-    return f"{greeting}, {name}"
-
-
-def main() -> None:
-    print(greet(name="Ada", greting="Hello"))

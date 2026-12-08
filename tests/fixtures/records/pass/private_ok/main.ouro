@@ -1,7 +1,0 @@
-from accounts import open_account
-
-
-def main() -> None:
-    acct = open_account("ada")
-    richer = acct.deposit(5)
-    print(f"{richer.name}: {richer.shown} {richer.doubled()}")

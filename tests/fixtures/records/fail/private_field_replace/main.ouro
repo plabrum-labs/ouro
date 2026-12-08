@@ -1,9 +1,0 @@
-from accounts import Account, open_account
-
-
-def main() -> None:
-    acct = open_account("ada")
-    renamed = replace(acct, name="grace")
-    broken = replace(acct, balance=0)
-    print(renamed.name)
-    print(broken.name)

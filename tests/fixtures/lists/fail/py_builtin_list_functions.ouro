@@ -1,6 +1,0 @@
-def main() -> None:
-    xs = [3, 1, 2]
-    _a = sorted(xs)
-    _b = map(len, xs)
-    _c = any(xs)
-    _d = reduce(0, xs)

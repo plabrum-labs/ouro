@@ -1,5 +1,0 @@
-record Oops:
-    message: str
-
-def risky(cause: Oops) -> int raises Oops:
-    raise Oops(message="wrapped") from cause

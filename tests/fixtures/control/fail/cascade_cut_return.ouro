@@ -1,4 +1,0 @@
-def f(xs: list[int]) -> list[int]:
-    return
-        [x for x in xs
-         if x > 0]

@@ -1,3 +1,0 @@
-record Measurement implements Eq:
-    label: str
-    weight: float

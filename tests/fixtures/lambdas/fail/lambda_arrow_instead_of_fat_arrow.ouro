@@ -1,9 +1,0 @@
-record Student:
-    name: str
-    total: float
-
-
-def main() -> None:
-    xs = [Student(name="ada", total=92.5)]
-    names = xs.map(fn(s) -> s.total)
-    print(len(names))

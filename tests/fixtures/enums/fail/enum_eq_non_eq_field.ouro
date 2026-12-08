@@ -1,7 +1,0 @@
-enum Reading implements Eq:
-    Missing
-    Value(amount: float)
-
-
-def main() -> None:
-    pass

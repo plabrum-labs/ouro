@@ -1,6 +1,0 @@
-error: `*` needs a list, found `int`
-  --> tests/fixtures/lists/fail/spread_not_list.ouro:3:16
-   |
- 3 |     print([1, *n])
-   |                ^ this is `int`
-

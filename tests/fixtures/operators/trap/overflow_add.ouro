@@ -1,8 +1,0 @@
-def add(a: int, b: int) -> int:
-    return a + b
-
-
-def main() -> None:
-    print("before")
-    print(add(9223372036854775807, 1))
-    print("after")

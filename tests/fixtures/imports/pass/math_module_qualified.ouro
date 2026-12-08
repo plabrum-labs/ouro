@@ -1,6 +1,0 @@
-import math
-
-
-def main() -> None:
-    print(math.exp(0.0), math.log(1.0))
-    print(math.log(math.exp(2.0)))

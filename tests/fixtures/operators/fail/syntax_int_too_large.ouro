@@ -1,3 +1,0 @@
-def main() -> None:
-    big = 99999999999999999999
-    print(big)

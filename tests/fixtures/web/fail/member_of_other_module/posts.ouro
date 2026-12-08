@@ -1,4 +1,0 @@
-from legacy_web import group
-
-
-group posts(path="/posts")

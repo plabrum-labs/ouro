@@ -1,5 +1,0 @@
-def main() -> None:
-    counts = {}
-    seen = {"a": 1, "b": 2}
-    both = {1, 2}
-    print(counts)

@@ -18,51 +18,14 @@ build:
 compile:
     cargo build -p ouro --all-targets
 
-# Everything: unit tests, fixtures, fmt, LSP, editors, examples (what CI runs)
-test:
-    cargo test --workspace
+# Unit tests: in-process and fast. The loop while editing
+test filter="":
+    cargo test -p ouro -p ouro_builtins --lib {{filter}}
+    cargo test -p ouro_rt --features orm --lib {{filter}}
 
-# One construct: its unit tests, tests/fixtures/<name>/ and tests/fmt/<name>.*
-test-construct name:
-    cargo test -p ouro --lib {{name}}
-    OURO_FIXTURES={{name}} cargo test -p ouro --test fixtures
-    OURO_FIXTURES={{name}} cargo test -p ouro --test fmt
-
-# Unit tests only, optionally filtered
-test-unit filter="":
-    cargo test -p ouro --lib {{filter}}
-
-# Runtime crate unit tests, optionally filtered
-test-runtime filter="":
-    cargo test -p ouro_rt --features orm {{filter}}
-
-# Fixture tests, optionally one construct's folder
-fixtures construct="":
-    OURO_FIXTURES={{construct}} cargo test -p ouro --test fixtures
-
-# Formatter fixtures
-test-fmt:
-    cargo test -p ouro --test fmt
-
-# LSP tests
-test-lsp:
-    cargo test -p ouro --test lsp
-
-# tree-sitter and Neovim tests
-test-editors:
-    cargo test -p ouro --test editors
-
-# The guide: every code block checks, every output block matches
-test-guide:
-    cargo test -p ouro --test guide
-
-# The serve end-to-end test: build a program, run it, talk HTTP, Ctrl-C it
-test-serve:
-    cargo test -p ouro --test serve
-
-# Examples against their expected.stdout
-test-examples:
-    cargo test -p ouro --test examples
+# The smoke test: every example through check, fmt, run, the LSP and tree-sitter
+smoke:
+    cargo test -p ouro --test smoke
 
 # Check formatting, then clippy with warnings as errors
 lint:
@@ -75,12 +38,12 @@ fix:
     cargo fmt --all
     cargo clippy --fix --allow-dirty --workspace --all-targets
 
-# Lint then test: run before calling any change done
-ci: lint test
+# Lint, unit tests, smoke test: run before calling any change done
+ci: lint test smoke
 
-# Rewrite fixture snapshots (review the diff afterwards)
+# Rewrite fmt cases and examples' expected.stdout (review the diff afterwards)
 snapshots:
-    UPDATE_SNAPSHOTS=1 cargo test
+    UPDATE_SNAPSHOTS=1 cargo test -p ouro
 
 # Build the Neovim parser (editors/tree-sitter-ouro/build/ouro.so)
 parser:

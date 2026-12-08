@@ -1,4 +1,0 @@
-# `0` needs a width.
-def main() -> None:
-    n = 7
-    print(f"{n:0}")

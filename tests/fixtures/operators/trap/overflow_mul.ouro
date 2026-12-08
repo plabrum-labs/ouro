@@ -1,3 +1,0 @@
-def main() -> None:
-    big = 4611686018427387904
-    print(big * 2)

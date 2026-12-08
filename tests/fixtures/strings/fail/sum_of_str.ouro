@@ -1,6 +1,0 @@
-# `sum` works on `list[int]` and `list[float]` only.
-
-
-def main() -> None:
-    print(sum(["a", "b"]))
-    print(sum([1, None]))

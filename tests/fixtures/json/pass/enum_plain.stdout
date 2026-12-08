@@ -1,4 +1,0 @@
-"Admin"
-{"name": "a", "role": "Guest"}
-role: unknown case "Root"
-role: expected a string, got a number

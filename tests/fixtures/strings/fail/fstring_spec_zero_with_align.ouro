@@ -1,4 +1,0 @@
-# `0` can't be combined with an alignment.
-def main() -> None:
-    n = 7
-    print(f"{n:>04}")

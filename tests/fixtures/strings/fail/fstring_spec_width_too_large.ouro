@@ -1,4 +1,0 @@
-# A width that doesn't fit in `int`.
-def main() -> None:
-    n = 7
-    print(f"{n:>99999999999999999999}")

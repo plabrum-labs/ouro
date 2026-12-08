@@ -1,6 +1,0 @@
-def main() -> None:
-    d = Date.of(2026, 3, 1)
-    if d is None:
-        return
-    print(d.weekday())
-    print(d.weekdays)

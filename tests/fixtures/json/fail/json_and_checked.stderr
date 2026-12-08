@@ -1,6 +1,0 @@
-error: `check` declares `raises Invalid`, but nothing in it raises `Invalid`
-  --> tests/fixtures/json/fail/json_and_checked.ouro:7:36
-   |
- 7 |     def check(self) -> None raises Invalid:
-   |                                    ^^^^^^^ remove it from `raises`
-

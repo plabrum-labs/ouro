@@ -1,4 +1,0 @@
-# Conversions (`!r`, `!s`) are not in the subset.
-def main() -> None:
-    name = "Ada"
-    print(f"{name!r}")

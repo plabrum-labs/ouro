@@ -1,6 +1,0 @@
-record User implements Json:
-    name: str
-
-
-def main() -> None:
-    pass

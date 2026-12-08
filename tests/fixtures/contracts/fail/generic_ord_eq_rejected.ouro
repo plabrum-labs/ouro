@@ -1,9 +1,0 @@
-# `T: Ord` gives `<`, not `==`.
-
-
-def same[T: Ord](a: T, b: T) -> bool:
-    return a == b
-
-
-def main() -> None:
-    print(same(1, 2))

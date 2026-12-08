@@ -1,4 +1,0 @@
-# Presentation types (`d`, `x`, `e`, `%`, ...) are not in the subset.
-def main() -> None:
-    n = 7
-    print(f"{n:d}")

@@ -1,6 +1,0 @@
-# Performance smoke test: a 100,000-element list built by a comprehension.
-
-
-def main() -> None:
-    xs = [i for i in range(100000)]
-    print(len(xs), sum(xs), sum([i * 2 for i in range(100000)]))

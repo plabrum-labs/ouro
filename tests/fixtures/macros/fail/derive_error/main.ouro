@@ -1,8 +1,0 @@
-from contracts import Describe
-
-
-record Wrap(int) implements Describe
-
-
-def main() -> None:
-    print("unreachable")

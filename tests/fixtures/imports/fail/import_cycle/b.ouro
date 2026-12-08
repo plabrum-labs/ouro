@@ -1,9 +1,0 @@
-from a import fa
-
-
-def fb(n: int) -> int:
-    return n + 1
-
-
-def fc(n: int) -> int:
-    return fa(n)

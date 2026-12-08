@@ -1,5 +1,0 @@
-from derivers import describe_derive
-
-
-contract Describe(derive=describe_derive):
-    def describe(self) -> str

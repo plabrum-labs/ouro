@@ -1,9 +1,0 @@
-# `/` is float division; ints use `//`.
-
-
-def average(total: int, count: int) -> int:
-    return total / count
-
-
-def main() -> None:
-    print(average(10, 3))
