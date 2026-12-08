@@ -9,7 +9,7 @@ record Database(rust.Connection)
 record Session(rust.Session):
     # `session.delete(row)`: deletes the row by its id.
     def delete[T: Model](self, row: T) -> None:
-        _ = execute(self, "DELETE FROM " + T.table() + " WHERE id = ?1", [int_value(row.key())])
+        _ = exec_at(self, "DELETE FROM " + T.table() + " WHERE id = ?1", [value_int(row.key())])
 
 
 # What `model` makes a record implement.
@@ -35,101 +35,84 @@ tables = Tables()
 # Opens the database at `path` (`":memory:"` for one that lives as long as
 # the program).
 def connect(path: str) -> Database:
-    return rust_call("orm::connect_at", path)
+    return connect_at(path)
 
 
-def begin(db: Database) -> Session:
-    return rust_call("orm::begin_at", db)
+extern def connect_at(path: str) -> Database
 
 
-def commit(tx: Session) -> None:
-    rust_call("orm::commit_at", tx)
+extern def begin_at(db: Database) -> Session
 
 
-def rollback(tx: Session) -> None:
-    rust_call("orm::rollback_at", tx)
+extern def commit_at(tx: Session) -> None
+
+
+extern def rollback_at(tx: Session) -> None
+
+
+extern def exec_db_at(db: Database, sql: str, params: list[Value]) -> int
+
+
+extern def exec_at(tx: Session, sql: str, params: list[Value]) -> int
+
+
+extern def insert_at(tx: Session, sql: str, params: list[Value]) -> Row
+
+
+extern def update_at(tx: Session, sql: str, params: list[Value]) -> Row
+
+
+extern def query_at(tx: Session, sql: str, params: list[Value]) -> list[Row]
+
+
+extern def value_int(x: int) -> Value
+
+
+extern def value_bool(x: bool) -> Value
+
+
+extern def value_float(x: float) -> Value
+
+
+extern def value_text(x: str) -> Value
+
+
+extern def value_null() -> Value
+
+
+extern def row_int(row: Row, i: int) -> int
+
+
+extern def row_bool(row: Row, i: int) -> bool
+
+
+extern def row_float(row: Row, i: int) -> float
+
+
+extern def row_text(row: Row, i: int) -> str
+
+
+extern def row_is_null(row: Row, i: int) -> bool
+
+
+extern def not_loaded_at[T](what: str) -> T
 
 
 # Creates the table of every model in the program, unless it exists.
 def create_tables(db: Database) -> None:
-    _ = [exec_db(db, s) for s in tables.statements]
+    _ = [exec_db_at(db, s, []) for s in tables.statements]
 
 
 # Lends a session: it commits when the `with` block finishes and rolls back
 # when it fails.
 def transaction(db: Database) -> Session lends:
-    tx = begin(db)
+    tx = begin_at(db)
     outcome = yield tx
     match outcome:
         case Ok:
-            commit(tx)
+            commit_at(tx)
         case Failed:
-            rollback(tx)
-
-
-def exec_db(db: Database, sql: str) -> int:
-    none: list[Value] = []
-    return rust_call("orm::exec_db_at", db, sql, none)
-
-
-def execute(tx: Session, sql: str, params: list[Value]) -> int:
-    return rust_call("orm::exec_at", tx, sql, params)
-
-
-def insert(tx: Session, sql: str, params: list[Value]) -> Row:
-    return rust_call("orm::insert_at", tx, sql, params)
-
-
-def update_row(tx: Session, sql: str, params: list[Value]) -> Row:
-    return rust_call("orm::update_at", tx, sql, params)
-
-
-def rows(tx: Session, sql: str, params: list[Value]) -> list[Row]:
-    return rust_call("orm::query_at", tx, sql, params)
-
-
-def int_value(x: int) -> Value:
-    return rust_call("orm::value_int", x)
-
-
-def bool_value(x: bool) -> Value:
-    return rust_call("orm::value_bool", x)
-
-
-def float_value(x: float) -> Value:
-    return rust_call("orm::value_float", x)
-
-
-def str_value(x: str) -> Value:
-    return rust_call("orm::value_text", x)
-
-
-def null_value() -> Value:
-    return rust_call("orm::value_null")
-
-
-def row_int(row: Row, i: int) -> int:
-    return rust_call("orm::row_int", row, i)
-
-
-def row_bool(row: Row, i: int) -> bool:
-    return rust_call("orm::row_bool", row, i)
-
-
-def row_float(row: Row, i: int) -> float:
-    return rust_call("orm::row_float", row, i)
-
-
-def row_str(row: Row, i: int) -> str:
-    return rust_call("orm::row_text", row, i)
-
-
-def row_is_null(row: Row, i: int) -> bool:
-    return rust_call("orm::row_is_null", row, i)
-
-
-def not_loaded[T](what: str) -> T:
-    return rust_call("orm::not_loaded_at", what)
+            rollback_at(tx)
 
 
 # A field of a model as a column.
@@ -281,7 +264,7 @@ private def read_base(c: Column) -> Syntax:
     if c.kind == "float":
         return quote: row_float(row, {c.index})
     if c.kind == "str":
-        return quote: row_str(row, {c.index})
+        return quote: row_text(row, {c.index})
     return quote: {Syntax.name(bare(c.type).text)}(row_int(row, {c.index}))
 
 
@@ -293,19 +276,19 @@ private def read(c: Column) -> Syntax:
 
 private def value_base(c: Column, x: Syntax) -> Syntax:
     if c.kind == "int":
-        return quote: int_value({x})
+        return quote: value_int({x})
     if c.kind == "bool":
-        return quote: bool_value({x})
+        return quote: value_bool({x})
     if c.kind == "float":
-        return quote: float_value({x})
+        return quote: value_float({x})
     if c.kind == "str":
-        return quote: str_value({x})
-    return quote: int_value({x}.value)
+        return quote: value_text({x})
+    return quote: value_int({x}.value)
 
 
 private def value_for(c: Column, x: Syntax) -> Syntax:
     if c.optional:
-        return quote: null_value() if {x} is None else {value_base(c, x)}
+        return quote: value_null() if {x} is None else {value_base(c, x)}
     return value_base(c, x)
 
 
@@ -321,7 +304,7 @@ private def members_of(c: Column, owner: str) -> list[Syntax]:
         property {f.name}(self) -> {f.type}:
             found = self.{"_" + f.name}
             if found is None:
-                return not_loaded({owner + "." + f.name})
+                return not_loaded_at({owner + "." + f.name})
             return found
     return quoted.children
 
@@ -336,7 +319,7 @@ private def methods(use: Use, table: str, id_type: str, columns: list[Column]) -
     sets = [n + " = ?" + str(i + 1) for i, n in enumerate(names)]
     update_sql = "UPDATE " + table + " SET " + ", ".join(sets) + " WHERE id = ?" + str(len(names) + 1) + " RETURNING " + returning
     inserted = [value_for(c, quote: self.{c.name}) for c in columns]
-    updated = [value_for(c, quote: self.{c.name}) for c in columns] + [quote: int_value(self.id.value)]
+    updated = [value_for(c, quote: self.{c.name}) for c in columns] + [quote: value_int(self.id.value)]
     fixed = quote:
         def table() -> str:
             return {table}
@@ -348,10 +331,10 @@ private def methods(use: Use, table: str, id_type: str, columns: list[Column]) -
             return {me}({..reads})
 
         def inserted(self, tx: Session) -> {me}:
-            return {me}.from_row(insert(tx, {insert_sql}, [{..inserted}]))
+            return {me}.from_row(insert_at(tx, {insert_sql}, [{..inserted}]))
     saved = quote:
         def saved(self, tx: Session) -> {me}:
-            return {me}.from_row(update_row(tx, {update_sql}, [{..updated}]))
+            return {me}.from_row(update_at(tx, {update_sql}, [{..updated}]))
     return fixed.children + ([] if len(names) == 0 else [saved])
 
 

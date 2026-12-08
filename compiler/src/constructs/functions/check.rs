@@ -296,6 +296,7 @@ impl Checker<'_> {
             self.push_tparams(&tps);
         }
         self.check_param_defaults(decl);
+        self.check_extern(id, decl);
         self.decl_inner(id, decl);
         self.listing_sort(id, decl);
         self.listing_search(id, decl);

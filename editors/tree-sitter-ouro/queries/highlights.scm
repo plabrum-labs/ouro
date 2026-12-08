@@ -18,6 +18,9 @@
 (macro_definition
   name: (identifier) @function.macro)
 
+(extern_definition
+  name: (identifier) @function)
+
 (hole ["{" "}" ".."] @punctuation.special)
 
 (model_declaration
@@ -183,6 +186,7 @@
 ["import" "from"] @keyword.import
 "implements" @keyword
 "macro" @keyword
+"extern" @keyword.modifier
 (quote_start) @keyword
 (form_declaration "on" @keyword)
 "return" @keyword.return

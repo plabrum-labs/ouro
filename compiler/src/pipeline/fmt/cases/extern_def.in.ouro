@@ -1,0 +1,7 @@
+extern   def connect_at( path:str )->Database
+extern def enumerate[T](xs:list[T])->list[tuple[int,T]]
+private   extern def hidden(x:int)->None
+
+
+def main()->None:
+    pass

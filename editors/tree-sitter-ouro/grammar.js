@@ -108,6 +108,7 @@ module.exports = grammar({
 
     _declaration: $ => choice(
       $.function_definition,
+      $.extern_definition,
       $.record_definition,
       $.enum_definition,
       $.type_alias,
@@ -118,6 +119,18 @@ module.exports = grammar({
       $.model_declaration,
       $.macro_definition,
       $.form_declaration,
+    ),
+
+    /** `extern def f[T](x: int) -> int`: a runtime function, in shipped modules. */
+    extern_definition: $ => seq(
+      'extern',
+      'def',
+      field('name', $.identifier),
+      optional(field('type_parameters', $.type_parameters)),
+      field('parameters', $.parameters),
+      '->',
+      field('return_type', $._type),
+      $._newline,
     ),
 
     /** `macro name(use: Use) -> Syntax:`; `and`, `or` and `elif` are macros too. */

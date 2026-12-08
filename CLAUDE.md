@@ -12,7 +12,7 @@ In order of priority when they conflict:
 4. **Values don't change.** No mutation, no reassignment, no shadowing. Iteration is recursion, comprehensions and list methods. `replace(r, f=v)` copies.
 5. **Model the data exactly.** `record X(base)` makes a distinct type; optional is `T | None` and must be checked; `Eq` is opt-in (`implements Eq`); `float` is not `Eq`.
 6. **Explicit where it matters.** Explicit `return`; unused results discarded with `_ = f()`; explicit conversions; importing never registers anything.
-7. **Rust is invisible.** Diagnostics and traps point at Ouro source. Only shipped libraries may use the escape hatch (`rust.T`, `rust_call`).
+7. **Rust is invisible.** Diagnostics and traps point at Ouro source. Only shipped libraries may use the escape hatch (`rust.T`, `extern def`).
 8. **A small compiler; the rest is Ouro.** A feature goes in an Ouro library unless it can't be written in Ouro. Declaration keywords are macros. Work in progress: `compiler/src/constructs/macros/PLAN.md`.
 
 ## Layout

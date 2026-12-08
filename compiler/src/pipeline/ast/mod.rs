@@ -173,6 +173,9 @@ pub struct Decl {
     pub on: Option<Expr>,
     /// The macro of `contract C(derive=m):`.
     pub derive: Option<Ident>,
+    /// The `extern` of `extern def f(...) -> T`: a runtime function with this
+    /// signature, and no body.
+    pub external: Option<Span>,
     pub span: Span,
 }
 

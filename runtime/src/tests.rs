@@ -584,9 +584,12 @@ fn find_counts_code_points() {
 fn enumerate_and_zip_stop_at_the_shorter_list() {
     let xs = List::from_vec(vec!["a", "b", "c"]);
     assert_eq!(
-        enumerate(xs.clone()).as_slice(),
+        crate::prelude::enumerate(xs.clone()).as_slice(),
         &[(0, "a"), (1, "b"), (2, "c")]
     );
     let ys = List::from_vec(vec![10i64, 20]);
-    assert_eq!(zip(xs, ys).as_slice(), &[("a", 10), ("b", 20)]);
+    assert_eq!(
+        crate::prelude::zip(xs, ys).as_slice(),
+        &[("a", 10), ("b", 20)]
+    );
 }

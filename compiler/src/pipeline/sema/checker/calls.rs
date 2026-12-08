@@ -93,9 +93,6 @@ impl Checker<'_> {
             }
             Some(Res::Builtin(b)) => {
                 self.typed.expr_types.insert(func.span, Type::Error);
-                if b == Builtin::RustCall {
-                    self.cur_hint = hint;
-                }
                 self.builtin_call(call, b, args)
             }
             Some(Res::Value(f)) => {

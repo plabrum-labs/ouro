@@ -8,30 +8,19 @@ pub type f64 = core::primitive::f64;
 pub type bool = core::primitive::bool;
 pub use crate::scope::AppScope;
 
+/// A runtime value library Ouro holds without looking inside: `rust.Row`,
+/// `rust.Connection` and the like. It has the traits every Ouro type has, from
+/// this one impl.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Opaque<T>(pub T);
+
+impl<T> crate::Nullable for Opaque<T> {}
+
 #[cfg(feature = "orm")]
-pub use crate::orm::{Row, Value};
+pub type Connection = Opaque<crate::orm_glue::ConnectionId>;
 #[cfg(feature = "orm")]
-pub use crate::orm_glue::{Connection, Session};
-
-pub fn count_from(n: i64) -> i64 {
-    n
-}
-
-pub fn count_add(a: i64, b: i64) -> i64 {
-    a + b
-}
-
-pub fn count_value(c: i64) -> i64 {
-    c
-}
-
-pub fn count_touch(c: i64) {
-    println!("touched {c}");
-}
-
-pub fn count_nonneg_at(n: i64, loc: &crate::Loc) -> i64 {
-    if n < 0 {
-        crate::trap("negative count", loc);
-    }
-    n
-}
+pub type Session = Opaque<crate::orm_glue::SessionId>;
+#[cfg(feature = "orm")]
+pub type Row = Opaque<crate::orm::Row>;
+#[cfg(feature = "orm")]
+pub type Value = Opaque<crate::orm::Value>;

@@ -23,10 +23,6 @@ const MODULES: &[(&str, &str)] = &[
         "ouro_testlib_regex",
         include_str!("library/ouro_testlib_regex.ouro"),
     ),
-    (
-        "ouro_testlib_rust",
-        include_str!("library/ouro_testlib_rust.ouro"),
-    ),
 ];
 
 /// Whether the test-only modules can be imported.

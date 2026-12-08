@@ -49,6 +49,11 @@ impl Parser<'_> {
                         decls.push(d);
                     }
                 }
+                T::Name(w) if w == "extern" && self.peek_nth(1) == &T::Def => {
+                    if let Some(d) = self.extern_def() {
+                        decls.push(d);
+                    }
+                }
                 T::Name(w) if w == "record" && self.named_next() => {
                     if let Some(d) = self.record() {
                         decls.push(d);
@@ -124,6 +129,7 @@ impl Parser<'_> {
     pub(super) fn top_decl(&mut self) -> Option<Decl> {
         match self.peek().clone() {
             T::Def => self.def(DeclHead::Def, false),
+            T::Name(w) if w == "extern" && self.peek_nth(1) == &T::Def => self.extern_def(),
             T::Name(w) if w == "record" && self.named_next() => self.record(),
             T::Name(w) if w == "type" && self.named_next() => self.type_decl(),
             T::Name(w) if w == "newtype" && matches!(self.peek_nth(1), T::Name(_)) => {
@@ -256,6 +262,7 @@ impl Parser<'_> {
             form: None,
             on: None,
             derive: None,
+            external: None,
             span: head_span,
         }
     }

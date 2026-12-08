@@ -1,6 +1,6 @@
 ---
 name: extending-the-compiler
-description: How to change the Ouro compiler, runtime and shipped libraries: adding or changing a language feature, a diagnostic, codegen, a shipped .ouro library module, a macro, or the Rust escape hatch (rust.T, rust_call). Use before editing anything under compiler/, runtime/ or builtins/, and when debugging an internal compiler error or generated Rust that fails to build.
+description: How to change the Ouro compiler, runtime and shipped libraries: adding or changing a language feature, a diagnostic, codegen, a shipped .ouro library module, a macro, or the Rust escape hatch (rust.T, extern def). Use before editing anything under compiler/, runtime/ or builtins/, and when debugging an internal compiler error or generated Rust that fails to build.
 ---
 
 # Extending the compiler
@@ -49,11 +49,10 @@ Useful shapes:
 
 ## Shipped library modules and the escape hatch
 
-- `rust.T` types are only allowed in shipped modules. Each one must be in `NAMES` (`constructs/rust/mod.rs`) and exported by `runtime/src/rust.rs`. Opaque runtime types need `impl Nullable` (see `runtime/src/orm_glue.rs`).
-- `rust_call("mod::f", args...)` becomes `::ouro_rt::mod::f(args)`. Its result type comes from context: a `return`, an annotated binding or a statement.
-- Arguments are passed as Ouro's own representations: `str` is `Str` (`Rc<str>`), `list[T]` is `List<T>`, a `record X(base)` is its base. Write runtime glue to take `Str`/`List`, not `String`/`Vec`.
-- An empty `[]` passed straight to `rust_call` has no type and crashes codegen. Bind it first: `none: list[Value] = []`.
-- A runtime function whose name ends in `_at` takes a trailing `&Loc`. Every Ouro function that reaches it gets a hidden `__loc` parameter (`typed.loc_fns`). Callers pass their own location, or `__loc` if they have one. That covers functions, methods, properties and lenders, but not function values or contract hooks.
+- `rust.T` types are only allowed in shipped modules. Each one must be in `NAMES` (`constructs/rust/mod.rs`) and exported by `runtime/src/rust.rs`. An opaque runtime type is an alias of `rust::Opaque<Payload>`, which gets `Nullable` from one blanket impl, so a new one needs no impl (see `runtime/src/orm_glue.rs`).
+- `extern def f(x: str) -> Database` (shipped modules only, no body, can't raise or lend) declares `ouro_rt::<module>::f`, where the module is the file's name (`orm.ouro` is `ouro_rt::orm`, the prelude is `ouro_rt::prelude`). Codegen writes one Rust wrapper with the declared types, so arguments are typed (`[]` too) and a signature mismatch with the runtime function is one rustc error at the wrapper, not at each call.
+- Arguments are Ouro's own representations: `str` is `Str` (`Rc<str>`), `list[T]` is `List<T>`, a `record X(base)` is its base. Write runtime glue to take `Str`/`List`, not `String`/`Vec`.
+- A runtime function whose name ends in `_at` takes a trailing `&Loc`. Every Ouro function that reaches it gets a hidden `__loc` parameter (`typed.loc_fns`). Callers pass their own location, or `__loc` if they have one. That covers functions, methods, properties and lenders, but not function values or contract hooks. A generic return type is fine for a function that never returns (`-> !` in Rust).
 - After editing a shipped module that has macros, run `just builtins` (it reruns until `builtins/src/generated.rs` stops changing), then `just test`. A unit test fails when the file is stale.
 
 ## Writing macros (shipped or user)

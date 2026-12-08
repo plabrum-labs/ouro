@@ -108,10 +108,6 @@ pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
             &["collect(target: Syntax | None, item) -> None"],
             "Adds `item` to the compile-time list of the value `target` names: its record's `collected()` field. `item` is code, or a `str`, `int` or `bool`, as in a hole.",
         ),
-        Builtin::RustCall => (
-            &["rust_call(path: str, ...) -> T"],
-            "Calls the runtime function `ouro_rt::<path>`. Shipped library modules only.",
-        ),
         Builtin::Now => (
             &["now() -> DateTime"],
             "The current time in UTC.",

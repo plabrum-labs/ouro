@@ -331,3 +331,43 @@ action items.make(guards=[extra, audit]) -> Out:
     (type_identifier)
     (block
       (pass_statement))))
+
+================================================================================
+An extern def
+================================================================================
+
+extern def enumerate[T](xs: list[T]) -> list[tuple[int, T]]
+
+
+extern def connect_at(path: str) -> Database
+
+--------------------------------------------------------------------------------
+
+(module
+  (extern_definition
+    (identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)))
+    (parameters
+      (parameter
+        (identifier)
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (type_identifier)))))
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (type_identifier)
+            (type_identifier))))))
+  (extern_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)))

@@ -143,7 +143,7 @@ fn a_lender_that_can_trap_takes_the_location_of_its_with() {
         rust.contains("pub(crate) fn f_transaction(v_db: ::ouro_rt::rust::Connection, __loc: &::ouro_rt::Loc, __with:"),
         "{rust}"
     );
-    assert!(rust.contains("f_begin(v_db.clone(), __loc)"), "{rust}");
+    assert!(rust.contains("f_begin_at(v_db.clone(), __loc)"), "{rust}");
     let with = rust
         .lines()
         .find(|l| l.contains("f_transaction(__t"))

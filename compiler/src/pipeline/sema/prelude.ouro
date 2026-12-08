@@ -21,10 +21,8 @@ contract Eq(derive=eq_derive):
 
 
 # `[(0, xs[0]), (1, xs[1]), ...]`: for `[f(i, x) for i, x in enumerate(xs)]`.
-def enumerate[T](xs: list[T]) -> list[tuple[int, T]]:
-    return rust_call("lists::enumerate", xs)
+extern def enumerate[T](xs: list[T]) -> list[tuple[int, T]]
 
 
 # The pairs of elements at the same index; as long as the shorter list.
-def zip[A, B](xs: list[A], ys: list[B]) -> list[tuple[A, B]]:
-    return rust_call("lists::zip", xs, ys)
+extern def zip[A, B](xs: list[A], ys: list[B]) -> list[tuple[A, B]]

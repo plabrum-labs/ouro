@@ -103,8 +103,13 @@ pub(super) fn signature(a: &Analysis, f: FuncId, at: Option<Span>) -> Option<Str
     let decl = a.typed.res.func_decl(&a.module, f);
     let head = decl.head.as_str();
     let name = &decl.name.name;
+    let extern_ = if decl.external.is_some() {
+        "extern "
+    } else {
+        ""
+    };
     Some(format!(
-        "{head} {name}{generics}({params}) -> {}{}{}",
+        "{extern_}{head} {name}{generics}({params}) -> {}{}{}",
         sig.ret.subst(&map),
         if sig.lends { " lends" } else { "" },
         raises_text(a, &sig.raises)

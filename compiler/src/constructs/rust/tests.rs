@@ -22,3 +22,50 @@ fn names_match_the_runtime_module() {
         );
     }
 }
+
+#[test]
+fn extern_def_is_only_for_shipped_modules() {
+    let errors = crate::pipeline::sema::checker::tests::diags(
+        "extern def f(x: int) -> int\n\n\ndef main() -> None:\n    pass\n",
+    );
+    assert_eq!(errors, ["`extern def` is only for shipped library modules"]);
+}
+
+#[test]
+fn an_extern_def_cant_raise() {
+    let errors = crate::pipeline::sema::checker::tests::diags(
+        "record E:\n    n: int\n\n\nextern def f(x: int) -> int raises E\n\n\ndef main() -> None:\n    pass\n",
+    );
+    assert_eq!(
+        errors,
+        [
+            "`extern def` is only for shipped library modules",
+            "an `extern def` can't raise: a runtime function returns its result",
+        ]
+    );
+}
+
+#[test]
+fn an_extern_def_is_one_typed_call_into_the_runtime_module_of_its_file() {
+    use std::path::{Path, PathBuf};
+    let main = PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let src = "from orm import connect\n\n\ndef main() -> None:\n    db = connect(\":memory:\")\n"
+        .to_string();
+    let read = |p: &Path| -> Result<String, String> {
+        (p == Path::new("/proj/main.ouro"))
+            .then(|| src.clone())
+            .ok_or_else(|| "missing".to_string())
+    };
+    let mut map = crate::SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read);
+    let rust = crate::pipeline::codegen::generate(&a.program.module, &a.typed, &map);
+    assert!(
+        rust.contains("fn f_connect_at(v_path: ::ouro_rt::Str, __loc: &::ouro_rt::Loc) -> ::ouro_rt::rust::Connection { ::ouro_rt::orm::connect_at(v_path, __loc) }"),
+        "{rust}"
+    );
+}

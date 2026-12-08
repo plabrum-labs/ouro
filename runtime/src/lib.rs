@@ -22,6 +22,7 @@ pub mod orm;
 mod orm_glue;
 #[cfg(feature = "orm")]
 pub mod orm_query;
+pub mod prelude;
 mod regex;
 pub mod rust;
 pub mod scope;

@@ -391,7 +391,10 @@ impl<'a> Formatter<'a> {
             self.last_end = d.span.end;
             return text(self.slice(d.span).trim_end());
         }
-        let inner = self.decl_inner(d, limit);
+        let mut inner = self.decl_inner(d, limit);
+        if d.external.is_some() {
+            inner = Doc::Concat(vec![text("extern "), inner]);
+        }
         if d.private.is_some() {
             Doc::Concat(vec![text("private "), inner])
         } else {

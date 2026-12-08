@@ -124,10 +124,7 @@ impl Checker<'_> {
         let inner = strip_parens(e);
         match &inner.kind {
             ExprKind::Error => {}
-            ExprKind::Call { func, .. } => {
-                if self.is_rust_call(func) {
-                    self.hint = Some(Type::None);
-                }
+            ExprKind::Call { .. } => {
                 let t = self.synth(e);
                 if t.is_error() {
                     self.unknown_stmts.insert(stmt.span);

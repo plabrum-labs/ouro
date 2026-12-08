@@ -8,6 +8,18 @@ impl Parser<'_> {
     /// block. `member`: inside a record, where the first parameter may be a
     /// bare `self` and a broken header skips just this member. Returns
     /// `None` only if there is no name to declare.
+    /// `extern def name(params) -> T`: a runtime function, with no body.
+    pub(crate) fn extern_def(&mut self) -> Option<Decl> {
+        let kw = self.bump().span;
+        self.extern_kw = Some(kw);
+        let mut decl = self.def(DeclHead::Def, false);
+        self.extern_kw = None;
+        if let Some(d) = &mut decl {
+            d.span = kw.to(d.span);
+        }
+        decl
+    }
+
     pub(crate) fn def(&mut self, head: DeclHead, member: bool) -> Option<Decl> {
         let head_tok = self.bump();
         let start = head_tok.span.start;
@@ -26,6 +38,7 @@ impl Parser<'_> {
         };
         let mut decl = Self::empty_decl(head, head_tok.span, name);
         decl.params = Some(Vec::new());
+        decl.external = self.extern_kw.take();
         if self.header(&mut decl, member).is_err() {
             decl.header_error = true;
             if member {
@@ -188,6 +201,9 @@ impl Parser<'_> {
                 decl.body = Some(self.block(&format!("after the {what} header")));
                 return Ok(());
             }
+        }
+        if decl.external.is_some() {
+            return self.line_end();
         }
         let context = format!("after the {what} header");
         // A required hook in a contract has no body.

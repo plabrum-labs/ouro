@@ -104,12 +104,10 @@ pub enum Builtin {
     /// `collect(target, item)`, from the shipped `macros` module: `item` is
     /// code or a plain value, as in a hole.
     Collect,
-    /// `rust_call("m::f", args...)`: shipped library modules only.
-    RustCall,
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 22] = [
+    pub const ALL: [Builtin; 21] = [
         Builtin::Print,
         Builtin::Int,
         Builtin::Float,
@@ -131,7 +129,6 @@ impl Builtin {
         Builtin::DateTime,
         Builtin::ParseInt,
         Builtin::Now,
-        Builtin::RustCall,
     ];
 
     /// The built-ins of the `math` module: not in scope until imported.
@@ -188,7 +185,6 @@ impl Builtin {
             Builtin::FullMatch => "full_match",
             Builtin::HostDefinition => "host_definition",
             Builtin::Collect => "collect",
-            Builtin::RustCall => "rust_call",
         }
     }
 

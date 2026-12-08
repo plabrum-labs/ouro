@@ -601,7 +601,6 @@ impl Gen<'_> {
             }
             Builtin::Exp => self.ordered_call("f64::exp", None, &["x"], args, None),
             Builtin::Log => self.ordered_call("f64::ln", None, &["x"], args, None),
-            Builtin::RustCall => self.rust_call(args),
             Builtin::FullMatch => {
                 let callee = format!(
                     "(|s: ::ouro_rt::Str, p: ::ouro_rt::Str| ::ouro_rt::full_match(&s, &p, {}))",

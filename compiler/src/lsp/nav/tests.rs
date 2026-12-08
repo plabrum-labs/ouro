@@ -600,3 +600,12 @@ fn hover_marks_a_parameter_with_a_default() {
         Some("def pad(s: str, fill: str = ...) -> str")
     );
 }
+
+#[test]
+fn hover_marks_a_function_the_runtime_provides() {
+    let src = "def main() -> None:\n    pairs = enumerate([1])\n";
+    assert_eq!(
+        hover_at(src, "enumerate", 0, 0).as_deref(),
+        Some("extern def enumerate(xs: list[int]) -> list[tuple[int, int]]")
+    );
+}

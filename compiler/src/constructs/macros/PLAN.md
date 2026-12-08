@@ -2,7 +2,7 @@
 
 Goal: web, ORM and dependencies as Ouro libraries over a Rust escape hatch, with the compiler-known code deleted; then `posting` as a library macro; then the primitive types as library records over Rust. One commit per group, `just ci` green after each. Test new behaviour with unit tests and by using it in an example (`CLAUDE.md`, "Tests"); the old fixtures are gone, so the legacy code in `constructs/{web,orm,deps,guards}` is the reference for what to port.
 
-Done: macros, `quote`, compile-time lists, `and`/`or`/`elif` as macros; `Json`, `Eq`, `Show` as derive macros; G1 escape hatch (`rust.T`, `rust_call`); G2 legacy modules renamed `legacy_*`, SQLite and HTTP glue moved into the runtime; G3 `*xs` in list literals, expression and method-position macros, reading compile-time lists; G4 `deps` (`Scope`, `dependency`) and `orm` (`Database`, `Session`, `transaction`, `create_tables`, `model`, `add`/`update`/`delete`), tested in `constructs/{dependencies,models}`.
+Done: macros, `quote`, compile-time lists, `and`/`or`/`elif` as macros; `Json`, `Eq`, `Show` as derive macros; G1 escape hatch (`rust.T`, then `extern def` in place of `rust_call`); G2 legacy modules renamed `legacy_*`, SQLite and HTTP glue moved into the runtime; G3 `*xs` in list literals, expression and method-position macros, reading compile-time lists; G4 `deps` (`Scope`, `dependency`) and `orm` (`Database`, `Session`, `transaction`, `create_tables`, `model`, `add`/`update`/`delete`), tested in `constructs/{dependencies,models}`.
 
 Calls made in G4, for review:
 
@@ -16,7 +16,7 @@ Calls made in G4, for review:
 - A macro takes syntax and returns syntax, at compile time. It rejects shapes with `error(node, "...")`, builds code with `quote:`, and can read another declaration with `definition(name)`, which includes items collected into a value.
 - Deriving is a macro on a contract: `contract Json(derive=json_derive)`. Hand-written hooks win (`definition(X).methods`). Contracts for types are bounds (`T: Json`), never values.
 - Compile-time lists: a record field defaulting to `collected()`; `collect(target, item)` appends from any module; readers see the final list.
-- The escape hatch is only `rust.T` (names `runtime/src/rust.rs` re-exports) and `rust_call("m::f", ...)` (typed from the enclosing function's return type; a runtime function taking `&Loc` gets a hidden `loc` parameter). Shipped modules only.
+- The escape hatch is only `rust.T` (names `runtime/src/rust.rs` re-exports) and `extern def f(x: T) -> R`: a function of the runtime module named like the file (`ouro_rt::orm` for `orm.ouro`), called through one typed wrapper; a name ending in `_at` takes the caller's location. Shipped modules only. Opaque runtime types are `rust::Opaque<T>`, which has `Nullable` from one impl.
 - What stays in the compiler: lexer, parser, fixed grammar; the type system; control flow; operators, indexing, literals, f-strings (tied to contracts); a short list of known names; macros and compile-time evaluation; the escape hatch; codegen, build, diagnostics, LSP.
 - Expression macros: `name(args)` or `recv.name(args)` expands when `name` is an imported macro (receiver is `use.on`, positional args are `args`, `k=v` are settings).
 - Macros sit in the modules users import (`web`, `orm`, `deps`, `json`); big helpers go in shipped-only modules (`web_listing`, `orm_sql`). `builtins` prebuilds every shipped module with macros, with `ouro_rt`'s `orm` feature on.
@@ -36,4 +36,4 @@ Calls made in G4, for review:
 - **G10** `posting` as a macro in the ledger modules (`examples/ledger`, `examples/orders`): `def`s in a use's block may omit annotations; `module X implements C` may carry extra constants; `substitute(syntax, name, replacement)`. Then delete compiler `posting`.
 - **G11** Operator contracts, `Iterable`, implicit `core`.
 - **G12–G13** `bool`, `int`, `float`, then `str`, `list` into `core`, removing each type's compiler tables and LSP builtin hover.
-- **G14** Dates and regex as std Ouro over `rust_call`; Json for primitives in `core`.
+- **G14** Dates and regex as std Ouro over `extern def`; Json for primitives in `core`.

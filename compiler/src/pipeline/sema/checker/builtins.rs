@@ -9,10 +9,6 @@ impl Checker<'_> {
             ty: Type::Int,
         };
         match b {
-            Builtin::RustCall => {
-                let hint = self.cur_hint.take();
-                self.rust_call(call, args, hint)
-            }
             Builtin::Replace => self.replace_call(call, args),
             Builtin::Date => {
                 self.err(

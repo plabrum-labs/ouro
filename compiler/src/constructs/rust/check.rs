@@ -1,8 +1,8 @@
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::{Arg, Expr, ExprKind, Ident, TypeExpr};
+use crate::pipeline::ast::{Decl, Ident, TypeExpr};
 use crate::pipeline::sema::checker::Checker;
-use crate::pipeline::sema::resolve::{Builtin, FuncId, Res};
+use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::types::Type;
 
 use super::{arity, NAMES, PREFIX};
@@ -62,13 +62,6 @@ impl Checker<'_> {
 }
 
 impl Checker<'_> {
-    pub(crate) fn is_rust_call(&self, func: &Expr) -> bool {
-        matches!(
-            self.typed.res.uses.get(&func.span),
-            Some(Res::Builtin(Builtin::RustCall))
-        )
-    }
-
     fn in_library(&self, span: Span) -> bool {
         if span.file == crate::driver::source::PRELUDE_FILE {
             return true;
@@ -77,53 +70,31 @@ impl Checker<'_> {
         self.typed.res.modules[m].library
     }
 
-    pub(crate) fn rust_call(&mut self, call: &Expr, args: &[Arg], hint: Option<Type>) -> Type {
-        if !self.in_library(call.span) {
+    /// `extern def`: shipped modules only, and a plain function: what the
+    /// runtime function does when it fails is its own business, so it can't
+    /// say `raises` or `lends`.
+    pub(crate) fn check_extern(&mut self, id: FuncId, decl: &Decl) {
+        let Some(kw) = decl.external else { return };
+        for (span, what) in [
+            (decl.raises.as_ref().map(|r| r.span), "raise"),
+            (decl.lends, "lend"),
+        ] {
+            if let Some(span) = span {
+                self.err(Diagnostic::error(
+                    span,
+                    format!("an `extern def` can't {what}: a runtime function returns its result"),
+                ));
+            }
+        }
+        if !self.in_library(kw) {
             self.err(
-                Diagnostic::error(call.span, "`rust_call` is only for shipped library modules")
+                Diagnostic::error(kw, "`extern def` is only for shipped library modules")
                     .with_note("Rust functions are not part of the language for programs"),
             );
-            self.synth_args(args);
-            return Type::Error;
+            return;
         }
-        let path = match args.first().map(|a| (&a.value.kind, a.name.is_none())) {
-            Some((ExprKind::Str(s), true)) => s.clone(),
-            _ => {
-                self.err(Diagnostic::error(
-                    call.span,
-                    "`rust_call` takes the function path as its first argument, as in `rust_call(\"module::function\", ...)`",
-                ));
-                self.synth_args(args);
-                return Type::Error;
-            }
-        };
-        if !valid_path(&path) {
-            self.err(Diagnostic::error(
-                args[0].value.span,
-                format!("`{path}` is not a runtime function path like `module::function`"),
-            ));
-        }
-        self.synth_args(&args[1..]);
-        if takes_loc(&path) {
-            match self.cur_fn {
-                Some(f) => {
-                    self.typed.loc_fns.insert(f);
-                }
-                None => self.err(Diagnostic::error(
-                    call.span,
-                    "a `_at` runtime function can only be called from a function",
-                )),
-            }
-        }
-        match hint {
-            Some(t) => t,
-            None => {
-                self.err(
-                    Diagnostic::error(call.span, "`rust_call` needs a result type")
-                        .with_note("return it, or assign it to a local with an annotation: `x: T = rust_call(...)`"),
-                );
-                Type::Error
-            }
+        if takes_loc(&decl.name.name) {
+            self.typed.loc_fns.insert(id);
         }
     }
 
@@ -148,14 +119,6 @@ impl Checker<'_> {
             }
         }
     }
-}
-
-fn valid_path(path: &str) -> bool {
-    let parts: Vec<&str> = path.split("::").collect();
-    parts.len() >= 2
-        && parts
-            .iter()
-            .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
 }
 
 /// Runtime functions named `*_at` take a trailing `&Loc`.

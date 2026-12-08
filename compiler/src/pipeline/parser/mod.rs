@@ -254,6 +254,8 @@ pub(crate) struct Parser<'a> {
     pub(crate) line_ended: bool,
     /// In a header that ends with `:`, where `quote:` is a name and a colon.
     pub(crate) in_header: bool,
+    /// The `extern` before the `def` being parsed.
+    pub(crate) extern_kw: Option<Span>,
 }
 
 pub(crate) fn reserved_message(word: &str) -> String {
@@ -301,6 +303,7 @@ impl<'a> Parser<'a> {
             quotes: Vec::new(),
             line_ended: false,
             in_header: false,
+            extern_kw: None,
         }
     }
 

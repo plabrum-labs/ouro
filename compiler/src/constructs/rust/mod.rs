@@ -26,8 +26,6 @@ pub(crate) const NAMES: &[(&str, usize)] = &[
 
 pub(crate) const PREFIX: &str = "rust.";
 
-pub(crate) use check::takes_loc;
-
 pub(crate) fn arity(name: &str) -> Option<usize> {
     NAMES.iter().find(|(n, _)| *n == name).map(|(_, a)| *a)
 }

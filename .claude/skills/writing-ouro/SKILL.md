@@ -164,6 +164,7 @@ Read the module's source in `compiler/src/driver/source/library/<name>.ouro` bef
 - `deps`: `Scope` and `dependency`.
 - `macros`: what a macro library writes with: `Syntax`, `Use`, `quote:` with holes in names, parameters and members, and the builders `Syntax.name`, `Syntax.call`, `use.as_def()`, `use.as_record(...)`. The `extending-the-compiler` skill says how.
 - `orm`: `connect`, `transaction`, `create_tables`, `model`, `session.add/update` (import `add`, `update`) and `session.delete(row)`, a method.
+- A shipped module may declare a runtime function with `extern def f(x: int) -> int` (no body; `_at` in the name passes the caller's location): `orm.ouro` and the prelude do.
 - `legacy_web`, `legacy_orm`, `legacy_deps`: the old compiler-known framework that `examples/chirp` uses, being replaced.
 
 ## Examples
