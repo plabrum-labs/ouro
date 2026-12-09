@@ -6,10 +6,25 @@ impl Formatter<'_> {
     /// `[elem for x in xs if p]`: flat if it fits, otherwise the element
     /// and each clause on its own line.
     pub(crate) fn comprehension(&mut self, elem: &Expr, clauses: &[CompClause], end: usize) -> Doc {
+        self.comprehension_in(("[", "]"), elem, clauses, end)
+    }
+
+    /// A comprehension in `[]`, or in `{}` when `elem` is a dict's pair.
+    pub(crate) fn comprehension_in(
+        &mut self,
+        (open, close): (&str, &str),
+        elem: &Expr,
+        clauses: &[CompClause],
+        end: usize,
+    ) -> Doc {
         self.depth += 1;
         let mut inner = vec![Doc::SoftLine];
         self.all_before(elem.span.start, &mut inner);
-        inner.push(self.expr(elem, end));
+        inner.push(if open == "{" {
+            self.pair(elem, end)
+        } else {
+            self.expr(elem, end)
+        });
         for c in clauses {
             let span = c.span();
             self.eol_before(span.start, &mut inner);
@@ -31,10 +46,10 @@ impl Formatter<'_> {
         self.all_before(end - 1, &mut inner);
         self.depth -= 1;
         group(vec![
-            text("["),
+            text(open),
             Doc::Indent(inner),
             Doc::SoftLine,
-            text("]"),
+            text(close),
         ])
     }
 }

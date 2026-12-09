@@ -24,7 +24,7 @@ Calls made in G4, for review:
 - Dependencies are matched by parameter name, closest layer first; a missing name or a wrong type is a compile error. Lenders clean up in reverse with `Outcome`; an error with a `status` becomes a response; decode failures are 422. App-scoped values live in a runtime `rust.AppScope` filled by the router's generated `startup`. A router without `path` is the app and reports missing names.
 - `model` makes the record implement `Model[UserId]` (`table()`, `columns()`, `from_row`, `key()`), adds an `XId(int)` record, an `<f>_id` field per relationship, and a property that traps at runtime when not loaded. Tables register through a `collected()` field read by `create_tables`. ORM macros: `query`, `add`, `update`, `where`, `load`, `select`, `order_by`; `all`, `first`, `count`, `exists`, `limit`, `offset`, `delete`, `map` are ordinary generic methods.
 - Primitives become records over Rust (`record int(rust.i64)`), in one implicit std module `core` with the operator contracts (`Add`, `Sub`, `Mul`, `Div`, `Neg`, `Ord`, `Eq`, `Index`), `Iterable[T]` (`def items(self) -> rust.Iter[T]`), `Show`, `Json`, `JsonValue`, `Problems`, `Names`. Dates go in an implicit `dates` module.
-- Out of scope: `Hash`, dicts, sets; inline Rust; `rust.T` in user code; `tuple` as a library type; matching on quoted patterns; `Checked` as a derive.
+- Out of scope: `Hash`, sets; inline Rust; `rust.T` in user code; `tuple` as a library type; matching on quoted patterns; `Checked` as a derive.
 
 ## Remaining groups
 

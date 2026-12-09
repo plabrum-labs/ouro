@@ -528,6 +528,7 @@ impl Checker<'_> {
                 self.check(index, &Type::Int, &Ctx::Index);
                 optional((**t).clone())
             }
+            Type::Dict(k, v) => self.dict_index(index, k, v),
             Type::Error => {
                 self.synth(index);
                 Type::Error
@@ -547,7 +548,7 @@ impl Checker<'_> {
                 );
                 Type::Error
             }
-            Type::Optional(inner) if matches!(**inner, Type::List(_)) => {
+            Type::Optional(inner) if matches!(**inner, Type::List(_) | Type::Dict(..)) => {
                 self.synth(index);
                 self.might_be_none(base, &b);
                 Type::Error
@@ -564,7 +565,7 @@ impl Checker<'_> {
                 self.synth(index);
                 self.err(
                     Diagnostic::error(e.span, format!("{} value can't be indexed", article(&b)))
-                        .with_note("only lists can be indexed, as in `xs[0]`"),
+                        .with_note("only lists and dicts can be indexed, as in `xs[0]`"),
                 );
                 Type::Error
             }

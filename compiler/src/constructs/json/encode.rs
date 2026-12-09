@@ -29,6 +29,17 @@ impl Gen<'_> {
                     "__out.push('['); for ({i}, {x}) in ::ouro_rt::List::as_slice({val}).iter().enumerate() {{ j::write_sep(__out, {i}); {body} }} __out.push(']');"
                 )
             }
+            Type::Dict(_, inner) => {
+                let (i, k, x) = (
+                    format!("__i{depth}"),
+                    format!("__k{depth}"),
+                    format!("__x{depth}"),
+                );
+                let body = self.enc(inner, &x, depth + 1);
+                format!(
+                    "__out.push('{{'); for ({i}, ({k}, {x})) in ::ouro_rt::Dict::as_slice({val}).iter().enumerate() {{ j::write_key(__out, {i}, &**{k}); {body} }} __out.push('}}');"
+                )
+            }
             Type::Named(..) => {
                 let n = self.json_type(t);
                 format!("{}(__out, {val}, __loc, __camel);", call_of(n, "enc"))

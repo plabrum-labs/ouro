@@ -13,6 +13,11 @@ pub fn rust_type(t: &Type, typed: &Typed) -> String {
         Type::None => "()".into(),
         Type::Optional(t) => format!("::std::option::Option<{}>", rust_type(t, typed)),
         Type::List(t) => format!("::ouro_rt::List<{}>", rust_type(t, typed)),
+        Type::Dict(k, v) => format!(
+            "::ouro_rt::Dict<{}, {}>",
+            rust_type(k, typed),
+            rust_type(v, typed)
+        ),
         Type::Tuple(ts) => {
             let ts: Vec<String> = ts.iter().map(|t| rust_type(t, typed)).collect();
             format!("({},)", ts.join(", "))
@@ -91,6 +96,10 @@ pub(crate) fn generic_subst(t: &Type, map: &TMap) -> Type {
             .map_or_else(|| t.clone(), |(_, a)| a.clone()),
         Type::Optional(i) => Type::Optional(Box::new(generic_subst(i, map))),
         Type::List(i) => Type::List(Box::new(generic_subst(i, map))),
+        Type::Dict(k, v) => Type::Dict(
+            Box::new(generic_subst(k, map)),
+            Box::new(generic_subst(v, map)),
+        ),
         Type::Tuple(ts) => Type::Tuple(ts.iter().map(|t| generic_subst(t, map)).collect()),
         Type::Named(id, n, args) => Type::Named(
             *id,
@@ -127,6 +136,7 @@ pub(crate) fn needs_conv(d: &Type, map: &TMap) -> bool {
             needs_conv(i, map)
         }
         Type::List(i) => needs_conv(i, map),
+        Type::Dict(k, v) => needs_conv(k, map) || needs_conv(v, map),
         Type::Tuple(ts) => ts.iter().any(|t| needs_conv(t, map)),
         _ => false,
     }
@@ -173,6 +183,11 @@ pub(crate) fn conv(code: String, d: &Type, map: &TMap, to_generic: bool, depth: 
         Type::List(i) => format!(
             "::ouro_rt::List::map(&{code}, |{c}| {})",
             conv(c.clone(), i, map, to_generic, depth + 1)
+        ),
+        Type::Dict(k, v) => format!(
+            "::ouro_rt::Dict::map(&{code}, |{c}k, {c}v| ({}, {}))",
+            conv(format!("{c}k"), k, map, to_generic, depth + 1),
+            conv(format!("{c}v"), v, map, to_generic, depth + 1)
         ),
         Type::Tuple(ts) => {
             let parts: Vec<String> = ts

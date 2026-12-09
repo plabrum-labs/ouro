@@ -97,7 +97,7 @@ impl Parser<'_> {
                 self.expr()?
             };
             if items.is_empty() && self.at(&T::For) {
-                return self.comprehension(start, item);
+                return self.comprehension(start, item, &T::RBracket);
             }
             items.push(item);
             if !self.eat(&T::Comma) && !self.at(&T::RBracket) {
@@ -114,7 +114,7 @@ impl Parser<'_> {
     /// The clauses of a comprehension after its element, through the `]`.
     /// An iterable or condition is an `or` expression, as in Python, so
     /// `[x for x in xs if p(x)]` doesn't read `xs if ...` as a conditional.
-    pub(crate) fn comprehension(&mut self, start: usize, elem: Expr) -> PResult<Expr> {
+    pub(crate) fn comprehension(&mut self, start: usize, elem: Expr, close: &T) -> PResult<Expr> {
         let mut clauses = Vec::new();
         loop {
             let clause_start = self.span().start;
@@ -138,15 +138,21 @@ impl Parser<'_> {
                         cond,
                     });
                 }
-                T::RBracket => {
+                t if t == *close => {
                     self.bump();
+                    let (elem, dict) = (Box::new(elem), *close == T::RBrace);
+                    let kind = if dict {
+                        ExprKind::DictComp { elem, clauses }
+                    } else {
+                        ExprKind::Comprehension { elem, clauses }
+                    };
                     return Ok(Expr {
-                        kind: ExprKind::Comprehension {
-                            elem: Box::new(elem),
-                            clauses,
-                        },
+                        kind,
                         span: self.since(start),
                     });
+                }
+                _ if *close == T::RBrace => {
+                    return Err(self.expected("`for`, `if`, or `}` in the comprehension"))
                 }
                 _ => return Err(self.expected("`for`, `if`, or `]` in the comprehension")),
             }

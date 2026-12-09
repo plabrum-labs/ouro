@@ -48,7 +48,7 @@ enum Names:
     Camel
 
 
-# Any JSON value; an object keeps its members in the order written.
+# Any JSON value; an object keeps its members in the order written (a repeated key keeps its last value).
 enum JsonValue:
     Null
     Bool(value: bool)
@@ -56,7 +56,10 @@ enum JsonValue:
     Float(value: float)
     Text(value: str)
     Array(items: list[JsonValue])
-    Object(members: list[tuple[str, JsonValue]])
+    Object(members: dict[str, JsonValue])
+
+    def of_members(members: list[tuple[str, JsonValue]]) -> JsonValue:
+        return JsonValue.Object({k: v for k, v in members})
 
     def as_bool(self) -> bool | None:
         match self:
@@ -95,7 +98,7 @@ enum JsonValue:
             case _:
                 return None
 
-    def as_object(self) -> list[tuple[str, JsonValue]] | None:
+    def as_object(self) -> dict[str, JsonValue] | None:
         match self:
             case Object(members):
                 return members
@@ -160,21 +163,14 @@ def key_path(path: str, key: str) -> str:
 
 # One problem for each member of `members` whose key isn't in `known`.
 def unknown_keys(
-    members: list[tuple[str, JsonValue]],
+    members: dict[str, JsonValue],
     known: list[str],
     path: str,
 ) -> Problems | None:
-    keys = members.map(_key_of)
-    unknown = keys.filter(fn(k) => k not in known)
+    unknown = members.keys().filter(fn(k) => k not in known)
     return join_problems(
         unknown.map(fn(k) => problems_at(key_path(path, k), "unknown field")),
     )
-
-
-def _key_of(member: tuple[str, JsonValue]) -> str:
-    match member:
-        case (key, _):
-            return key
 
 
 # The value `text` writes.
@@ -242,23 +238,15 @@ def from_json_of[T: Json](value: JsonValue, path: str, names: Names) -> Decoded[
     return T.from_json(value, path, names)
 
 
-def _lookup(members: list[tuple[str, JsonValue]], key: str) -> JsonValue | None:
-    found = members.filter(fn(m) => _key_of(m) == key)
-    last = found[len(found) - 1] except: return None
-    match last:
-        case (_, value):
-            return value
-
-
 # The member `key` of an object, decoded; a missing one is a problem.
 def field[T: Json](
-    members: list[tuple[str, JsonValue]],
+    members: dict[str, JsonValue],
     key: str,
     path: str,
     names: Names,
 ) -> Decoded[T]:
     where = key_path(path, key)
-    found = _lookup(members, key)
+    found = members.get(key)
     if found is None:
         return Decoded.Failed(problems_at(where, "missing"))
     return T.from_json(found, where, names)
@@ -266,13 +254,13 @@ def field[T: Json](
 
 # Like `field`, with `default` for a missing member.
 def field_or[T: Json](
-    members: list[tuple[str, JsonValue]],
+    members: dict[str, JsonValue],
     key: str,
     path: str,
     names: Names,
     default: T,
 ) -> Decoded[T]:
-    found = _lookup(members, key)
+    found = members.get(key)
     if found is None:
         return Decoded.Value(default)
     return T.from_json(found, key_path(path, key), names)
@@ -283,9 +271,9 @@ def unknown_case(path: str, text: str) -> Problems:
 
 
 # The `type` of an object that stands for a case of an enum with payloads.
-def case_of(members: list[tuple[str, JsonValue]], path: str) -> Decoded[str]:
+def case_of(members: dict[str, JsonValue], path: str) -> Decoded[str]:
     where = key_path(path, "type")
-    found = _lookup(members, "type")
+    found = members.get("type")
     if found is None:
         return Decoded.Failed(problems_at(where, "missing"))
     return str_from_json(found, where, Names.AsWritten)
@@ -454,6 +442,58 @@ def _items_from_json[T: Json](
             return _items_from_json(items, i + 1, path, names, done + [x], found)
         case Failed(problems):
             return _items_from_json(items, i + 1, path, names, done, found + [problems])
+
+
+def dict_to_json[T: Json](d: dict[str, T], names: Names) -> JsonValue:
+    return JsonValue.Object({k: v.to_json(names) for k, v in d.items()})
+
+
+def dict_from_json[T: Json](
+    value: JsonValue,
+    path: str,
+    names: Names,
+) -> Decoded[dict[str, T]]:
+    members = value.as_object()
+    if members is None:
+        return Decoded.Failed(wrong_kind(path, "an object", value))
+    start: list[tuple[str, T]] = []
+    return _members_from_json(members.items(), 0, path, names, start, [])
+
+
+def _members_from_json[T: Json](
+    members: list[tuple[str, JsonValue]],
+    i: int,
+    path: str,
+    names: Names,
+    done: list[tuple[str, T]],
+    found: list[Problems | None],
+) -> Decoded[dict[str, T]]:
+    member = members[i] except:
+        joined = join_problems(found)
+        if joined is None:
+            return Decoded.Value({k: v for k, v in done})
+        return Decoded.Failed(joined)
+    key, item = member
+    decoded: Decoded[T] = T.from_json(item, key_path(path, key), names)
+    match decoded:
+        case Value(x):
+            return _members_from_json(
+                members,
+                i + 1,
+                path,
+                names,
+                done + [(key, x)],
+                found,
+            )
+        case Failed(problems):
+            return _members_from_json(
+                members,
+                i + 1,
+                path,
+                names,
+                done,
+                found + [problems],
+            )
 
 
 def encode_via[T: Json](x: T, names: Names) -> str:

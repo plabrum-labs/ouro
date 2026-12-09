@@ -846,6 +846,19 @@ impl<'a> Formatter<'a> {
                 |f, i| f.expr(i, i.span.end),
             ),
             ExprKind::Comprehension { elem, clauses } => self.comprehension(elem, clauses, end),
+            ExprKind::DictComp { elem, clauses } => {
+                self.comprehension_in(("{", "}"), elem, clauses, end)
+            }
+            ExprKind::Dict(items) => self.list(
+                "{",
+                "}",
+                items,
+                end - 1,
+                end,
+                true,
+                |i| i.span,
+                |f, i| f.pair(i, i.span.end),
+            ),
             ExprKind::Lambda(l) => {
                 let params: Vec<String> = l
                     .params

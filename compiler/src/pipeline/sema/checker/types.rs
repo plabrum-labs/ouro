@@ -32,7 +32,7 @@ impl Checker<'_> {
                     return self.lower_rust(t, name, args, quiet);
                 }
                 match name.name.as_str() {
-                    "list" | "tuple" => return self.lower_container(t, name, args, quiet),
+                    "list" | "tuple" | "dict" => return self.lower_container(t, name, args, quiet),
                     _ => {}
                 }
                 if let Some((_, t)) = self.tparams.iter().rev().find(|(n, _)| *n == name.name) {
@@ -152,8 +152,9 @@ impl Checker<'_> {
                                     name.span,
                                     format!("unknown type `{}`", name.name),
                                 );
-                                let builtins =
-                                    ["int", "float", "bool", "str", "None", "list", "tuple"];
+                                let builtins = [
+                                    "int", "float", "bool", "str", "None", "list", "tuple", "dict",
+                                ];
                                 let m = self.typed.res.module_of_file(t.span.file);
                                 let scope = &self.typed.res.scopes[m];
                                 let user = scope
@@ -207,7 +208,7 @@ impl Checker<'_> {
         }
     }
 
-    /// `list[T]` and `tuple[A, B, ...]`.
+    /// `list[T]`, `dict[K, V]` and `tuple[A, B, ...]`.
     pub(crate) fn lower_container(
         &mut self,
         t: &TypeExpr,
@@ -217,7 +218,8 @@ impl Checker<'_> {
     ) -> Type {
         let tys: Vec<Type> = args.iter().map(|a| self.lower(a, quiet)).collect();
         let problem = match (name.name.as_str(), tys.len()) {
-            ("list", 1) | ("tuple", 2..) => None,
+            ("list", 1) | ("tuple", 2..) | ("dict", 2) => None,
+            ("dict", _) => Some("`dict` takes a key type and a value type, as in `dict[str, int]`"),
             ("list", 0) => Some("`list` needs an element type, as in `list[int]`"),
             ("list", _) => Some("`list` takes one element type, as in `list[int]`"),
             (_, 0) => Some("`tuple` needs its element types, as in `tuple[int, str]`"),
@@ -234,6 +236,10 @@ impl Checker<'_> {
         }
         if name.name == "list" {
             Type::List(Box::new(tys.into_iter().next().unwrap()))
+        } else if name.name == "dict" {
+            let mut it = tys.into_iter();
+            let (k, v) = (it.next().unwrap(), it.next().unwrap());
+            Type::Dict(Box::new(k), Box::new(v))
         } else {
             Type::Tuple(tys)
         }

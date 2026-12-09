@@ -87,12 +87,17 @@ impl Checker<'_> {
                 let t = self.synth(arg);
                 match t.without_none() {
                     _ if t.is_error() => {}
-                    Type::Str | Type::List(_) if t.is_optional() => self.might_be_none(arg, &t),
-                    Type::Str | Type::List(_) => {}
+                    Type::Str | Type::List(_) | Type::Dict(..) if t.is_optional() => {
+                        self.might_be_none(arg, &t)
+                    }
+                    Type::Str | Type::List(_) | Type::Dict(..) => {}
                     _ => self.err(
                         Diagnostic::error(
                             arg.span,
-                            format!("`len(...)` takes a `str` or a list, not {}", article(&t)),
+                            format!(
+                                "`len(...)` takes a `str`, a list or a dict, not {}",
+                                article(&t)
+                            ),
                         )
                         .with_primary_label(format!("this is `{t}`")),
                     ),

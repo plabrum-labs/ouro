@@ -807,6 +807,8 @@ module.exports = grammar({
       $.list,
       $.tuple,
       $.list_comprehension,
+      $.dictionary,
+      $.dictionary_comprehension,
       $.call,
       $.attribute,
       $.subscript,
@@ -896,6 +898,24 @@ module.exports = grammar({
       repeat1(seq(',', $.expression)),
       optional(','),
       ')',
+    ),
+
+    /** `{k: v, ...}`, `{}`. */
+    dictionary: $ => seq('{', commaSep($.pair), '}'),
+
+    pair: $ => seq(
+      field('key', $.expression),
+      ':',
+      field('value', $.expression),
+    ),
+
+    /** `{k: v for k, v in d.items() if p(v)}`. */
+    dictionary_comprehension: $ => seq(
+      '{',
+      field('body', $.pair),
+      $.for_in_clause,
+      repeat(choice($.for_in_clause, $.if_clause)),
+      '}',
     ),
 
     /** `[f(x) for x in xs if p(x) for y in ys]`. */

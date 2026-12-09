@@ -360,6 +360,7 @@ pub(crate) fn contains_fn(t: &Type) -> bool {
     match t {
         Type::Fn { .. } => true,
         Type::Optional(t) | Type::List(t) => contains_fn(t),
+        Type::Dict(k, v) => contains_fn(k) || contains_fn(v),
         Type::Tuple(ts) => ts.iter().any(contains_fn),
         Type::Named(_, _, args) => args.iter().any(contains_fn),
         _ => false,
@@ -372,6 +373,7 @@ pub(crate) fn contains_float(t: &Type) -> bool {
     match t {
         Type::Float => true,
         Type::Optional(t) | Type::List(t) => contains_float(t),
+        Type::Dict(k, v) => contains_float(k) || contains_float(v),
         Type::Tuple(ts) => ts.iter().any(contains_float),
         _ => false,
     }

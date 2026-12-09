@@ -84,6 +84,8 @@ pub enum CallKind {
     FnValue,
     /// `xs.map(f)` and the other list methods.
     ListMethod(ListMethod),
+    /// `d.get(k)`, `d.set(k, v)` and the other `dict` methods.
+    DictMethod(DictMethod),
     /// `s.contains(x)` and the other `str` methods.
     StrMethod(StrMethod),
 }
@@ -110,6 +112,40 @@ pub enum ListMethod {
     Any,
     All,
     Find,
+}
+
+/// The methods of `dict[K, V]`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DictMethod {
+    Get,
+    Set,
+    Without,
+    Keys,
+    Values,
+    Items,
+}
+
+impl DictMethod {
+    pub fn from_name(name: &str) -> Option<DictMethod> {
+        Some(match name {
+            "get" => DictMethod::Get,
+            "set" => DictMethod::Set,
+            "without" => DictMethod::Without,
+            "keys" => DictMethod::Keys,
+            "values" => DictMethod::Values,
+            "items" => DictMethod::Items,
+            _ => return None,
+        })
+    }
+
+    /// The parameter names; a key is `k` and a value `v`.
+    pub fn params(self) -> &'static [&'static str] {
+        match self {
+            DictMethod::Get | DictMethod::Without => &["k"],
+            DictMethod::Set => &["k", "v"],
+            DictMethod::Keys | DictMethod::Values | DictMethod::Items => &[],
+        }
+    }
 }
 
 /// The methods of `str`.
@@ -396,6 +432,7 @@ impl Typed {
             Type::Error | Type::Param(..) => true,
             Type::None | Type::Tuple(_) | Type::Fn { .. } | Type::Rust(..) => false,
             Type::Optional(t) | Type::List(t) => self.is_json(t),
+            Type::Dict(k, v) => **k == Type::Str && self.is_json(v),
             Type::Named(id, _, args) => {
                 let own = match &self.types[id.0 as usize].kind {
                     TypeKind::Record(r) => match &r.base {
@@ -436,6 +473,7 @@ impl Typed {
             },
             Type::Optional(inner) => optional(self.erase(inner)),
             Type::List(inner) => Type::List(Box::new(self.erase(inner))),
+            Type::Dict(k, v) => Type::Dict(Box::new(self.erase(k)), Box::new(self.erase(v))),
             Type::Tuple(ts) => Type::Tuple(ts.iter().map(|t| self.erase(t)).collect()),
             Type::Fn {
                 params,

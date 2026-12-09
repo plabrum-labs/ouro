@@ -82,6 +82,12 @@ impl Gen<'_> {
         ));
         targets.push((
             format!("<{bound}>"),
+            "::ouro_rt::Dict<::ouro_rt::Str, t_T>".into(),
+            "dict".into(),
+            "::<t_T>".into(),
+        ));
+        targets.push((
+            format!("<{bound}>"),
             "::std::option::Option<t_T>".into(),
             "option".into(),
             "::<t_T>".into(),
@@ -186,6 +192,18 @@ impl Gen<'_> {
                 let body = self.json_checks(inner, &x, &item_path, problem_id, depth + 1)?;
                 Some(format!(
                     "for ({i}, {x}) in ::ouro_rt::List::as_slice({val}).iter().enumerate() {{ let {q} = ::std::format!(\"{{}}[{{}}]\", {path}, {i}); {body} }}"
+                ))
+            }
+            Type::Dict(_, inner) => {
+                let (k, x, q) = (
+                    format!("__k{depth}"),
+                    format!("__x{depth}"),
+                    format!("__q{depth}"),
+                );
+                let item_path = format!("&*{q}");
+                let body = self.json_checks(inner, &x, &item_path, problem_id, depth + 1)?;
+                Some(format!(
+                    "for ({k}, {x}) in ::ouro_rt::Dict::as_slice({val}).iter() {{ let {q} = ::std::format!(\"{{}}.{{}}\", {path}, {k}); {body} }}"
                 ))
             }
             Type::Named(id, ..) => {

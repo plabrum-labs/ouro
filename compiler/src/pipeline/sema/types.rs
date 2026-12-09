@@ -48,6 +48,8 @@ pub enum Type {
     /// [`optional`].
     Optional(Box<Type>),
     List(Box<Type>),
+    /// `dict[K, V]`: an insertion-ordered map whose keys are `Eq`.
+    Dict(Box<Type>, Box<Type>),
     Tuple(Vec<Type>),
     /// A record or enum, with its name for messages and its type arguments
     /// (empty unless the declaration is generic). Two named types are the
@@ -145,6 +147,7 @@ impl Type {
         match self {
             Type::Param(..) => false,
             Type::Optional(t) | Type::List(t) => t.is_closed(),
+            Type::Dict(k, v) => k.is_closed() && v.is_closed(),
             Type::Tuple(ts) => ts.iter().all(Type::is_closed),
             Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().all(Type::is_closed),
             Type::Fn {
@@ -165,6 +168,7 @@ impl Type {
     pub fn depth(&self) -> usize {
         1 + match self {
             Type::Optional(t) | Type::List(t) => t.depth(),
+            Type::Dict(k, v) => k.depth().max(v.depth()),
             Type::Tuple(ts) | Type::Named(_, _, ts) | Type::Rust(_, ts) => {
                 ts.iter().map(Type::depth).max().unwrap_or(0)
             }
@@ -217,6 +221,7 @@ impl Type {
             | Type::Error => true,
             Type::Float | Type::Fn { .. } | Type::Rust(..) => false,
             Type::Optional(t) | Type::List(t) => t.is_eq(named, param),
+            Type::Dict(k, v) => k.is_eq(named, param) && v.is_eq(named, param),
             Type::Tuple(ts) => ts.iter().all(|t| t.is_eq(named, param)),
             // Conditional `Eq`: `Page[T]` is `Eq` when `T` is.
             Type::Named(id, _, args) => named(*id) && args.iter().all(|a| a.is_eq(named, param)),
@@ -249,6 +254,7 @@ impl Type {
                 .map_or_else(|| self.clone(), |(_, t)| t.clone()),
             Type::Optional(t) => optional(t.subst(map)),
             Type::List(t) => Type::List(Box::new(t.subst(map))),
+            Type::Dict(k, v) => Type::Dict(Box::new(k.subst(map)), Box::new(v.subst(map))),
             Type::Tuple(ts) => Type::Tuple(ts.iter().map(|t| t.subst(map)).collect()),
             Type::Named(id, n, args) => {
                 Type::Named(*id, n.clone(), args.iter().map(|t| t.subst(map)).collect())
@@ -278,6 +284,7 @@ impl Type {
             Type::Named(d, ..) if *d == id => with.clone(),
             Type::Optional(t) => optional(go(t)),
             Type::List(t) => Type::List(Box::new(go(t))),
+            Type::Dict(k, v) => Type::Dict(Box::new(go(k)), Box::new(go(v))),
             Type::Tuple(ts) => Type::Tuple(ts.iter().map(go).collect()),
             Type::Named(d, n, args) => Type::Named(*d, n.clone(), args.iter().map(go).collect()),
             Type::Rust(n, args) => Type::Rust(n.clone(), args.iter().map(go).collect()),
@@ -320,6 +327,7 @@ impl Type {
                 inner.collapses_at(map, in_arg)
             }
             Type::List(t) => t.collapses_at(map, in_arg),
+            Type::Dict(k, v) => k.collapses_at(map, in_arg) || v.collapses_at(map, in_arg),
             Type::Tuple(ts) => ts.iter().any(|t| t.collapses_at(map, in_arg)),
             Type::Named(_, _, args) | Type::Rust(_, args) => {
                 args.iter().any(|t| t.collapses_at(map, true))
@@ -337,6 +345,7 @@ impl Type {
         match self {
             Type::Param(id, _) => *id == p,
             Type::Optional(t) | Type::List(t) => t.mentions(p),
+            Type::Dict(k, v) => k.mentions(p) || v.mentions(p),
             Type::Tuple(ts) => ts.iter().any(|t| t.mentions(p)),
             Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().any(|t| t.mentions(p)),
             Type::Fn {
@@ -374,6 +383,7 @@ impl Type {
         match self {
             Type::Error => true,
             Type::Optional(t) | Type::List(t) => t.has_error(),
+            Type::Dict(k, v) => k.has_error() || v.has_error(),
             Type::Tuple(ts) => ts.iter().any(Type::has_error),
             Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().any(Type::has_error),
             Type::Fn {
@@ -395,6 +405,7 @@ impl Type {
         match self {
             Type::Param(..) => true,
             Type::Optional(t) | Type::List(t) => t.has_params(),
+            Type::Dict(k, v) => k.has_params() || v.has_params(),
             Type::Tuple(ts) => ts.iter().any(Type::has_params),
             Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().any(Type::has_params),
             Type::Fn {
@@ -441,7 +452,8 @@ pub fn same(a: &Type, b: &Type) -> bool {
 
 /// `s <: t`: a value of type `s` may be used where `t` is expected.
 ///
-/// Reflexive; `T <: T | None`; `list`, `Optional` and `tuple` are covariant.
+/// Reflexive; `T <: T | None`; `list`, `Optional` and `tuple` are covariant
+/// (`dict` is not).
 /// [`Type::Error`] is compatible both ways.
 pub fn is_subtype(s: &Type, t: &Type) -> bool {
     match (s, t) {
@@ -581,6 +593,7 @@ impl fmt::Display for Type {
                 Ok(())
             }
             Type::List(t) => write!(f, "list[{t}]"),
+            Type::Dict(k, v) => write!(f, "dict[{k}, {v}]"),
             Type::Tuple(ts) => {
                 f.write_str("tuple[")?;
                 for (i, t) in ts.iter().enumerate() {

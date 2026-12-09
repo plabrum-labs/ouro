@@ -13,6 +13,7 @@ use std::rc::Rc;
 
 mod arith;
 mod dates;
+mod dicts;
 pub mod json;
 pub mod lists;
 pub mod macros;
@@ -33,6 +34,7 @@ pub mod web;
 
 pub use arith::*;
 pub use dates::*;
+pub use dicts::*;
 pub use lists::*;
 pub use regex::full_match;
 pub use show::*;
@@ -362,21 +364,41 @@ pub trait Nullable: Sized {
     fn canon(o: Option<Self>) -> Option<Self> {
         o
     }
+
+    /// Feeds a `dict` index. Equal values must hash equally; a type that
+    /// writes nothing (a record or enum) puts every key in one bucket, and
+    /// lookup falls back to `==`.
+    fn dict_hash(&self, _: &mut std::collections::hash_map::DefaultHasher) {}
 }
 
-impl Nullable for i64 {}
-impl Nullable for bool {}
+macro_rules! hashed {
+    ($($t:ty),+) => { $(impl Nullable for $t {
+        fn dict_hash(&self, h: &mut std::collections::hash_map::DefaultHasher) {
+            std::hash::Hash::hash(self, h);
+        }
+    })+ };
+}
+hashed!(i64, bool, Str, Date, DateTime);
 impl Nullable for f64 {}
-impl Nullable for Str {}
-impl Nullable for Date {}
-impl Nullable for DateTime {}
-impl<T> Nullable for List<T> {}
+impl<T: Nullable> Nullable for List<T> {
+    fn dict_hash(&self, h: &mut std::collections::hash_map::DefaultHasher) {
+        for x in self.as_slice() {
+            x.dict_hash(h);
+        }
+    }
+}
+impl<K, V> Nullable for Dict<K, V> {}
 impl Nullable for () {
     fn canon(_: Option<()>) -> Option<()> {
         None
     }
 }
-impl<T> Nullable for Option<T> {
+impl<T: Nullable> Nullable for Option<T> {
+    fn dict_hash(&self, h: &mut std::collections::hash_map::DefaultHasher) {
+        if let Some(x) = self {
+            x.dict_hash(h);
+        }
+    }
     fn canon(o: Option<Option<T>>) -> Option<Option<T>> {
         match o {
             Some(None) => None,
@@ -386,9 +408,13 @@ impl<T> Nullable for Option<T> {
 }
 
 macro_rules! nullable_tuples {
-    ($(($($t:ident),+))+) => { $(impl<$($t),+> Nullable for ($($t,)+) {})+ };
+    ($(($($t:ident $i:tt),+))+) => { $(impl<$($t: Nullable),+> Nullable for ($($t,)+) {
+        fn dict_hash(&self, h: &mut std::collections::hash_map::DefaultHasher) {
+            $(self.$i.dict_hash(h);)+
+        }
+    })+ };
 }
-nullable_tuples! { (A) (A, B) (A, B, C) (A, B, C, D) (A, B, C, D, E) (A, B, C, D, E, F) (A, B, C, D, E, F, G) (A, B, C, D, E, F, G, H) (A, B, C, D, E, F, G, H, I) (A, B, C, D, E, F, G, H, I, J) (A, B, C, D, E, F, G, H, I, J, K) (A, B, C, D, E, F, G, H, I, J, K, L) }
+nullable_tuples! { (A 0) (A 0, B 1) (A 0, B 1, C 2) (A 0, B 1, C 2, D 3) (A 0, B 1, C 2, D 3, E 4) (A 0, B 1, C 2, D 3, E 4, F 5) (A 0, B 1, C 2, D 3, E 4, F 5, G 6) (A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7) (A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7, I 8) (A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7, I 8, J 9) (A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7, I 8, J 9, K 10) (A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7, I 8, J 9, K 10, L 11) }
 
 // ----- functions -------------------------------------------------------------
 

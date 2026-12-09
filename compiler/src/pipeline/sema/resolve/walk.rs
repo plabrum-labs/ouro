@@ -263,12 +263,14 @@ impl<'a> Resolver<'a> {
                 }
             }
             ExprKind::Spread(x) => self.expr(x),
-            ExprKind::List(items) | ExprKind::Tuple(items) => {
+            ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Dict(items) => {
                 for e in items {
                     self.expr(e);
                 }
             }
-            ExprKind::Comprehension { elem, clauses } => self.comprehension(elem, clauses),
+            ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
+                self.comprehension(elem, clauses)
+            }
             ExprKind::Lambda(l) => {
                 self.scopes.push(Vec::new());
                 // A lambda's parameter that repeats an enclosing one is a

@@ -176,27 +176,8 @@ impl Parser<'_> {
                 });
             }
             T::LBrace => {
-                // Skip the whole literal so nothing cascades after it.
-                let mut depth = 0usize;
-                loop {
-                    match self.peek() {
-                        T::LBrace => depth += 1,
-                        T::RBrace => depth = depth.saturating_sub(1),
-                        T::Eof => break,
-                        _ => {}
-                    }
-                    self.bump();
-                    if depth == 0 {
-                        break;
-                    }
-                }
-                if !self.line_has_lexer_error() && !self.in_unclosed(span.start) {
-                    self.diags.push(
-                        Diagnostic::error(span, "Ouro has no dict or set literals")
-                            .with_note("use a list of records or tuples"),
-                    );
-                }
-                return Err(Recover);
+                self.bump();
+                return self.nested(|p| p.dict_or_comprehension(span.start));
             }
             _ => return Err(self.expected("an expression")),
         };

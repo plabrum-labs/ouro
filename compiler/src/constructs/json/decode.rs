@@ -35,6 +35,18 @@ impl Gen<'_> {
                     "match j::expect_array({v}, __p) {{ ::std::option::Option::None => ::std::option::Option::None, ::std::option::Option::Some(__items) => {{ let mut {out} = ::std::vec::Vec::new(); let mut {ok} = true; for ({i}, {x}) in __items.iter().enumerate() {{ __p.push_index({i}); match {body} {{ ::std::option::Option::Some(__y) => {out}.push(__y), ::std::option::Option::None => {ok} = false }} __p.pop(); }} if {ok} {{ ::std::option::Option::Some(::ouro_rt::List::from_vec({out})) }} else {{ ::std::option::Option::None }} }} }}"
                 )
             }
+            Type::Dict(_, inner) => {
+                let (k, x, out, ok) = (
+                    format!("__k{depth}"),
+                    format!("__x{depth}"),
+                    format!("__l{depth}"),
+                    format!("__ok{depth}"),
+                );
+                let body = self.dec(inner, &x, depth + 1);
+                format!(
+                    "match j::expect_object({v}, __p) {{ ::std::option::Option::None => ::std::option::Option::None, ::std::option::Option::Some(__items) => {{ let mut {out} = ::std::vec::Vec::new(); let mut {ok} = true; for ({k}, {x}) in __items.iter() {{ __p.push_field({k}); match {body} {{ ::std::option::Option::Some(__y) => {out}.push((::ouro_rt::Str::from({k}.as_str()), __y)), ::std::option::Option::None => {ok} = false }} __p.pop(); }} if {ok} {{ ::std::option::Option::Some(::ouro_rt::Dict::from_vec({out})) }} else {{ ::std::option::Option::None }} }} }}"
+                )
+            }
             Type::Named(..) => {
                 let n = self.json_type(t);
                 format!("{}({v}, __p, __camel)", call_of(n, "dec"))

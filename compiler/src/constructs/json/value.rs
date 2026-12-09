@@ -67,7 +67,7 @@ impl Gen<'_> {
                  _ => {{ let x: f64 = n.parse().unwrap_or(f64::NAN); {float} }} }} }}, \
              V::String(s) => {text}, \
              V::Array(a) => {{ let items = ::ouro_rt::List::from_vec(a.iter().map(conv).collect()); {array} }}, \
-             V::Object(o) => {{ let members = ::ouro_rt::List::from_vec(o.iter().map(|(k, x)| (::ouro_rt::Str::from(k.as_str()), conv(x))).collect()); {object} }}, \
+             V::Object(o) => {{ let members = ::ouro_rt::Dict::from_vec(o.iter().map(|(k, x)| (::ouro_rt::Str::from(k.as_str()), conv(x))).collect()); {object} }}, \
              }} }} \
              match ::ouro_rt::json::parse(&v_text) {{ \
                  ::std::result::Result::Ok(v) => ::std::result::Result::Ok(conv(&v)), \

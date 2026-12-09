@@ -36,6 +36,8 @@ const KINDS: &[&str] = &[
     "comp",
     "comp_for",
     "comp_if",
+    "dict",
+    "dict_comp",
     "cond",
     "lambda",
     "hole",

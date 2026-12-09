@@ -74,6 +74,30 @@ impl Checker<'_> {
                 }
                 Some(target.clone())
             }
+            (ExprKind::Dict(items), Type::Error) if items.is_empty() => Some(Type::Error),
+            (ExprKind::Dict(items), t) if items.is_empty() && !matches!(t, Type::Dict(..)) => {
+                self.err(Diagnostic::error(
+                    e.span,
+                    format!("expected `{expected}`, found an empty dict"),
+                ));
+                Some(Type::Error)
+            }
+            (ExprKind::Dict(items), Type::Dict(k, v)) => {
+                for item in items {
+                    self.check_pair(item, k, v, ctx);
+                }
+                if let Some(first) = items.first() {
+                    self.require_key(crate::constructs::dicts::pair_parts(first).0.span, k);
+                }
+                Some(target.clone())
+            }
+            (ExprKind::DictComp { elem, clauses }, Type::Dict(k, v)) => {
+                let mark = self.clauses(clauses);
+                self.check_pair(elem, k, v, ctx);
+                self.narrow.truncate(mark);
+                self.require_key(elem.span, k);
+                Some(target.clone())
+            }
             (ExprKind::Comprehension { elem, clauses }, Type::List(t)) => {
                 let mark = self.clauses(clauses);
                 self.check(elem, t, ctx);
@@ -321,6 +345,8 @@ impl Checker<'_> {
             ExprKind::Index { base, index } => self.index(e, base, index),
             ExprKind::Slice { base, lo, hi } => self.slice(e, base, lo.as_deref(), hi.as_deref()),
             ExprKind::List(items) => self.list(e, items),
+            ExprKind::Dict(items) => self.dict_literal(e, items),
+            ExprKind::DictComp { elem, clauses } => self.dict_comprehension(elem, clauses),
             ExprKind::Tuple(items) => {
                 let tys: Vec<Type> = items.iter().map(|i| self.synth(i)).collect();
                 if tys.iter().any(Type::is_error) {

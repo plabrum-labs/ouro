@@ -31,8 +31,10 @@ pub(crate) fn expr_raises(e: &Expr, typed: &Typed) -> bool {
             FStrPart::Expr(x, _) => go(x),
             FStrPart::Lit { .. } => false,
         }),
-        ExprKind::List(items) | ExprKind::Tuple(items) => items.iter().any(go),
-        ExprKind::Comprehension { elem, clauses } => {
+        ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Dict(items) => {
+            items.iter().any(go)
+        }
+        ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
             go(elem)
                 || clauses.iter().any(|c| match c {
                     CompClause::For { iter: x, .. } | CompClause::If { cond: x, .. } => go(x),
@@ -107,12 +109,12 @@ pub(super) fn walk(e: &Expr, f: &mut dyn FnMut(&Expr)) {
                 }
             }
         }
-        ExprKind::List(items) | ExprKind::Tuple(items) => {
+        ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Dict(items) => {
             for i in items {
                 walk(i, f);
             }
         }
-        ExprKind::Comprehension { elem, clauses } => {
+        ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
             for c in clauses {
                 match c {
                     CompClause::For { iter: x, .. } | CompClause::If { cond: x, .. } => walk(x, f),
@@ -176,8 +178,10 @@ pub(super) fn local_uses(e: &Expr, typed: &Typed, out: &mut Vec<LocalId>) {
                 }
             }
         }
-        ExprKind::List(items) | ExprKind::Tuple(items) => items.iter().for_each(go),
-        ExprKind::Comprehension { elem, clauses } => {
+        ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Dict(items) => {
+            items.iter().for_each(go)
+        }
+        ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
             for c in clauses {
                 match c {
                     CompClause::For { iter: x, .. } | CompClause::If { cond: x, .. } => go(x),

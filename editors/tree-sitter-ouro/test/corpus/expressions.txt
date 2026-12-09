@@ -437,3 +437,54 @@ def f() -> None:
               (identifier))
             (unary_operator
               (identifier))))))))
+
+================================================================================
+Dict literals and comprehensions
+================================================================================
+
+def f() -> None:
+    d = {"a": 1, "b": 2}
+    e = {}
+    g = {k: v for k, v in d.items() if v > 1}
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters)
+    (none)
+    (block
+      (binding
+        (identifier)
+        (dictionary
+          (pair
+            (string
+              (string_content))
+            (integer))
+          (pair
+            (string
+              (string_content))
+            (integer))))
+      (binding
+        (identifier)
+        (dictionary))
+      (binding
+        (identifier)
+        (dictionary_comprehension
+          (pair
+            (identifier)
+            (identifier))
+          (for_in_clause
+            (target_list
+              (identifier)
+              (identifier))
+            (call
+              (attribute
+                (identifier)
+                (identifier))
+              (argument_list)))
+          (if_clause
+            (comparison_operator
+              (identifier)
+              (integer))))))))

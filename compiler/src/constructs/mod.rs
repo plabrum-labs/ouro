@@ -13,6 +13,8 @@ pub mod dates;
 pub mod dependencies;
 /// Legacy dependencies: the compiler-known `dependency` form from `legacy_deps`.
 pub mod deps;
+/// Dicts: `dict[K, V]`, `{k: v}` literals, comprehensions and methods.
+pub mod dicts;
 /// Enums: declarations with payload cases, and constructing a case.
 pub mod enums;
 /// Errors: `raises`, `raise`, `try`/`except` and one-line `except`.

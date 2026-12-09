@@ -248,7 +248,12 @@ impl Enc {
                 String::new(),
                 items.iter().map(|x| self.expr(x)).collect(),
             ),
-            ExprKind::Comprehension { elem, clauses } => {
+            ExprKind::Dict(items) => (
+                "dict",
+                String::new(),
+                items.iter().map(|x| self.expr(x)).collect(),
+            ),
+            ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
                 let mut kids = vec![self.expr(elem)];
                 for c in clauses {
                     kids.push(match c {
@@ -264,7 +269,12 @@ impl Enc {
                         }
                     });
                 }
-                ("comp", String::new(), kids)
+                let kind = if matches!(e.kind, ExprKind::DictComp { .. }) {
+                    "dict_comp"
+                } else {
+                    "comp"
+                };
+                (kind, String::new(), kids)
             }
             ExprKind::Cond {
                 then,

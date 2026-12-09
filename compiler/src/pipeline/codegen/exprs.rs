@@ -213,23 +213,23 @@ impl Gen<'_> {
                 let vals: Vec<String> = items.iter().map(|i| self.expr(i)).collect();
                 format!("({},)", vals.join(", "))
             }
-            ExprKind::Comprehension { elem, clauses } => self.comprehension(e, elem, clauses),
+            ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
+                self.comprehension(e, elem, clauses)
+            }
+            ExprKind::Dict(items) => self.dict_literal(e, items),
             ExprKind::Index { base, index } => {
-                let Type::List(elem) = self.ty(base).clone() else {
-                    unreachable!("indexing a non-list reached codegen")
+                let (elem, get) = match self.ty(base).clone() {
+                    Type::List(elem) => {
+                        let (b, i) = (self.expr(base), self.expr(index));
+                        (elem, format!("::ouro_rt::List::get(&{b}, {i})"))
+                    }
+                    Type::Dict(_, v) => {
+                        let (b, i) = (self.expr(base), self.expr(index));
+                        (v, format!("::ouro_rt::Dict::get(&{b}, &{i})"))
+                    }
+                    _ => unreachable!("indexing a non-list reached codegen"),
                 };
-                let b = self.expr(base);
-                let i = self.expr(index);
-                let get = format!("::ouro_rt::List::get(&{b}, {i})");
-                match *elem {
-                    // `T | None` with a generic `T` that may be optional.
-                    Type::Param(..) => format!("::ouro_rt::Nullable::canon({get})"),
-                    // `(T | None) | None` is `T | None`.
-                    Type::Optional(_) => format!("{get}.flatten()"),
-                    // `None | None` is `None`.
-                    Type::None => format!("{{ let _ = {get}; }}"),
-                    _ => get,
-                }
+                self.absent_or(*elem, get)
             }
             ExprKind::Slice { base, lo, hi } => {
                 let b = self.expr(base);
@@ -362,6 +362,7 @@ impl Gen<'_> {
             CallKind::Query(op, model) => self.query_call_code(op, model, span, func, args),
             CallKind::ListMethod(m) => self.list_method(m, span, func, args),
             CallKind::StrMethod(m) => self.str_method(m, func, args),
+            CallKind::DictMethod(m) => self.dict_method(m, func, args),
             CallKind::DateOf => self.ordered_call(
                 "::ouro_rt::Date::of",
                 None,
@@ -639,6 +640,7 @@ impl Gen<'_> {
                 let v = self.expr(&args[0].value);
                 match self.ty(&args[0].value) {
                     Type::Str => format!("::ouro_rt::str_len(&{v})"),
+                    Type::Dict(..) => format!("::ouro_rt::Dict::len(&{v})"),
                     _ => format!("::ouro_rt::List::len(&{v})"),
                 }
             }

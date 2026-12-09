@@ -768,6 +768,13 @@ pub enum ExprKind {
         elem: Box<Expr>,
         clauses: Vec<CompClause>,
     },
+    /// `{k: v, ...}`; each item is a `Tuple` of the key and the value.
+    Dict(Vec<Expr>),
+    /// `{k: v for x in xs if p}`; `elem` is a `Tuple` of the key and the value.
+    DictComp {
+        elem: Box<Expr>,
+        clauses: Vec<CompClause>,
+    },
     /// `then if cond else otherwise`
     Cond {
         then: Box<Expr>,

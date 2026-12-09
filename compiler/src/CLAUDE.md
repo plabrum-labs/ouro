@@ -42,6 +42,7 @@ Every stage returns its output and its diagnostics, and keeps going after an err
 | `str` | `Rc<str>` |
 | `None`, `T \| None` | `()`, `Option<T>` |
 | `list[T]` | `ouro_rt::List<T>` over `Rc<[T]>` |
+| `dict[K, V]` | `ouro_rt::Dict<K, V>`: an `Rc` of the entries in order plus a hash index |
 | record `R` | `r_R`, a struct around an `Rc` of the field struct `d_R`; methods are its associated fns |
 | `record N(Base)` | erased to `Base`; the distinction exists only in the checker |
 | enum `E` | `e_E`, a struct around an `Rc` of the Rust enum `d_E` with variants `c_<Case>` |

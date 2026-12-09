@@ -23,6 +23,8 @@ ouro run examples/grades/main.ouro
 - List comprehensions with `if`, `sum`, `len`, `join`.
 - `students.sorted(key=fn(s) => (-s.total, s.name))` for the ranking (a
   lambda and a tuple key).
+- A `dict[str, int]` of letter counts built by a dict comprehension, read
+  with `counts[wanted]` (a `int | None`, so `except:` handles the absent key).
 - f-string format specs (`<18`, `>8`, `>2`) for alignment.
 
 ## What was awkward

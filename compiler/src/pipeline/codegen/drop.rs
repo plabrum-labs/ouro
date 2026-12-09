@@ -56,6 +56,21 @@ pub(super) fn link_walk(
             }
             format!("for {x} in ({expr}).freed_on_drop() {{ {body} }}")
         }
+        Type::Dict(k, v) => {
+            let x = format!("__x{depth}");
+            let body = link_walk(
+                &Type::Tuple(vec![(**k).clone(), (**v).clone()]),
+                &x,
+                own,
+                group,
+                depth + 1,
+                typed,
+            );
+            if body.is_empty() {
+                return body;
+            }
+            format!("for {x} in ({expr}).freed_on_drop() {{ {body} }}")
+        }
         Type::Tuple(ts) => ts
             .iter()
             .enumerate()
@@ -133,6 +148,10 @@ pub(super) fn drop_group(typed: &Typed, id: DefId) -> Vec<DefId> {
                 None => out.push(*id),
             },
             Type::Optional(inner) | Type::List(inner) => held(inner, typed, out),
+            Type::Dict(k, v) => {
+                held(k, typed, out);
+                held(v, typed, out);
+            }
             Type::Tuple(ts) => ts.iter().for_each(|t| held(t, typed, out)),
             _ => {}
         }

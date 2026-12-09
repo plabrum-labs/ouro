@@ -13,9 +13,18 @@ impl Gen<'_> {
         elem: &Expr,
         clauses: &[CompClause],
     ) -> String {
-        let Type::List(t) = self.ty(e).clone() else {
-            unreachable!("a comprehension's type is a list")
-        };
+        match self.ty(e).clone() {
+            Type::List(t) => self.comp_list(e, elem, clauses, &t),
+            Type::Dict(k, v) => {
+                let pairs = self.comp_list(e, elem, clauses, &Type::Tuple(vec![*k, *v]));
+                format!("::ouro_rt::Dict::from_list(&{pairs})")
+            }
+            _ => unreachable!("a comprehension's type is a list or a dict"),
+        }
+    }
+
+    /// The list of the elements of a comprehension, of element type `t`.
+    fn comp_list(&mut self, e: &Expr, elem: &Expr, clauses: &[CompClause], t: &Type) -> String {
         // Each `for` with the `if`s that follow it.
         let mut groups: Vec<CompGroup> = Vec::new();
         for c in clauses {
@@ -33,7 +42,7 @@ impl Gen<'_> {
             }
         }
         if expr_raises(e, self.typed) {
-            return self.comp_loops(&groups, elem, &t);
+            return self.comp_loops(&groups, elem, t);
         }
         // The chain wraps user expressions in closures, which a failing call
         // can't leave (`return`/`break` don't cross a closure): none of them
@@ -41,7 +50,7 @@ impl Gen<'_> {
         let chain = self.comp_chain(&groups, 0, elem);
         format!(
             "::std::iter::Iterator::collect::<::ouro_rt::List<{}>>({chain})",
-            rust_type(&t, self.typed)
+            rust_type(t, self.typed)
         )
     }
 

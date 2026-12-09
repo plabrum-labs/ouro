@@ -132,6 +132,10 @@ def main() -> None:
     evens = [x * 10 for x in range(6) if x % 2 == 0]
     print(", ".join([str(e) for e in evens]), sum(evens), len(evens))
     for_each = [f"{i}:{x}" for i, x in enumerate(evens)]   # tuple targets; also `a, b = pair`, `zip(xs, ys)`
+    stock = {"apple": 3, "pear": 0}      # dict[str, int]; `{}` needs a type from its context
+    more = stock.set("fig", 7) | {"pear": 2}   # new dicts; the keys keep their first position
+    print(len(more), "fig" in more, more["fig"], more.keys(), more.items())   # `more[k]` is int | None
+    print({k: v * 2 for k, v in more.items() if v > 1})
     print(len(evens[1:3]), "hello"[1:])       # slices clamp to the length; bounds can't be negative literals
     print(evens.map(fn(x) => x + 1).fold(0, fn(a, b) => a + b))
     found = evens.find(fn(x) => x > 15)    # int | None
@@ -165,7 +169,7 @@ def main() -> None:
 | `"x" in s` | `s.contains("x")`; `in` is for lists. |
 | `raises A, B` | `raises A \| B`. To bind the error, use `try` with one `except` per type; a one-line `except e:` can't bind more than one type. |
 | `raise E from c` | Put the cause in a field of the error. |
-| `{"a": 1}` dicts, sets | Not in the language. Use `list[tuple[str, V]]` and a lookup function, or records. |
+| `d[k] = v`, `d.update(e)`, `d.pop(k)`, `d.setdefault`, `d.get(k, default)` | Dicts are immutable: `d.set(k, v)`, `d | e`, `d.without(k)`; `d.get(k)` and `d[k]` are `V \| None`. Sets don't exist; use a `dict[T, bool]` or a list. |
 | `split(s, ",")`, `join(xs, ", ")`, `s.find("x") == -1` | The methods `s.split(",")`, `", ".join(xs)`; `find` returns `int \| None`, check `is None`. |
 | Ignoring a result: `f()` | `_ = f()`. A function returning `None` can be called as a statement. |
 | `a & b`, `a | b`, `~a` on `int` or `bool` | No bitwise operators. For `bool`, `and`, `or`, `not`. `&`, `|` and `~` are for types that implement `BitAnd`, `BitOr` and `Invert`. |
@@ -175,6 +179,7 @@ def main() -> None:
 ## Built-ins
 
 - Functions: `print`, `len`, `str`, `int`, `float`, `range(stop)`/`range(start, stop)`, `sum`, `max`/`min` (return `T | None`), `enumerate(xs)` and `zip(xs, ys)` (lists of tuples, for comprehension targets), `parse_int(s) -> int | None`, `replace(record, field=v)`, `checked_add`/`checked_sub`/`checked_mul`/`checked_div`/`checked_mod`/`checked_pow` (return `int | None`), `now()`, `exp`, `log`.
+- `dict[K, V]`: an immutable, insertion-ordered map. Keys must be `Eq` (an `int`, `str`, tuple, `Eq` record, ...; not `float`). `{k: v}`, `{}` (typed by its context), `{k: f(v) for k, v in d.items()}`; `d[k]` and `d.get(k)` are `V | None`; `k in d`, `len(d)`, `d.set(k, v)`, `d.without(k)`, `d | other` (the right side wins), `d.keys()`, `d.values()`, `d.items()` (lists). A `Json` record can hold a `dict[str, T]` (a JSON object). Dicts don't implement `Show` (neither do lists).
 - `list[T]` methods: `map`, `filter`, `fold(init, f)`, `find`, `any`, `all`, `sorted()`, `sorted(key=f)`; `xs + ys` concatenates.
 - `str` methods: `contains`, `startswith`, `endswith`, `find` (`int | None`), `lower`, `upper`, `strip`, `chars`, `split(sep)`, `sep.join(parts)`, `replace(old, new)`, `removeprefix`, `removesuffix`. f-strings take format specs: `{n:05}`, `{x:.2f}`.
 - Dates: `Date.of(y, m, d)`, `DateTime.of(...)`, `d.year`, `d.month`, `d.day`, `d.weekday`.

@@ -172,11 +172,14 @@ fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
                         ExprKind::Call { func, args } => std::iter::once(&**func)
                             .chain(args.iter().map(|a| &a.value))
                             .collect(),
-                        ExprKind::List(items) | ExprKind::Tuple(items) => items.iter().collect(),
+                        ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Dict(items) => {
+                            items.iter().collect()
+                        }
                         ExprKind::Lambda(l) => vec![&l.body],
                         ExprKind::Quote(q) => q.holes.iter().map(|h| &h.expr).collect(),
                         ExprKind::Hole(_) => Vec::new(),
-                        ExprKind::Comprehension { elem, clauses } => std::iter::once(&**elem)
+                        ExprKind::Comprehension { elem, clauses }
+                        | ExprKind::DictComp { elem, clauses } => std::iter::once(&**elem)
                             .chain(clauses.iter().map(|c| match c {
                                 CompClause::For { iter, .. } => iter,
                                 CompClause::If { cond, .. } => cond,

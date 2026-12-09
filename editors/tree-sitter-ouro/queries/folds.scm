@@ -29,4 +29,6 @@
   (list)
   (tuple)
   (list_comprehension)
+  (dictionary)
+  (dictionary_comprehension)
 ] @fold

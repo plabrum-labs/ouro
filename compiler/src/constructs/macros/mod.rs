@@ -41,6 +41,8 @@ pub(crate) fn is_expr_kind(kind: &str) -> bool {
             | "spread"
             | "tuple"
             | "comp"
+            | "dict"
+            | "dict_comp"
             | "cond"
             | "lambda"
     )

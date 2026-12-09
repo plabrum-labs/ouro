@@ -177,7 +177,7 @@ pub(super) fn expr(e: &Expr, out: &mut Vec<KwArg>) {
             }
         }
         ExprKind::Spread(x) => expr(x, out),
-        ExprKind::List(items) | ExprKind::Tuple(items) => {
+        ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Dict(items) => {
             for e in items {
                 expr(e, out);
             }
@@ -185,7 +185,7 @@ pub(super) fn expr(e: &Expr, out: &mut Vec<KwArg>) {
         ExprKind::Lambda(l) => expr(&l.body, out),
         ExprKind::Quote(q) => q.holes.iter().for_each(|h| expr(&h.expr, out)),
         ExprKind::Hole(_) => {}
-        ExprKind::Comprehension { elem, clauses } => {
+        ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
             for c in clauses {
                 match c {
                     CompClause::For { iter: e, .. } | CompClause::If { cond: e, .. } => {

@@ -53,6 +53,8 @@ enum Kind implements Eq:
     Comp
     CompFor
     CompIf
+    Dict
+    DictComp
     Cond
     Lambda
     Hole
@@ -926,7 +928,7 @@ private def json_record(
     members = [self_member(f) for f in fields]
     return quote:
         def to_json(self, names: Names) -> JsonValue:
-            return JsonValue.Object([{..members}])
+            return JsonValue.of_members([{..members}])
 
         def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]:
             {..body}
@@ -977,7 +979,9 @@ private def payload_to_json(v: Variant) -> Syntax:
     members = [bound_member(f) for f in v.fields]
     arm = quote:
         case _:
-            return JsonValue.Object([("type", JsonValue.Text({v.name})), {..members}])
+            return JsonValue.of_members(
+                [("type", JsonValue.Text({v.name})), {..members}],
+            )
     return with_pattern(arm, ctor_pattern(v, "v_"))
 
 

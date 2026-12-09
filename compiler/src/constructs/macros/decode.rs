@@ -297,7 +297,8 @@ impl Dec<'_> {
                 ExprKind::Spread(Box::new(self.expr(k)))
             }
             "tuple" => ExprKind::Tuple(self.exprs(c)),
-            "comp" => {
+            "dict" => ExprKind::Dict(self.exprs(c)),
+            "comp" | "dict_comp" => {
                 let elem = Box::new({
                     let k = self.kid(n, 0, "an element")?;
                     self.expr(k)
@@ -324,7 +325,11 @@ impl Dec<'_> {
                         }
                     });
                 }
-                ExprKind::Comprehension { elem, clauses }
+                if n.kind == "dict_comp" {
+                    ExprKind::DictComp { elem, clauses }
+                } else {
+                    ExprKind::Comprehension { elem, clauses }
+                }
             }
             "cond" => {
                 let (t, k, o) = (

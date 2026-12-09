@@ -28,6 +28,14 @@
         "named": true
       },
       {
+        "type": "dictionary",
+        "named": true
+      },
+      {
+        "type": "dictionary_comprehension",
+        "named": true
+      },
+      {
         "type": "false",
         "named": true
       },
@@ -226,6 +234,14 @@
           },
           {
             "type": "call",
+            "named": true
+          },
+          {
+            "type": "dictionary",
+            "named": true
+          },
+          {
+            "type": "dictionary_comprehension",
             "named": true
           },
           {
@@ -610,6 +626,14 @@
           },
           {
             "type": "call",
+            "named": true
+          },
+          {
+            "type": "dictionary",
+            "named": true
+          },
+          {
+            "type": "dictionary_comprehension",
             "named": true
           },
           {
@@ -1136,6 +1160,51 @@
           }
         ]
       }
+    }
+  },
+  {
+    "type": "dictionary",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "pair",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "dictionary_comprehension",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "pair",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "for_in_clause",
+          "named": true
+        },
+        {
+          "type": "if_clause",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -1739,6 +1808,14 @@
           },
           {
             "type": "comparison_operator",
+            "named": true
+          },
+          {
+            "type": "dictionary",
+            "named": true
+          },
+          {
+            "type": "dictionary_comprehension",
             "named": true
           },
           {
@@ -2382,6 +2459,14 @@
         },
         {
           "type": "comparison_operator",
+          "named": true
+        },
+        {
+          "type": "dictionary",
+          "named": true
+        },
+        {
+          "type": "dictionary_comprehension",
           "named": true
         },
         {
@@ -3445,6 +3530,32 @@
     }
   },
   {
+    "type": "pair",
+    "named": true,
+    "fields": {
+      "key": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "expression",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "parameter",
     "named": true,
     "fields": {
@@ -4336,6 +4447,14 @@
           },
           {
             "type": "call",
+            "named": true
+          },
+          {
+            "type": "dictionary",
+            "named": true
+          },
+          {
+            "type": "dictionary_comprehension",
             "named": true
           },
           {

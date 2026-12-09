@@ -211,6 +211,7 @@ impl Checker<'_> {
                 let elem = match &rt {
                     Type::Error => return Type::Bool,
                     Type::List(elem) => (**elem).clone(),
+                    Type::Dict(k, _) => (**k).clone(),
                     Type::Named(id, _, targs) if self.is_orm_type(*id, "Query") => {
                         if self.in_query == 0 {
                             self.err(Diagnostic::error(
@@ -233,14 +234,17 @@ impl Checker<'_> {
                             t => t.clone(),
                         }
                     }
-                    Type::Optional(inner) if matches!(**inner, Type::List(_)) => {
+                    Type::Optional(inner) if matches!(**inner, Type::List(_) | Type::Dict(..)) => {
                         self.might_be_none(rhs, &rt);
                         return Type::Bool;
                     }
                     _ => {
                         let mut d = Diagnostic::error(
                             rhs.span,
-                            format!("`{}` needs a list on the right, found `{rt}`", op.as_str()),
+                            format!(
+                                "`{}` needs a list or a dict on the right, found `{rt}`",
+                                op.as_str()
+                            ),
                         )
                         .with_primary_label(format!("this is `{rt}`"));
                         if rt == Type::Str {
@@ -435,6 +439,7 @@ impl Checker<'_> {
             }
             BinOp::BitAnd | BinOp::BitOr => match self.operator_operands(op, op_span, lhs, rhs) {
                 Operands::Defined(t) => t,
+                Operands::Builtin(lt @ Type::Dict(..), rt) if op == BinOp::BitOr && lt == rt => lt,
                 Operands::Builtin(lt, rt) => {
                     if !lt.is_error() && !rt.is_error() {
                         self.err(

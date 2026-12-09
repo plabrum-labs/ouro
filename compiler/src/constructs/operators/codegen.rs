@@ -34,8 +34,18 @@ impl Gen<'_> {
             BinOp::IsNot => format!("{a}.is_some()"),
             BinOp::Eq => format!("({a} == {b})"),
             BinOp::NotEq => format!("({a} != {b})"),
-            BinOp::In => format!("::ouro_rt::member(&{a}, &{b})"),
-            BinOp::NotIn => format!("(!::ouro_rt::member(&{a}, &{b}))"),
+            BinOp::In | BinOp::NotIn => {
+                let found = match self.ty(rhs) {
+                    Type::Dict(..) => format!("::ouro_rt::Dict::contains(&{b}, &{a})"),
+                    _ => format!("::ouro_rt::member(&{a}, &{b})"),
+                };
+                if op == BinOp::In {
+                    found
+                } else {
+                    format!("(!{found})")
+                }
+            }
+            BinOp::BitOr => format!("::ouro_rt::Dict::merge(&{a}, &{b})"),
             BinOp::Lt => format!("({a} < {b})"),
             BinOp::LtEq => format!("({a} <= {b})"),
             BinOp::Gt => format!("({a} > {b})"),

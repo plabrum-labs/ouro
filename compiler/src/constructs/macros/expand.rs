@@ -646,12 +646,12 @@ impl Expander<'_> {
                     self.walk_expr(x);
                 }
             }
-            ExprKind::List(items) | ExprKind::Tuple(items) => {
+            ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Dict(items) => {
                 for x in items {
                     self.walk_expr(x);
                 }
             }
-            ExprKind::Comprehension { elem, clauses } => {
+            ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
                 self.walk_expr(elem);
                 for c in clauses {
                     match c {

@@ -375,6 +375,15 @@ impl Checker<'_> {
                     Type::Str => {
                         return self.str_method(call, base, name, args);
                     }
+                    Type::Dict(..) => {
+                        let bt = bt.clone();
+                        return self.dict_method(call, base, &bt, name, args);
+                    }
+                    Type::Optional(inner) if matches!(**inner, Type::Dict(..)) => {
+                        self.might_be_none(base, &bt);
+                        self.synth_args(args);
+                        return Type::Error;
+                    }
                     Type::Optional(inner) if matches!(**inner, Type::Str) => {
                         self.might_be_none(base, &bt);
                         self.synth_args(args);
@@ -432,6 +441,7 @@ impl Checker<'_> {
                                 | Type::Date
                                 | Type::DateTime
                                 | Type::List(_)
+                                | Type::Dict(..)
                                 | Type::Tuple(_)
                         );
                         if builtin_type {

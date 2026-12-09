@@ -375,7 +375,7 @@ impl Walker<'_> {
                 });
                 State::Unknown
             }
-            ExprKind::Comprehension { elem, clauses } => {
+            ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
                 for c in clauses {
                     match c {
                         CompClause::For { target, iter, .. } => {

@@ -85,7 +85,11 @@ fn sexpr(e: &Expr) -> String {
             let items: Vec<String> = items.iter().map(sexpr).collect();
             format!("(tuple {})", items.join(" "))
         }
-        ExprKind::Comprehension { elem, clauses } => {
+        ExprKind::Dict(items) => {
+            let items: Vec<String> = items.iter().map(sexpr).collect();
+            format!("(dict {})", items.join(" "))
+        }
+        ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
             let mut s = format!("(comp {}", sexpr(elem));
             for c in clauses {
                 match c {

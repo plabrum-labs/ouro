@@ -1,0 +1,4 @@
+def f(d: dict[str, int]) -> dict[str, int]:
+    a = {  "a":1,"b" :2 }
+    b = {k:v*2 for k,v in d.items() if v>1}
+    return d | a | b | {}

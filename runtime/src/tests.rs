@@ -593,3 +593,24 @@ fn enumerate_and_zip_stop_at_the_shorter_list() {
         &[("a", 10), ("b", 20)]
     );
 }
+
+#[derive(Clone, PartialEq, Debug)]
+struct Unhashed(i64);
+impl Nullable for Unhashed {}
+
+#[test]
+fn dicts_keep_insertion_order_and_find_keys_that_do_not_hash() {
+    let d = Dict::from_vec(vec![
+        (Unhashed(1), "a"),
+        (Unhashed(2), "b"),
+        (Unhashed(1), "c"),
+    ]);
+    assert_eq!(d.len(), 2);
+    assert_eq!(d.get(&Unhashed(1)), Some("c"));
+    let e = d.set(Unhashed(3), "d").without(&Unhashed(1));
+    assert_eq!(e.keys().as_slice(), &[Unhashed(2), Unhashed(3)]);
+    assert_eq!(d.len(), 2);
+    let t = Dict::from_vec(vec![((1i64, Str::from("x")), true)]);
+    assert!(t.contains(&(1, Str::from("x"))));
+    assert!(d == Dict::from_vec(vec![(Unhashed(2), "b"), (Unhashed(1), "c")]));
+}

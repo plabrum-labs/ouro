@@ -104,12 +104,13 @@ def last(ranked: list[Student]) -> Student:
             return Student(name="", total=0)
 
 
-def count_letter(students: list[Student], wanted: str) -> int:
-    return len([s for s in students if letter(s.total) == wanted])
+# How many students got each letter, in the order of `LETTERS`.
+def letter_counts(students: list[Student]) -> dict[str, int]:
+    return {l: len([s for s in students if letter(s.total) == l]) for l in LETTERS}
 
 
-def bar(wanted: str, students: list[Student]) -> str:
-    n = count_letter(students, wanted)
+def bar(wanted: str, counts: dict[str, int]) -> str:
+    n = counts[wanted] except: return f"{wanted} |"
     bars = "#" * n
     return f"{wanted} | {bars:<6}{n:>2}"
 
@@ -156,6 +157,7 @@ def main() -> None:
     print()
     print("\n".join(statistics(students, ranked)))
     print()
-    print("\n".join([bar(l, students) for l in LETTERS]))
+    counts = letter_counts(students)
+    print("\n".join([bar(l, counts) for l in LETTERS]))
     print()
     print("\n".join(["ranking:"] + ranking_rows(ranked)))
