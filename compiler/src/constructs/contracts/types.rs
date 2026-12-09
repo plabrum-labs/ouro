@@ -6,10 +6,23 @@ use crate::constructs::macros::unroll::is_type_contract;
 use crate::driver::diag::Diagnostic;
 use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
-use crate::pipeline::sema::info::TypeKind;
 use crate::pipeline::sema::info::{FuncSig, ParamSig};
+use crate::pipeline::sema::info::{TypeKind, TypeParamInfo};
+use crate::pipeline::sema::typed::Typed;
 use crate::pipeline::sema::typed::{CallKind, MemberRef};
 use crate::pipeline::sema::types::*;
+
+fn named_types(t: &Type, out: &mut Vec<DefId>) {
+    match t {
+        Type::Named(id, _, args) => {
+            out.push(*id);
+            args.iter().for_each(|a| named_types(a, out));
+        }
+        Type::Optional(x) | Type::List(x) => named_types(x, out),
+        Type::Tuple(xs) | Type::Rust(_, xs) => xs.iter().for_each(|a| named_types(a, out)),
+        _ => {}
+    }
+}
 
 /// `a` (from the contract, where `Named(contract)` is `Self`) and `b` (from
 /// the record) are the same type.
@@ -38,7 +51,226 @@ fn params_after_self(sig: &FuncSig) -> &[crate::pipeline::sema::info::ParamSig] 
     }
 }
 
+/// An implementation declared outside its type that applies to a type:
+/// its contract's arguments, and what its parameters stood for.
+pub(crate) struct ExtMatch {
+    pub imp: DefId,
+    pub args: Vec<Type>,
+    pub binds: Vec<(TypeParamId, Type)>,
+}
+
+/// Binds the parameters `params` in `pat` so that it is `t`.
+fn bind_pattern(
+    pat: &Type,
+    t: &Type,
+    params: &[TypeParamInfo],
+    binds: &mut Vec<(TypeParamId, Type)>,
+) -> bool {
+    let all = |ps: &[Type], ts: &[Type], binds: &mut Vec<(TypeParamId, Type)>| {
+        ps.len() == ts.len()
+            && ps
+                .iter()
+                .zip(ts)
+                .all(|(p, t)| bind_pattern(p, t, params, binds))
+    };
+    match (pat, t) {
+        (Type::Param(id, _), _) if params.iter().any(|p| p.id == *id) => {
+            match binds.iter().find(|(b, _)| b == id) {
+                Some((_, have)) => have == t,
+                None => {
+                    binds.push((*id, t.clone()));
+                    true
+                }
+            }
+        }
+        (Type::Optional(a), Type::Optional(b)) | (Type::List(a), Type::List(b)) => {
+            bind_pattern(a, b, params, binds)
+        }
+        (Type::Tuple(a), Type::Tuple(b)) => all(a, b, binds),
+        (Type::Named(i, _, a), Type::Named(j, _, b)) => i == j && all(a, b, binds),
+        (Type::Rust(i, a), Type::Rust(j, b)) => i == j && all(a, b, binds),
+        _ => pat == t,
+    }
+}
+
+impl Typed {
+    /// A record over `Base` that declares `implements C` and writes none of
+    /// `C`'s hooks takes the implementation `Base` has outside its declaration.
+    pub(crate) fn delegates(&self, module: &Module, id: DefId, c: DefId) -> bool {
+        let Some(base) = self.wrapped_base(id) else {
+            return false;
+        };
+        let decl = self.res.type_decl(module, id);
+        let writes = |name: &str| {
+            decl.members
+                .iter()
+                .any(|m| matches!(m, Member::Decl(d) if d.name.name == name))
+        };
+        !self.ext_matches(base, c).is_empty()
+            && !self
+                .contract(c)
+                .is_some_and(|ci| ci.hooks.iter().any(|h| writes(&h.name)))
+    }
+
+    /// The implementations outside their type's declaration that apply to
+    /// `t` for contract `c`, whatever their parameters' bounds.
+    pub(crate) fn ext_matches(&self, t: &Type, c: DefId) -> Vec<ExtMatch> {
+        if t.is_error() {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for (i, info) in self.types.iter().enumerate() {
+            let TypeKind::Impl(imp) = &info.kind else {
+                continue;
+            };
+            let (Some(target), Some(contract)) = (&imp.target, imp.contract) else {
+                continue;
+            };
+            let mut binds = Vec::new();
+            if contract == c && bind_pattern(target, t, &info.params, &mut binds) {
+                let args = imp.args.iter().map(|a| a.subst(&binds)).collect();
+                out.push(ExtMatch {
+                    imp: DefId(i as u32),
+                    args,
+                    binds,
+                });
+            }
+        }
+        out
+    }
+}
+
 impl Checker<'_> {
+    /// Whether the parameters of the implementation `m` got types that meet
+    /// their bounds, naming the first one that doesn't.
+    pub(crate) fn ext_bounds(&self, m: &ExtMatch) -> Result<(), (Type, String, DefId, Vec<Type>)> {
+        for p in &self.typed.types[m.imp.0 as usize].params {
+            let Some((_, t)) = m.binds.iter().find(|(id, _)| *id == p.id) else {
+                continue;
+            };
+            for (c, cargs) in self.typed.param_contracts.get(&p.id).into_iter().flatten() {
+                if !self.implements_contract(t, *c) {
+                    let want = cargs.iter().map(|a| a.subst(&m.binds)).collect();
+                    return Err((t.clone(), p.name.clone(), *c, want));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The first implementation outside the type's declaration that makes
+    /// `t` implement `c`.
+    pub(crate) fn ext_impl(&self, t: &Type, c: DefId) -> Option<ExtMatch> {
+        self.typed
+            .ext_matches(t, c)
+            .into_iter()
+            .find(|m| self.ext_bounds(m).is_ok())
+    }
+
+    /// An implementation outside its type's declaration must be in the
+    /// module of the type, of the contract, or of a type named in the
+    /// contract's arguments, and only one may apply to a type.
+    pub(crate) fn check_coherence(&mut self, id: DefId) {
+        let decl = self.typed.res.type_decl(self.module, id);
+        if decl.header_error {
+            return;
+        }
+        let imp = self.typed.imp(id).cloned().expect("an implementation");
+        let (Some(target), Some(c)) = (imp.target.clone(), imp.contract) else {
+            return;
+        };
+        if target.is_error() {
+            return;
+        }
+        if matches!(target, Type::Param(..) | Type::Fn { .. }) {
+            self.err(Diagnostic::error(
+                decl.value.as_ref().map_or(decl.name.span, |v| v.span),
+                format!("`{target}` can't implement a contract"),
+            ));
+            return;
+        }
+        let here = self.typed.res.type_module(id);
+        let mut allowed = vec![self.typed.res.type_module(c)];
+        let mut named = Vec::new();
+        for a in &imp.args {
+            named_types(a, &mut named);
+        }
+        if let Type::Named(t, ..) = &target {
+            named.push(*t);
+        }
+        allowed.extend(named.iter().map(|t| self.typed.res.type_module(*t)));
+        if !allowed.contains(&here) {
+            let cname = self.typed.types[c.0 as usize].name.clone();
+            self.err(
+                Diagnostic::error(
+                    decl.name.span,
+                    format!("this module can't implement `{cname}` for `{target}`"),
+                )
+                .with_note(
+                    "an implementation outside a type's declaration must be in the module of the type, of the contract, or of a type in the contract's arguments",
+                ),
+            );
+            return;
+        }
+        for other in 0..id.0 {
+            let o = DefId(other);
+            let Some(oi) = self.typed.imp(o) else {
+                continue;
+            };
+            let (Some(ot), Some(oc)) = (&oi.target, oi.contract) else {
+                continue;
+            };
+            if oc != c {
+                continue;
+            }
+            let params = &self.typed.types[o.0 as usize].params;
+            let mut binds = Vec::new();
+            let mine = &self.typed.types[id.0 as usize].params;
+            let mut back = Vec::new();
+            let overlap = (bind_pattern(ot, &target, params, &mut binds)
+                && oi
+                    .args
+                    .iter()
+                    .map(|a| a.subst(&binds))
+                    .eq(imp.args.iter().cloned()))
+                || (bind_pattern(&target, ot, mine, &mut back)
+                    && imp
+                        .args
+                        .iter()
+                        .map(|a| a.subst(&back))
+                        .eq(oi.args.iter().cloned()));
+            if overlap {
+                let cname = self.contract_type(c, &imp.args);
+                self.err(
+                    Diagnostic::error(
+                        decl.name.span,
+                        format!("`{target}` already implements `{cname}`"),
+                    )
+                    .with_label(
+                        self.typed.res.type_decl(self.module, o).name.span,
+                        "first implemented here",
+                    )
+                    .with_note("a type implements a contract once in the whole program"),
+                );
+                return;
+            }
+        }
+        if let Type::Named(t, ..) = &target {
+            let twice = self
+                .typed
+                .type_impls
+                .get(t)
+                .is_some_and(|is| is.iter().any(|(x, a)| *x == c && *a == imp.args));
+            if twice {
+                let cname = self.contract_type(c, &imp.args);
+                self.err(Diagnostic::error(
+                    decl.name.span,
+                    format!("`{target}` already implements `{cname}` in its declaration"),
+                ));
+            }
+        }
+    }
+
     pub(crate) fn type_contract_named(&self, t: &TypeExpr) -> Option<DefId> {
         let TypeExprKind::Name { name, .. } = &t.kind else {
             return None;
@@ -105,10 +337,47 @@ impl Checker<'_> {
                     ));
                     continue;
                 }
+                self.wrapped_hooks_present(id, decl, c, target);
                 found.push((c, args));
             }
             self.tparams.truncate(mark);
             self.typed.type_impls.insert(id, found);
+        }
+    }
+
+    /// A record over a value skips the expand stage's "needs a method" error
+    /// for a required hook: it may share its base's implementation.
+    fn wrapped_hooks_present(&mut self, id: DefId, decl: &Decl, c: DefId, at: &TypeExpr) {
+        let Some(base) = self.typed.wrapped_base(id).cloned() else {
+            return;
+        };
+        if decl.value.is_none() || self.typed.delegates(self.module, id, c) {
+            return;
+        }
+        let Some(ci) = self.typed.contract(c).cloned() else {
+            return;
+        };
+        let cname = self.typed.types[c.0 as usize].name.clone();
+        for h in &ci.hooks {
+            let written = decl
+                .members
+                .iter()
+                .any(|m| matches!(m, Member::Decl(d) if d.name.name == h.name));
+            if !written && h.required {
+                self.err(
+                    Diagnostic::error(
+                        at.span,
+                        format!(
+                            "`{}` implements `{cname}`, so it needs a method `{}`",
+                            decl.name.name, h.name
+                        ),
+                    )
+                    .with_note(format!(
+                        "`{base}` doesn't implement `{cname}` for it to share"
+                    )),
+                );
+                return;
+            }
         }
     }
 
@@ -203,6 +472,10 @@ impl Checker<'_> {
     }
 
     pub(crate) fn implements_contract(&self, t: &Type, c: DefId) -> bool {
+        self.declared_contract(t, c) || self.ext_impl(t, c).is_some()
+    }
+
+    fn declared_contract(&self, t: &Type, c: DefId) -> bool {
         match t {
             Type::Error => true,
             Type::Param(p, _) => self
@@ -256,15 +529,27 @@ impl Checker<'_> {
                 .map(|(_, a)| a.clone()),
             Type::Named(id, _, targs) => {
                 let map = self.typed.types[id.0 as usize].instance(targs);
-                let (_, args) = self
+                let own = self
                     .typed
                     .type_impls
-                    .get(id)?
-                    .iter()
-                    .find(|(x, _)| *x == c)?;
-                Some(args.iter().map(|a| a.subst(&map)).collect())
+                    .get(id)
+                    .and_then(|is| is.iter().find(|(x, _)| *x == c));
+                match own {
+                    Some((_, args)) => Some(args.iter().map(|a| a.subst(&map)).collect()),
+                    None => self
+                        .typed
+                        .ext_matches(t, c)
+                        .into_iter()
+                        .next()
+                        .map(|m| m.args),
+                }
             }
-            _ => None,
+            _ => self
+                .typed
+                .ext_matches(t, c)
+                .into_iter()
+                .next()
+                .map(|m| m.args),
         }
     }
 
@@ -357,7 +642,10 @@ impl Checker<'_> {
             if is_type_contract(decl) {
                 self.type_contract_shape(decl);
             }
-            if let (Some(imp), Some(rel)) = (self.typed.imp(id), &decl.relation) {
+            if let (Some(imp), Some(rel)) = (
+                self.typed.imp(id).filter(|i| i.target.is_none()),
+                &decl.relation,
+            ) {
                 let is_type = imp
                     .contract
                     .is_some_and(|c| is_type_contract(self.typed.res.type_decl(module, c)));

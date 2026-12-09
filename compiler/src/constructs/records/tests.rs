@@ -624,9 +624,11 @@ fn a_field_and_a_static_method_cant_share_a_name() {
 }
 
 #[test]
-fn a_field_reference_needs_the_orm_field_record() {
+fn a_record_parameter_the_fields_dont_fix_comes_from_the_expected_type() {
+    let src = "record Cond[T]:\n    sql: str\n\n    def both(self, other: Cond[T]) -> Cond[T]:\n        return Cond(sql=self.sql + other.sql)\n\n\ndef f() -> Cond[int]:\n    return Cond(sql=\"x\")\n";
+    assert!(diags(src).is_empty());
     assert_eq!(
-        diags("record R:\n    a: int\n\n\ndef f() -> None:\n    x = R.a\n"),
-        ["`R.a` is a field reference, which needs `Field`"]
+        diags("record Cond[T]:\n    sql: str\n\n\ndef f() -> None:\n    c = Cond(sql=\"x\")\n"),
+        ["can't tell what type `T` is in this use of `Cond`"]
     );
 }

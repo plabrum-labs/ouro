@@ -613,7 +613,7 @@ fn hover_marks_a_function_the_runtime_provides() {
 #[test]
 fn hover_on_a_field_reference_shows_the_field_type() {
     use std::path::{Path, PathBuf};
-    let src = "from orm import Field\n\n\nrecord Post:\n    text: str\n\n\ndef main() -> None:\n    f = Post.text\n";
+    let src = "record Post:\n    text: str\n\n\ndef main() -> None:\n    f = Post.text\n";
     let main = PathBuf::from("/proj/main.ouro");
     let spec = crate::ProjectSpec {
         root: PathBuf::from("/proj"),
@@ -639,4 +639,23 @@ fn hover_on_a_field_reference_shows_the_field_type() {
     let pos = src.match_indices("text").nth(1).unwrap().0;
     let hover = at(&a, file, pos).and_then(|f| f.hover);
     assert_eq!(hover.as_deref(), Some("text: Field[Post, str]"));
+}
+
+const EXT_SRC: &str = "\
+contract Describe:
+    def describe(self) -> str
+
+record Box[T]:
+    item: T
+
+[T: Describe] Box[T] implements Describe:
+    def describe(self) -> str:
+        return self.item.describe()
+";
+
+#[test]
+fn an_implementation_outside_the_declaration_has_hover_and_definitions() {
+    assert_eq!(hover_at(EXT_SRC, "self.item", 0, 5).unwrap(), "item: T");
+    let (_, text) = def_at(EXT_SRC, "item.describe", 0).unwrap();
+    assert_eq!(text, "item");
 }

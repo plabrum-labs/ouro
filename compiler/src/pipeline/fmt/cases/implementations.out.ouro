@@ -1,0 +1,13 @@
+contract Describe:
+    def describe(self) -> str
+
+
+int implements Describe:
+    def describe(self) -> str:
+        return "int"
+
+
+[T: Describe] T | None implements Describe:
+    # an optional
+    def describe(self) -> str:
+        return "none"

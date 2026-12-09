@@ -118,3 +118,102 @@ fn a_contract_with_type_parameters_has_no_default_hooks() {
         ["a contract with type parameters can't have default hooks yet"]
     );
 }
+
+const DESCRIBE: &str = "contract Describe:\n    def describe(self) -> str\n\n\nrecord Box[T]:\n    item: T\n\n\nrecord Plain:\n    n: int\n\n\nint implements Describe:\n    def describe(self) -> str:\n        return str(self)\n\n\n[T: Describe] Box[T] implements Describe:\n    def describe(self) -> str:\n        return self.item.describe()\n\n\ndef show[T: Describe](x: T) -> str:\n    return x.describe()\n\n\n";
+
+#[test]
+fn an_implementation_outside_the_declaration_parses() {
+    let m = parse_ok(DESCRIBE);
+    let imp = &m.decls[3];
+    assert_eq!(imp.head, DeclHead::Impl);
+    assert!(imp.type_params.is_empty());
+    let generic = &m.decls[4];
+    assert_eq!(generic.type_params.len(), 1);
+    assert!(generic.type_params[0].bound.is_some());
+    assert_eq!(generic.members.len(), 1);
+}
+
+#[test]
+fn a_type_implements_a_contract_outside_its_declaration() {
+    errs_ok(&format!(
+        "{DESCRIBE}def f() -> str:\n    return show(Box(item=Box(item=3)))\n"
+    ));
+}
+
+#[test]
+fn an_implementation_applies_only_when_its_bounds_hold() {
+    assert_eq!(
+        errs(&format!(
+            "{DESCRIBE}def f() -> str:\n    return show(Box(item=Plain(n=1)))\n"
+        )),
+        ["`Box[Plain]` can't be used for `T`, which must implement `Describe`"]
+    );
+}
+
+#[test]
+fn an_implementation_outside_the_declaration_supplies_every_hook() {
+    let src = "contract Describe:\n    def describe(self) -> str\n\n    def twice(self) -> str\n\n\nint implements Describe:\n    def describe(self) -> str:\n        return \"\"\n";
+    assert_eq!(
+        errs(src),
+        ["`int implements Describe` is missing the hook `twice`"]
+    );
+}
+
+#[test]
+fn a_type_has_one_implementation_of_a_contract() {
+    let src = format!(
+        "{DESCRIBE}int implements Describe:\n    def describe(self) -> str:\n        return \"\"\n"
+    );
+    assert_eq!(errs(&src), ["`int` already implements `Describe`"]);
+    let src = format!(
+        "{DESCRIBE}Plain implements Describe:\n    def describe(self) -> str:\n        return \"\"\n\n\nPlain implements Describe:\n    def describe(self) -> str:\n        return \"\"\n"
+    );
+    assert_eq!(errs(&src), ["`Plain` already implements `Describe`"]);
+}
+
+#[test]
+fn a_record_over_a_type_shares_the_implementation_of_its_base() {
+    errs_ok(&format!(
+        "{DESCRIBE}record Meters(int) implements Describe\n\n\ndef f() -> str:\n    return show(Meters(2))\n"
+    ));
+    assert_eq!(
+        errs(&format!("{DESCRIBE}record Name(str) implements Describe\n")),
+        ["`Name` implements `Describe`, so it needs a method `describe`"]
+    );
+}
+
+#[test]
+fn an_implementation_must_be_in_a_module_of_the_type_the_contract_or_its_arguments() {
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+    let lib = "contract Describe:\n    def describe(self) -> str\n\n\nrecord Plain:\n    n: int\n";
+    let main = "from lib import Describe, Plain\n\n\nPlain implements Describe:\n    def describe(self) -> str:\n        return \"\"\n\n\ndef main() -> None:\n    print(\"\")\n";
+    let paths = (
+        PathBuf::from("/proj/main.ouro"),
+        PathBuf::from("/proj/lib.ouro"),
+    );
+    let texts = HashMap::from([(paths.0.clone(), main), (paths.1.clone(), lib)]);
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![paths.0.clone(), paths.1.clone()],
+        entry: Some(paths.0.clone()),
+    };
+    let read = |p: &Path| {
+        texts
+            .get(p)
+            .map(|s| s.to_string())
+            .ok_or_else(|| "missing".to_string())
+    };
+    let mut map = crate::SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read);
+    let errors: Vec<String> = a
+        .diagnostics
+        .iter()
+        .filter(|d| d.is_error())
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(
+        errors,
+        ["this module can't implement `Describe` for `Plain`"]
+    );
+}

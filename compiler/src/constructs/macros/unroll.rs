@@ -90,7 +90,7 @@ impl Expander<'_> {
                         continue;
                     }
                     if hook.body.is_none() {
-                        if self.derive_failed.contains(&d.name.name) {
+                        if self.derive_failed.contains(&d.name.name) || d.value.is_some() {
                             continue;
                         }
                         self.diags.push(

@@ -42,6 +42,57 @@ impl Parser<'_> {
         Some(decl)
     }
 
+    /// Whether a top-level line is `[T] Type implements Contract:`.
+    pub(crate) fn at_impl_decl(&self) -> bool {
+        if !matches!(self.peek(), T::Name(_) | T::LBracket) {
+            return false;
+        }
+        let mut depth = 0i32;
+        for i in 0.. {
+            match self.peek_nth(i) {
+                T::LBracket | T::LParen => depth += 1,
+                T::RBracket | T::RParen => depth -= 1,
+                T::Name(w) if depth == 0 && w == "implements" => return true,
+                T::Colon | T::Assign if depth == 0 => return false,
+                T::Newline | T::Eof => return false,
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// `[T: C] Type implements Contract[A]:` and the hooks.
+    pub(crate) fn impl_decl(&mut self) -> Option<Decl> {
+        let start = self.span().start;
+        let head = self.span();
+        let mut decl = Self::empty_decl(
+            DeclHead::Impl,
+            head,
+            Ident {
+                name: "implements".into(),
+                span: head,
+            },
+        );
+        let saved = std::mem::replace(&mut self.hooks, HookCtx::Ext);
+        let header = (|| -> PResult<()> {
+            if self.at(&T::LBracket) {
+                self.type_params(&mut decl)?;
+            }
+            let target = self.type_expr()?;
+            decl.head_span = target.span;
+            decl.name.span = target.span;
+            decl.value = Some(target);
+            self.hook_header(&mut decl)
+        })();
+        if header.is_err() {
+            decl.header_error = true;
+            self.skip_to_top_level();
+        }
+        self.hooks = saved;
+        decl.span = self.since(start);
+        Some(decl)
+    }
+
     pub(crate) fn hook_header(&mut self, decl: &mut Decl) -> PResult<()> {
         let noun = decl.head.as_str();
         match decl.head {
@@ -86,6 +137,23 @@ impl Parser<'_> {
                     ));
                 }
             }
+            DeclHead::Impl => {
+                if matches!(self.peek(), T::Name(w) if w == "implements") {
+                    let word = self.bump();
+                    let target = self.type_expr()?;
+                    decl.relation = Some(Relation {
+                        span: word.span.to(target.span),
+                        word: Ident {
+                            name: "implements".into(),
+                            span: word.span,
+                        },
+                        target,
+                        more: Vec::new(),
+                    });
+                } else {
+                    return Err(self.expected("`implements` and a contract after the type"));
+                }
+            }
             _ => {
                 self.expect(&T::LParen, "`(` and the source type after the rule name")?;
                 decl.value = Some(self.type_expr()?);
@@ -119,7 +187,11 @@ impl Parser<'_> {
         if nested.is_err() {
             self.skip_rest_of_block();
         }
-        if let Some(base) = &decl.value {
+        if let Some(base) = decl
+            .value
+            .as_ref()
+            .filter(|_| decl.head == DeclHead::Posting)
+        {
             let base = &self.src[base.span.start..base.span.end];
             for m in &members {
                 if let Member::Field(f) = m {

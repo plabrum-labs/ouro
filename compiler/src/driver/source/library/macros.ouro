@@ -225,6 +225,19 @@ record FieldDef:
     default: Syntax | None
     syntax: Syntax
 
+    # The declaration the field's type names, looking through an optional;
+    # `None` for a built-in type or an unknown name.
+    def declaration(self) -> Definition | None:
+        t = bare(self.type)
+        if t.kind != Kind.TName or len(t.children) > 0:
+            return None
+        if t.text in ["int", "float", "bool", "str"]:
+            return None
+        d = definition(Syntax(kind=Kind.Name, text=t.text, children=[], at=t.at))
+        if d.kind == Kind.Error:
+            return None
+        return d
+
 
 # A method written in a record, enum, contract or module: `params` leave
 # out `self`.
@@ -309,12 +322,13 @@ record Use:
         )
 
 
-# A declaration `definition` read: `fields`, `base` and `methods` for a
-# record, `variants` for an enum, `params`, `returns` and `body` for a
-# function.
+# A declaration `definition` read: `fields`, `base`, `implements` and
+# `methods` for a record, `variants` for an enum, `params`, `returns` and
+# `body` for a function.
 record Definition:
     name: str
     kind: Kind
+    implements: list[Syntax]
     fields: list[FieldDef] | None
     methods: list[Method]
     variants: list[Variant] | None
@@ -325,6 +339,36 @@ record Definition:
     body: list[Syntax]
     init: Syntax | None
     syntax: Syntax
+
+    # The type arguments of `implements contract[...]`; empty if the
+    # declaration doesn't implement `contract`.
+    def arguments(self, contract: str) -> list[Syntax]:
+        found = [c for c in self.implements if c.text == contract]
+        c = found[0] except: return []
+        return c.children
+
+    # A record over `base`: `record UserId(int)` wraps `"int"`.
+    def wraps(self, base: str) -> bool:
+        b = self.base
+        return b is not None and self.kind == Kind.Record and b.text == base
+
+    # The `e` of the method `def name(): return e`.
+    def static_value(self, name: str) -> Syntax | None:
+        found = [m for m in self.methods if m.name == name and not m.takes_self]
+        m = found[0] except: return None
+        first = statements(part(m.syntax, 10))[0] except: return None
+        if first.kind != Kind.Return:
+            return None
+        return given(part(first, 0))
+
+
+# `x` of `x | None`, and `t` itself otherwise.
+def bare(t: Syntax) -> Syntax:
+    if t.kind != Kind.TUnion:
+        return t
+    kept = [c for c in t.children if c.kind != Kind.TNone]
+    only = kept[0] except: return t
+    return only
 
 
 # An error at `node`, in the user's code: return it from a macro.
@@ -447,6 +491,7 @@ private def definition_of(d: Syntax) -> Definition:
     return Definition(
         name=d.text,
         kind=d.kind,
+        implements=part(d, 6).children,
         fields=fields_of(d),
         methods=methods_of(d),
         variants=variants_of(d),

@@ -168,3 +168,13 @@ fn a_field_of_a_generic_record_cant_be_referenced() {
         ["a field of the generic record `Page` can't be referenced yet"]
     );
 }
+
+#[test]
+fn a_condition_needs_a_value_type_the_database_can_bind() {
+    let src =
+        "record Tagged:\n    tags: list[int]\n\n\ndef f() -> None:\n    c = Tagged.tags == [1]\n";
+    assert_eq!(
+        errors(src),
+        ["`list[int]` can't be used for `V`, which must implement `SqlValue`"]
+    );
+}

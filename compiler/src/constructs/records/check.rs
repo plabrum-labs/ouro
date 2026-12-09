@@ -101,21 +101,6 @@ impl Checker<'_> {
                 }
                 Member::Const(_) => {}
                 Member::Decl(d) => {
-                    let contract_record = decl
-                        .relation
-                        .iter()
-                        .flat_map(|r| r.targets())
-                        .any(|t| self.type_contract_named(t).is_some());
-                    if !decl.type_params.is_empty() && !contract_record {
-                        self.err(Diagnostic::error(
-                            d.name.span,
-                            format!(
-                                "methods on a generic record aren't supported yet: `{}` is generic",
-                                decl.name.name
-                            ),
-                        ));
-                        continue;
-                    }
                     if let Some(&f) = members.get(&(index, m)) {
                         info.funcs.push((d.name.name.clone(), f));
                     }
@@ -222,17 +207,7 @@ impl Checker<'_> {
         let (fty, private) = (info.fields[i].ty.clone(), info.fields[i].private);
         let tname = self.typed.types[id.0 as usize].name.clone();
         self.typed.expr_types.insert(base.span, Type::Error);
-        let Some(field) = self.typed.res.library_item("orm", "Field") else {
-            self.err(
-                Diagnostic::error(
-                    e.span,
-                    format!(
-                        "`{tname}.{}` is a field reference, which needs `Field`",
-                        name.name
-                    ),
-                )
-                .with_note("add `from orm import Field`"),
-            );
+        let Some(field) = self.typed.res.prelude_item("Field") else {
             return Some(Type::Error);
         };
         if private && !self.in_file_of(id, name.span) {

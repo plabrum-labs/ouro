@@ -16,12 +16,20 @@ impl Checker<'_> {
                     DeclHead::Record => TypeKind::Record(RecordInfo::default()),
                     DeclHead::Enum => TypeKind::Enum(EnumInfo::default()),
                     DeclHead::Contract => TypeKind::Contract(ContractInfo::default()),
-                    DeclHead::Module | DeclHead::Posting => TypeKind::Impl(ImplInfo::default()),
+                    DeclHead::Module | DeclHead::Posting | DeclHead::Impl => {
+                        TypeKind::Impl(ImplInfo::default())
+                    }
                     _ => TypeKind::Alias {
                         target: Type::Error,
                     },
                 });
-            let params = self.declare_tparams(decl, true);
+            // An implementation's bounds name contracts declared anywhere, so
+            // its parameters wait until every type has an entry.
+            let params = if decl.head == DeclHead::Impl {
+                Vec::new()
+            } else {
+                self.declare_tparams(decl, true)
+            };
             // The id type of a model is named by the model's `id` field.
             let (name, span) = match (
                 self.typed.res.model_types.get(&DefId(i as u32)),
@@ -38,6 +46,12 @@ impl Checker<'_> {
                 kind,
                 params,
             });
+        }
+        for i in 0..count {
+            let decl = self.typed.res.type_decl(module, DefId(i as u32));
+            if decl.head == DeclHead::Impl {
+                self.typed.types[i].params = self.declare_tparams(decl, false);
+            }
         }
         self.alias_state = vec![AliasState::Todo; count];
         for i in 0..count {
@@ -101,13 +115,16 @@ impl Checker<'_> {
             } else if decl.head == DeclHead::Contract {
                 let info = self.contract_info(decl, self.typed.res.type_decls[i], &members);
                 self.typed.types[i].kind = TypeKind::Contract(info);
-            } else if matches!(decl.head, DeclHead::Module | DeclHead::Posting) {
+            } else if matches!(
+                decl.head,
+                DeclHead::Module | DeclHead::Posting | DeclHead::Impl
+            ) {
                 let info = self.impl_info(decl, self.typed.res.type_decls[i], &members);
                 self.typed.types[i].kind = TypeKind::Impl(info);
             }
             self.tparams.truncate(tmark);
             self.check_params_used(i);
-            if !decl.header_error {
+            if !decl.header_error && decl.head != DeclHead::Impl {
                 self.check_capitalized(&decl.name, "type name");
             }
         }
@@ -239,11 +256,11 @@ impl Checker<'_> {
         out
     }
 
-    /// Every type parameter of a record or enum must appear in a field.
+    /// Every type parameter of an enum must appear in a case payload. (A
+    /// record's may stand for a type it only marks, as in `Condition[T]`.)
     pub(crate) fn check_params_used(&mut self, i: usize) {
         let info = &self.typed.types[i];
         let field_types: Vec<&Type> = match &info.kind {
-            TypeKind::Record(r) => r.fields.iter().map(|f| &f.ty).collect(),
             TypeKind::Enum(e) => e
                 .variants
                 .iter()
@@ -257,16 +274,11 @@ impl Checker<'_> {
             .filter(|p| !field_types.iter().any(|t| t.mentions(p.id)))
             .map(|p| (p.name.clone(), p.span))
             .collect();
-        let kind = if matches!(info.kind, TypeKind::Record(_)) {
-            "field"
-        } else {
-            "case payload"
-        };
         for (name, span) in unused {
             self.err(
                 Diagnostic::error(span, format!("the type parameter `{name}` is never used"))
                     .with_note(format!(
-                        "a generic type's parameters must appear in a {kind}, as in `value: {name}`"
+                        "a generic enum's parameters must appear in a case payload, as in `value: {name}`"
                     )),
             );
         }

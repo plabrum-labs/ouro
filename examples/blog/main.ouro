@@ -1,4 +1,4 @@
-from orm import Field, Model, Session, add, connect, create_tables, model, transaction
+from orm import Model, Session, add, connect, create_tables, model, transaction
 
 
 model User(table="users"):
@@ -18,6 +18,26 @@ def key_of[K, T: Model[K]](row: T) -> K:
     return row.key()
 
 
+contract Label:
+    def label(self) -> str
+
+
+# `Type implements Contract:` outside the type's declaration, here for models
+# the `model` macro wrote.
+User implements Label:
+    def label(self) -> str:
+        return "user " + self.name
+
+
+Post implements Label:
+    def label(self) -> str:
+        return f"post {self.title}"
+
+
+def labels[T: Label](rows: list[T]) -> str:
+    return ", ".join([r.label() for r in rows])
+
+
 def titles(posts: list[Post]) -> str:
     return ", ".join([p.title for p in posts])
 
@@ -35,6 +55,7 @@ def main() -> None:
         _ = tx.add(Post, author_id=ann.id, title="Hello", likes=2)
         _ = tx.add(Post, author_id=ann.id, title="Again", likes=7)
         _ = tx.add(Post, author_id=bo.id, title="Notes", likes=5)
+        print("labels: " + labels(tx.select_where(Post.likes > 6)))
         print(f"ids: {key_of(ann).value} {key_of(bo).value}")
         print("liked: " + titles(tx.select_where(Post.likes > 3)))
         print("by Bo: " + titles(tx.select_where(Post.author_id == bo.id)))

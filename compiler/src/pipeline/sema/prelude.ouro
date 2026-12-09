@@ -1,6 +1,7 @@
 # The prelude: names that are in scope in every Ouro file.
 #
-# It holds `Outcome`, `Show`, `Eq`, the operator contracts, `enumerate` and `zip`.
+# It holds `Outcome`, `Show`, `Eq`, `Field`, the operator contracts, `enumerate`
+# and `zip`.
 # (`Result`, `Ok` and `Err` don't exist in Ouro: a function lists what it
 # can raise with `raises`.)
 
@@ -18,6 +19,16 @@ contract Show(derive=show_derive):
 # `==` on a record or enum: the fields are equal, or the case and payloads are.
 contract Eq(derive=eq_derive):
     def eq(self, other: Self) -> bool
+
+
+# `Post.likes` is the field `likes` of `Post` as a value, a `Field[Post, int]`.
+# A library gives it operators with `Field[T, V] implements Gt[V, R]:`.
+record Field[T, V]:
+    name: str
+    read: fn(T) -> V
+
+    def get(self, row: T) -> V:
+        return self.read(row)
 
 
 # `[(0, xs[0]), (1, xs[1]), ...]`: for `[f(i, x) for i, x in enumerate(xs)]`.

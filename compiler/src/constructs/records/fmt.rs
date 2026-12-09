@@ -6,6 +6,9 @@ use crate::pipeline::fmt::{blank_lines, column};
 impl Formatter<'_> {
     /// `record Name implements Eq:` and its members, one per line.
     pub(crate) fn record(&mut self, d: &Decl, limit: usize) -> Doc {
+        if d.head == DeclHead::Impl {
+            return self.impl_decl(d, limit);
+        }
         let name = self.name_text(&d.name);
         let mut out = vec![text(d.head.as_str()), text(" "), name];
         out.push(self.type_params(d));
@@ -43,6 +46,34 @@ impl Formatter<'_> {
             self.stmt_eol(d.span.end, &mut out);
             return Doc::Concat(out);
         }
+        out.push(text(":"));
+        self.members_body(d, limit, &mut out);
+        Doc::Concat(out)
+    }
+
+    /// `[T, V: C] Field[T, V] implements Gt[V, R]:` and its hooks.
+    fn impl_decl(&mut self, d: &Decl, limit: usize) -> Doc {
+        let mut out = Vec::new();
+        if !d.type_params.is_empty() {
+            let parts: Vec<String> = d
+                .type_params
+                .iter()
+                .map(|p| match &p.bound {
+                    Some(b) => format!("{}: {}", p.name.name, self.type_text(b)),
+                    None => p.name.name.clone(),
+                })
+                .collect();
+            out.push(text(format!("[{}] ", parts.join(", "))));
+        }
+        let target = d.value.as_ref().expect("an implementation has a type");
+        let contract = d
+            .relation
+            .as_ref()
+            .expect("an implementation has a contract");
+        out.push(self.type_expr(target));
+        out.push(text(" implements "));
+        out.push(self.type_expr(&contract.target));
+        self.last_end = contract.span.end;
         out.push(text(":"));
         self.members_body(d, limit, &mut out);
         Doc::Concat(out)

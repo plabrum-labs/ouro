@@ -46,8 +46,11 @@ impl<'a> Resolver<'a> {
         let decl = &module.decls[i];
         let name = &decl.name;
         // A member's name (`detail posts`) is its group's, not a new one.
-        let binds =
-            decl.head != DeclHead::Form || is_group(decl) || is_model(decl) || is_dependency(decl);
+        let binds = decl.head != DeclHead::Impl
+            && (decl.head != DeclHead::Form
+                || is_group(decl)
+                || is_model(decl)
+                || is_dependency(decl));
         let first = self.res.scopes[m]
             .own
             .get(&name.name)
@@ -155,10 +158,11 @@ impl<'a> Resolver<'a> {
             | DeclHead::Enum
             | DeclHead::Contract
             | DeclHead::Module
+            | DeclHead::Impl
             | DeclHead::Posting => {
                 let id = DefId(self.res.type_decls.len() as u32);
                 self.res.type_decls.push(i);
-                if !duplicate {
+                if !duplicate && decl.head != DeclHead::Impl {
                     self.res.scopes[m]
                         .own
                         .insert(name.name.clone(), Item::Type(id));

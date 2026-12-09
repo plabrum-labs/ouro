@@ -219,6 +219,8 @@ pub(crate) enum HookCtx {
     Contract,
     /// `module ... implements`: ordinary annotated hooks.
     Impl,
+    /// `Type implements C:` outside a declaration: its hooks are methods.
+    Ext,
     /// `posting`: parameter and return annotations may be left out.
     Posting,
 }

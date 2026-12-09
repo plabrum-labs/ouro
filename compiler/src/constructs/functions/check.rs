@@ -35,7 +35,13 @@ impl Checker<'_> {
             let decl = self.typed.res.func_decl(module, f);
             if let Some(o) = owner {
                 if self.typed.contract(o).is_some() || self.typed.imp(o).is_some() {
+                    let mark = self.tparams.len();
+                    if self.typed.imp(o).is_some_and(|i| i.target.is_some()) {
+                        let params = self.typed.types[o.0 as usize].params.clone();
+                        self.push_tparams(&params);
+                    }
                     let sig = self.hook_signature(i, o);
+                    self.tparams.truncate(mark);
                     self.typed.sigs[i] = sig;
                     continue;
                 }

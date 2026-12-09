@@ -137,6 +137,9 @@ pub struct ImplInfo {
     pub funcs: Vec<(String, FuncId)>,
     /// The constants it defines: name, and the index of the member.
     pub consts: Vec<(String, usize)>,
+    /// `Type implements C:` outside the type's declaration: the type, in terms
+    /// of the declaration's own parameters.
+    pub target: Option<Type>,
 }
 
 #[derive(Clone, Debug, Default)]

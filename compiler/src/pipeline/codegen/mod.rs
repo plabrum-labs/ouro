@@ -412,6 +412,14 @@ impl Gen<'_> {
                     self.line("");
                     self.enum_decl(id);
                 }
+                DeclHead::Impl => {
+                    let id = (0..res.type_decls.len())
+                        .find(|&t| res.type_decls[t] == i)
+                        .map(|t| DefId(t as u32))
+                        .expect("every implementation has an id");
+                    self.line("");
+                    self.ext_impl_decl(id);
+                }
                 DeclHead::Contract | DeclHead::Module | DeclHead::Posting => {
                     let id = (0..res.type_decls.len())
                         .find(|&t| res.type_decls[t] == i)

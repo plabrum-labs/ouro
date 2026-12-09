@@ -382,7 +382,7 @@ impl<'a> Formatter<'a> {
             DeclHead::Type => d.value.is_some(),
             DeclHead::Value => d.init.is_some(),
             DeclHead::Record | DeclHead::Enum => true,
-            DeclHead::Contract | DeclHead::Module => true,
+            DeclHead::Contract | DeclHead::Module | DeclHead::Impl => true,
             DeclHead::Posting => d.value.is_some(),
             DeclHead::Form | DeclHead::Macro | DeclHead::Hole => true,
         };
@@ -404,9 +404,11 @@ impl<'a> Formatter<'a> {
 
     fn decl_inner(&mut self, d: &Decl, limit: usize) -> Doc {
         match d.head {
-            DeclHead::Record | DeclHead::Contract | DeclHead::Module | DeclHead::Posting => {
-                return self.record(d, limit)
-            }
+            DeclHead::Record
+            | DeclHead::Contract
+            | DeclHead::Module
+            | DeclHead::Impl
+            | DeclHead::Posting => return self.record(d, limit),
             DeclHead::Enum => return self.enum_decl(d, limit),
             DeclHead::Type => {
                 let value = d.value.as_ref().unwrap();

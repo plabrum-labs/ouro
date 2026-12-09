@@ -20,6 +20,7 @@
   (contract_definition)
   (module_definition)
   (posting_definition)
+  (implementation_definition)
   (match_statement)
   (case_clause)
   (except_clause)

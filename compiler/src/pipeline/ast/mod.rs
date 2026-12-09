@@ -88,6 +88,11 @@ pub enum DeclHead {
     /// `macro name(use: Use) -> Syntax:` + block: a macro, run at compile
     /// time by the modules that import it.
     Macro,
+    /// `[T, V: C] Field[T, V] implements Gt[V, R]:` + hooks: an
+    /// implementation of a contract for a type declared elsewhere. The type
+    /// is in `value`, the contract in `relation`, the parameters in
+    /// `type_params`; the name is the header's text.
+    Impl,
     /// `{x}` or `{..xs}` on a line of its own in a quote's declarations or
     /// in a record's members: the declarations it stands for. The name is
     /// `{i}`.
@@ -108,6 +113,7 @@ impl DeclHead {
             DeclHead::Posting => "posting",
             DeclHead::Form => "form",
             DeclHead::Macro => "macro",
+            DeclHead::Impl => "implements",
             DeclHead::Hole => "hole",
         }
     }

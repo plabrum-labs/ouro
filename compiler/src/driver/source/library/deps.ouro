@@ -1,6 +1,6 @@
 # Dependencies: `Scope` and the `dependency` macro.
 
-from macros import Kind, Setting, Syntax, Use, error
+from macros import Kind, Syntax, Use, error
 
 
 enum Scope implements Eq:
@@ -15,10 +15,10 @@ macro dependency(use: Use) -> Syntax:
     if use.returns is None:
         return error(use.syntax, "a dependency needs a return type")
     given = use.setting("scope")
-    which = scope_name(given)
+    which = "Request" if given is None else scope_name(given.value)
     if which is None:
         return error(
-            given_value(given),
+            use.syntax if given is None else given.value,
             "`scope=` must be `Scope.App` or `Scope.Request`",
         )
     untyped = [p for p in use.params if p.type is None]
@@ -26,20 +26,9 @@ macro dependency(use: Use) -> Syntax:
     return error(first.syntax, "the parameter `" + first.name + "` needs a type")
 
 
-private def given_value(s: Setting | None) -> Syntax | None:
-    if s is None:
-        return None
-    return s.value
-
-
-private def scope_name(s: Setting | None) -> str | None:
-    if s is None:
-        return "Request"
-    v = s.value
+private def scope_name(v: Syntax) -> str | None:
     base = v.children[0] except: return None
-    if v.kind == Kind.Field and base.text == "Scope" and (
-        v.text == "App" or v.text == "Request"
-    ):
+    if v.kind == Kind.Field and base.text == "Scope" and v.text in ["App", "Request"]:
         return v.text
     return None
 

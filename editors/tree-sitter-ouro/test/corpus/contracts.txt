@@ -168,3 +168,54 @@ def first[K, T: Model[K]](x: T) -> K:
             (identifier)
             (identifier))
           (argument_list))))))
+
+================
+implementation outside a declaration
+================
+int implements Describe:
+    def describe(self) -> str:
+        return "int"
+
+[T: Describe] T | None implements Describe:
+    def describe(self) -> str:
+        return "none"
+
+---
+
+(module
+  (implementation_definition
+    type: (type_identifier)
+    relation: (implements_clause
+      target: (type_identifier))
+    body: (implementation_body
+      (function_definition
+        name: (identifier)
+        parameters: (parameters
+          (parameter
+            name: (identifier)))
+        return_type: (type_identifier)
+        body: (block
+          (return_statement
+            value: (string
+              (string_content)))))))
+  (implementation_definition
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)
+        bound: (type_identifier)))
+    type: (union_type
+      (type_identifier)
+      (none))
+    relation: (implements_clause
+      target: (type_identifier))
+    body: (implementation_body
+      (function_definition
+        name: (identifier)
+        parameters: (parameters
+          (parameter
+            name: (identifier)))
+        return_type: (type_identifier)
+        body: (block
+          (return_statement
+            value: (string
+              (string_content))))))))

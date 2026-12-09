@@ -1,19 +1,82 @@
 # The ORM: `Database`, `Session`, transactions, and the `model` macro.
 
-from macros import Definition, FieldDef, Kind, Syntax, Use, collect, definition, error
+from macros import Definition, FieldDef, Kind, Syntax, Use, bare, collect, error
 
 
 record Database(rust.Connection)
 
 
+record Row(rust.Row)
+
+
+record Value(rust.Value)
+
+
+# What a column holds and a condition binds: `int`, `float`, `bool`, `str`, an
+# id, or an optional of them. `from_sql` reads column `i` of a row.
+contract SqlValue:
+    def sql_value(self) -> Value
+
+    def from_sql(row: Row, i: int) -> Self
+
+
+int implements SqlValue:
+    def sql_value(self) -> Value:
+        return value_int(self)
+
+    def from_sql(row: Row, i: int) -> int:
+        return row_int(row, i)
+
+
+float implements SqlValue:
+    def sql_value(self) -> Value:
+        return value_float(self)
+
+    def from_sql(row: Row, i: int) -> float:
+        return row_float(row, i)
+
+
+bool implements SqlValue:
+    def sql_value(self) -> Value:
+        return value_bool(self)
+
+    def from_sql(row: Row, i: int) -> bool:
+        return row_bool(row, i)
+
+
+str implements SqlValue:
+    def sql_value(self) -> Value:
+        return value_text(self)
+
+    def from_sql(row: Row, i: int) -> str:
+        return row_text(row, i)
+
+
+[T: SqlValue] T | None implements SqlValue:
+    def sql_value(self) -> Value:
+        if self is None:
+            return value_null()
+        return self.sql_value()
+
+    def from_sql(row: Row, i: int) -> T | None:
+        if row_is_null(row, i):
+            return None
+        return T.from_sql(row, i)
+
+
+def bind[T: SqlValue](x: T) -> Value:
+    return x.sql_value()
+
+
+def read[T: SqlValue](row: Row, i: int) -> T:
+    return T.from_sql(row, i)
+
+
 record Session(rust.Session):
     # `session.delete(row)`: deletes the row by its id.
-    def delete[K, T: Model[K]](self, row: T) -> None:
-        _ = exec_at(
-            self,
-            "DELETE FROM " + T.table() + " WHERE id = ?1",
-            [value_of(row.key())],
-        )
+    def delete[K: SqlValue, T: Model[K]](self, row: T) -> None:
+        sql = "DELETE FROM " + T.table() + " WHERE id = ?1"
+        _ = exec_at(self, sql, [bind(row.key())])
 
     # `session.select_where(Post.likes > 3)`: the rows of the condition's model.
     def select_where[K, T: Model[K]](self, cond: Condition[T]) -> list[T]:
@@ -34,62 +97,56 @@ contract Model[K]:
 
 
 # An SQL test on the rows of model `T`, built with the operators of `Field`
-# and combined with `&`, `|` and `~`. `of` only marks `T`.
+# and combined with `&`, `|` and `~`.
 record Condition[T] implements BitAnd[Condition[T], Condition[T]], BitOr[Condition[T], Condition[T]], Invert[Condition[T]]:
     sql: str
     params: list[Value]
-    of: T | None = None
 
     def bit_and(self, other: Condition[T]) -> Condition[T]:
-        return replace(
-            self,
+        return Condition(
             sql="(" + self.sql + " AND " + other.sql + ")",
             params=self.params + other.params,
         )
 
     def bit_or(self, other: Condition[T]) -> Condition[T]:
-        return replace(
-            self,
+        return Condition(
             sql="(" + self.sql + " OR " + other.sql + ")",
             params=self.params + other.params,
         )
 
     def invert(self) -> Condition[T]:
-        return replace(self, sql="NOT " + self.sql)
+        return Condition(sql="NOT " + self.sql, params=self.params)
 
 
-# What `Post.likes` is: the field `likes` of `Post`, as a value. Comparing it
-# with a value of its type makes a `Condition`.
-record Field[T, V] implements Equals[V, Condition[T]], NotEquals[V, Condition[T]], Lt[V, Condition[T]], Le[V, Condition[T]], Gt[V, Condition[T]], Ge[V, Condition[T]]:
-    name: str
-    read: fn(T) -> V
-
-    def get(self, row: T) -> V:
-        return self.read(row)
-
+# `Post.likes > 3` and the like: a field compared with a value of its type.
+[T, V: SqlValue] Field[T, V] implements Equals[V, Condition[T]]:
     def equals(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " = ?", params=[value_of(other)])
+        return Condition(sql=self.name + " = ?", params=[bind(other)])
 
+
+[T, V: SqlValue] Field[T, V] implements NotEquals[V, Condition[T]]:
     def not_equals(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " != ?", params=[value_of(other)])
+        return Condition(sql=self.name + " != ?", params=[bind(other)])
 
+
+[T, V: SqlValue] Field[T, V] implements Lt[V, Condition[T]]:
     def lt(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " < ?", params=[value_of(other)])
+        return Condition(sql=self.name + " < ?", params=[bind(other)])
 
+
+[T, V: SqlValue] Field[T, V] implements Le[V, Condition[T]]:
     def le(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " <= ?", params=[value_of(other)])
+        return Condition(sql=self.name + " <= ?", params=[bind(other)])
 
+
+[T, V: SqlValue] Field[T, V] implements Gt[V, Condition[T]]:
     def gt(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " > ?", params=[value_of(other)])
+        return Condition(sql=self.name + " > ?", params=[bind(other)])
 
+
+[T, V: SqlValue] Field[T, V] implements Ge[V, Condition[T]]:
     def ge(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " >= ?", params=[value_of(other)])
-
-
-record Row(rust.Row)
-
-
-record Value(rust.Value)
+        return Condition(sql=self.name + " >= ?", params=[bind(other)])
 
 
 record Tables:
@@ -147,9 +204,6 @@ extern def value_text(x: str) -> Value
 extern def value_null() -> Value
 
 
-extern def value_of[V](x: V) -> Value
-
-
 extern def row_int(row: Row, i: int) -> int
 
 
@@ -190,55 +244,18 @@ record Column:
     name: str
     type: Syntax
     kind: str
-    optional: bool
-    references: str | None
-    relation: FieldDef | None
     field: FieldDef
     index: int
-    problem: Syntax | None
-
-
-# `x` of `x | None`, and whether it was optional.
-private def bare(t: Syntax) -> Syntax:
-    if t.kind != Kind.TUnion:
-        return t
-    kept = [c for c in t.children if c.kind != Kind.TNone]
-    only = kept[0] except: return t
-    return only
+    optional: bool = False
+    references: str | None = None
+    relation: FieldDef | None = None
+    problem: Syntax | None = None
 
 
 private def is_optional(t: Syntax) -> bool:
     return t.kind == Kind.TUnion and len(
         [c for c in t.children if c.kind == Kind.TNone],
     ) > 0
-
-
-# The table name in a model's `table()`.
-private def table_of(d: Definition) -> str | None:
-    found = [m for m in d.methods if m.name == "table" and not m.takes_self]
-    m = found[0] except: return None
-    body = m.syntax.children[10] except: return None
-    ret = body.children[0] except: return None
-    text = ret.children[0] except: return None
-    if text.kind == Kind.Str:
-        return text.text
-    return None
-
-
-private def id_type_of(d: Definition) -> str:
-    fields = d.fields
-    if fields is None:
-        return ""
-    ids = [f for f in fields if f.name == "id"]
-    f = ids[0] except: return ""
-    return f.type.text
-
-
-private def wraps_int(d: Definition) -> bool:
-    base = d.base
-    if base is None:
-        return False
-    return d.kind == Kind.Record and base.kind == Kind.TName and base.text == "int"
 
 
 private def plain(f: FieldDef, i: int, kind: str, references: str | None) -> Column:
@@ -248,36 +265,38 @@ private def plain(f: FieldDef, i: int, kind: str, references: str | None) -> Col
         kind=kind,
         optional=is_optional(f.type),
         references=references,
-        relation=None,
         field=f,
         index=i,
-        problem=None,
     )
 
 
 private def related(f: FieldDef, i: int, id_type: str, table: str) -> Column:
+    if is_optional(f.type):
+        return bad(
+            f,
+            i,
+            "a relationship can't be optional yet; store the id instead: `"
+            + f.name
+            + "_id: "
+            + id_type
+            + " | None`",
+        )
     return Column(
         name=f.name + "_id",
         type=Syntax.name(id_type),
         kind="id",
-        optional=False,
         references=table,
         relation=f,
         field=f,
         index=i,
-        problem=None,
     )
 
 
 private def bad(f: FieldDef, i: int, message: str) -> Column:
-    c = plain(f, i, "", None)
     return Column(
-        name=c.name,
-        type=c.type,
-        kind=c.kind,
-        optional=c.optional,
-        references=None,
-        relation=None,
+        name=f.name,
+        type=f.type,
+        kind="",
         field=f,
         index=i,
         problem=error(f.type, message),
@@ -300,40 +319,25 @@ private def column_of(
     if n == id_type:
         return plain(f, i, "id", table)
     if n == owner:
-        if is_optional(f.type):
-            return bad(
-                f,
-                i,
-                "a relationship can't be optional yet; store the id instead: `"
-                + f.name
-                + "_id: "
-                + id_type
-                + " | None`",
-            )
         return related(f, i, id_type, table)
-    d = definition(Syntax(kind=Kind.Name, text=n, children=[], at=t.at))
-    if wraps_int(d):
-        return plain(f, i, "id", None)
-    other = table_of(d)
-    if other is not None:
-        if is_optional(f.type):
-            return bad(
-                f,
-                i,
-                "a relationship can't be optional yet; store the id instead: `"
-                + f.name
-                + "_id: "
-                + id_type_of(d)
-                + " | None`",
-            )
-        return related(f, i, id_type_of(d), other)
-    return bad(
+    nope = bad(
         f,
         i,
         "`"
         + n
         + "` can't be a column: use int, float, bool, str, an id type or a model",
     )
+    d = f.declaration()
+    if d is None:
+        return nope
+    if d.wraps("int"):
+        return plain(f, i, "id", None)
+    key = d.arguments("Model")
+    other = d.static_value("table")
+    k = key[0] except: return nope
+    if other is None:
+        return nope
+    return related(f, i, k.text, other.text)
 
 
 private def sql_type(c: Column) -> str:
@@ -356,42 +360,6 @@ private def ddl_column(c: Column) -> str:
     refs = c.references
     target = "" if refs is None else " REFERENCES " + refs + "(id)"
     return c.name + " " + sql_type(c) + null + target
-
-
-private def read_base(c: Column) -> Syntax:
-    if c.kind == "int":
-        return quote: row_int(row, {c.index})
-    if c.kind == "bool":
-        return quote: row_bool(row, {c.index})
-    if c.kind == "float":
-        return quote: row_float(row, {c.index})
-    if c.kind == "str":
-        return quote: row_text(row, {c.index})
-    return quote: {Syntax.name(bare(c.type).text)}(row_int(row, {c.index}))
-
-
-private def read(c: Column) -> Syntax:
-    base = read_base(c)
-    nullable = quote: None if row_is_null(row, {c.index}) else {base}
-    return quote: {c.name}={nullable if c.optional else base}
-
-
-private def value_base(c: Column, x: Syntax) -> Syntax:
-    if c.kind == "int":
-        return quote: value_int({x})
-    if c.kind == "bool":
-        return quote: value_bool({x})
-    if c.kind == "float":
-        return quote: value_float({x})
-    if c.kind == "str":
-        return quote: value_text({x})
-    return quote: value_int({x}.value)
-
-
-private def value_for(c: Column, x: Syntax) -> Syntax:
-    if c.optional:
-        return quote: value_null() if {x} is None else {value_base(c, x)}
-    return value_base(c, x)
 
 
 # The fields of a column: a relationship is the id, a hidden optional row
@@ -419,7 +387,10 @@ private def methods(
 ) -> list[Syntax]:
     me = Syntax.name(use.name)
     id_name = Syntax.name(id_type)
-    reads = [quote: id={id_name}(row_int(row, 0))] + [read(c) for c in columns]
+    reads = [quote: id=read(row, 0)] + [
+        quote: {c.name}=read(row, {c.index})
+        for c in columns
+    ]
     names = [c.name for c in columns]
     returning = ", ".join(["id"] + names)
     numbered = ["?" + str(i + 1) for i, _ in enumerate(names)]
@@ -432,10 +403,8 @@ private def methods(
     update_sql = "UPDATE " + table + " SET " + ", ".join(sets) + " WHERE id = ?" + str(
         len(names) + 1,
     ) + " RETURNING " + returning
-    inserted = [value_for(c, quote: self.{c.name}) for c in columns]
-    updated = [value_for(c, quote: self.{c.name}) for c in columns] + [
-        quote: value_int(self.id.value),
-    ]
+    inserted = [quote: bind(self.{c.name}) for c in columns]
+    updated = inserted + [quote: bind(self.id)]
     fixed = quote:
         def table() -> str:
             return {table}
@@ -498,7 +467,7 @@ macro model(use: Use) -> Syntax:
     ] + methods(use, table, id_type, columns)
     record = use.as_record(members=members, implements=[quote: Model[{id_name}]])
     return quote:
-        record {id_name}(int):
+        record {id_name}(int) implements SqlValue:
             def unsaved() -> {id_name}:
                 return {id_name}(0)
 

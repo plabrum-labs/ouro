@@ -117,6 +117,7 @@ module.exports = grammar({
       $.contract_definition,
       $.module_definition,
       $.posting_definition,
+      $.implementation_definition,
       $.constant_definition,
       $.model_declaration,
       $.macro_definition,
@@ -259,6 +260,15 @@ module.exports = grammar({
       '(',
       field('source', $._type),
       ')',
+      ':',
+      field('body', $.implementation_body),
+    ),
+
+    /** `[T: C] Field[T, V] implements Gt[V, R]:` + hooks: a contract implemented outside the type's declaration. */
+    implementation_definition: $ => seq(
+      optional(field('type_parameters', $.type_parameters)),
+      field('type', $._type),
+      field('relation', $.implements_clause),
       ':',
       field('body', $.implementation_body),
     ),

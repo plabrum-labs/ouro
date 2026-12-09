@@ -593,17 +593,3 @@ fn enumerate_and_zip_stop_at_the_shorter_list() {
         &[("a", 10), ("b", 20)]
     );
 }
-
-#[cfg(feature = "orm")]
-#[test]
-fn value_of_binds_scalars_and_optionals_and_anything_else_as_null() {
-    use crate::orm::{value_of, Value};
-    let s: crate::Str = "a".into();
-    assert_eq!(value_of(7i64).0, Value::Int(7));
-    assert_eq!(value_of(true).0, Value::Int(1));
-    assert_eq!(value_of(1.5f64).0, Value::Float(1.5));
-    assert_eq!(value_of(s.clone()).0, Value::Text("a".into()));
-    assert_eq!(value_of(Some(s)).0, Value::Text("a".into()));
-    assert_eq!(value_of(None::<i64>).0, Value::Null);
-    assert_eq!(value_of(List::from_vec(vec![1i64])).0, Value::Null);
-}

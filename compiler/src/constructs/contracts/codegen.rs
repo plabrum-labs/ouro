@@ -157,6 +157,9 @@ impl Gen<'_> {
             {
                 continue;
             }
+            if typed.delegates(self.module, id, cid) {
+                continue;
+            }
             let info = typed.contract(cid).expect("a contract");
             let params = if name.name == "Eq" { eq_params } else { params };
             let cargs = typed
@@ -326,6 +329,58 @@ impl Gen<'_> {
             self.line(&format!("    {built}"));
             self.line("}");
         }
+    }
+
+    /// `T implements C:` outside `T`'s declaration: each hook as a generic
+    /// function, and the trait impl for `T` forwarding to them.
+    pub(crate) fn ext_impl_decl(&mut self, id: DefId) {
+        let typed = self.typed;
+        let imp = typed.imp(id).expect("an implementation");
+        let (Some(target), Some(cid)) = (imp.target.clone(), imp.contract) else {
+            return;
+        };
+        let params = &typed.types[id.0 as usize].params;
+        let bounded = generic_params(params, true, typed);
+        let cinfo = typed.contract(cid).expect("a contract");
+        let fname = |hook: &str| mangle("j", &format!("ext{}_{hook}", id.0));
+        for (hook, f) in &imp.funcs {
+            self.line("");
+            self.func = *f;
+            let decl = typed.res.func_decl(self.module, *f);
+            self.decl_named(decl, fname(hook), None);
+        }
+        self.line("");
+        let cmap = typed.types[cid.0 as usize].instance(&imp.args);
+        self.line(&format!(
+            "impl{bounded} {}{} for {} {{",
+            self.contract_trait(cid),
+            generics(&imp.args, typed),
+            rust_type(&target, typed)
+        ));
+        for h in &cinfo.hooks {
+            let sig = self.trait_sig(cid, h, &cmap);
+            let sigp = typed.sigs[h.func.0 as usize].as_ref().expect("a signature");
+            let call: Vec<String> = sigp.params.iter().map(|p| mangle("v", &p.name)).collect();
+            let body = if imp.funcs.iter().any(|(n, _)| *n == h.name) {
+                format!("{}({})", fname(&h.name), call.join(", "))
+            } else {
+                format!(
+                    "{}{}({})",
+                    item_path(
+                        typed,
+                        typed.res.type_module(cid),
+                        &mangle(
+                            "k",
+                            &format!("{}.{}", typed.types[cid.0 as usize].name, h.name)
+                        )
+                    ),
+                    "",
+                    call.join(", ")
+                )
+            };
+            self.line(&format!("    {sig} {{ {body} }}"));
+        }
+        self.line("}");
     }
 
     /// `X` (an implementation) or `Self` (in a default hook) used as a

@@ -100,6 +100,11 @@ impl Parser<'_> {
                         decls.push(d);
                     }
                 }
+                T::Name(_) | T::LBracket if self.at_impl_decl() => {
+                    if let Some(d) = self.impl_decl() {
+                        decls.push(d);
+                    }
+                }
                 T::Name(w) if w == "macro" && self.at_macro_decl() => {
                     if let Some(d) = self.macro_decl() {
                         decls.push(d);

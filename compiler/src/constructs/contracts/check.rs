@@ -106,6 +106,12 @@ impl Checker<'_> {
             ..ImplInfo::default()
         };
         let quiet = decl.header_error;
+        if decl.head == DeclHead::Impl {
+            info.target = Some(match &decl.value {
+                Some(v) => self.lower(v, quiet),
+                None => Type::Error,
+            });
+        }
         let ty = if posting {
             let m = self.typed.res.module_of_file(decl.name.span.file);
             match self.typed.res.scopes[m].posting {
@@ -149,11 +155,40 @@ impl Checker<'_> {
             }
         } else {
             match &decl.relation {
+                Some(rel) if decl.head == DeclHead::Impl => {
+                    match self.type_contract_named(&rel.target) {
+                        Some(c) => {
+                            let args = self.contract_args(&rel.target, c);
+                            self.contract_type(c, &args)
+                        }
+                        None => self.lower(&rel.target, quiet),
+                    }
+                }
                 Some(rel) => self.lower(&rel.target, quiet),
                 None => Type::Error,
             }
         };
         match ty {
+            Type::Named(id, _, args)
+                if decl.head == DeclHead::Impl
+                    && !crate::constructs::macros::unroll::is_type_contract(
+                        self.typed.res.type_decl(self.module, id),
+                    ) =>
+            {
+                let _ = args;
+                if !quiet {
+                    let name = self.typed.types[id.0 as usize].name.clone();
+                    self.err(
+                        Diagnostic::error(
+                            decl.relation
+                                .as_ref()
+                                .map_or(decl.name.span, |r| r.target.span),
+                            format!("`{name}` is not a contract for types"),
+                        )
+                        .with_note("a contract for types has a hook that takes `self`"),
+                    );
+                }
+            }
             Type::Named(id, _, args) if self.typed.contract(id).is_some() => {
                 info.contract = Some(id);
                 info.args = args;
@@ -262,6 +297,9 @@ impl Checker<'_> {
             self.tparams.truncate(mark);
         } else {
             let imp = self.typed.imp(owner).cloned().unwrap_or_default();
+            if imp.target.is_some() {
+                tparams = self.typed.types[owner.0 as usize].params.clone();
+            }
             let hook = imp.contract.and_then(|c| {
                 let h = self
                     .typed
@@ -326,16 +364,24 @@ impl Checker<'_> {
             };
             let hsig = self.typed.sigs[hook_func.0 as usize].clone()?;
             let map = self.typed.types[cid.0 as usize].instance(&imp.args);
+            let me = |t: Type| match &imp.target {
+                Some(target) => t.replace_named(cid, target),
+                None => t,
+            };
             let want_params: Vec<ParamSig> = hsig
                 .params
                 .iter()
-                .map(|p| ParamSig {
+                .enumerate()
+                .map(|(i, p)| ParamSig {
                     name: p.name.clone(),
                     span: p.span,
-                    ty: p.ty.subst(&map),
+                    ty: match &imp.target {
+                        Some(target) if i == 0 && p.name == "self" => target.clone(),
+                        _ => me(p.ty.subst(&map)),
+                    },
                 })
                 .collect();
-            let want_ret = hsig.ret.subst(&map);
+            let want_ret = me(hsig.ret.subst(&map));
             let cty = self.contract_type(cid, &imp.args);
             let declared = hook_text(&decl.name.name, &want_params, &want_ret);
             let given = decl.params.as_deref().unwrap_or(&[]);
@@ -457,6 +503,14 @@ impl Checker<'_> {
         let map = self.typed.types[cid.0 as usize].instance(&imp.args);
         let what = if imp.posting { "posting" } else { "module" };
         let me = &decl.name.name;
+        let called = if let Some(target) = &imp.target {
+            format!("`{target} implements {cty}`")
+        } else {
+            format!("`{what} {me}`")
+        };
+        if imp.target.is_some() {
+            self.check_coherence(id);
+        }
 
         // Constants.
         for c in &cinfo.consts {
@@ -548,7 +602,7 @@ impl Checker<'_> {
                 self.err(
                     Diagnostic::error(
                         decl.name.span,
-                        format!("`{what} {me}` is missing the hook `{}`", h.name),
+                        format!("{called} is missing the hook `{}`", h.name),
                     )
                     .with_note(note),
                 );

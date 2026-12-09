@@ -477,6 +477,11 @@ impl Checker<'_> {
             };
             return Operands::Builtin(lt, rt);
         };
+        if let Some(m) = self.typed.ext_matches(&lt, c).into_iter().next() {
+            if let Err((t, param, bound, want)) = self.ext_bounds(&m) {
+                self.contract_bound_error(op_span, &t, &param, &lt.to_string(), bound, &want);
+            }
+        }
         let [operand, result] = &args[..] else {
             self.synth(rhs);
             return Operands::Defined(Type::Error);

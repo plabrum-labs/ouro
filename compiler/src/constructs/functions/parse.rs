@@ -116,7 +116,7 @@ impl Parser<'_> {
             }
             // A method's `self` is written without a type, in a quote too.
             if (member || !self.quotes.is_empty())
-                && matches!(self.hooks, HookCtx::None | HookCtx::Contract)
+                && matches!(self.hooks, HookCtx::None | HookCtx::Contract | HookCtx::Ext)
                 && params.is_empty()
                 && n == "self"
                 && !self.at(&T::Colon)

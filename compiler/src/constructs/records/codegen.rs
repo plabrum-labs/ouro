@@ -5,6 +5,21 @@ use crate::pipeline::codegen::{
 };
 use crate::pipeline::sema::types::{DefId, Type};
 
+/// The parameters of record `id` that no field mentions: the struct holds a
+/// marker for each.
+fn marker_params(id: DefId, typed: &crate::pipeline::sema::typed::Typed) -> Vec<usize> {
+    let Some(info) = typed.any_record(id) else {
+        return Vec::new();
+    };
+    typed.types[id.0 as usize]
+        .params
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| !info.fields.iter().any(|f| f.ty.mentions(p.id)))
+        .map(|(k, _)| k)
+        .collect()
+}
+
 impl Gen<'_> {
     /// A record's structs (`PartialEq` calls its `eq` when it implements
     /// `Eq`) and an `impl` holding its methods and properties.
@@ -46,6 +61,12 @@ impl Gen<'_> {
         for (slot, _, rt) in self.orm_slots(id) {
             self.line(&format!(
                 "    pub(crate) {slot}: ::ouro_rt::orm::Loaded<{rt}>,"
+            ));
+        }
+        for k in marker_params(id, typed) {
+            let t = mangle("t", &params[k].name);
+            self.line(&format!(
+                "    pub(crate) __ph{k}: ::std::marker::PhantomData<fn() -> {t}>,"
             ));
         }
         self.line("}");
@@ -123,6 +144,9 @@ impl Gen<'_> {
             {
                 fields.push(format!("{slot}: ::ouro_rt::orm::Loaded::empty()"));
             }
+        }
+        for k in marker_params(id, self.typed) {
+            fields.push(format!("__ph{k}: ::std::marker::PhantomData"));
         }
         let name = &self.typed.types[id.0 as usize].name;
         let m = self.typed.res.type_module(id);

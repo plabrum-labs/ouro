@@ -10,6 +10,7 @@ pub fn type_kind(head: DeclHead) -> &'static str {
         DeclHead::Enum => "enum",
         DeclHead::Contract => "contract",
         DeclHead::Module | DeclHead::Posting => "module",
+        DeclHead::Impl => "implementation",
         DeclHead::Type => "type alias",
         DeclHead::Def | DeclHead::Property => "function",
         DeclHead::Value => "value",

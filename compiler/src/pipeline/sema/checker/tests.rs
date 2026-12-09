@@ -283,18 +283,10 @@ fn generic_types() {
         diags("def f(p: int[str]) -> int:\n    return 1\n"),
         ["`int` doesn't take type arguments"]
     );
-    // Every parameter must be used.
-    assert_eq!(
-        diags("record Tag[T]:\n    name: str\n"),
-        ["the type parameter `T` is never used"]
-    );
+    // Every enum parameter must be used.
     assert_eq!(
         diags("enum E[T, U]:\n    A(x: T)\n"),
         ["the type parameter `U` is never used"]
-    );
-    assert_eq!(
-        diags("record R[T]:\n    x: T\n    def m(self) -> int:\n        return 1\n"),
-        ["methods on a generic record aren't supported yet: `R` is generic"]
     );
 }
 

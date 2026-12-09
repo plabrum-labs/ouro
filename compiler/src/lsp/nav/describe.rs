@@ -370,12 +370,17 @@ pub(super) fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
                 a.typed.types[c.0 as usize].name.as_str().into(),
                 i.args.clone(),
             );
-            let word = if decl.head == DeclHead::Posting {
-                "posting"
-            } else {
-                "module"
-            };
-            format!("{word} {name} implements {ty}")
+            match &i.target {
+                Some(target) => format!("{target} implements {ty}"),
+                None => {
+                    let word = if decl.head == DeclHead::Posting {
+                        "posting"
+                    } else {
+                        "module"
+                    };
+                    format!("{word} {name} implements {ty}")
+                }
+            }
         }),
     };
     Found {

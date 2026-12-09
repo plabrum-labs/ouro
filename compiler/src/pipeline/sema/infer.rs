@@ -141,7 +141,11 @@ impl<'e> Infer<'e> {
     pub(crate) fn seed(&mut self, pat: &Type, hint: &Type) {
         match (pat, hint) {
             (Type::Param(id, _), h) if self.is_param(*id) => {
-                if !self.seeds.iter().any(|(p, _)| p == id) && !h.is_error() && !self.mentions(h) {
+                let itself = matches!(h, Type::Param(q, _) if q == id);
+                if !self.seeds.iter().any(|(p, _)| p == id)
+                    && !h.is_error()
+                    && (itself || !self.mentions(h))
+                {
                     self.seeds.push((*id, h.clone()));
                 }
             }
