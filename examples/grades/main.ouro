@@ -67,16 +67,24 @@ def parse_student(line: str) -> Student raises ParseError:
             raise ParseError.WrongFieldCount(found=len(fields))
 
 
+def parse_line(line: str) -> Student | ParseError:
+    student = parse_student(line) except error:
+        return error
+    return student
+
+
 # Parses every line, printing the bad ones and returning the good ones.
 def parse_all(lines: list[str], students: list[Student]) -> list[Student]:
     match lines:
         case []:
             return students
         case [line, *rest]:
-            student = parse_student(line) except error:
-                print(f"  {line:<18}{describe(error)}")
-                return parse_all(rest, students)
-            return parse_all(rest, students + [student])
+            match parse_line(line):
+                case Student as student:
+                    return parse_all(rest, students + [student])
+                case ParseError as error:
+                    print(f"  {line:<18}{describe(error)}")
+                    return parse_all(rest, students)
 
 
 def average(s: Student) -> float:

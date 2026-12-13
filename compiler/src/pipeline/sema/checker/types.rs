@@ -1,4 +1,5 @@
 use super::*;
+use crate::pipeline::sema::types::union_of;
 
 impl Checker<'_> {
     // ----- signatures and types -------------------------------------------
@@ -132,7 +133,7 @@ impl Checker<'_> {
                     }
                     None => {
                         if !quiet {
-                            let d = if matches!(name.name.as_str(), "dict" | "set") {
+                            let d = if name.name == "set" {
                                 Diagnostic::error(
                                     name.span,
                                     format!("`{}` types aren't supported yet", name.name),
@@ -181,30 +182,52 @@ impl Checker<'_> {
                 if tys.iter().any(Type::is_error) {
                     return Type::Error;
                 }
-                let mut value: Option<Type> = None;
+                let mut members: Vec<Type> = Vec::new();
                 let mut has_none = false;
                 for ty in tys {
-                    match (ty, &value) {
-                        (Type::None, _) => has_none = true,
-                        (ty, None) => value = Some(ty),
-                        (ty, Some(v)) if &ty == v => {}
-                        _ => {
-                            if !quiet {
-                                self.err(
-                                    Diagnostic::error(t.span, "only `T | None` unions are supported")
-                                        .with_note("a union can combine one type with `None`, as in `int | None`"),
-                                );
-                            }
-                            return Type::Error;
+                    match ty {
+                        Type::None => has_none = true,
+                        Type::Optional(inner) => {
+                            has_none = true;
+                            members.push(*inner);
                         }
+                        ty => members.push(ty),
                     }
                 }
+                let value = if members.len() > 1 {
+                    if let Some(bad) = members.iter().find(|m| !self.is_union_member(m)) {
+                        if !quiet {
+                            self.err(
+                                Diagnostic::error(
+                                    t.span,
+                                    format!("`{bad}` can't be part of a union"),
+                                )
+                                .with_note("a union combines records and enums, as in `Circle | Square`, and may add `None`; `T | None` works for any `T`"),
+                            );
+                        }
+                        return Type::Error;
+                    }
+                    Some(union_of(members))
+                } else {
+                    members.pop()
+                };
                 match value {
                     Some(v) if has_none => optional(v),
                     Some(v) => v,
                     None => Type::None,
                 }
             }
+        }
+    }
+
+    /// Whether `t` can be a member of `A | B`: a record or an enum.
+    fn is_union_member(&self, t: &Type) -> bool {
+        match t {
+            Type::Union(ms) => ms.iter().all(|m| self.is_union_member(m)),
+            Type::Named(id, ..) => {
+                self.typed.any_record(*id).is_some() || self.typed.enum_info(*id).is_some()
+            }
+            _ => false,
         }
     }
 

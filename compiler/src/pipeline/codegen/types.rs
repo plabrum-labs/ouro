@@ -22,6 +22,10 @@ pub fn rust_type(t: &Type, typed: &Typed) -> String {
             let ts: Vec<String> = ts.iter().map(|t| rust_type(t, typed)).collect();
             format!("({},)", ts.join(", "))
         }
+        Type::Union(ts) => {
+            let ts: Vec<String> = ts.iter().map(|t| rust_type(t, typed)).collect();
+            format!("::ouro_rt::U{}<{}>", ts.len(), ts.join(", "))
+        }
         Type::Named(id, name, args) => match typed.wrapped_base(*id) {
             Some(base) => rust_type(base, typed),
             None if is_orm_named(typed, *id, "MappedQuery") => format!(
@@ -101,6 +105,7 @@ pub(crate) fn generic_subst(t: &Type, map: &TMap) -> Type {
             Box::new(generic_subst(v, map)),
         ),
         Type::Tuple(ts) => Type::Tuple(ts.iter().map(|t| generic_subst(t, map)).collect()),
+        Type::Union(ts) => Type::Union(ts.iter().map(|t| generic_subst(t, map)).collect()),
         Type::Named(id, n, args) => Type::Named(
             *id,
             n.clone(),

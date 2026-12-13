@@ -32,6 +32,10 @@ Then update the tables in `.claude/skills/writing-ouro/SKILL.md`.
 
 `Type::Dict(K, V)` lowers to `ouro_rt::Dict<K, V>` (`runtime/src/dicts.rs`: an `Rc` of entries plus a hash index; `set`/`without`/`merge` copy). It is invariant, unlike `list`. Keys are `Eq`, checked where a dict is built or used (`require_key`), not in annotations. There is no `Hash` contract: the index hashes through `Nullable::dict_hash`, which hashes primitives, tuples, lists and options, and writes nothing for records and enums (one bucket, found by `==`). A literal is `ExprKind::Dict` of `Tuple` pairs and `{k: v for ...}` is `DictComp`; both parse in `constructs/dicts/`. Methods are `DictMethod` (`CallKind::DictMethod`). `JsonValue.Object` holds a `dict[str, JsonValue]`, and `Json` covers `dict[str, T]`.
 
+## Unions
+
+`Type::Union(members)` (built by `union_of`: flattened, deduplicated, sorted) is `A | B` of records and enums, with `| None` still `Optional`. It lowers to `ouro_rt::U2..U8` (`runtime/src/unions.rs`, variant `Mi` for member `i`). A member widens to its union in `coerce`; a pattern is `Ctor::Member(i)` around the member's pattern, and `Member as m` binds the member. Unions have no fields or methods: you match first. Members must be records or enums, not `int`, `str` or lists.
+
 ## Contracts and operators
 
 - A contract for types (it has a hook with `self`) may take type parameters. `Typed::type_impls` has what each record implements with its arguments, `param_contracts` what each generic parameter is bound to (`T: Model[K]`, with its arguments); `Checker::impl_args(t, c)` reads either. `finish_infer` infers `K` from `T`'s implementation. Codegen: the contract is a Rust trait `k_Model<K>`, and bounds and calls spell the arguments.

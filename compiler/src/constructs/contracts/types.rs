@@ -23,7 +23,9 @@ fn named_types(t: &Type, out: &mut Vec<DefId>) {
             named_types(k, out);
             named_types(v, out);
         }
-        Type::Tuple(xs) | Type::Rust(_, xs) => xs.iter().for_each(|a| named_types(a, out)),
+        Type::Tuple(xs) | Type::Union(xs) | Type::Rust(_, xs) => {
+            xs.iter().for_each(|a| named_types(a, out))
+        }
         _ => {}
     }
 }
@@ -39,7 +41,7 @@ fn same(a: &Type, b: &Type, contract: DefId, me: &Type) -> bool {
         (Type::Dict(k, v), Type::Dict(k2, v2)) => {
             same(k, k2, contract, me) && same(v, v2, contract, me)
         }
-        (Type::Tuple(xs), Type::Tuple(ys)) => {
+        (Type::Tuple(xs), Type::Tuple(ys)) | (Type::Union(xs), Type::Union(ys)) => {
             xs.len() == ys.len() && xs.iter().zip(ys).all(|(x, y)| same(x, y, contract, me))
         }
         (Type::Named(x, _, xs), Type::Named(y, _, ys)) => {
@@ -96,7 +98,7 @@ fn bind_pattern(
         (Type::Dict(k, v), Type::Dict(k2, v2)) => {
             bind_pattern(k, k2, params, binds) && bind_pattern(v, v2, params, binds)
         }
-        (Type::Tuple(a), Type::Tuple(b)) => all(a, b, binds),
+        (Type::Tuple(a), Type::Tuple(b)) | (Type::Union(a), Type::Union(b)) => all(a, b, binds),
         (Type::Named(i, _, a), Type::Named(j, _, b)) => i == j && all(a, b, binds),
         (Type::Rust(i, a), Type::Rust(j, b)) => i == j && all(a, b, binds),
         _ => pat == t,

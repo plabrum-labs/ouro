@@ -222,6 +222,28 @@ pub(super) fn coerce(raw: String, from: &Type, to: &Type) -> String {
         (_, Type::Optional(b)) => {
             format!("::std::option::Option::Some({})", coerce(raw, from, b))
         }
+        (Type::Union(a), Type::Union(b)) => {
+            let (from_n, to_n) = (a.len(), b.len());
+            let arms: Vec<String> = a
+                .iter()
+                .enumerate()
+                .map(|(i, m)| {
+                    let j = b
+                        .iter()
+                        .position(|t| t == m)
+                        .expect("a member of the wider union");
+                    format!("::ouro_rt::U{from_n}::M{i}(__m) => ::ouro_rt::U{to_n}::M{j}(__m)")
+                })
+                .collect();
+            format!("match {raw} {{ {} }}", arms.join(", "))
+        }
+        (_, Type::Union(b)) => {
+            let j = b
+                .iter()
+                .position(|t| t == from)
+                .expect("a member of the union");
+            format!("::ouro_rt::U{}::M{j}({raw})", b.len())
+        }
         (Type::List(a), Type::List(b)) => format!(
             "::ouro_rt::List::map(&{raw}, |__c| {})",
             coerce("__c".into(), a, b)

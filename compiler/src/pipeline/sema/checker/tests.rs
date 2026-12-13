@@ -64,8 +64,6 @@ fn optional_annotations_flatten() {
     let t = typed(src);
     assert_eq!(t.local_types[0], optional(Type::Int));
     assert_eq!(t.local_types[1], optional(Type::Str));
-    let d = diags("def f(x: int | str) -> None:\n    pass\n");
-    assert_eq!(d, ["only `T | None` unions are supported"]);
 }
 
 #[test]

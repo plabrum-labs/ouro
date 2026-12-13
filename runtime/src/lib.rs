@@ -30,6 +30,7 @@ pub mod scope;
 pub mod server;
 mod show;
 mod strings;
+mod unions;
 pub mod web;
 
 pub use arith::*;
@@ -39,6 +40,7 @@ pub use lists::*;
 pub use regex::full_match;
 pub use show::*;
 pub use strings::*;
+pub use unions::*;
 
 /// Ouro's `str`.
 pub type Str = Rc<str>;

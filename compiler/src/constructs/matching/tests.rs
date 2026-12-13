@@ -324,3 +324,38 @@ fn list_and_tuple_patterns() {
             ["expected `int`, found `list[int]`"]
         );
 }
+
+const UNION_SHAPES: &str =
+    "record Circle:\n    r: float\n\n\nrecord Square:\n    side: float\n\n\n";
+
+#[test]
+fn a_union_of_records_is_matched_by_its_members() {
+    ok(&format!("{UNION_SHAPES}def f(s: Circle | Square) -> float:\n    match s:\n        case Circle(r=r):\n            return r\n        case Square as q:\n            return q.side\n"));
+}
+
+#[test]
+fn a_union_match_must_cover_every_member() {
+    let d = diags(&format!("{UNION_SHAPES}def f(s: Circle | Square) -> float:\n    match s:\n        case Circle(r=r):\n            return r\n"));
+    assert_eq!(d, ["this `match` doesn't handle every case"]);
+}
+
+#[test]
+fn a_union_has_no_fields_and_takes_only_records_and_enums() {
+    assert_eq!(
+        diags(&format!(
+            "{UNION_SHAPES}def f(s: Circle | Square) -> float:\n    return s.r\n"
+        )),
+        ["a `Circle | Square` has no field `r`"]
+    );
+    assert_eq!(
+        diags("def f(n: int | str) -> None:\n    pass\n"),
+        ["`int` can't be part of a union"]
+    );
+}
+
+#[test]
+fn a_member_widens_to_its_union() {
+    ok(&format!(
+        "{UNION_SHAPES}def f(c: Circle) -> Circle | Square | None:\n    return c\n"
+    ));
+}

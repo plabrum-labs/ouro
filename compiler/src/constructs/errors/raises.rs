@@ -300,7 +300,9 @@ impl Checker<'_> {
     pub(crate) fn mark_error_params(&self, t: &Type, found: &mut HashSet<TypeParamId>) {
         match t {
             Type::Optional(x) | Type::List(x) => self.mark_error_params(x, found),
-            Type::Tuple(xs) => xs.iter().for_each(|x| self.mark_error_params(x, found)),
+            Type::Tuple(xs) | Type::Union(xs) => {
+                xs.iter().for_each(|x| self.mark_error_params(x, found))
+            }
             Type::Fn {
                 params,
                 ret,
@@ -458,7 +460,7 @@ impl Checker<'_> {
     pub(crate) fn error_args_in(&self, t: &Type, out: &mut Vec<Type>) {
         match t {
             Type::Optional(x) | Type::List(x) => self.error_args_in(x, out),
-            Type::Tuple(xs) => xs.iter().for_each(|x| self.error_args_in(x, out)),
+            Type::Tuple(xs) | Type::Union(xs) => xs.iter().for_each(|x| self.error_args_in(x, out)),
             Type::Fn {
                 params,
                 ret,

@@ -40,6 +40,8 @@ pub enum Ctor {
     Cons,
     /// A tuple of `.0` elements.
     Tuple(usize),
+    /// Member `.0` of a union; its one sub-pattern is for that member's type.
+    Member(usize),
 }
 
 /// A checked pattern. `ty` is the type of the value it is matched against.
@@ -126,6 +128,7 @@ impl Env<'_> {
             Type::None => Some(vec![Ctor::None]),
             Type::List(_) => Some(vec![Ctor::Nil, Ctor::Cons]),
             Type::Tuple(ts) => Some(vec![Ctor::Tuple(ts.len())]),
+            Type::Union(ts) => Some((0..ts.len()).map(Ctor::Member).collect()),
             Type::Named(id, ..) => match &self.types[id.0 as usize].kind {
                 TypeKind::Enum(e) => Some(
                     (0..e.variants.len())
@@ -161,6 +164,10 @@ impl Env<'_> {
                 }
             }
             Ctor::Some => vec![ty.without_none().clone()],
+            Ctor::Member(i) => match ty {
+                Type::Union(ts) => vec![ts[*i].clone()],
+                _ => Vec::new(),
+            },
             Ctor::Cons => match ty {
                 Type::List(t) => vec![(**t).clone(), ty.clone()],
                 _ => Vec::new(),
@@ -401,6 +408,11 @@ pub fn show(env: &Env, ex: &Ex, ty: &Type) -> String {
                 Ctor::Str(s) => format!("{s:?}"),
                 // There is no `Some(...)` in Ouro: a value is its own
                 // pattern.
+                Ctor::Member(_) => match (subs.first(), tys.first()) {
+                    (Some(Ex::Wild) | None, Some(t)) => format!("{t} as _"),
+                    (Some(sub), Some(t)) => show(env, sub, t),
+                    _ => "_".into(),
+                },
                 Ctor::Some => match subs.first() {
                     Some(Ex::Wild) | None => "_".into(),
                     Some(sub) => show(env, sub, &tys[0]),

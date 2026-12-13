@@ -108,7 +108,7 @@ impl<'e> Infer<'e> {
         match t {
             Type::Param(id, _) => self.is_param(*id),
             Type::Optional(t) | Type::List(t) => self.mentions(t),
-            Type::Tuple(ts) => ts.iter().any(|t| self.mentions(t)),
+            Type::Tuple(ts) | Type::Union(ts) => ts.iter().any(|t| self.mentions(t)),
             Type::Named(_, _, args) => args.iter().any(|t| self.mentions(t)),
             Type::Fn {
                 params,
@@ -152,7 +152,9 @@ impl<'e> Infer<'e> {
             (Type::Optional(p), Type::Optional(h)) => self.seed(p, h),
             (p, Type::Optional(h)) if !matches!(p, Type::Param(..)) => self.seed(p, h),
             (Type::List(p), Type::List(h)) => self.seed(p, h),
-            (Type::Tuple(ps), Type::Tuple(hs)) if ps.len() == hs.len() => {
+            (Type::Tuple(ps), Type::Tuple(hs)) | (Type::Union(ps), Type::Union(hs))
+                if ps.len() == hs.len() =>
+            {
                 for (p, h) in ps.iter().zip(hs) {
                     self.seed(p, h);
                 }
@@ -236,7 +238,9 @@ impl<'e> Infer<'e> {
             (Type::Optional(_), Type::None) => Ok(()),
             (Type::Optional(p), f) => self.unify(p, f, at),
             (Type::List(p), Type::List(f)) => self.unify(p, f, at),
-            (Type::Tuple(ps), Type::Tuple(fs)) if ps.len() == fs.len() => {
+            (Type::Tuple(ps), Type::Tuple(fs)) | (Type::Union(ps), Type::Union(fs))
+                if ps.len() == fs.len() =>
+            {
                 for (p, f) in ps.iter().zip(fs) {
                     self.unify(p, f, at)?;
                 }

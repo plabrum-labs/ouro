@@ -343,6 +343,15 @@ impl Checker<'_> {
                 self.might_be_none(base, &bt);
                 Type::Error
             }
+            Type::Union(_) => {
+                self.err(
+                    Diagnostic::error(name.span, format!("{} has no field `{n}`", article(&bt)))
+                        .with_note(
+                            "match it first: `match x:` with a `case Member as m:` for each member",
+                        ),
+                );
+                Type::Error
+            }
             _ => {
                 self.err(Diagnostic::error(
                     name.span,

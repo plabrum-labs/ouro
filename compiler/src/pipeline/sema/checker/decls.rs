@@ -309,7 +309,7 @@ impl Checker<'_> {
                 }
             }
             Type::Optional(inner) | Type::List(inner) => self.wraps(inner, target, seen),
-            Type::Tuple(ts) => ts.iter().any(|t| self.wraps(t, target, seen)),
+            Type::Tuple(ts) | Type::Union(ts) => ts.iter().any(|t| self.wraps(t, target, seen)),
             _ => false,
         }
     }
@@ -479,7 +479,7 @@ impl Checker<'_> {
     pub(crate) fn nests(&self, t: &Type) -> Option<(String, (String, Span, Type))> {
         match t {
             Type::Optional(i) | Type::List(i) => self.nests(i),
-            Type::Tuple(ts) => ts.iter().find_map(|t| self.nests(t)),
+            Type::Tuple(ts) | Type::Union(ts) => ts.iter().find_map(|t| self.nests(t)),
             Type::Fn { params, ret, .. } => {
                 params.iter().chain([&**ret]).find_map(|t| self.nests(t))
             }

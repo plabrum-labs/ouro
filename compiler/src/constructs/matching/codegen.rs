@@ -94,6 +94,19 @@ impl Gen<'_> {
                     let inner = format!("{subject}.clone().unwrap()");
                     self.pat_code(&subs[0], &inner, conds, binds);
                 }
+                Ctor::Member(i) => {
+                    let Type::Union(ts) = &tp.ty else {
+                        unreachable!("a member pattern matches a union")
+                    };
+                    let u = format!("::ouro_rt::U{}::M{i}", ts.len());
+                    conds.push(format!("::std::matches!(&{subject}, {u}(_))"));
+                    if !matches!(subs[0].kind, TPatKind::Wild) {
+                        let inner = format!(
+                            "(match &{subject} {{ {u}(__x) => __x.clone(), _ => ::std::unreachable!() }})"
+                        );
+                        self.pat_code(&subs[0], &inner, conds, binds);
+                    }
+                }
                 Ctor::Nil => conds.push(format!("{subject}.is_empty()")),
                 Ctor::Cons => {
                     conds.push(format!("!{subject}.is_empty()"));

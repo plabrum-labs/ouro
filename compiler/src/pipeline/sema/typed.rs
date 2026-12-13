@@ -430,7 +430,9 @@ impl Typed {
         match t {
             Type::Int | Type::Float | Type::Str | Type::Bool | Type::Date | Type::DateTime => true,
             Type::Error | Type::Param(..) => true,
-            Type::None | Type::Tuple(_) | Type::Fn { .. } | Type::Rust(..) => false,
+            Type::None | Type::Tuple(_) | Type::Union(_) | Type::Fn { .. } | Type::Rust(..) => {
+                false
+            }
             Type::Optional(t) | Type::List(t) => self.is_json(t),
             Type::Dict(k, v) => **k == Type::Str && self.is_json(v),
             Type::Named(id, _, args) => {
@@ -475,6 +477,7 @@ impl Typed {
             Type::List(inner) => Type::List(Box::new(self.erase(inner))),
             Type::Dict(k, v) => Type::Dict(Box::new(self.erase(k)), Box::new(self.erase(v))),
             Type::Tuple(ts) => Type::Tuple(ts.iter().map(|t| self.erase(t)).collect()),
+            Type::Union(ts) => Type::Union(ts.iter().map(|t| self.erase(t)).collect()),
             Type::Fn {
                 params,
                 ret,

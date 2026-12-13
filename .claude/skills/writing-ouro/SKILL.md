@@ -179,6 +179,7 @@ def main() -> None:
 ## Built-ins
 
 - Functions: `print`, `len`, `str`, `int`, `float`, `range(stop)`/`range(start, stop)`, `sum`, `max`/`min` (return `T | None`), `enumerate(xs)` and `zip(xs, ys)` (lists of tuples, for comprehension targets), `parse_int(s) -> int | None`, `replace(record, field=v)`, `checked_add`/`checked_sub`/`checked_mul`/`checked_div`/`checked_mod`/`checked_pow` (return `int | None`), `now()`, `exp`, `log`.
+- `A | B` (records and enums, plus an optional `| None`) is a union: `match s:` with `case Circle(r=r):` or `case Square as q:`; it has no fields of its own. `int | str` is an error.
 - `dict[K, V]`: an immutable, insertion-ordered map. Keys must be `Eq` (an `int`, `str`, tuple, `Eq` record, ...; not `float`). `{k: v}`, `{}` (typed by its context), `{k: f(v) for k, v in d.items()}`; `d[k]` and `d.get(k)` are `V | None`; `k in d`, `len(d)`, `d.set(k, v)`, `d.without(k)`, `d | other` (the right side wins), `d.keys()`, `d.values()`, `d.items()` (lists). A `Json` record can hold a `dict[str, T]` (a JSON object). Dicts don't implement `Show` (neither do lists).
 - `list[T]` methods: `map`, `filter`, `fold(init, f)`, `find`, `any`, `all`, `sorted()`, `sorted(key=f)`; `xs + ys` concatenates.
 - `str` methods: `contains`, `startswith`, `endswith`, `find` (`int | None`), `lower`, `upper`, `strip`, `chars`, `split(sep)`, `sep.join(parts)`, `replace(old, new)`, `removeprefix`, `removesuffix`. f-strings take format specs: `{n:05}`, `{x:.2f}`.

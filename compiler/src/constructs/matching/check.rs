@@ -143,31 +143,7 @@ impl Checker<'_> {
                 let Some(&id) = self.typed.res.bindings.get(&name.span) else {
                     return inner;
                 };
-                // `Draft as d` on `T | None` binds the `T`.
-                match inner {
-                    TPat {
-                        kind: TPatKind::Ctor(Ctor::Some, mut subs),
-                        ty: oty,
-                    } if subs.len() == 1 => {
-                        let sub = subs.remove(0);
-                        self.typed.local_types[id.0 as usize] = sub.ty.clone();
-                        let sty = sub.ty.clone();
-                        wrap_some(
-                            TPat {
-                                kind: TPatKind::As(Box::new(sub), id),
-                                ty: sty,
-                            },
-                            &oty,
-                        )
-                    }
-                    inner => {
-                        self.typed.local_types[id.0 as usize] = ty.clone();
-                        TPat {
-                            kind: TPatKind::As(Box::new(inner), id),
-                            ty: ty.clone(),
-                        }
-                    }
-                }
+                self.bind_as(inner, id)
             }
             PatternKind::Tuple(items) => {
                 let inner = ty.without_none().clone();
@@ -331,6 +307,106 @@ impl Checker<'_> {
         }
     }
 
+    /// `pat as name`: `Draft as d` on `T | None` binds the `T`, and `Circle as
+    /// c` on `Circle | Square` binds the `Circle`.
+    fn bind_as(&mut self, inner: TPat, id: LocalId) -> TPat {
+        match inner {
+            TPat {
+                kind: TPatKind::Ctor(c @ (Ctor::Some | Ctor::Member(_)), mut subs),
+                ty,
+            } if subs.len() == 1 => {
+                let sub = self.bind_as(subs.remove(0), id);
+                TPat {
+                    kind: TPatKind::Ctor(c, vec![sub]),
+                    ty,
+                }
+            }
+            inner => {
+                self.typed.local_types[id.0 as usize] = inner.ty.clone();
+                TPat {
+                    ty: inner.ty.clone(),
+                    kind: TPatKind::As(Box::new(inner), id),
+                }
+            }
+        }
+    }
+
+    /// A capitalized pattern against `A | B`: a member's name (`Circle(r)`,
+    /// or `Shape` for a whole enum) or a case of a member enum.
+    fn union_pattern(
+        &mut self,
+        p: &Pattern,
+        name: &Ident,
+        args: Option<&[PatArg]>,
+        ty: &Type,
+        members: &[Type],
+    ) -> TPat {
+        let n = &name.name;
+        let named = members
+            .iter()
+            .position(|m| matches!(m, Type::Named(_, mname, _) if **mname == **n));
+        let case_of = |this: &Self| -> Vec<usize> {
+            members
+                .iter()
+                .enumerate()
+                .filter(|(_, m)| {
+                    matches!(m, Type::Named(id, ..)
+                        if this.typed.enum_info(*id).is_some_and(|e| e.variants.iter().any(|v| v.name == *n)))
+                })
+                .map(|(i, _)| i)
+                .collect()
+        };
+        let (i, sub) = if let Some(i) = named {
+            let m = members[i].clone();
+            let Type::Named(id, ..) = &m else {
+                unreachable!()
+            };
+            let is_record = self.typed.record(*id).is_some();
+            if is_record {
+                (i, self.ctor_pattern(p, name, args, &m))
+            } else {
+                if args.is_some() {
+                    self.err(
+                        Diagnostic::error(
+                            p.span,
+                            format!("`{n}` is matched by its cases, not by fields"),
+                        )
+                        .with_note(format!("write `{n} as x`, or a case of `{n}`")),
+                    );
+                }
+                (i, TPat::wild(m))
+            }
+        } else {
+            let cases = case_of(self);
+            let Some(&i) = cases.first() else {
+                self.err(
+                    Diagnostic::error(
+                        p.span,
+                        format!("`{n}` isn't a member of `{ty}` or a case of one"),
+                    )
+                    .with_primary_label(format!("can never match a `{ty}`")),
+                );
+                return TPat::wild(ty.clone());
+            };
+            if cases.len() > 1 {
+                self.err(
+                    Diagnostic::error(
+                        name.span,
+                        format!("`{n}` is a case of more than one enum in `{ty}`"),
+                    )
+                    .with_note("match the enum first: `case Shape as s:` and then `match s:`"),
+                );
+                return TPat::wild(ty.clone());
+            }
+            let m = members[i].clone();
+            (i, self.ctor_pattern(p, name, args, &m))
+        };
+        TPat {
+            kind: TPatKind::Ctor(Ctor::Member(i), vec![sub]),
+            ty: ty.clone(),
+        }
+    }
+
     pub(crate) fn pattern_mismatch(&mut self, p: &Pattern, ty: &Type, what: &str) {
         self.err(
             Diagnostic::error(
@@ -395,6 +471,9 @@ impl Checker<'_> {
         ty: &Type,
     ) -> TPat {
         let n = &name.name;
+        if let Type::Union(members) = ty {
+            return self.union_pattern(p, name, args, ty, members);
+        }
         let Type::Named(id, tname, targs) = ty else {
             if !ty.is_error() {
                 self.err(

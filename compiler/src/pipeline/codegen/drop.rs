@@ -56,6 +56,21 @@ pub(super) fn link_walk(
             }
             format!("for {x} in ({expr}).freed_on_drop() {{ {body} }}")
         }
+        Type::Union(ts) => ts
+            .iter()
+            .enumerate()
+            .filter_map(|(i, m)| {
+                let x = format!("__x{depth}");
+                let body = link_walk(m, &x, own, group, depth + 1, typed);
+                (!body.is_empty()).then(|| {
+                    format!(
+                        "if let ::ouro_rt::U{}::M{i}({x}) = {expr} {{ {body} }}",
+                        ts.len()
+                    )
+                })
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
         Type::Dict(k, v) => {
             let x = format!("__x{depth}");
             let body = link_walk(
@@ -152,7 +167,7 @@ pub(super) fn drop_group(typed: &Typed, id: DefId) -> Vec<DefId> {
                 held(k, typed, out);
                 held(v, typed, out);
             }
-            Type::Tuple(ts) => ts.iter().for_each(|t| held(t, typed, out)),
+            Type::Tuple(ts) | Type::Union(ts) => ts.iter().for_each(|t| held(t, typed, out)),
             _ => {}
         }
     }

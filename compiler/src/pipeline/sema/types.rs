@@ -51,6 +51,9 @@ pub enum Type {
     /// `dict[K, V]`: an insertion-ordered map whose keys are `Eq`.
     Dict(Box<Type>, Box<Type>),
     Tuple(Vec<Type>),
+    /// `A | B`: two or more distinct records or enums, sorted by declaration.
+    /// Build it with [`union_of`].
+    Union(Vec<Type>),
     /// A record or enum, with its name for messages and its type arguments
     /// (empty unless the declaration is generic). Two named types are the
     /// same only if their [`DefId`]s are: records, including those that wrap
@@ -88,6 +91,30 @@ pub fn subst_raises(raises: &[Type], map: &[(TypeParamId, Type)]) -> Vec<Type> {
         out.push(s);
     }
     out
+}
+
+/// `A | B`: the members flattened, deduplicated and sorted by declaration, so
+/// equal sets compare equal. One member is that type itself.
+pub fn union_of(members: Vec<Type>) -> Type {
+    let mut out: Vec<Type> = Vec::new();
+    for m in members {
+        match m {
+            Type::Union(inner) => {
+                for t in inner {
+                    if !out.contains(&t) {
+                        out.push(t);
+                    }
+                }
+            }
+            t if !out.contains(&t) => out.push(t),
+            _ => {}
+        }
+    }
+    out.sort_by_key(|t| (t.def_id(), t.to_string()));
+    if out.len() == 1 {
+        return out.remove(0);
+    }
+    Type::Union(out)
 }
 
 /// `t | None`, flattened: `optional(T | None)` is `T | None` and
@@ -148,7 +175,7 @@ impl Type {
             Type::Param(..) => false,
             Type::Optional(t) | Type::List(t) => t.is_closed(),
             Type::Dict(k, v) => k.is_closed() && v.is_closed(),
-            Type::Tuple(ts) => ts.iter().all(Type::is_closed),
+            Type::Tuple(ts) | Type::Union(ts) => ts.iter().all(Type::is_closed),
             Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().all(Type::is_closed),
             Type::Fn {
                 params,
@@ -169,7 +196,7 @@ impl Type {
         1 + match self {
             Type::Optional(t) | Type::List(t) => t.depth(),
             Type::Dict(k, v) => k.depth().max(v.depth()),
-            Type::Tuple(ts) | Type::Named(_, _, ts) | Type::Rust(_, ts) => {
+            Type::Tuple(ts) | Type::Union(ts) | Type::Named(_, _, ts) | Type::Rust(_, ts) => {
                 ts.iter().map(Type::depth).max().unwrap_or(0)
             }
             Type::Fn { params, ret, .. } => params
@@ -222,7 +249,7 @@ impl Type {
             Type::Float | Type::Fn { .. } | Type::Rust(..) => false,
             Type::Optional(t) | Type::List(t) => t.is_eq(named, param),
             Type::Dict(k, v) => k.is_eq(named, param) && v.is_eq(named, param),
-            Type::Tuple(ts) => ts.iter().all(|t| t.is_eq(named, param)),
+            Type::Tuple(ts) | Type::Union(ts) => ts.iter().all(|t| t.is_eq(named, param)),
             // Conditional `Eq`: `Page[T]` is `Eq` when `T` is.
             Type::Named(id, _, args) => named(*id) && args.iter().all(|a| a.is_eq(named, param)),
             // A generic parameter needs an `Eq` bound.
@@ -256,6 +283,7 @@ impl Type {
             Type::List(t) => Type::List(Box::new(t.subst(map))),
             Type::Dict(k, v) => Type::Dict(Box::new(k.subst(map)), Box::new(v.subst(map))),
             Type::Tuple(ts) => Type::Tuple(ts.iter().map(|t| t.subst(map)).collect()),
+            Type::Union(ts) => union_of(ts.iter().map(|t| t.subst(map)).collect()),
             Type::Named(id, n, args) => {
                 Type::Named(*id, n.clone(), args.iter().map(|t| t.subst(map)).collect())
             }
@@ -286,6 +314,7 @@ impl Type {
             Type::List(t) => Type::List(Box::new(go(t))),
             Type::Dict(k, v) => Type::Dict(Box::new(go(k)), Box::new(go(v))),
             Type::Tuple(ts) => Type::Tuple(ts.iter().map(go).collect()),
+            Type::Union(ts) => union_of(ts.iter().map(go).collect()),
             Type::Named(d, n, args) => Type::Named(*d, n.clone(), args.iter().map(go).collect()),
             Type::Rust(n, args) => Type::Rust(n.clone(), args.iter().map(go).collect()),
             Type::Fn {
@@ -328,7 +357,7 @@ impl Type {
             }
             Type::List(t) => t.collapses_at(map, in_arg),
             Type::Dict(k, v) => k.collapses_at(map, in_arg) || v.collapses_at(map, in_arg),
-            Type::Tuple(ts) => ts.iter().any(|t| t.collapses_at(map, in_arg)),
+            Type::Tuple(ts) | Type::Union(ts) => ts.iter().any(|t| t.collapses_at(map, in_arg)),
             Type::Named(_, _, args) | Type::Rust(_, args) => {
                 args.iter().any(|t| t.collapses_at(map, true))
             }
@@ -346,7 +375,7 @@ impl Type {
             Type::Param(id, _) => *id == p,
             Type::Optional(t) | Type::List(t) => t.mentions(p),
             Type::Dict(k, v) => k.mentions(p) || v.mentions(p),
-            Type::Tuple(ts) => ts.iter().any(|t| t.mentions(p)),
+            Type::Tuple(ts) | Type::Union(ts) => ts.iter().any(|t| t.mentions(p)),
             Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().any(|t| t.mentions(p)),
             Type::Fn {
                 params,
@@ -384,7 +413,7 @@ impl Type {
             Type::Error => true,
             Type::Optional(t) | Type::List(t) => t.has_error(),
             Type::Dict(k, v) => k.has_error() || v.has_error(),
-            Type::Tuple(ts) => ts.iter().any(Type::has_error),
+            Type::Tuple(ts) | Type::Union(ts) => ts.iter().any(Type::has_error),
             Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().any(Type::has_error),
             Type::Fn {
                 params,
@@ -406,7 +435,7 @@ impl Type {
             Type::Param(..) => true,
             Type::Optional(t) | Type::List(t) => t.has_params(),
             Type::Dict(k, v) => k.has_params() || v.has_params(),
-            Type::Tuple(ts) => ts.iter().any(Type::has_params),
+            Type::Tuple(ts) | Type::Union(ts) => ts.iter().any(Type::has_params),
             Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().any(Type::has_params),
             Type::Fn {
                 params,
@@ -466,6 +495,8 @@ pub fn is_subtype(s: &Type, t: &Type) -> bool {
         (Type::Tuple(a), Type::Tuple(b)) => {
             a.len() == b.len() && a.iter().zip(b).all(|(a, b)| is_subtype(a, b))
         }
+        (Type::Union(a), Type::Union(b)) => a.iter().all(|m| b.contains(m)),
+        (s, Type::Union(b)) => b.contains(s),
         // Parameters and result must match exactly (their Rust types
         // differ otherwise); raising less is fine.
         (
@@ -594,6 +625,15 @@ impl fmt::Display for Type {
             }
             Type::List(t) => write!(f, "list[{t}]"),
             Type::Dict(k, v) => write!(f, "dict[{k}, {v}]"),
+            Type::Union(ts) => {
+                for (i, t) in ts.iter().enumerate() {
+                    if i > 0 {
+                        f.write_str(" | ")?;
+                    }
+                    write!(f, "{t}")?;
+                }
+                Ok(())
+            }
             Type::Tuple(ts) => {
                 f.write_str("tuple[")?;
                 for (i, t) in ts.iter().enumerate() {

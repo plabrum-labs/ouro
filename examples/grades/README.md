@@ -19,6 +19,8 @@ ouro run examples/grades/main.ouro
 - `-> int raises ParseError`: parse errors pass up with no code at the call,
   `except e:` handles one in `parse_all`, and `except:` on `parse_int` raises
   the right `ParseError`.
+- `Student | ParseError`: a line parses to one or the other, and
+  `case Student as student:` / `case ParseError as error:` takes it apart.
 - Matching a list's shape (`case [name, a, b, c]`, `case [first, *rest]`).
 - List comprehensions with `if`, `sum`, `len`, `join`.
 - `students.sorted(key=fn(s) => (-s.total, s.name))` for the ranking (a
