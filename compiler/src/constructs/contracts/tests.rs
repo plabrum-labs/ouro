@@ -217,3 +217,16 @@ fn an_implementation_must_be_in_a_module_of_the_type_the_contract_or_its_argumen
         ["this module can't implement `Describe` for `Plain`"]
     );
 }
+
+#[test]
+fn a_hook_of_an_outside_implementation_is_a_method_of_the_type() {
+    errs_ok(&format!(
+        "{DESCRIBE}def f(b: Box[int]) -> str:\n    return b.describe() + 4.describe()\n"
+    ));
+    assert_eq!(
+        errs(&format!(
+            "{DESCRIBE}def f(p: Plain) -> str:\n    return p.describe()\n"
+        )),
+        ["`Plain` has no method `describe`"]
+    );
+}

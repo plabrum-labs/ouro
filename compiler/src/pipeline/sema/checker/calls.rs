@@ -363,6 +363,13 @@ impl Checker<'_> {
             }
             None => {
                 let bt = self.synth(base);
+                let own =
+                    matches!(&bt, Type::Named(id, ..) if self.typed.member_func(*id, n).is_some());
+                if !own {
+                    if let Some(t) = self.ext_hook_call(call, base, name, args, &bt) {
+                        return t;
+                    }
+                }
                 match &bt {
                     Type::Error => {
                         self.synth_args(args);

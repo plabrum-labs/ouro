@@ -161,11 +161,15 @@ fn comparing_a_field_with_a_value_makes_a_condition() {
 }
 
 #[test]
-fn a_field_of_a_generic_record_cant_be_referenced() {
-    let src = "record Page[T]:\n    items: list[T]\n\n\ndef f() -> None:\n    x = Page.items\n\n\ndef main() -> None:\n    pass\n";
+fn a_field_of_a_generic_record_takes_its_type_arguments_from_the_context() {
+    let page = "record Page[T]:\n    items: list[T]\n\n\n";
+    let src = format!("{page}def f() -> None:\n    x: Field[Page[int], list[int]] = Page.items\n    print(x.name)\n\n\ndef main() -> None:\n    f()\n");
+    assert_eq!(errors(&src), Vec::<String>::new());
+    let src =
+        format!("{page}def f() -> None:\n    x = Page.items\n\n\ndef main() -> None:\n    f()\n");
     assert_eq!(
-        errors(src),
-        ["a field of the generic record `Page` can't be referenced yet"]
+        errors(&src),
+        ["can't tell what type `T` is in this use of `Page.items`"]
     );
 }
 

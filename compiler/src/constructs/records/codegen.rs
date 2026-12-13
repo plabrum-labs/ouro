@@ -106,12 +106,19 @@ impl Gen<'_> {
             unreachable!("a field reference is a `Field`")
         };
         let f = &self.typed.record(record).expect("a record").fields[i];
-        let row = self.ty_of_record(record);
+        let inst = self.instance(e.span);
+        let map = self.typed.types[record.0 as usize].instance(&inst);
+        let row = Type::Named(
+            record,
+            self.typed.types[record.0 as usize].name.as_str().into(),
+            inst,
+        );
+        let f_ty = f.ty.subst(&map);
         let read = format!("(__a0).0.{}.clone()", mangle("v", &f.name));
-        let read = conv(read, &f.ty, &[], false, 0);
+        let read = conv(read, &f.ty, &map, false, 0);
         let func = format!(
             "::ouro_rt::Func::<{}>(::std::rc::Rc::new(|__a0: {}| ::std::result::Result::Ok({read})))",
-            fn_dyn(std::slice::from_ref(&row), &f.ty, false, self.typed),
+            fn_dyn(std::slice::from_ref(&row), &f_ty, false, self.typed),
             rust_type(&row, self.typed)
         );
         let fields = [
@@ -123,14 +130,6 @@ impl Gen<'_> {
             format!("{}: {func}", mangle("v", "read")),
         ];
         self.build(field, &fields, &targs)
-    }
-
-    fn ty_of_record(&self, id: DefId) -> Type {
-        Type::Named(
-            id,
-            self.typed.types[id.0 as usize].name.as_str().into(),
-            Vec::new(),
-        )
     }
 
     /// `r_R(Rc::new(d_R { fields }))`.

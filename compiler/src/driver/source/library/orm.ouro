@@ -64,10 +64,6 @@ str implements SqlValue:
         return T.from_sql(row, i)
 
 
-def bind[T: SqlValue](x: T) -> Value:
-    return x.sql_value()
-
-
 def read[T: SqlValue](row: Row, i: int) -> T:
     return T.from_sql(row, i)
 
@@ -76,7 +72,7 @@ record Session(rust.Session):
     # `session.delete(row)`: deletes the row by its id.
     def delete[K: SqlValue, T: Model[K]](self, row: T) -> None:
         sql = "DELETE FROM " + T.table() + " WHERE id = ?1"
-        _ = exec_at(self, sql, [bind(row.key())])
+        _ = exec_at(self, sql, [row.key().sql_value()])
 
     # `session.select_where(Post.likes > 3)`: the rows of the condition's model.
     def select_where[K, T: Model[K]](self, cond: Condition[T]) -> list[T]:
@@ -121,32 +117,32 @@ record Condition[T] implements BitAnd[Condition[T], Condition[T]], BitOr[Conditi
 # `Post.likes > 3` and the like: a field compared with a value of its type.
 [T, V: SqlValue] Field[T, V] implements Equals[V, Condition[T]]:
     def equals(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " = ?", params=[bind(other)])
+        return Condition(sql=self.name + " = ?", params=[other.sql_value()])
 
 
 [T, V: SqlValue] Field[T, V] implements NotEquals[V, Condition[T]]:
     def not_equals(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " != ?", params=[bind(other)])
+        return Condition(sql=self.name + " != ?", params=[other.sql_value()])
 
 
 [T, V: SqlValue] Field[T, V] implements Lt[V, Condition[T]]:
     def lt(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " < ?", params=[bind(other)])
+        return Condition(sql=self.name + " < ?", params=[other.sql_value()])
 
 
 [T, V: SqlValue] Field[T, V] implements Le[V, Condition[T]]:
     def le(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " <= ?", params=[bind(other)])
+        return Condition(sql=self.name + " <= ?", params=[other.sql_value()])
 
 
 [T, V: SqlValue] Field[T, V] implements Gt[V, Condition[T]]:
     def gt(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " > ?", params=[bind(other)])
+        return Condition(sql=self.name + " > ?", params=[other.sql_value()])
 
 
 [T, V: SqlValue] Field[T, V] implements Ge[V, Condition[T]]:
     def ge(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " >= ?", params=[bind(other)])
+        return Condition(sql=self.name + " >= ?", params=[other.sql_value()])
 
 
 record Tables:
@@ -403,8 +399,8 @@ private def methods(
     update_sql = "UPDATE " + table + " SET " + ", ".join(sets) + " WHERE id = ?" + str(
         len(names) + 1,
     ) + " RETURNING " + returning
-    inserted = [quote: bind(self.{c.name}) for c in columns]
-    updated = inserted + [quote: bind(self.id)]
+    inserted = [quote: self.{c.name}.sql_value() for c in columns]
+    updated = inserted + [quote: self.id.sql_value()]
     fixed = quote:
         def table() -> str:
             return {table}

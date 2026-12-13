@@ -42,6 +42,8 @@ Then update the tables in `.claude/skills/writing-ouro/SKILL.md`.
 
 ## Contracts and operators
 
+`x.hook(...)` on a concrete type: `ext_hook_call` (contracts/types.rs) runs before the type's own methods fail, finds a contract whose hook has that name that `t` implements outside its declaration (or shares from its base) and records `CallKind::TypeHook`, which codegen writes as `<T as Trait<args>>::f_hook(x, ..)`, as it does for operators. orm.ouro has no `bind` helper because of it; `read[T]` stays since `T.from_sql` needs a type name.
+
 - A contract for types (it has a hook with `self`) may take type parameters. `Typed::type_impls` has what each record implements with its arguments, `param_contracts` what each generic parameter is bound to (`T: Model[K]`, with its arguments); `Checker::impl_args(t, c)` reads either. `finish_infer` infers `K` from `T`'s implementation. Codegen: the contract is a Rust trait `k_Model<K>`, and bounds and calls spell the arguments.
 - Operators on a left type that implements the prelude contract (`operator_names` in `constructs/operators/check.rs`) are resolved there into `typed.operators` and lowered as a trait call (`operator_call`); everything else is the built-in rules. A new operator contract is a contract in `prelude.ouro` plus a row in `operator_names`.
 - `Record.field` is `field_ref` (`constructs/records/check.rs`): a prelude `Field[Record, T]`, built by codegen. A generic record's field can't be referenced yet.

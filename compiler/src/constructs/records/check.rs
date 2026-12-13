@@ -213,19 +213,39 @@ impl Checker<'_> {
         if private && !self.in_file_of(id, name.span) {
             self.private_member(id, name, "field");
         }
-        if !self.typed.types[id.0 as usize].params.is_empty() {
-            self.err(Diagnostic::error(
-                e.span,
-                format!("a field of the generic record `{tname}` can't be referenced yet"),
-            ));
-            return Some(Type::Error);
-        }
         self.typed
             .member_refs
             .insert(name.span, MemberRef::Field(id, i));
         self.typed.accesses.insert(e.span, Access::FieldRef(id, i));
-        let row = self.named_type(id);
-        Some(Type::Named(field, "Field".into(), vec![row, fty]))
+        let tparams = self.typed.types[id.0 as usize].params.clone();
+        if tparams.is_empty() {
+            let row = self.named_type(id);
+            return Some(Type::Named(field, "Field".into(), vec![row, fty]));
+        }
+        let args: Vec<Type> = tparams
+            .iter()
+            .map(|p| Type::Param(p.id, p.name.as_str().into()))
+            .collect();
+        let row = Type::Named(id, tname.as_str().into(), args);
+        let generic = Type::Named(field, "Field".into(), vec![row, fty]);
+        let mut inf = Infer::new(tparams.clone());
+        if let Some(h) = self.cur_hint.clone() {
+            let _ = inf.unify(&generic, h.without_none(), e.span);
+        }
+        let at = Expr {
+            kind: ExprKind::Error,
+            span: e.span,
+        };
+        let Some(targs) = self.finish_infer(inf, &at, &format!("{tname}.{}", name.name)) else {
+            return Some(Type::Error);
+        };
+        let map: Vec<_> = tparams
+            .iter()
+            .zip(&targs)
+            .map(|(p, t)| (p.id, t.clone()))
+            .collect();
+        self.typed.instances.insert(e.span, targs);
+        Some(generic.subst(&map))
     }
 
     /// `base.name`: a field, a property, or a wrapped value's `.value`.

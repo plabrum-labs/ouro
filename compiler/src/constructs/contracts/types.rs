@@ -8,6 +8,7 @@ use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::info::{FuncSig, ParamSig};
 use crate::pipeline::sema::info::{TypeKind, TypeParamInfo};
+use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::typed::Typed;
 use crate::pipeline::sema::typed::{CallKind, MemberRef};
 use crate::pipeline::sema::types::*;
@@ -433,6 +434,86 @@ impl Checker<'_> {
             self.synth_args(args);
             return Type::Error;
         };
+        let kind = CallKind::BoundHook {
+            hook,
+            contract: cid,
+            args: cargs.clone(),
+            tparam: pname.to_string(),
+            receiver,
+        };
+        self.finish_hook_call(
+            call,
+            base,
+            name,
+            args,
+            param,
+            (cid, cargs, hook),
+            receiver,
+            kind,
+        )
+    }
+
+    /// `x.hook(args)` where `x`'s type `t` gets the hook from an
+    /// implementation outside its declaration (`int implements SqlValue`),
+    /// or `None` when none does.
+    pub(crate) fn ext_hook_call(
+        &mut self,
+        call: &Expr,
+        base: &Expr,
+        name: &Ident,
+        args: &[Arg],
+        t: &Type,
+    ) -> Option<Type> {
+        let (cid, cargs, hook) = self.ext_hook(t, &name.name)?;
+        let kind = CallKind::TypeHook {
+            hook,
+            contract: cid,
+            args: cargs.clone(),
+        };
+        Some(self.finish_hook_call(call, base, name, args, t, (cid, cargs, hook), true, kind))
+    }
+
+    /// The contract, its arguments and the hook named `n` that `t` gets
+    /// from an implementation outside its declaration, or by sharing its
+    /// base's (a record over a value that writes no hooks).
+    fn ext_hook(&self, t: &Type, n: &str) -> Option<(DefId, Vec<Type>, FuncId)> {
+        if matches!(t, Type::Param(..) | Type::Error) {
+            return None;
+        }
+        for (i, info) in self.typed.types.iter().enumerate() {
+            let TypeKind::Contract(ci) = &info.kind else {
+                continue;
+            };
+            let Some(h) = ci.hooks.iter().find(|h| h.name == n) else {
+                continue;
+            };
+            let c = DefId(i as u32);
+            let shared =
+                matches!(t, Type::Named(id, ..) if self.typed.delegates(self.module, *id, c));
+            let args = match self.ext_impl(t, c) {
+                Some(m) => m.args,
+                None if shared => self.impl_args(t, c)?,
+                None => continue,
+            };
+            return Some((c, args, h.func));
+        }
+        None
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn finish_hook_call(
+        &mut self,
+        call: &Expr,
+        base: &Expr,
+        name: &Ident,
+        args: &[Arg],
+        param: &Type,
+        (cid, cargs, hook): (DefId, Vec<Type>, FuncId),
+        receiver: bool,
+        kind: CallKind,
+    ) -> Type {
+        let n = &name.name;
+        let pname = param.to_string();
         let Some(sig) = self.typed.sigs[hook.0 as usize].clone() else {
             self.synth_args(args);
             return Type::Error;
@@ -470,16 +551,7 @@ impl Checker<'_> {
                 },
             })
             .collect();
-        self.typed.calls.insert(
-            call.span,
-            CallKind::BoundHook {
-                hook,
-                contract: cid,
-                args: cargs,
-                tparam: pname.to_string(),
-                receiver,
-            },
-        );
+        self.typed.calls.insert(call.span, kind);
         let fname = format!("{pname}.{n}");
         let rest = if receiver { &params[1..] } else { &params[..] };
         self.args(call, &fname, Some(decl.name.span), rest, args, &mut None);

@@ -25,6 +25,15 @@ DATA = [
 LETTERS = ["A", "B", "C", "D", "F"]
 
 
+contract Describe:
+    def describe(self) -> str
+
+
+int implements Describe:
+    def describe(self) -> str:
+        return f"{self} points"
+
+
 # `total` is the sum of the three scores. Letter grades and ranking use the
 # total, so rounding the printed average can't change them.
 record Student:
@@ -146,7 +155,7 @@ def statistics(students: list[Student], ranked: list[Student]) -> list[str]:
             return [
                 f"students: {count}",
                 f"mean:     {mean:.1f}",
-                f"highest:  {average(best):.1f} ({best.name})",
+                f"highest:  {average(best):.1f} ({best.name}, {best.total.describe()})",
                 f"lowest:   {average(worst):.1f} ({worst.name})",
             ]
 

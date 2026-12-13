@@ -462,6 +462,30 @@ impl Gen<'_> {
                 let v = self.at_caller(hook, span, v);
                 self.failing(span, v)
             }
+            CallKind::TypeHook {
+                hook,
+                contract,
+                args: cargs,
+            } => {
+                let sig = self.typed.sigs[hook.0 as usize].clone().unwrap();
+                let name = &self.typed.res.func_decl(self.module, hook).name.name;
+                let ExprKind::Field { base, .. } = &func.kind else {
+                    unreachable!("a hook call's callee is a field access")
+                };
+                let callee = format!(
+                    "<{} as {}{}>::{}",
+                    rust_type(&self.ty(base).clone(), self.typed),
+                    self.contract_trait(contract),
+                    generics(&cargs, self.typed),
+                    mangle("f", name)
+                );
+                let names: Vec<&str> = sig.params[1..].iter().map(|p| p.name.as_str()).collect();
+                let recv = Some(self.expr(base));
+                self.default_names_arg(span);
+                let v = self.ordered_call(&callee, recv, &names, args, None);
+                let v = self.at_caller(hook, span, v);
+                self.failing(span, v)
+            }
             CallKind::ImplHook(f) => {
                 let sig = self.typed.sigs[f.0 as usize].clone().unwrap();
                 let owner = self.typed.res.func_locs[f.0 as usize]

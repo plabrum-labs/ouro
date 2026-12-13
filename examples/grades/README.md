@@ -30,6 +30,8 @@ ouro run examples/grades/main.ouro
 - `bar` is passed as a value that keeps its parameter names and its default:
   `draw: fn(wanted: str, counts: dict[str, int], fill: str = ...) -> str = bar`
   is called with the default, positionally, and with keywords.
+- `int implements Describe` outside the declaration, so `best.total.describe()`
+  is a method call on an `int`.
 - f-string format specs (`<18`, `>8`, `>2`) for alignment.
 
 ## What was awkward

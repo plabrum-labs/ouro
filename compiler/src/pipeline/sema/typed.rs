@@ -79,6 +79,13 @@ pub enum CallKind {
         tparam: String,
         receiver: bool,
     },
+    /// `x.hook(args)` where an implementation outside `x`'s type gives it
+    /// the hook (`5.sql_value()`).
+    TypeHook {
+        hook: FuncId,
+        contract: DefId,
+        args: Vec<Type>,
+    },
     /// `f(x)` where `f` is a function value (a local, a field, a call
     /// result).
     FnValue,
