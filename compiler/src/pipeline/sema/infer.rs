@@ -258,12 +258,14 @@ impl<'e> Infer<'e> {
                     ret: pr,
                     raises: praises,
                     lends: plends,
+                    ..
                 },
                 Type::Fn {
                     params: fp,
                     ret: fr,
                     raises: fraises,
                     lends: flends,
+                    ..
                 },
             ) if pp.len() == fp.len() && plends == flends => {
                 for (p, f) in pp.iter().zip(fp) {

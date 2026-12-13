@@ -590,6 +590,12 @@ impl<'a> Formatter<'a> {
                 }
                 out
             }
+            TypeExprKind::Param { name, ty, default } => format!(
+                "{}: {}{}",
+                name.name,
+                self.type_text(ty),
+                if default.is_some() { " = ..." } else { "" }
+            ),
             TypeExprKind::Paren(inner) => format!("({})", self.type_text(inner)),
             TypeExprKind::Hole(i) => match self.quote_holes.last().and_then(|h| h.get(*i)) {
                 Some(h) => format!(

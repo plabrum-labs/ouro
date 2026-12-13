@@ -483,7 +483,8 @@ impl Checker<'_> {
             return Operands::Builtin(lt, rt);
         };
         if let Some(m) = self.typed.ext_matches(&lt, c).into_iter().next() {
-            if let Err((t, param, bound, want)) = self.ext_bounds(&m) {
+            if let Err(failed) = self.ext_bounds(&m) {
+                let (t, param, bound, want) = *failed;
                 self.contract_bound_error(op_span, &t, &param, &lt.to_string(), bound, &want);
             }
         }

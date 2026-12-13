@@ -324,6 +324,13 @@ pub enum TypeExprKind {
     },
     /// `( T )`, kept so the formatter can preserve parentheses.
     Paren(Box<TypeExpr>),
+    /// `name: T` or `name: T = ...`: a parameter of a function type, found
+    /// only in `Fn`'s `params`.
+    Param {
+        name: Ident,
+        ty: Box<TypeExpr>,
+        default: Option<Span>,
+    },
     /// `{t}` or `{..ts}` inside a `quote:`: hole `.0` of the innermost quote.
     Hole(usize),
     Error,

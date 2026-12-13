@@ -48,6 +48,7 @@ const KINDS: &[&str] = &[
     "t_union",
     "t_fn",
     "t_paren",
+    "t_param",
     "t_error",
     "types",
     "raises",

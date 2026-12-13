@@ -35,6 +35,12 @@ pub(super) fn type_text(t: &TypeExpr) -> String {
             }
             out
         }
+        TypeExprKind::Param { name, ty, default } => format!(
+            "{}: {}{}",
+            name.name,
+            type_text(ty),
+            if default.is_some() { " = ..." } else { "" }
+        ),
         TypeExprKind::Paren(inner) => format!("({})", type_text(inner)),
         TypeExprKind::Hole(_) => "{...}".into(),
         TypeExprKind::Error => "...".into(),

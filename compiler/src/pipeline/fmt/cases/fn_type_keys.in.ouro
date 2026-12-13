@@ -1,0 +1,2 @@
+def apply(f: fn(x:int,sep:str=...)->str, g: fn(int) -> int) -> str:
+    return f(1)

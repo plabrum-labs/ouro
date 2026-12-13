@@ -475,6 +475,19 @@ impl Dec<'_> {
                     raises,
                 }
             }
+            "t_param" => {
+                let ty = Box::new({
+                    let k = self.kid(n, 0, "a type")?;
+                    self.ty(k)
+                });
+                let d = self.kid(n, 1, "`default`")?;
+                let default = self.flag(d);
+                TypeExprKind::Param {
+                    name: self.ident(&n.text, n.at),
+                    ty,
+                    default,
+                }
+            }
             "t_paren" => TypeExprKind::Paren(Box::new({
                 let k = self.kid(n, 0, "a type")?;
                 self.ty(k)

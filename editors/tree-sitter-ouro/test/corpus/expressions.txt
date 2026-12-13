@@ -488,3 +488,30 @@ def f() -> None:
             (comparison_operator
               (identifier)
               (integer))))))))
+
+================================================================================
+Function types with named parameters and defaults
+================================================================================
+
+def f(g: fn(x: int, sep: str = ...) -> str) -> None:
+    pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (function_type
+          (function_type_parameter
+            (identifier)
+            (type_identifier))
+          (function_type_parameter
+            (identifier)
+            (type_identifier))
+          (type_identifier))))
+    (none)
+    (block
+      (pass_statement))))

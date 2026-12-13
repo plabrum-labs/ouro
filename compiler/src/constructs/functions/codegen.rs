@@ -138,36 +138,121 @@ impl Gen<'_> {
     }
 
     /// A function value for `def` or method `f`, whose Rust function is at
-    /// `path`: a closure that calls it.
-    pub(crate) fn func_value(&mut self, f: FuncId, path: String) -> String {
+    /// `path`: a closure that calls it. `e` is the expression, whose type
+    /// says which defaults the closure takes as `Option` parameters and,
+    /// for a generic function, which instance it is.
+    pub(crate) fn func_value(&mut self, f: FuncId, path: String, e: &Expr) -> String {
         let sig = self.typed.sigs[f.0 as usize].clone().expect("a signature");
-        let params: Vec<Type> = sig.params.iter().map(|p| p.ty.clone()).collect();
+        let keys = match self.ty(e) {
+            Type::Fn { keys, .. } => keys.clone(),
+            _ => Default::default(),
+        };
+        let inst = self.instance(e.span);
+        let map: Vec<(TypeParamId, Type)> = sig
+            .tparams
+            .iter()
+            .zip(&inst)
+            .map(|(p, t)| (p.id, t.clone()))
+            .collect();
+        let path = format!("{path}{}", turbofish(&inst, self.typed));
+        let params: Vec<Type> = sig.params.iter().map(|p| p.ty.subst(&map)).collect();
+        let ret = sig.ret.subst(&map);
         let names: Vec<String> = (0..params.len()).map(|i| format!("__a{i}")).collect();
         let typed_names: Vec<String> = names
             .iter()
             .zip(&params)
-            .map(|(n, t)| format!("{n}: {}", rust_type(t, self.typed)))
+            .enumerate()
+            .map(|(i, (n, t))| {
+                let t = rust_type(t, self.typed);
+                if keys.default_at(i) {
+                    format!("{n}: ::std::option::Option<{t}>")
+                } else {
+                    format!("{n}: {t}")
+                }
+            })
             .collect();
-        let call = format!("{path}({})", names.join(", "));
+        let mut args = Vec::new();
+        for (i, n) in names.iter().enumerate() {
+            let key = sig.params[i].span;
+            args.push(match key.filter(|_| keys.default_at(i)) {
+                Some(k) => {
+                    let d = self.typed.param_defaults[&k].clone();
+                    let d = self.expr(&d);
+                    format!("{n}.unwrap_or_else(|| {d})")
+                }
+                None => conv(n.clone(), &sig.params[i].ty, &map, true, 0),
+            });
+        }
         if sig.lends {
-            let with = with_type(&sig.ret, self.typed);
-            let dyn_ty = fn_dyn(&params, &sig.ret, true, self.typed);
-            let call = format!("{path}({}, __w)", names.join(", "));
+            let with = with_type(&ret, self.typed);
+            let dyn_ty = fn_dyn(&params, &ret, true, self.typed);
+            let call = format!("{path}({}, __w)", args.join(", "));
             return format!(
                 "::ouro_rt::Func::<{dyn_ty}>(::std::rc::Rc::new(|{}, __w: {with}| {call}))",
                 typed_names.join(", ")
             );
         }
+        let call = conv(
+            format!("{path}({})", args.join(", ")),
+            &sig.ret,
+            &map,
+            false,
+            0,
+        );
         let body = if sig.raises.is_empty() {
             format!("::std::result::Result::Ok({call})")
         } else {
             call
         };
-        let dyn_ty = fn_dyn(&params, &sig.ret, false, self.typed);
+        let dyn_ty = fn_dyn_keys(&params, &ret, false, &keys, self.typed);
         format!(
             "::ouro_rt::Func::<{dyn_ty}>(::std::rc::Rc::new(|{}| {body}))",
             typed_names.join(", ")
         )
+    }
+
+    /// The `let` statements that evaluate the arguments of a call through
+    /// the function value `func` in source order, and the argument list in
+    /// parameter order: a parameter that takes its default is `Some(arg)`
+    /// or `None`.
+    pub(crate) fn value_call_args(
+        &mut self,
+        span: Span,
+        func: &Expr,
+        args: &[Arg],
+    ) -> (String, Vec<String>) {
+        let slots = self
+            .typed
+            .value_args
+            .get(&span)
+            .cloned()
+            .unwrap_or_else(|| (0..args.len()).map(Some).collect());
+        let keys = match self.ty(func) {
+            Type::Fn { keys, .. } => keys.clone(),
+            _ => Default::default(),
+        };
+        let mut prelude = String::new();
+        let temps: Vec<String> = args
+            .iter()
+            .map(|a| {
+                let t = self.fresh();
+                let v = self.expr(&a.value);
+                prelude += &format!("let {t} = {v}; ");
+                t
+            })
+            .collect();
+        let vals = slots
+            .iter()
+            .enumerate()
+            .map(|(i, s)| match s {
+                Some(a) if keys.default_at(i) => {
+                    format!("::std::option::Option::Some({})", temps[*a])
+                }
+                Some(a) => temps[*a].clone(),
+                None => "::std::option::Option::None".to_string(),
+            })
+            .collect();
+        (prelude, vals)
     }
 
     /// The Rust path of top-level function `f`.

@@ -36,6 +36,10 @@ Then update the tables in `.claude/skills/writing-ouro/SKILL.md`.
 
 `Type::Union(members)` (built by `union_of`: flattened, deduplicated, sorted) is `A | B` of records and enums, with `| None` still `Optional`. It lowers to `ouro_rt::U2..U8` (`runtime/src/unions.rs`, variant `Mi` for member `i`). A member widens to its union in `coerce`; a pattern is `Ctor::Member(i)` around the member's pattern, and `Member as m` binds the member. Unions have no fields or methods: you match first. Members must be records or enums, not `int`, `str` or lists.
 
+## Function values
+
+`Type::Fn` has `keys: Keys` (parameter names and `default` flags). Only the default flags take part in equality, so a lambda fits `fn(x: int) -> int`. A parameter whose key has `default` is an `Option<T>` in the closure (`fn_dyn_keys`); the value of a named `def` is built by `Gen::func_value`, which supplies the default expression for `None`. `value_type_of` (functions/check.rs) types a `def` used as a value from the expected type (`cur_hint`): it picks the default flags and instantiates a generic `def` through `Infer`, recording the instance at the name's span. Calls through a value fill `typed.value_args` (argument per parameter slot). The type syntax is `TypeExprKind::Param` inside `Fn`, kind `t_param` in macros.
+
 ## Contracts and operators
 
 - A contract for types (it has a hook with `self`) may take type parameters. `Typed::type_impls` has what each record implements with its arguments, `param_contracts` what each generic parameter is bound to (`T: Model[K]`, with its arguments); `Checker::impl_args(t, c)` reads either. `finish_infer` infers `K` from `T`'s implementation. Codegen: the contract is a Rust trait `k_Model<K>`, and bounds and calls spell the arguments.

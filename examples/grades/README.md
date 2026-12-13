@@ -27,6 +27,9 @@ ouro run examples/grades/main.ouro
   lambda and a tuple key).
 - A `dict[str, int]` of letter counts built by a dict comprehension, read
   with `counts[wanted]` (a `int | None`, so `except:` handles the absent key).
+- `bar` is passed as a value that keeps its parameter names and its default:
+  `draw: fn(wanted: str, counts: dict[str, int], fill: str = ...) -> str = bar`
+  is called with the default, positionally, and with keywords.
 - f-string format specs (`<18`, `>8`, `>2`) for alignment.
 
 ## What was awkward

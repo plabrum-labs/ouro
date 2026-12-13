@@ -341,6 +341,9 @@ pub struct Typed {
     /// The parameters (name, and the key in `param_defaults`) a call
     /// left out, by call span: the caller evaluates their defaults.
     pub omitted: HashMap<Span, Vec<(String, Span)>>,
+    /// For a call through a function value, the argument that fills each
+    /// parameter, or `None` where the parameter takes its default.
+    pub value_args: HashMap<Span, Vec<Option<usize>>>,
 }
 
 /// What the checker worked out about a `try` statement.
@@ -483,11 +486,13 @@ impl Typed {
                 ret,
                 raises,
                 lends,
+                keys,
             } => Type::Fn {
                 params: params.iter().map(|t| self.erase(t)).collect(),
                 ret: Box::new(self.erase(ret)),
                 raises: raises.clone(),
                 lends: *lends,
+                keys: keys.clone(),
             },
             _ => t.clone(),
         }

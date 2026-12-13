@@ -279,7 +279,7 @@ fn functions_and_methods_are_values() {
     fns_ok("def f() -> fn(int) -> int:\n    return inc\n");
     assert_eq!(
         fns("def f() -> None:\n    g = first\n"),
-        ["`first` is generic, so it can't be used as a value yet"]
+        ["can't tell what type `T` is in this use of `first`"]
     );
     assert_eq!(
         fns("def f() -> None:\n    g = len\n"),
@@ -301,7 +301,7 @@ fn function_values_are_called_by_position() {
     );
     assert_eq!(
         fns("def f(g: fn(int) -> int) -> int:\n    return g(x=1)\n"),
-        ["a function value takes its arguments by position"]
+        ["this function type has no parameter names"]
     );
     assert_eq!(
         fns("def f(g: fn(int) -> int) -> int:\n    return g(\"a\")\n"),
@@ -489,5 +489,53 @@ fn defaults_print_after_the_type() {
     assert_eq!(
         fmt("def f(a:int=1,b : str=\"x\")->int:\n    return a\n"),
         "def f(a: int = 1, b: str = \"x\") -> int:\n    return a\n"
+    );
+}
+
+#[test]
+fn a_function_type_names_its_parameters_and_defaults() {
+    fns_ok("def f(g: fn(a: int, sep: str = ...) -> str) -> str:\n    return g(1) + g(a=2, sep=\"-\") + g(sep=\"+\", a=3)\n");
+    assert_eq!(
+        fns("def f(g: fn(a: int, sep: str = ...) -> str) -> str:\n    return g(b=1)\n"),
+        ["`g` has no parameter named `b`"]
+    );
+    assert_eq!(
+        fns("def f(g: fn(a: int, sep: str = ...) -> str) -> str:\n    return g(sep=\"x\")\n"),
+        ["`g` takes 2 arguments, but 1 was given"]
+    );
+    assert_eq!(
+        fns("def f(g: fn(a: int) -> str) -> str:\n    return g(1, a=2)\n"),
+        ["`a` is given twice"]
+    );
+}
+
+#[test]
+fn a_named_function_value_keeps_its_names_and_defaults() {
+    let src = "def join(parts: list[str], sep: str = \", \") -> str:\n    return sep.join(parts)\n";
+    fns_ok(&format!(
+        "{src}def f() -> str:\n    g = join\n    return g([\"a\"], sep=\"-\") + g([\"b\"])\n"
+    ));
+    fns_ok(&format!("{src}def run(g: fn(parts: list[str], sep: str = ...) -> str) -> str:\n    return g([\"a\"])\ndef f() -> str:\n    return run(join)\n"));
+    fns_ok(&format!("{src}def run(g: fn(list[str], str) -> str) -> str:\n    return g([\"a\"], \"x\")\ndef f() -> str:\n    return run(join)\n"));
+    assert_eq!(
+        fns(&format!("{src}def run(g: fn(parts: list[str], sep: str = ...) -> str) -> str:\n    return g([\"a\"])\ndef f() -> str:\n    return run(fn(p, s) => s)\n")),
+        ["expected `fn(parts: list[str], sep: str = ...) -> str`, found `fn(list[str], str) -> str`"]
+    );
+    assert_eq!(
+        fns("def one(x: int) -> int:\n    return x\ndef run(g: fn(x: int, y: int = ...) -> int) -> int:\n    return g(1)\ndef f() -> int:\n    return run(one)\n"),
+        ["expected `fn(x: int, y: int = ...) -> int`, found `fn(int) -> int`"]
+    );
+}
+
+#[test]
+fn a_generic_function_is_instantiated_by_the_type_it_is_passed_to() {
+    let src = "def twice[T](x: T) -> list[T]:\n    return [x, x]\n";
+    fns_ok(&format!("{src}def run(g: fn(int) -> list[int]) -> int:\n    return len(g(1))\ndef f() -> int:\n    return run(twice)\n"));
+    fns_ok(&format!(
+        "{src}def f() -> int:\n    g: fn(str) -> list[str] = twice\n    return len(g(\"a\"))\n"
+    ));
+    assert_eq!(
+        fns(&format!("{src}def f() -> None:\n    g = twice\n")),
+        ["can't tell what type `T` is in this use of `twice`"]
     );
 }

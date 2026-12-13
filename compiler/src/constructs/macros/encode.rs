@@ -359,6 +359,11 @@ impl Enc {
                 let x = self.opt(raises, |s, r| s.raises(r));
                 ("t_fn", String::new(), vec![ps, r, l, x])
             }
+            TypeExprKind::Param { name, ty, default } => {
+                let t = self.ty(ty);
+                let d = self.flag("default", *default);
+                ("t_param", name.name.clone(), vec![t, d])
+            }
             TypeExprKind::Paren(x) => ("t_paren", String::new(), vec![self.ty(x)]),
             TypeExprKind::Hole(i) => ("t_hole", i.to_string(), Vec::new()),
             TypeExprKind::Error => ("t_error", String::new(), Vec::new()),

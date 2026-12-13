@@ -1,5 +1,5 @@
 use super::*;
-use crate::pipeline::sema::types::union_of;
+use crate::pipeline::sema::types::{union_of, Key, Keys};
 
 impl Checker<'_> {
     // ----- signatures and types -------------------------------------------
@@ -10,7 +10,9 @@ impl Checker<'_> {
         match &t.kind {
             TypeExprKind::Error | TypeExprKind::Hole(_) => Type::Error,
             TypeExprKind::None => Type::None,
-            TypeExprKind::Paren(inner) => self.lower(inner, quiet),
+            TypeExprKind::Paren(inner) | TypeExprKind::Param { ty: inner, .. } => {
+                self.lower(inner, quiet)
+            }
             TypeExprKind::Fn {
                 params,
                 ret,
@@ -18,6 +20,21 @@ impl Checker<'_> {
                 lends,
             } => {
                 let ps: Vec<Type> = params.iter().map(|p| self.lower(p, quiet)).collect();
+                let keys = std::sync::Arc::new(Keys(
+                    params
+                        .iter()
+                        .map(|p| match &p.kind {
+                            TypeExprKind::Param { name, default, .. } => Key {
+                                name: Some(name.name.clone()),
+                                default: default.is_some(),
+                            },
+                            _ => Key {
+                                name: None,
+                                default: false,
+                            },
+                        })
+                        .collect(),
+                ));
                 let r = self.lower(ret, quiet);
                 let rs = match raises {
                     Some(r) => self.lower_raises(r, quiet).0,
@@ -26,7 +43,9 @@ impl Checker<'_> {
                 if ps.iter().any(Type::is_error) || r.is_error() {
                     return Type::Error;
                 }
-                Type::func(ps, r, rs).with_lends(lends.is_some())
+                Type::func(ps, r, rs)
+                    .with_lends(lends.is_some())
+                    .with_keys(keys)
             }
             TypeExprKind::Name { name, args } => {
                 if name.name.starts_with(crate::constructs::rust::PREFIX) {

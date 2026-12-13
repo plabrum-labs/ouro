@@ -152,10 +152,13 @@ impl Typed {
     }
 }
 
+/// The type, parameter name, contract and contract arguments of a bound that failed.
+pub(crate) type BoundFailure = (Type, String, DefId, Vec<Type>);
+
 impl Checker<'_> {
     /// Whether the parameters of the implementation `m` got types that meet
     /// their bounds, naming the first one that doesn't.
-    pub(crate) fn ext_bounds(&self, m: &ExtMatch) -> Result<(), (Type, String, DefId, Vec<Type>)> {
+    pub(crate) fn ext_bounds(&self, m: &ExtMatch) -> Result<(), Box<BoundFailure>> {
         for p in &self.typed.types[m.imp.0 as usize].params {
             let Some((_, t)) = m.binds.iter().find(|(id, _)| *id == p.id) else {
                 continue;
@@ -163,7 +166,7 @@ impl Checker<'_> {
             for (c, cargs) in self.typed.param_contracts.get(&p.id).into_iter().flatten() {
                 if !self.implements_contract(t, *c) {
                     let want = cargs.iter().map(|a| a.subst(&m.binds)).collect();
-                    return Err((t.clone(), p.name.clone(), *c, want));
+                    return Err(Box::new((t.clone(), p.name.clone(), *c, want)));
                 }
             }
         }

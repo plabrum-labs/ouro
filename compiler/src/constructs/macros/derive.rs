@@ -187,7 +187,7 @@ fn self_in(t: &mut TypeExpr, ty: &Decl) {
         }
         TypeExprKind::Name { args, .. } => args.iter_mut().for_each(|a| self_in(a, ty)),
         TypeExprKind::Union(ts) => ts.iter_mut().for_each(|a| self_in(a, ty)),
-        TypeExprKind::Paren(inner) => self_in(inner, ty),
+        TypeExprKind::Paren(inner) | TypeExprKind::Param { ty: inner, .. } => self_in(inner, ty),
         TypeExprKind::Fn { params, ret, .. } => {
             params.iter_mut().for_each(|a| self_in(a, ty));
             self_in(ret, ty);

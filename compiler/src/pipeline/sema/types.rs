@@ -72,6 +72,8 @@ pub enum Type {
         raises: Vec<Type>,
         /// `-> R lends`: the function lends its result to a `with` block.
         lends: bool,
+        /// Parameter names and which have defaults; empty for a lambda.
+        keys: std::sync::Arc<Keys>,
     },
     /// Unknown, because of an error that has already been reported (a syntax
     /// error node, an unknown name, ...). It is compatible with everything,
@@ -126,6 +128,46 @@ pub fn optional(t: Type) -> Type {
     }
 }
 
+/// What a function type says about one parameter.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Key {
+    pub name: Option<String>,
+    pub default: bool,
+}
+
+/// The parameter names of a function type. Only the defaults take part in
+/// equality: a lambda fits `fn(x: int) -> int`, but a value that takes the
+/// default as an `Option` doesn't fit one that doesn't.
+#[derive(Clone, Debug, Default)]
+pub struct Keys(pub Vec<Key>);
+
+impl Keys {
+    pub fn default_at(&self, i: usize) -> bool {
+        self.0.get(i).is_some_and(|k| k.default)
+    }
+
+    pub fn name_at(&self, i: usize) -> Option<&str> {
+        self.0.get(i).and_then(|k| k.name.as_deref())
+    }
+}
+
+impl PartialEq for Keys {
+    fn eq(&self, other: &Keys) -> bool {
+        (0..self.0.len().max(other.0.len())).all(|i| self.default_at(i) == other.default_at(i))
+    }
+}
+
+impl Eq for Keys {}
+
+impl std::hash::Hash for Keys {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        (0..self.0.len())
+            .map(|i| self.default_at(i))
+            .collect::<Vec<_>>()
+            .hash(state);
+    }
+}
+
 impl Type {
     /// A function type: `None` drops out of `raises`, duplicates collapse
     /// and the set is sorted, so equal sets compare equal. An `Error` (a hole)
@@ -144,6 +186,27 @@ impl Type {
             ret: Box::new(ret),
             raises: r,
             lends: false,
+            keys: Default::default(),
+        }
+    }
+
+    /// The same function type with these parameter keys.
+    pub fn with_keys(self, keys: std::sync::Arc<Keys>) -> Type {
+        match self {
+            Type::Fn {
+                params,
+                ret,
+                raises,
+                lends,
+                ..
+            } => Type::Fn {
+                params,
+                ret,
+                raises,
+                lends,
+                keys,
+            },
+            t => t,
         }
     }
 
@@ -154,12 +217,14 @@ impl Type {
                 params,
                 ret,
                 raises,
+                keys,
                 ..
             } => Type::Fn {
                 params,
                 ret,
                 raises,
                 lends: value,
+                keys,
             },
             t => t,
         }
@@ -295,12 +360,14 @@ impl Type {
                 ret,
                 raises,
                 lends,
+                keys,
             } => Type::func(
                 params.iter().map(|t| t.subst(map)).collect(),
                 ret.subst(map),
                 raises.iter().map(|t| t.subst(map)).collect(),
             )
-            .with_lends(*lends),
+            .with_lends(*lends)
+            .with_keys(keys.clone()),
             _ => self.clone(),
         }
     }
@@ -322,12 +389,14 @@ impl Type {
                 ret,
                 raises,
                 lends,
+                keys,
             } => Type::func(
                 params.iter().map(go).collect(),
                 go(ret),
                 raises.iter().map(go).collect(),
             )
-            .with_lends(*lends),
+            .with_lends(*lends)
+            .with_keys(keys.clone()),
             _ => self.clone(),
         }
     }
@@ -505,15 +574,18 @@ pub fn is_subtype(s: &Type, t: &Type) -> bool {
                 ret: ra,
                 raises: sa,
                 lends: la,
+                keys: ka,
             },
             Type::Fn {
                 params: pb,
                 ret: rb,
                 raises: sb,
                 lends: lb,
+                keys: kb,
             },
         ) => {
             la == lb
+                && ka == kb
                 && pa.len() == pb.len()
                 && pa.iter().zip(pb).all(|(a, b)| same(a, b))
                 && same(ra, rb)
@@ -547,14 +619,17 @@ pub fn join(a: &Type, b: &Type) -> Option<Type> {
                 ret: ra,
                 raises: sa,
                 lends: la,
+                keys: ka,
             },
             Type::Fn {
                 params: pb,
                 ret: rb,
                 raises: sb,
                 lends: lb,
+                keys: kb,
             },
         ) if la == lb
+            && ka == kb
             && pa.len() == pb.len()
             && pa.iter().zip(pb).all(|(a, b)| same(a, b))
             && same(ra, rb) =>
@@ -565,7 +640,8 @@ pub fn join(a: &Type, b: &Type) -> Option<Type> {
                     (**ra).clone(),
                     sa.iter().chain(sb).cloned().collect(),
                 )
-                .with_lends(*la),
+                .with_lends(*la)
+                .with_keys(ka.clone()),
             )
         }
         (Type::Tuple(xs), Type::Tuple(ys)) if xs.len() == ys.len() => Some(Type::Tuple(
@@ -595,13 +671,20 @@ impl fmt::Display for Type {
                 ret,
                 raises,
                 lends,
+                keys,
             } => {
                 f.write_str("fn(")?;
                 for (i, t) in params.iter().enumerate() {
                     if i > 0 {
                         f.write_str(", ")?;
                     }
+                    if let Some(n) = keys.name_at(i).filter(|_| keys.0.iter().any(|k| k.default)) {
+                        write!(f, "{n}: ")?;
+                    }
                     write!(f, "{t}")?;
+                    if keys.default_at(i) {
+                        f.write_str(" = ...")?;
+                    }
                 }
                 let shown: Vec<&Type> = raises.iter().filter(|t| !t.is_error()).collect();
                 if !shown.is_empty() && matches!(**ret, Type::Fn { .. }) {

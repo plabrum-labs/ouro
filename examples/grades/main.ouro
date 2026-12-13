@@ -117,9 +117,9 @@ def letter_counts(students: list[Student]) -> dict[str, int]:
     return {l: len([s for s in students if letter(s.total) == l]) for l in LETTERS}
 
 
-def bar(wanted: str, counts: dict[str, int]) -> str:
+def bar(wanted: str, counts: dict[str, int], fill: str = "#") -> str:
     n = counts[wanted] except: return f"{wanted} |"
-    bars = "#" * n
+    bars = fill * n
     return f"{wanted} | {bars:<6}{n:>2}"
 
 
@@ -166,6 +166,9 @@ def main() -> None:
     print("\n".join(statistics(students, ranked)))
     print()
     counts = letter_counts(students)
-    print("\n".join([bar(l, counts) for l in LETTERS]))
+    draw: fn(wanted: str, counts: dict[str, int], fill: str = ...) -> str = bar
+    print("\n".join([draw(l, counts) for l in LETTERS]))
+    print(draw("A", counts, fill="*"))
+    print(draw(fill="+", counts=counts, wanted="B"))
     print()
     print("\n".join(["ranking:"] + ranking_rows(ranked)))

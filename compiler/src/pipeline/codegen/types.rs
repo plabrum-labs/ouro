@@ -1,4 +1,5 @@
 use super::*;
+use crate::pipeline::sema::types::Keys;
 
 /// The Rust type for an Ouro type. A record that wraps a value is erased
 /// to the value's type.
@@ -51,8 +52,15 @@ pub fn rust_type(t: &Type, typed: &Typed) -> String {
         Type::Param(_, name) => mangle("t", name),
         Type::Rust(..) => crate::constructs::rust::rust_type(t, &|a| rust_type(a, typed)),
         Type::Fn {
-            params, ret, lends, ..
-        } => format!("::ouro_rt::Func<{}>", fn_dyn(params, ret, *lends, typed)),
+            params,
+            ret,
+            lends,
+            keys,
+            ..
+        } => format!(
+            "::ouro_rt::Func<{}>",
+            fn_dyn_keys(params, ret, *lends, keys, typed)
+        ),
         Type::Error => {
             unreachable!("type `{t}` reached codegen")
         }
@@ -64,7 +72,29 @@ pub fn rust_type(t: &Type, typed: &Typed) -> String {
 /// `raises` share one representation. A lending function returns
 /// `Result<(), __Raised>` and takes the borrower as its last parameter.
 pub(crate) fn fn_dyn(params: &[Type], ret: &Type, lends: bool, typed: &Typed) -> String {
-    let mut ps: Vec<String> = params.iter().map(|p| rust_type(p, typed)).collect();
+    fn_dyn_keys(params, ret, lends, &Keys::default(), typed)
+}
+
+/// [`fn_dyn`], where a parameter with a default in `keys` is an `Option`.
+pub(crate) fn fn_dyn_keys(
+    params: &[Type],
+    ret: &Type,
+    lends: bool,
+    keys: &Keys,
+    typed: &Typed,
+) -> String {
+    let mut ps: Vec<String> = params
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let t = rust_type(p, typed);
+            if keys.default_at(i) {
+                format!("::std::option::Option<{t}>")
+            } else {
+                t
+            }
+        })
+        .collect();
     if lends {
         ps.push(with_type(ret, typed));
         return format!(
@@ -116,11 +146,13 @@ pub(crate) fn generic_subst(t: &Type, map: &TMap) -> Type {
             ret,
             raises,
             lends,
+            keys,
         } => Type::Fn {
             params: params.iter().map(|t| generic_subst(t, map)).collect(),
             ret: Box::new(generic_subst(ret, map)),
             raises: raises.clone(),
             lends: *lends,
+            keys: keys.clone(),
         },
         _ => t.clone(),
     }

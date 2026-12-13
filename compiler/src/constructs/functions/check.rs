@@ -11,7 +11,7 @@ use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::Res;
 use crate::pipeline::sema::resolve::{did_you_mean, FuncId};
 use crate::pipeline::sema::typed::{Access, CallKind, MemberRef};
-use crate::pipeline::sema::types::{DefId, Type, TypeParamId};
+use crate::pipeline::sema::types::{DefId, Key, Keys, Type, TypeParamId};
 
 impl Checker<'_> {
     pub(crate) fn signatures(&mut self) {
@@ -872,20 +872,75 @@ impl Checker<'_> {
         let Some(sig) = self.typed.sigs[f.0 as usize].clone() else {
             return Type::Error;
         };
+        self.value_type_of(span, &sig, name)
+    }
+
+    /// The function type of `sig` used as a value at `span`. The type the
+    /// context expects fixes a generic function's type arguments and picks
+    /// which defaults the value takes as `Option` parameters.
+    fn value_type_of(&mut self, span: Span, sig: &FuncSig, name: &str) -> Type {
+        let want = match self.cur_hint.clone() {
+            Some(h) => match h.without_none() {
+                t @ Type::Fn { .. } => Some(t.clone()),
+                _ => None,
+            },
+            None => None,
+        };
+        let want = want
+            .filter(|w| matches!(w, Type::Fn { params, .. } if params.len() == sig.params.len()));
+        let mut sig = sig.clone();
         if !sig.tparams.is_empty() {
-            self.err(
-                Diagnostic::error(
+            let mut inf = Infer::new(sig.tparams.clone());
+            if let Some(Type::Fn { params, ret, .. }) = &want {
+                for (p, h) in sig.params.iter().zip(params) {
+                    let _ = inf.unify(&p.ty, h, span);
+                }
+                let _ = inf.unify(&sig.ret, ret, span);
+            }
+            let at = Expr {
+                kind: ExprKind::Error,
+                span,
+            };
+            let Some(targs) = self.finish_infer(inf, &at, name) else {
+                return Type::Error;
+            };
+            let map: Vec<(TypeParamId, Type)> = sig
+                .tparams
+                .iter()
+                .zip(&targs)
+                .map(|(p, t)| (p.id, t.clone()))
+                .collect();
+            for p in &mut sig.params {
+                p.ty = p.ty.subst(&map);
+            }
+            sig.ret = sig.ret.subst(&map);
+            sig.raises = sig.raises.iter().map(|t| t.subst(&map)).collect();
+            self.typed.instances.insert(span, targs);
+        }
+        let mut keys = Vec::new();
+        for (i, p) in sig.params.iter().enumerate() {
+            let has = p
+                .span
+                .is_some_and(|s| self.typed.param_defaults.contains_key(&s));
+            let wanted = match &want {
+                Some(Type::Fn { keys, .. }) => keys.default_at(i),
+                _ => has,
+            };
+            if wanted && !has {
+                self.err(Diagnostic::error(
                     span,
-                    format!("`{name}` is generic, so it can't be used as a value yet"),
-                )
-                .with_note(format!(
-                    "wrap it in a lambda, which fixes its types: `fn(x) => {name}(x)`"
-                )),
-            );
-            return Type::Error;
+                    format!("`{name}` has no default for `{}`", p.name),
+                ));
+            }
+            keys.push(Key {
+                name: Some(p.name.clone()),
+                default: wanted && has && !sig.lends,
+            });
         }
         let params: Vec<Type> = sig.params.iter().map(|p| p.ty.clone()).collect();
-        Type::func(params, sig.ret.clone(), sig.raises.clone()).with_lends(sig.lends)
+        Type::func(params, sig.ret.clone(), sig.raises.clone())
+            .with_lends(sig.lends)
+            .with_keys(std::sync::Arc::new(Keys(keys)))
     }
 
     /// `Record.method` as a function value: the method with the record as
@@ -926,8 +981,7 @@ impl Checker<'_> {
         }
         let sig = self.typed.sigs[f.0 as usize].clone()?;
         self.typed.accesses.insert(e.span, Access::Method(f));
-        let params: Vec<Type> = sig.params.iter().map(|p| p.ty.clone()).collect();
-        Some(Type::func(params, sig.ret.clone(), sig.raises.clone()).with_lends(sig.lends))
+        Some(self.value_type_of(e.span, &sig, &name.name))
     }
 
     /// A call through a function value of type `ft` (a `Type::Fn`).
@@ -936,65 +990,118 @@ impl Checker<'_> {
             params,
             ret,
             raises,
+            keys,
             ..
         } = &ft
         else {
             unreachable!("call_value takes a function type")
         };
         let callee = self.short(func, "this function");
-        if let Some(a) = args.iter().find(|a| a.name.is_some()) {
-            let kw = a.name.as_ref().unwrap();
-            self.err(
-                Diagnostic::error(kw.span, "a function value takes its arguments by position")
-                    .with_note(format!(
-                        "`{callee}` is a `{ft}`; a function type has no parameter names"
-                    )),
-            );
-            self.synth_args(args);
-            return (**ret).clone();
-        }
         let n = params.len();
-        let m = args.len();
-        if n != m {
-            let at = args.get(n).map_or(call.span, |a| a.span);
+        let mut slots: Vec<Option<usize>> = vec![None; n];
+        let mut ok = true;
+        for (ai, a) in args.iter().enumerate() {
+            let slot = match &a.name {
+                None => (ai < n).then_some(ai),
+                Some(kw) => match (0..n).find(|&i| keys.name_at(i) == Some(kw.name.as_str())) {
+                    Some(i) => Some(i),
+                    None => {
+                        let d = if keys.name_at(0).is_none() && n > 0 {
+                            Diagnostic::error(
+                                kw.span,
+                                "this function type has no parameter names",
+                            )
+                            .with_note(format!(
+                                "`{callee}` is a `{ft}`; name the parameters in its type, as in `fn(x: int) -> int`, to call it with keywords"
+                            ))
+                        } else {
+                            Diagnostic::error(
+                                kw.span,
+                                format!("`{callee}` has no parameter named `{}`", kw.name),
+                            )
+                            .with_note(format!("`{callee}` is a `{ft}`"))
+                        };
+                        self.err(d);
+                        ok = false;
+                        None
+                    }
+                },
+            };
+            match slot {
+                Some(i) if slots[i].is_none() => slots[i] = Some(ai),
+                Some(i) => {
+                    let what = keys.name_at(i).unwrap_or("this parameter");
+                    self.err(Diagnostic::error(
+                        a.span,
+                        format!("`{what}` is given twice"),
+                    ));
+                    ok = false;
+                }
+                None => {}
+            }
+        }
+        let missing: Vec<usize> = (0..n)
+            .filter(|&i| slots[i].is_none() && !keys.default_at(i))
+            .collect();
+        if ok && args.len() > n {
+            let at = args[n].span;
             self.err(
                 Diagnostic::error(
                     at,
                     format!(
-                        "`{callee}` takes {n} argument{}, but {m} {} given",
+                        "`{callee}` takes {n} argument{}, but {} {} given",
                         if n == 1 { "" } else { "s" },
-                        if m == 1 { "was" } else { "were" }
+                        args.len(),
+                        if args.len() == 1 { "was" } else { "were" }
                     ),
                 )
                 .with_note(format!("`{callee}` is a `{ft}`")),
             );
-            for (i, a) in args.iter().enumerate() {
-                match params.get(i) {
-                    Some(p) => self.check(
-                        &a.value,
-                        p,
-                        &Ctx::ValueArg {
-                            callee: &callee,
-                            index: i + 1,
-                        },
+            ok = false;
+        } else if ok && !missing.is_empty() {
+            let names: Vec<String> = missing
+                .iter()
+                .map(|&i| {
+                    keys.name_at(i)
+                        .map_or(format!("#{}", i + 1), |k| format!("`{k}`"))
+                })
+                .collect();
+            self.err(
+                Diagnostic::error(
+                    call.span,
+                    format!(
+                        "`{callee}` takes {n} argument{}, but {} {} given",
+                        if n == 1 { "" } else { "s" },
+                        args.len(),
+                        if args.len() == 1 { "was" } else { "were" }
                     ),
-                    None => {
-                        self.synth_with(&a.value, Type::Error);
-                    }
+                )
+                .with_note(format!(
+                    "missing {}; `{callee}` is a `{ft}`",
+                    names.join(", ")
+                )),
+            );
+            ok = false;
+        }
+        for (ai, a) in args.iter().enumerate() {
+            match slots.iter().position(|s| *s == Some(ai)) {
+                Some(i) => self.check(
+                    &a.value,
+                    &params[i],
+                    &Ctx::ValueArg {
+                        callee: &callee,
+                        index: i + 1,
+                    },
+                ),
+                None => {
+                    self.synth_with(&a.value, Type::Error);
                 }
             }
+        }
+        if !ok {
             return (**ret).clone();
         }
-        for (i, (a, p)) in args.iter().zip(params).enumerate() {
-            self.check(
-                &a.value,
-                p,
-                &Ctx::ValueArg {
-                    callee: &callee,
-                    index: i + 1,
-                },
-            );
-        }
+        self.typed.value_args.insert(call.span, slots);
         self.typed.calls.insert(call.span, CallKind::FnValue);
         self.call_raises(call, func, raises.clone(), true);
         (**ret).clone()

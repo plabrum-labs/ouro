@@ -226,7 +226,7 @@ impl Parser<'_> {
         self.expect(&T::LParen, "`(` after `fn` in a function type")?;
         let mut params = Vec::new();
         while !self.at(&T::RParen) {
-            params.push(self.type_expr()?);
+            params.push(self.fn_type_param()?);
             if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                 return Err(self.expected("`,` or `)` in the function type"));
             }
@@ -251,6 +251,39 @@ impl Parser<'_> {
                 raises,
             },
             span: self.since(fn_tok.span.start),
+        })
+    }
+
+    /// A parameter of a function type: `T`, `name: T` or `name: T = ...`.
+    fn fn_type_param(&mut self) -> PResult<TypeExpr> {
+        let (T::Name(n), T::Colon) = (self.peek().clone(), self.peek_nth(1)) else {
+            return self.type_expr();
+        };
+        let start = self.span().start;
+        let tok = self.bump();
+        self.bump();
+        let ty = self.type_expr()?;
+        let default = if self.eat(&T::Assign) {
+            let at = self.span().start;
+            for _ in 0..3 {
+                if !self.eat(&T::Dot) {
+                    return Err(self.expected("`...` after `=` in a function type"));
+                }
+            }
+            Some(self.since(at))
+        } else {
+            None
+        };
+        Ok(TypeExpr {
+            kind: TypeExprKind::Param {
+                name: Ident {
+                    name: n,
+                    span: tok.span,
+                },
+                ty: Box::new(ty),
+                default,
+            },
+            span: self.since(start),
         })
     }
 

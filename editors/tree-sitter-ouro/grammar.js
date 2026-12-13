@@ -434,13 +434,21 @@ module.exports = grammar({
     function_type: $ => prec.right(seq(
       'fn',
       '(',
-      commaSep($._type),
+      commaSep(choice($._type, $.function_type_parameter)),
       ')',
       '->',
       field('return_type', $._type),
       optional('lends'),
       optional(field('raises', $.raises_clause)),
     )),
+
+    /** `name: T` or `name: T = ...` in a function type. */
+    function_type_parameter: $ => seq(
+      field('name', $.identifier),
+      ':',
+      field('type', $._type),
+      optional(seq('=', '...')),
+    ),
 
     /** `(fn(int) -> int) | None` */
     parenthesized_type: $ => seq('(', $._type, ')'),

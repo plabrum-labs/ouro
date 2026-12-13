@@ -52,7 +52,7 @@ impl Gen<'_> {
             ExprKind::Name(name) => match self.typed.res.uses.get(&e.span) {
                 Some(&Res::Value(f)) => self.value_ref(f),
                 Some(&Res::Type(id)) => self.contract_value(id),
-                Some(&Res::Func(f)) => self.func_value(f, self.func_path(f)),
+                Some(&Res::Func(f)) => self.func_value(f, self.func_path(f), e),
                 _ => format!("{}.clone()", mangle("v", name)),
             },
             ExprKind::Field { .. }
@@ -64,7 +64,7 @@ impl Gen<'_> {
                 match self.typed.res.uses.get(&e.span) {
                     Some(&Res::Value(f)) => self.value_ref(f),
                     Some(&Res::Type(id)) => self.contract_value(id),
-                    Some(&Res::Func(f)) => self.func_value(f, self.func_path(f)),
+                    Some(&Res::Func(f)) => self.func_value(f, self.func_path(f), e),
                     _ => unreachable!(),
                 }
             }
@@ -88,7 +88,7 @@ impl Gen<'_> {
                     return format!("{}()", item_path(self.typed, m, &mangle("p", me)));
                 }
                 if let Access::Method(f) = self.typed.accesses[&e.span] {
-                    return self.func_value(f, self.method_path(f));
+                    return self.func_value(f, self.method_path(f), e);
                 }
                 if let Access::FieldRef(id, i) = self.typed.accesses[&e.span] {
                     return self.field_ref(e, id, i);
@@ -347,16 +347,13 @@ impl Gen<'_> {
                 let pass_with = std::mem::take(&mut self.pass_with);
                 let t = self.fresh();
                 let f = self.expr(func);
-                let mut vals = Vec::new();
-                for a in args {
-                    vals.push(self.expr(&a.value));
-                }
+                let (prelude, mut vals) = self.value_call_args(span, func, args);
                 if pass_with {
                     vals.push("__with".to_string());
-                    return format!("{{ let {t} = {f}; ({t}.0)({}) }}", vals.join(", "));
+                    return format!("{{ let {t} = {f}; {prelude}({t}.0)({}) }}", vals.join(", "));
                 }
                 let call = self.failing(span, format!("({t}.0)({})", vals.join(", ")));
-                format!("{{ let {t} = {f}; {call} }}")
+                format!("{{ let {t} = {f}; {prelude}{call} }}")
             }
             CallKind::Session(op, model) => self.session_call_code(op, model, span, func, args),
             CallKind::Query(op, model) => self.query_call_code(op, model, span, func, args),

@@ -65,6 +65,7 @@ enum Kind implements Eq:
     TUnion
     TFn
     TParen
+    TParam
     TError
     Types
     Raises
