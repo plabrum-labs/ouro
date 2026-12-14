@@ -27,7 +27,7 @@ pub fn check_file(map: &SourceMap, file: FileId) -> Vec<Diagnostic> {
 /// Everything the front end knows about one file: its syntax tree (as far
 /// as it parsed), the checker's tables, and its diagnostics.
 pub struct Analysis {
-    pub module: pipeline::ast::Module,
+    pub tree: Vec<ouro_rt::syntax::Node>,
     pub typed: pipeline::sema::Typed,
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -36,9 +36,9 @@ pub struct Analysis {
 /// editor features (hover, go-to-definition).
 pub fn analyze(map: &SourceMap, file: FileId) -> Analysis {
     driver::stack::with_large_stack(|| {
-        let (_, typed, diagnostics, module, _) = analyze_file(map, file);
+        let (_, typed, diagnostics, _, tree) = analyze_file(map, file);
         Analysis {
-            module,
+            tree,
             typed,
             diagnostics,
         }
@@ -307,7 +307,7 @@ impl ProjectAnalysis {
     /// The tables the editor features read, for the whole project.
     pub fn into_analysis(self) -> Analysis {
         Analysis {
-            module: self.program.module,
+            tree: self.program.tree,
             typed: self.typed,
             diagnostics: self.diagnostics,
         }

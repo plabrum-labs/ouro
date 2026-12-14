@@ -32,7 +32,7 @@ fn str_method_hover(m: StrMethod) -> &'static str {
 
 /// The method-name spans of `str` method calls.
 pub(crate) fn call_names(a: &Analysis) -> Vec<Span> {
-    method_calls(&a.module)
+    method_calls(&a.tree)
         .into_iter()
         .filter(|(_, call)| matches!(a.typed.calls.get(call), Some(CallKind::StrMethod(_))))
         .map(|(name, _)| name)
@@ -41,7 +41,7 @@ pub(crate) fn call_names(a: &Analysis) -> Vec<Span> {
 
 /// Hover for `span`, when it names a `str` method at a call.
 pub(crate) fn call_hover(a: &Analysis, span: Span) -> Option<Found> {
-    let (_, call) = method_calls(&a.module)
+    let (_, call) = method_calls(&a.tree)
         .into_iter()
         .find(|(n, _)| *n == span)?;
     let CallKind::StrMethod(m) = a.typed.calls.get(&call)? else {

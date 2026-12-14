@@ -153,3 +153,22 @@ fn clause_exprs<'a>(cs: impl Iterator<Item = v::Clause<'a>>) -> impl Iterator<It
         v::Clause::CompIf(i) => i.cond(),
     })
 }
+
+/// The keyword a declaration of kind `k` is written with.
+pub fn head_word(k: Kind) -> &'static str {
+    match k {
+        Kind::Def => "def",
+        Kind::Record => "record",
+        Kind::Property => "property",
+        Kind::Type => "type",
+        Kind::Value => "value",
+        Kind::Enum => "enum",
+        Kind::Contract => "contract",
+        Kind::Module => "module",
+        Kind::Posting => "posting",
+        Kind::Macro => "macro",
+        Kind::Impl => "implements",
+        Kind::Use => "form",
+        _ => "hole",
+    }
+}

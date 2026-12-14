@@ -103,7 +103,7 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
     // A declaration's own name.
     if let Some(f) = (0..res.func_locs.len())
         .map(|f| FuncId(f as u32))
-        .find(|&f| res.func_decl(&a.module, f).name.span == span)
+        .find(|&f| res.func_parts(&a.tree, f).name().span() == span)
     {
         return func(a, f, span);
     }
@@ -187,7 +187,7 @@ pub(super) fn hook_of_contract(a: &Analysis, span: Span) -> Option<Found> {
         let Some((hook, _)) = imp
             .funcs
             .iter()
-            .find(|(_, f)| a.typed.res.func_decl(&a.module, *f).name.span == span)
+            .find(|(_, f)| a.typed.res.func_parts(&a.tree, *f).name().span() == span)
         else {
             continue;
         };
@@ -204,7 +204,7 @@ pub(super) fn hook_of_contract(a: &Analysis, span: Span) -> Option<Found> {
             .iter()
             .map(|p| format!("{}: {}", p.name, p.ty.subst(&map)))
             .collect();
-        let decl = a.typed.res.func_decl(&a.module, h.func);
+        let decl = a.typed.res.func_parts(&a.tree, h.func);
         return Some(Found {
             span,
             hover: Some(format!(
@@ -214,7 +214,7 @@ pub(super) fn hook_of_contract(a: &Analysis, span: Span) -> Option<Found> {
                 sig.ret.subst(&map),
                 raises_text(a, &sig.raises)
             )),
-            definition: Some(decl.name.span),
+            definition: Some(decl.name().span()),
         });
     }
     None
@@ -224,14 +224,14 @@ pub(super) fn func(a: &Analysis, f: FuncId, span: Span) -> Found {
     Found {
         span,
         hover: signature(a, f, Some(span)),
-        definition: Some(a.typed.res.func_decl(&a.module, f).name.span),
+        definition: Some(a.typed.res.func_parts(&a.tree, f).name().span()),
     }
 }
 
 /// Appends a docstring to the hover as prose below the code.
-fn with_doc(hover: Option<String>, doc: Option<&DocString>) -> Option<String> {
+fn with_doc(hover: Option<String>, doc: Option<v::Doc>) -> Option<String> {
     let hover = hover?;
-    match doc.map(|d| clean_doc(&d.text)) {
+    match doc.map(|d| clean_doc(d.text())) {
         Some(text) if !text.is_empty() => Some(format!("{hover}\n\n{text}")),
         _ => Some(hover),
     }
@@ -278,16 +278,11 @@ pub(super) fn member(a: &Analysis, m: MemberRef, span: Span) -> Found {
                     definition: None,
                 };
             };
-            let doc = a
-                .typed
-                .res
-                .type_decl(&a.module, t)
-                .members
-                .iter()
-                .find_map(|m| match m {
-                    Member::Field(f) if f.name.name == field.name => f.doc.as_ref(),
-                    _ => None,
-                });
+            let decl = v::DeclParts(a.typed.res.type_node(&a.tree, t));
+            let doc = decl.members().items().find_map(|m| match m {
+                v::Member::Field(f) if f.name().text() == field.name => f.doc(),
+                _ => None,
+            });
             Found {
                 span,
                 hover: with_doc(binding(&field.name, &field.ty), doc),
@@ -328,7 +323,8 @@ pub(super) fn member(a: &Analysis, m: MemberRef, span: Span) -> Found {
 /// `record InvoiceId(str)`, `type Cents = int`.
 pub(super) fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
     let info = &a.typed.types[t.0 as usize];
-    let decl = a.typed.res.type_decl(&a.module, t);
+    let decl = v::DeclParts(a.typed.res.type_node(&a.tree, t));
+    let rel = relation(decl).and_then(|r| r.targets().next());
     let name = &info.name;
     let generics = if info.params.is_empty() {
         String::new()
@@ -344,13 +340,13 @@ pub(super) fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
                 None => String::new(),
             };
             let known = r.base.as_ref().is_none_or(|b| !b.is_error());
-            known.then(|| match &decl.relation {
-                Some(rel) => format!("record {name}{base} implements {}", type_text(&rel.target)),
+            known.then(|| match rel {
+                Some(rel) => format!("record {name}{base} implements {}", type_text(rel)),
                 None => format!("record {name}{base}"),
             })
         }
-        TypeKind::Enum(_) => Some(match &decl.relation {
-            Some(rel) => format!("enum {name} implements {}", type_text(&rel.target)),
+        TypeKind::Enum(_) => Some(match rel {
+            Some(rel) => format!("enum {name} implements {}", type_text(rel)),
             None => format!("enum {name}"),
         }),
         TypeKind::Alias { target } => {
@@ -366,7 +362,7 @@ pub(super) fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
             match &i.target {
                 Some(target) => format!("{target} implements {ty}"),
                 None => {
-                    let word = if decl.head == DeclHead::Posting {
+                    let word = if decl.kind() == crate::pipeline::tree::Kind::Posting {
                         "posting"
                     } else {
                         "module"
@@ -378,7 +374,7 @@ pub(super) fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
     };
     Found {
         span,
-        hover: with_doc(hover, decl.doc.as_ref()),
+        hover: with_doc(hover, decl.doc()),
         definition: Some(info.span),
     }
 }

@@ -28,7 +28,7 @@ use crate::driver::source::{ModuleInfo, Program};
 use crate::driver::span::{FileId, Span};
 use ouro_rt::syntax::{view as v, Kind, Node};
 
-use crate::pipeline::ast::{Decl, Ident, Import, ImportKind, Member, Module};
+use crate::pipeline::ast::{Ident, Import, ImportKind};
 use crate::pipeline::sema::types::DefId;
 
 /// A function, method or property: an index into [`Resolution::func_locs`].
@@ -436,19 +436,6 @@ impl Resolution {
         &self.locals[id.0 as usize]
     }
 
-    /// The declaration of a function, method or property.
-    pub fn func_decl<'m>(&self, module: &'m Module, f: FuncId) -> &'m Decl {
-        let loc = self.func_locs[f.0 as usize];
-        let decl = &module.decls[loc.decl];
-        match loc.member {
-            None => decl,
-            Some(i) => match &decl.members[i] {
-                Member::Decl(d) => d,
-                Member::Field(_) | Member::Const(_) => unreachable!("a FuncId names a field"),
-            },
-        }
-    }
-
     /// The node of a function, method or property.
     pub fn func_node<'m>(&self, tree: &'m [Node], f: FuncId) -> &'m Node {
         let loc = self.func_locs[f.0 as usize];
@@ -472,11 +459,6 @@ impl Resolution {
     /// The node of a record, enum or alias.
     pub fn type_node<'m>(&self, tree: &'m [Node], id: DefId) -> &'m Node {
         &tree[self.type_decls[id.0 as usize]]
-    }
-
-    /// The declaration of a record, enum or alias.
-    pub fn type_decl<'m>(&self, module: &'m Module, id: DefId) -> &'m Decl {
-        &module.decls[self.type_decls[id.0 as usize]]
     }
 
     /// Whether `f` is a top-level function (not a method or property).

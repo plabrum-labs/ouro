@@ -1,4 +1,4 @@
-//! The formatter: AST + comment side table → canonical source.
+//! The formatter: syntax tree + comment side table → canonical source.
 //!
 //! One style, no options (Black/Ruff-like, adapted to Ouro):
 //!
@@ -40,8 +40,9 @@ pub(crate) mod doc;
 pub(crate) use crate::constructs::strings::fmt::string;
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
-use crate::pipeline::ast::*;
+use crate::pipeline::ast::{BinOp, Import, UnaryOp};
 use crate::pipeline::parser;
+use crate::pipeline::tree::{bool_value, head_word, unary_op, v, Kind, Node, View};
 use doc::{group, text, Doc};
 
 /// Diagnostics explaining why a file can't be formatted.
@@ -83,7 +84,7 @@ fn format_here(src: &str) -> Result<String, Diagnostics> {
         last_end: 0,
         quote_holes: Vec::new(),
     };
-    let doc = f.module(&parsed.module);
+    let doc = f.module(&parsed.module.imports, &parsed.tree);
     debug_assert_eq!(f.next, f.comments.len(), "a comment was dropped");
     Ok(doc::print(&doc, LINE_WIDTH))
 }
@@ -133,29 +134,29 @@ enum Top {
     Comment,
 }
 
-fn one_line(d: &Decl) -> bool {
-    matches!(d.head, DeclHead::Type | DeclHead::Value)
-        || (d.head == DeclHead::Record && d.value.is_some() && d.members.is_empty())
-        || (d.head == DeclHead::Form && d.body.is_none())
+fn one_line(d: v::DeclParts) -> bool {
+    matches!(d.kind(), Kind::Type | Kind::Value)
+        || (d.kind() == Kind::Record && d.value().is_some() && d.members().items().next().is_none())
+        || (d.kind() == Kind::Use && d.body().is_none())
 }
 
 /// A top-level item: imports and declarations interleave in source order.
 enum Item<'m> {
     Import(&'m Import),
-    Decl(&'m Decl),
+    Decl(v::DeclParts<'m>),
 }
 
 impl Item<'_> {
     fn start(&self) -> usize {
         match self {
             Item::Import(i) => i.span.start,
-            Item::Decl(d) => d.span.start,
+            Item::Decl(d) => d.span().start,
         }
     }
     fn one_line(&self) -> bool {
         match self {
             Item::Import(_) => true,
-            Item::Decl(d) => one_line(d),
+            Item::Decl(d) => one_line(*d),
         }
     }
 }
@@ -170,7 +171,8 @@ pub(crate) struct Formatter<'a> {
     /// End of the last statement, header or comment printed.
     pub(crate) last_end: usize,
     /// The hole spans of each `quote:` being printed, innermost last.
-    pub(crate) quote_holes: Vec<Vec<crate::pipeline::ast::Hole>>,
+    /// The `QuoteHole` nodes of each `quote:` being printed, innermost last.
+    pub(crate) quote_holes: Vec<Vec<Node>>,
 }
 
 impl<'a> Formatter<'a> {
@@ -297,18 +299,17 @@ impl<'a> Formatter<'a> {
 
     // ----- declarations and statements ----------------------------------
 
-    fn module(&mut self, m: &Module) -> Doc {
+    fn module(&mut self, imports: &[Import], decls: &[Node]) -> Doc {
         let mut out = Vec::new();
         let mut prev = Top::Start;
         let separate = |out: &mut Vec<Doc>, blanks: usize| {
             out.push(Doc::HardLine);
             out.extend((0..blanks).map(|_| Doc::HardLine));
         };
-        let mut items: Vec<Item> = m
-            .imports
+        let mut items: Vec<Item> = imports
             .iter()
             .map(Item::Import)
-            .chain(m.decls.iter().map(Item::Decl))
+            .chain(decls.iter().map(|d| Item::Decl(v::DeclParts(d))))
             .collect();
         items.sort_by_key(Item::start);
         for (i, d) in items.iter().enumerate() {
@@ -352,7 +353,7 @@ impl<'a> Formatter<'a> {
             let limit = items.get(i + 1).map_or(self.src.len(), Item::start);
             out.push(match d {
                 Item::Import(imp) => self.import(imp),
-                Item::Decl(d) => self.decl(d, limit),
+                Item::Decl(d) => self.decl(*d, limit),
             });
             prev = Top::Decl(d.one_line());
         }
@@ -376,134 +377,129 @@ impl<'a> Formatter<'a> {
         Doc::Concat(out)
     }
 
-    pub(crate) fn decl(&mut self, d: &Decl, limit: usize) -> Doc {
-        let has_body = match d.head {
-            DeclHead::Def | DeclHead::Property => true,
-            DeclHead::Type => d.value.is_some(),
-            DeclHead::Value => d.init.is_some(),
-            DeclHead::Record | DeclHead::Enum => true,
-            DeclHead::Contract | DeclHead::Module | DeclHead::Impl => true,
-            DeclHead::Posting => d.value.is_some(),
-            DeclHead::Form | DeclHead::Macro | DeclHead::Hole => true,
+    pub(crate) fn decl(&mut self, d: v::DeclParts, limit: usize) -> Doc {
+        if d.kind() == Kind::Hole {
+            let mut out = vec![self.hole(hole_index(&d.0.text))];
+            self.last_end = d.span().end;
+            self.stmt_eol(d.span().end, &mut out);
+            return Doc::Concat(out);
+        }
+        let has_body = match d.kind() {
+            Kind::Type | Kind::Posting => d.value().is_some(),
+            Kind::Value => d.init().is_some(),
+            _ => true,
         };
-        if d.header_error || !has_body {
+        if d.broken().is_some() || !has_body {
             // Unreachable for a file that parsed; keep it as written.
-            self.last_end = d.span.end;
-            return text(self.slice(d.span).trim_end());
+            self.last_end = d.span().end;
+            return text(self.slice(d.span()).trim_end());
         }
         let mut inner = self.decl_inner(d, limit);
-        if d.external.is_some() {
+        if d.external().is_some() {
             inner = Doc::Concat(vec![text("extern "), inner]);
         }
-        if d.private.is_some() {
+        if d.private().is_some() {
             Doc::Concat(vec![text("private "), inner])
         } else {
             inner
         }
     }
 
-    fn decl_inner(&mut self, d: &Decl, limit: usize) -> Doc {
-        match d.head {
-            DeclHead::Record
-            | DeclHead::Contract
-            | DeclHead::Module
-            | DeclHead::Impl
-            | DeclHead::Posting => return self.record(d, limit),
-            DeclHead::Enum => return self.enum_decl(d, limit),
-            DeclHead::Type => {
-                let value = d.value.as_ref().unwrap();
-                let name = self.name_text(&d.name);
+    fn decl_inner(&mut self, d: v::DeclParts, limit: usize) -> Doc {
+        match d.kind() {
+            Kind::Record | Kind::Contract | Kind::Module | Kind::Impl | Kind::Posting => {
+                return self.record(d, limit)
+            }
+            Kind::Enum => return self.enum_decl(d, limit),
+            Kind::Type => {
+                let value = d.value().unwrap();
+                let name = self.name_text(d.name());
                 let mut out = vec![
-                    text(d.head.as_str()),
+                    text(head_word(d.kind())),
                     text(" "),
                     name,
                     text(" = "),
                     self.type_expr(value),
                 ];
-                self.last_end = d.span.end;
-                self.stmt_eol(d.span.end, &mut out);
+                self.last_end = d.span().end;
+                self.stmt_eol(d.span().end, &mut out);
                 return Doc::Concat(out);
             }
-            DeclHead::Value => {
-                let mut out = vec![self.name_text(&d.name)];
-                if let Some(ty) = &d.ret {
+            Kind::Value => {
+                let mut out = vec![self.name_text(d.name())];
+                if let Some(ty) = d.ret() {
                     out.push(text(": "));
                     out.push(self.type_expr(ty));
                 }
                 out.push(text(" = "));
-                out.push(self.expr(d.init.as_ref().unwrap(), d.span.end));
-                self.last_end = d.span.end;
-                self.stmt_eol(d.span.end, &mut out);
+                out.push(self.expr(d.init().unwrap(), d.span().end));
+                self.last_end = d.span().end;
+                self.stmt_eol(d.span().end, &mut out);
                 return Doc::Concat(out);
             }
-            DeclHead::Form => return self.form(d, limit),
-            DeclHead::Hole => {
-                let mut out = vec![self.name_text(&d.name)];
-                self.last_end = d.span.end;
-                self.stmt_eol(d.span.end, &mut out);
-                return Doc::Concat(out);
-            }
-            DeclHead::Def | DeclHead::Property | DeclHead::Macro => {}
+            Kind::Use => return self.form(d, limit),
+            _ => {}
         }
-        let name = self.name_text(&d.name);
-        let mut out = vec![text(d.head.as_str()), text(" "), name];
+        let name = self.name_text(d.name());
+        let mut out = vec![text(head_word(d.kind())), text(" "), name];
         out.push(self.type_params(d));
-        let params = d.params.as_deref().unwrap_or(&[]);
-        let header_end = d.ret.as_ref().map_or(d.name.span.end, |r| r.span.start);
-        let after_params = params.last().map_or(d.name.span.end, |p| p.span.end);
+        let params = crate::pipeline::tree::params(d).unwrap_or_default();
+        let header_end = d.ret().map_or(d.name().span().end, |r| r.span().start);
+        let after_params = params.last().map_or(d.name().span().end, |p| p.span().end);
         let close = self.find(after_params, header_end.max(after_params), ")");
         out.push(self.list(
             "(",
             ")",
-            params,
+            &params,
             close,
             close + 1,
             true,
-            |p| p.span,
-            |f, p| f.param(p),
+            |p| p.span(),
+            |f, p| f.param(*p),
         ));
-        if let Some(ret) = &d.ret {
+        if let Some(ret) = d.ret() {
             out.push(text(" -> "));
             out.push(self.type_expr(ret));
-            self.last_end = ret.span.end;
+            self.last_end = ret.span().end;
         }
-        if let Some(lends) = d.lends {
+        if let Some(lends) = d.lends() {
             out.push(text(" lends"));
-            self.last_end = lends.end;
+            self.last_end = lends.span().end;
         }
-        if let Some(raises) = &d.raises {
+        if let Some(raises) = d.raises() {
             out.push(text(" raises "));
-            for (i, t) in raises.types.iter().enumerate() {
+            for (i, t) in raises.types().enumerate() {
                 if i > 0 {
                     out.push(text(" | "));
                 }
                 out.push(self.type_expr(t));
             }
-            self.last_end = raises.span.end;
+            self.last_end = raises.span().end;
         }
-        if d.stub.is_some() {
+        if d.stub().is_some() {
             out.push(text(": ..."));
         }
-        let Some(body) = d.body.as_ref() else {
+        let Some(body) = d.body() else {
             // A required hook in a contract: the signature alone.
-            self.last_end = d.span.end;
-            self.stmt_eol(d.span.end, &mut out);
+            self.last_end = d.span().end;
+            self.stmt_eol(d.span().end, &mut out);
             return Doc::Concat(out);
         };
         out.push(text(":"));
-        self.body(body, column(self.src, d.span.start), limit, &mut out);
+        self.body(body, column(self.src, d.span().start), limit, &mut out);
         Doc::Concat(out)
     }
 
     /// `[T, U: Eq]` after a declaration's name; nothing if it has none. A
     /// comment inside the brackets is kept by writing them as they are.
-    pub(crate) fn type_params(&mut self, d: &Decl) -> Doc {
-        let (Some(first), Some(last)) = (d.type_params.first(), d.type_params.last()) else {
+    pub(crate) fn type_params(&mut self, d: v::DeclParts) -> Doc {
+        let tparams: Vec<v::Tparam> = d.tparams().items().collect();
+        let (Some(first), Some(last)) = (tparams.first(), tparams.last()) else {
             return Doc::Concat(Vec::new());
         };
-        let span = first.span.to(last.span);
-        let open = self.find(d.name.span.end, span.start, "[");
-        let close = self.find(span.end, d.span.end, "]");
+        let span = first.span().to(last.span());
+        let open = self.find(d.name().span().end, span.start, "[");
+        let close = self.find(span.end, d.span().end, "]");
         let whole = Span {
             start: open,
             end: close + 1,
@@ -512,12 +508,11 @@ impl<'a> Formatter<'a> {
         if self.has_comment_in(whole) {
             return self.raw(whole);
         }
-        let parts: Vec<String> = d
-            .type_params
+        let parts: Vec<String> = tparams
             .iter()
-            .map(|p| match &p.bound {
-                Some(b) => format!("{}: {}", p.name.name, self.type_text(b)),
-                None => p.name.name.clone(),
+            .map(|p| match p.bound() {
+                Some(b) => format!("{}: {}", p.name(), self.type_text(b)),
+                None => p.name().to_string(),
             })
             .collect();
         text(format!("[{}]", parts.join(", ")))
@@ -560,55 +555,52 @@ impl<'a> Formatter<'a> {
         }
     }
 
-    pub(crate) fn type_expr(&mut self, t: &TypeExpr) -> Doc {
+    pub(crate) fn type_expr(&mut self, t: v::TypeExpr) -> Doc {
         text(self.type_text(t))
     }
 
-    pub(crate) fn type_text(&self, t: &TypeExpr) -> String {
-        match &t.kind {
-            TypeExprKind::Name { name, args } if args.is_empty() => name.name.clone(),
-            TypeExprKind::Name { name, args } => {
-                let args: Vec<String> = args.iter().map(|a| self.type_text(a)).collect();
-                format!("{}[{}]", name.name, args.join(", "))
-            }
-            TypeExprKind::None => "None".into(),
-            TypeExprKind::Union(parts) => {
-                let parts: Vec<String> = parts.iter().map(|a| self.type_text(a)).collect();
-                parts.join(" | ")
-            }
-            TypeExprKind::Fn {
-                params,
-                ret,
-                lends,
-                raises,
-            } => {
-                let params: Vec<String> = params.iter().map(|a| self.type_text(a)).collect();
-                let mut out = format!("fn({}) -> {}", params.join(", "), self.type_text(ret));
-                if lends.is_some() {
+    pub(crate) fn type_text(&self, t: v::TypeExpr) -> String {
+        let all = |ts: &mut dyn Iterator<Item = v::TypeExpr>| -> Vec<String> {
+            ts.map(|a| self.type_text(a)).collect()
+        };
+        match t {
+            v::TypeExpr::TName(n) if n.args().len() == 0 => n.name().to_string(),
+            v::TypeExpr::TName(n) => format!("{}[{}]", n.name(), all(&mut n.args()).join(", ")),
+            v::TypeExpr::TNone(_) => "None".into(),
+            v::TypeExpr::TUnion(u) => all(&mut u.members()).join(" | "),
+            v::TypeExpr::TFn(f) => {
+                let params = all(&mut f.params().items());
+                let mut out = format!("fn({}) -> {}", params.join(", "), self.type_text(f.ret()));
+                if f.lends().is_some() {
                     out += " lends";
                 }
-                if let Some(r) = raises {
-                    let types: Vec<String> = r.types.iter().map(|a| self.type_text(a)).collect();
-                    out += &format!(" raises {}", types.join(" | "));
+                if let Some(r) = f.raises() {
+                    out += &format!(" raises {}", all(&mut r.types()).join(" | "));
                 }
                 out
             }
-            TypeExprKind::Param { name, ty, default } => format!(
+            v::TypeExpr::TParam(p) => format!(
                 "{}: {}{}",
-                name.name,
-                self.type_text(ty),
-                if default.is_some() { " = ..." } else { "" }
+                p.name(),
+                self.type_text(p.ty()),
+                if p.default().is_some() { " = ..." } else { "" }
             ),
-            TypeExprKind::Paren(inner) => format!("({})", self.type_text(inner)),
-            TypeExprKind::Hole(i) => match self.quote_holes.last().and_then(|h| h.get(*i)) {
-                Some(h) => format!(
-                    "{{{}{}}}",
-                    if h.splice { ".." } else { "" },
-                    self.slice(h.expr.span)
-                ),
-                None => self.slice(t.span).to_string(),
-            },
-            TypeExprKind::Error => self.slice(t.span).to_string(),
+            v::TypeExpr::TParen(p) => format!("({})", self.type_text(p.inner())),
+            v::TypeExpr::THole(h) => {
+                match self
+                    .quote_holes
+                    .last()
+                    .and_then(|hs| hs.get(hole_index(h.text())))
+                {
+                    Some(n) => {
+                        let h = v::QuoteHole::of(n);
+                        let open = if h.splice().is_some() { "{.." } else { "{" };
+                        format!("{open}{}}}", self.slice(h.expr().span()))
+                    }
+                    None => self.slice(t.span()).to_string(),
+                }
+            }
+            v::TypeExpr::TError(_) => self.slice(t.span()).to_string(),
         }
     }
 
@@ -616,24 +608,36 @@ impl<'a> Formatter<'a> {
     /// column; `limit` is where the next thing after the block starts.
     pub(crate) fn body(
         &mut self,
-        block: &Block,
+        block: v::Block,
         header_col: usize,
         limit: usize,
         out: &mut Vec<Doc>,
     ) {
-        if let Some(first) = block.stmts.first() {
-            self.eol_before(first.span.start, out);
+        let stmts: Vec<v::Stmt> = block.stmts().collect();
+        self.body_stmts(&stmts, header_col, limit, out);
+    }
+
+    /// The statements of a block after its header's `:`.
+    pub(crate) fn body_stmts(
+        &mut self,
+        stmts: &[v::Stmt],
+        header_col: usize,
+        limit: usize,
+        out: &mut Vec<Doc>,
+    ) {
+        if let Some(first) = stmts.first() {
+            self.eol_before(first.span().start, out);
         }
         let mut items = Vec::new();
         let mut first = true;
-        for (i, s) in block.stmts.iter().enumerate() {
-            self.leading(s.span.start, &mut items, &mut first);
-            if !first && blank_lines(self.src, self.last_end, s.span.start) > 0 {
+        for (i, &s) in stmts.iter().enumerate() {
+            self.leading(s.span().start, &mut items, &mut first);
+            if !first && blank_lines(self.src, self.last_end, s.span().start) > 0 {
                 items.push(Doc::HardLine);
             }
             first = false;
             items.push(Doc::HardLine);
-            let next = block.stmts.get(i + 1).map_or(limit, |n| n.span.start);
+            let next = stmts.get(i + 1).map_or(limit, |n| n.span().start);
             items.push(self.stmt(s, next));
         }
         // Own-line comments after the last statement, indented deeper than
@@ -652,60 +656,55 @@ impl<'a> Formatter<'a> {
         out.push(Doc::Indent(items));
     }
 
-    pub(crate) fn stmt(&mut self, s: &Stmt, limit: usize) -> Doc {
-        let end = s.span.end;
+    pub(crate) fn stmt(&mut self, s: v::Stmt, limit: usize) -> Doc {
+        let end = s.span().end;
         let mut out = Vec::new();
-        match &s.kind {
-            StmtKind::Yield { target, value, .. } => {
-                out.extend(self.yield_parts(target.as_ref(), value, end));
+        match s {
+            v::Stmt::Yield(y) => {
+                out.extend(self.yield_parts(y.target(), y.value(), end));
             }
-            StmtKind::With {
-                call, name, body, ..
-            } => return self.with_stmt(s, call, name, body, limit),
-            StmtKind::Let {
-                target,
-                ty,
-                value,
-                except,
-            } => {
-                out.push(text(self.target_text(target)));
-                if let Some(ty) = ty {
+            v::Stmt::With(w) => return self.with_stmt(s, w.call(), w.target(), w.body(), limit),
+            v::Stmt::Let(l) => {
+                out.push(text(self.target_text(l.target())));
+                if let Some(ty) = l.ty() {
                     out.push(text(": "));
                     out.push(self.type_expr(ty));
                 }
                 out.push(text(" = "));
-                if let Some(ex) = except {
-                    out.push(self.expr(value, value.span.end));
-                    self.last_end = value.span.end;
+                let value = l.value();
+                if let Some(ex) = l.except() {
+                    out.push(self.expr(value, value.span().end));
+                    self.last_end = value.span().end;
                     return self.except_clause(s, ex, out, limit);
                 }
                 out.push(self.expr(value, end));
             }
-            StmtKind::Return(value) => {
+            v::Stmt::Return(r) => {
                 out.push(text("return"));
-                if let Some(v) = value {
+                if let Some(v) = r.value() {
                     out.push(text(" "));
                     out.push(self.expr(v, end));
                 }
             }
-            StmtKind::Raise(value) => {
+            v::Stmt::Raise(r) => {
                 out.push(text("raise"));
-                if let Some(v) = value {
+                if let Some(v) = r.value() {
                     out.push(text(" "));
                     out.push(self.expr(v, end));
                 }
             }
-            StmtKind::Try { body, arms, .. } => return self.try_stmt(s, body, arms, limit),
-            StmtKind::Pass => out.push(text("pass")),
-            StmtKind::Expr(e) => out.push(self.expr(e, end)),
-            StmtKind::If {
-                branches,
-                else_body,
-            } => return self.if_stmt(s, branches, else_body.as_ref(), limit),
-            StmtKind::Match { scrutinee, arms } => {
-                return self.match_stmt(s, scrutinee, arms, limit)
+            v::Stmt::Try(t) => {
+                return self.try_stmt(s, t.body(), &t.arms().collect::<Vec<_>>(), limit)
             }
-            StmtKind::Error => out.push(text(self.slice(s.span).trim_end())),
+            v::Stmt::Pass(_) => out.push(text("pass")),
+            v::Stmt::ExprStmt(e) => out.push(self.expr(e.expr(), end)),
+            v::Stmt::If(i) => {
+                return self.if_stmt(s, &i.branches().collect::<Vec<_>>(), i.else_body(), limit)
+            }
+            v::Stmt::Match(m) => {
+                return self.match_stmt(s, m.scrutinee(), &m.arms().collect::<Vec<_>>(), limit)
+            }
+            v::Stmt::StmtError(_) => out.push(text(self.slice(s.span()).trim_end())),
         }
         self.last_end = end;
         self.stmt_eol(end, &mut out);
@@ -727,13 +726,13 @@ impl<'a> Formatter<'a> {
     // ----- expressions --------------------------------------------------
 
     /// An expression that is a child of a node ending at `parent_end`.
-    pub(crate) fn expr(&mut self, e: &Expr, parent_end: usize) -> Doc {
+    pub(crate) fn expr(&mut self, e: v::Expr, parent_end: usize) -> Doc {
         let mut out = Vec::new();
         if self.depth > 0 {
-            self.all_before(e.span.start, &mut out);
+            self.all_before(e.span().start, &mut out);
         }
         out.push(self.expr_kind(e));
-        self.trailing_eol(e.span.end, parent_end, &mut out);
+        self.trailing_eol(e.span().end, parent_end, &mut out);
         if out.len() == 1 {
             out.pop().unwrap()
         } else {
@@ -741,89 +740,86 @@ impl<'a> Formatter<'a> {
         }
     }
 
-    fn expr_kind(&mut self, e: &Expr) -> Doc {
-        let end = e.span.end;
-        match &e.kind {
-            ExprKind::Int(_) | ExprKind::Float(_) => text(number(self.slice(e.span))),
-            ExprKind::Str(_) => text(string(self.slice(e.span))),
-            ExprKind::FStr(_) => text(self.slice(e.span)),
-            ExprKind::Bool(true) => text("True"),
-            ExprKind::Bool(false) => text("False"),
-            ExprKind::None => text("None"),
-            ExprKind::Name(n) => text(n),
-            ExprKind::Call { func, args } => {
+    fn expr_kind(&mut self, e: v::Expr) -> Doc {
+        let end = e.span().end;
+        match e {
+            v::Expr::Int(_) | v::Expr::Float(_) => text(number(self.slice(e.span()))),
+            v::Expr::Str(_) => text(string(self.slice(e.span()))),
+            v::Expr::Fstr(_) => text(self.slice(e.span())),
+            v::Expr::Bool(b) => text(if bool_value(b) { "True" } else { "False" }),
+            v::Expr::NoneLit(_) => text("None"),
+            v::Expr::Name(n) => text(n.text()),
+            v::Expr::Call(c) => {
                 if let Some(doc) = self.chain(e) {
                     return doc;
                 }
-                let func = self.expr(func, end);
+                let func = self.expr(c.func(), end);
+                let args: Vec<v::Arg> = c.args().collect();
                 let args = self.list(
                     "(",
                     ")",
-                    args,
+                    &args,
                     end - 1,
                     end,
                     true,
-                    |a| a.span,
-                    |f, a| f.arg(a),
+                    |a| a.span(),
+                    |f, a| f.arg(*a),
                 );
                 Doc::Concat(vec![func, args])
             }
-            ExprKind::Field { base, name } => {
-                let base = self.expr(base, end);
-                Doc::Concat(vec![base, text("."), self.name_text(name)])
+            v::Expr::Attr(a) => {
+                let base = self.expr(a.base(), end);
+                Doc::Concat(vec![base, text("."), self.name_text(a.name())])
             }
-            ExprKind::Index { base, index } => {
-                let base = self.expr(base, end);
+            v::Expr::Index(ix) => {
+                let base = self.expr(ix.base(), end);
                 let index = self.list(
                     "[",
                     "]",
-                    std::slice::from_ref(&**index),
+                    &[ix.index()],
                     end - 1,
                     end,
                     false,
-                    |i| i.span,
-                    |f, i| f.expr(i, i.span.end),
+                    |i| i.span(),
+                    |f, i| f.expr(*i, i.span().end),
                 );
                 Doc::Concat(vec![base, index])
             }
-            ExprKind::Slice { base, lo, hi } => {
-                let mut parts = vec![self.expr(base, end), text("[")];
-                if let Some(lo) = lo {
-                    parts.push(self.expr(lo, lo.span.end));
+            v::Expr::Slice(sl) => {
+                let mut parts = vec![self.expr(sl.base(), end), text("[")];
+                if let Some(lo) = sl.lo() {
+                    parts.push(self.expr(lo, lo.span().end));
                 }
                 parts.push(text(":"));
-                if let Some(hi) = hi {
-                    parts.push(self.expr(hi, hi.span.end));
+                if let Some(hi) = sl.hi() {
+                    parts.push(self.expr(hi, hi.span().end));
                 }
                 parts.push(text("]"));
                 Doc::Concat(parts)
             }
-            ExprKind::Paren(inner) => self.list(
+            v::Expr::Paren(p) => self.list(
                 "(",
                 ")",
-                std::slice::from_ref(&**inner),
+                &[p.inner()],
                 end - 1,
                 end,
                 false,
-                |i| i.span,
-                |f, i| f.expr(i, i.span.end),
+                |i| i.span(),
+                |f, i| f.expr(*i, i.span().end),
             ),
-            ExprKind::Unary { op, operand, .. } => {
-                let op = match op {
+            v::Expr::Unary(u) => {
+                let op = match unary_op(u) {
                     UnaryOp::Neg => "-",
                     UnaryOp::Not => "not ",
                     UnaryOp::Invert => "~",
                 };
-                Doc::Concat(vec![text(op), self.expr(operand, end)])
+                Doc::Concat(vec![text(op), self.expr(u.operand(), end)])
             }
-            ExprKind::Binary { .. } => self.binary(e),
-            ExprKind::Cond {
-                then,
-                cond,
-                otherwise,
-            } => {
-                let if_kw = self.find(then.span.end, cond.span.start, "if");
-                let else_kw = self.find(cond.span.end, otherwise.span.start, "else");
+            v::Expr::Binary(_) => self.binary(e),
+            v::Expr::Cond(c) => {
+                let (then, cond, otherwise) = (c.then(), c.cond(), c.otherwise());
+                let if_kw = self.find(then.span().end, cond.span().start, "if");
+                let else_kw = self.find(cond.span().end, otherwise.span().start, "else");
                 let mut out = vec![self.expr(then, end)];
                 self.break_before(if_kw, &mut out);
                 out.push(text("if "));
@@ -833,60 +829,60 @@ impl<'a> Formatter<'a> {
                 out.push(self.expr(otherwise, end));
                 group(out)
             }
-            ExprKind::List(items) => self.list(
+            v::Expr::List(l) => self.list(
                 "[",
                 "]",
-                items,
+                &l.items().collect::<Vec<_>>(),
                 end - 1,
                 end,
                 true,
-                |i| i.span,
-                |f, i| f.expr(i, i.span.end),
+                |i| i.span(),
+                |f, i| f.expr(*i, i.span().end),
             ),
-            ExprKind::Spread(x) => group(vec![text("*"), self.expr(x, end)]),
-            ExprKind::Tuple(items) => self.list(
+            v::Expr::Spread(x) => group(vec![text("*"), self.expr(x.inner(), end)]),
+            v::Expr::Tuple(t) => self.list(
                 "(",
                 ")",
-                items,
+                &t.items().collect::<Vec<_>>(),
                 end - 1,
                 end,
                 true,
-                |i| i.span,
-                |f, i| f.expr(i, i.span.end),
+                |i| i.span(),
+                |f, i| f.expr(*i, i.span().end),
             ),
-            ExprKind::Comprehension { elem, clauses } => self.comprehension(elem, clauses, end),
-            ExprKind::DictComp { elem, clauses } => {
-                self.comprehension_in(("{", "}"), elem, clauses, end)
+            v::Expr::Comp(c) => self.comprehension(c.elem(), &c.clauses().collect::<Vec<_>>(), end),
+            v::Expr::DictComp(c) => {
+                self.comprehension_in(("{", "}"), c.elem(), &c.clauses().collect::<Vec<_>>(), end)
             }
-            ExprKind::Dict(items) => self.list(
+            v::Expr::Dict(d) => self.list(
                 "{",
                 "}",
-                items,
+                &d.items().collect::<Vec<_>>(),
                 end - 1,
                 end,
                 true,
-                |i| i.span,
-                |f, i| f.pair(i, i.span.end),
+                |i| i.span(),
+                |f, i| f.pair(*i, i.span().end),
             ),
-            ExprKind::Lambda(l) => {
+            v::Expr::Lambda(l) => {
                 let params: Vec<String> = l
-                    .params
-                    .iter()
-                    .map(|p| match &p.ty {
-                        Some(t) => format!("{}: {}", p.name.name, self.type_text(t)),
-                        None => p.name.name.clone(),
+                    .params()
+                    .items()
+                    .map(|p| match p.ty() {
+                        Some(t) => format!("{}: {}", p.name(), self.type_text(t)),
+                        None => p.name(),
                     })
                     .collect();
                 let mut head = format!("fn({})", params.join(", "));
-                if let Some(r) = &l.ret {
+                if let Some(r) = l.ret() {
                     head += &format!(" -> {}", self.type_text(r));
                 }
                 head += " => ";
-                Doc::Concat(vec![text(head), self.expr(&l.body, end)])
+                Doc::Concat(vec![text(head), self.expr(l.body(), end)])
             }
-            ExprKind::Quote(q) => self.quote(q, end),
-            ExprKind::Hole(i) => self.hole(*i),
-            ExprKind::Error => text(self.slice(e.span)),
+            v::Expr::Quote(q) => self.quote(q, end),
+            v::Expr::Hole(h) => self.hole(hole_index(h.text())),
+            v::Expr::ErrorExpr(_) => text(self.slice(e.span())),
         }
     }
 
@@ -956,6 +952,11 @@ impl<'a> Formatter<'a> {
             text(close),
         ])
     }
+}
+
+/// The number of a hole node: `{2}` is hole 2.
+pub(crate) fn hole_index(text: &str) -> usize {
+    text.parse().unwrap_or(0)
 }
 
 /// Precedence levels whose chains are flattened (left-associative ones).

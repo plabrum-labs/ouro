@@ -1,6 +1,7 @@
 //! Keyword-argument names found by walking the module.
 
 use super::*;
+use crate::pipeline::tree::subexprs;
 
 /// A keyword argument: its name, and the span of the called function's
 /// name (`f` in `f(x=1)`, `m` in `inv.m(x=1)`).
@@ -10,197 +11,136 @@ pub(super) struct KwArg {
     pub(super) func: Span,
 }
 
-fn walk(module: &Module) -> Vec<KwArg> {
+fn walk(tree: &[Node]) -> Vec<KwArg> {
     let mut out = Vec::new();
-    for decl in all_decls(module) {
-        if let Some(body) = &decl.body {
+    for decl in all_decls(tree) {
+        if let Some(body) = decl.body() {
             block(body, &mut out);
         }
     }
     out
 }
 
-pub(super) fn keyword_args(module: &Module) -> Vec<KwArg> {
-    let mut out = walk(module);
+pub(super) fn keyword_args(tree: &[Node]) -> Vec<KwArg> {
+    let mut out = walk(tree);
     out.retain(|k| !k.text.is_empty());
     out
 }
 
 /// Every method call `x.m(...)`: the span of `m`, and of the whole call.
-pub(crate) fn method_calls(module: &Module) -> Vec<(Span, Span)> {
-    walk(module)
+pub(crate) fn method_calls(tree: &[Node]) -> Vec<(Span, Span)> {
+    walk(tree)
         .into_iter()
         .filter(|k| k.text.is_empty())
         .map(|k| (k.name, k.func))
         .collect()
 }
 
-pub(super) fn block(b: &Block, out: &mut Vec<KwArg>) {
-    for stmt in &b.stmts {
-        match &stmt.kind {
-            StmtKind::Let { value, except, .. } => {
-                expr(value, out);
-                if let Some(ex) = except {
-                    block(&ex.block, out);
+fn block(b: v::Block, out: &mut Vec<KwArg>) {
+    for stmt in b.stmts() {
+        match stmt {
+            v::Stmt::Let(l) => {
+                expr(l.value(), out);
+                if let Some(ex) = l.except() {
+                    block(ex.block(), out);
                 }
             }
-            StmtKind::Return(Some(e)) | StmtKind::Raise(Some(e)) | StmtKind::Expr(e) => {
-                expr(e, out)
-            }
-            StmtKind::Try { body, arms, .. } => {
-                block(body, out);
-                for arm in arms {
-                    if let Some(p) = &arm.pattern {
+            v::Stmt::Return(r) => r.value().into_iter().for_each(|e| expr(e, out)),
+            v::Stmt::Raise(r) => r.value().into_iter().for_each(|e| expr(e, out)),
+            v::Stmt::ExprStmt(e) => expr(e.expr(), out),
+            v::Stmt::Try(t) => {
+                block(t.body(), out);
+                for arm in t.arms() {
+                    if let Some(p) = arm.pattern() {
                         pattern(p, out);
                     }
-                    if let Some(g) = &arm.guard {
+                    if let Some(g) = arm.guard() {
                         expr(g, out);
                     }
-                    block(&arm.body, out);
+                    block(arm.body(), out);
                 }
             }
-            StmtKind::If {
-                branches,
-                else_body,
-            } => {
-                for br in branches {
-                    expr(&br.cond, out);
-                    block(&br.body, out);
+            v::Stmt::If(i) => {
+                for br in i.branches() {
+                    expr(br.cond(), out);
+                    block(br.body(), out);
                 }
-                if let Some(b) = else_body {
+                if let Some(b) = i.else_body() {
                     block(b, out);
                 }
             }
-            StmtKind::Match { scrutinee, arms } => {
-                expr(scrutinee, out);
-                for arm in arms {
-                    pattern(&arm.pattern, out);
-                    if let Some(g) = &arm.guard {
+            v::Stmt::Match(m) => {
+                expr(m.scrutinee(), out);
+                for arm in m.arms() {
+                    let v::Arm::Case(arm) = arm else { continue };
+                    pattern(arm.pattern(), out);
+                    if let Some(g) = arm.guard() {
                         expr(g, out);
                     }
-                    block(&arm.body, out);
+                    block(arm.body(), out);
                 }
             }
-            StmtKind::Yield { value, .. } => expr(value, out),
-            StmtKind::With { call, body, .. } => {
-                expr(call, out);
-                block(body, out);
+            v::Stmt::Yield(y) => expr(y.value(), out),
+            v::Stmt::With(w) => {
+                expr(w.call(), out);
+                block(w.body(), out);
             }
-            StmtKind::Return(None) | StmtKind::Raise(None) | StmtKind::Pass | StmtKind::Error => {}
+            v::Stmt::Pass(_) | v::Stmt::StmtError(_) => {}
         }
     }
 }
 
 /// The `field=` names in constructor patterns.
-pub(super) fn pattern(p: &Pattern, out: &mut Vec<KwArg>) {
-    match &p.kind {
-        PatternKind::Ctor {
-            name,
-            args: Some(args),
-            ..
-        } => {
-            for a in args {
-                if let Some(n) = &a.name {
+fn pattern(p: v::Pattern, out: &mut Vec<KwArg>) {
+    match p {
+        v::Pattern::PCtor(c) => {
+            for a in c.args().into_iter().flat_map(|a| a.items()) {
+                if let Some(n) = a.name() {
                     out.push(KwArg {
-                        name: n.span,
-                        text: n.name.clone(),
-                        func: name.span,
+                        name: n.span(),
+                        text: n.text().to_string(),
+                        func: c.name().span(),
                     });
                 }
-                pattern(&a.pat, out);
+                pattern(a.pattern(), out);
             }
         }
-        PatternKind::Or(ps) | PatternKind::Tuple(ps) => ps.iter().for_each(|x| pattern(x, out)),
-        PatternKind::List { items, .. } => items.iter().for_each(|x| pattern(x, out)),
-        PatternKind::As { pat, .. } | PatternKind::Paren(pat) => pattern(pat, out),
+        v::Pattern::POr(o) => o.alts().for_each(|x| pattern(x, out)),
+        v::Pattern::PTuple(t) => t.items().for_each(|x| pattern(x, out)),
+        v::Pattern::PList(l) => l.items().items().for_each(|x| pattern(x, out)),
+        v::Pattern::PAs(a) => pattern(a.pattern(), out),
+        v::Pattern::PParen(x) => pattern(x.inner(), out),
         _ => {}
     }
 }
 
-pub(super) fn expr(e: &Expr, out: &mut Vec<KwArg>) {
-    match &e.kind {
-        ExprKind::Call { func, args } => {
-            expr(func, out);
-            // An empty `text` marks a method call, not a keyword argument.
-            if let ExprKind::Field { name, .. } = &func.kind {
-                out.push(KwArg {
-                    name: name.span,
-                    text: String::new(),
-                    func: e.span,
-                });
-            }
-            for a in args {
-                if let Some(kw) = &a.name {
-                    let func = match &func.kind {
-                        ExprKind::Field { name, .. } => name.span,
-                        _ => func.span,
-                    };
-                    out.push(KwArg {
-                        name: kw.span,
-                        text: kw.name.clone(),
-                        func,
-                    });
-                }
-                expr(&a.value, out);
-            }
+fn expr(e: v::Expr, out: &mut Vec<KwArg>) {
+    let v::Expr::Call(c) = e else {
+        subexprs(e).into_iter().for_each(|x| expr(x, out));
+        return;
+    };
+    let func = c.func();
+    expr(func, out);
+    // An empty `text` marks a method call, not a keyword argument.
+    let callee = match func {
+        v::Expr::Attr(a) => {
+            out.push(KwArg {
+                name: a.name().span(),
+                text: String::new(),
+                func: e.span(),
+            });
+            a.name().span()
         }
-        ExprKind::Field { base, .. } => expr(base, out),
-        ExprKind::Index { base, index } => {
-            expr(base, out);
-            expr(index, out);
+        _ => func.span(),
+    };
+    for a in c.args() {
+        if let Some(kw) = a.name() {
+            out.push(KwArg {
+                name: kw.span(),
+                text: kw.text().to_string(),
+                func: callee,
+            });
         }
-        ExprKind::Slice { base, lo, hi } => {
-            expr(base, out);
-            for x in lo.iter().chain(hi) {
-                expr(x, out);
-            }
-        }
-        ExprKind::Paren(inner) | ExprKind::Unary { operand: inner, .. } => expr(inner, out),
-        ExprKind::Binary { lhs, rhs, .. } => {
-            expr(lhs, out);
-            expr(rhs, out);
-        }
-        ExprKind::Cond {
-            then,
-            cond,
-            otherwise,
-        } => {
-            expr(then, out);
-            expr(cond, out);
-            expr(otherwise, out);
-        }
-        ExprKind::FStr(parts) => {
-            for p in parts {
-                if let FStrPart::Expr(e, _) = p {
-                    expr(e, out);
-                }
-            }
-        }
-        ExprKind::Spread(x) => expr(x, out),
-        ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Dict(items) => {
-            for e in items {
-                expr(e, out);
-            }
-        }
-        ExprKind::Lambda(l) => expr(&l.body, out),
-        ExprKind::Quote(q) => q.holes.iter().for_each(|h| expr(&h.expr, out)),
-        ExprKind::Hole(_) => {}
-        ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
-            for c in clauses {
-                match c {
-                    CompClause::For { iter: e, .. } | CompClause::If { cond: e, .. } => {
-                        expr(e, out)
-                    }
-                }
-            }
-            expr(elem, out);
-        }
-        ExprKind::Int(_)
-        | ExprKind::Float(_)
-        | ExprKind::Str(_)
-        | ExprKind::Bool(_)
-        | ExprKind::None
-        | ExprKind::Name(_)
-        | ExprKind::Error => {}
+        expr(a.value(), out);
     }
 }

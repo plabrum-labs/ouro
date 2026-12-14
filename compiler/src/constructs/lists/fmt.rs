@@ -1,11 +1,16 @@
-use crate::pipeline::ast::*;
 use crate::pipeline::fmt::doc::{group, text, Doc};
 use crate::pipeline::fmt::*;
+use crate::pipeline::tree::v;
 
 impl Formatter<'_> {
     /// `[elem for x in xs if p]`: flat if it fits, otherwise the element
     /// and each clause on its own line.
-    pub(crate) fn comprehension(&mut self, elem: &Expr, clauses: &[CompClause], end: usize) -> Doc {
+    pub(crate) fn comprehension(
+        &mut self,
+        elem: v::Expr,
+        clauses: &[v::Clause],
+        end: usize,
+    ) -> Doc {
         self.comprehension_in(("[", "]"), elem, clauses, end)
     }
 
@@ -13,13 +18,13 @@ impl Formatter<'_> {
     pub(crate) fn comprehension_in(
         &mut self,
         (open, close): (&str, &str),
-        elem: &Expr,
-        clauses: &[CompClause],
+        elem: v::Expr,
+        clauses: &[v::Clause],
         end: usize,
     ) -> Doc {
         self.depth += 1;
         let mut inner = vec![Doc::SoftLine];
-        self.all_before(elem.span.start, &mut inner);
+        self.all_before(elem.span().start, &mut inner);
         inner.push(if open == "{" {
             self.pair(elem, end)
         } else {
@@ -30,14 +35,14 @@ impl Formatter<'_> {
             self.eol_before(span.start, &mut inner);
             inner.push(Doc::Line);
             self.all_before(span.start, &mut inner);
-            match c {
-                CompClause::For { target, iter, .. } => {
-                    inner.push(text(format!("for {} in ", self.target_text(target))));
-                    inner.push(self.expr(iter, end));
+            match *c {
+                v::Clause::CompFor(f) => {
+                    inner.push(text(format!("for {} in ", self.target_text(f.target()))));
+                    inner.push(self.expr(f.iter(), end));
                 }
-                CompClause::If { cond, .. } => {
+                v::Clause::CompIf(i) => {
                     inner.push(text("if "));
-                    inner.push(self.expr(cond, end));
+                    inner.push(self.expr(i.cond(), end));
                 }
             }
             self.trailing_eol(span.end, end, &mut inner);
@@ -56,12 +61,12 @@ impl Formatter<'_> {
 
 impl Formatter<'_> {
     /// `a`, `_` or `a, b`.
-    pub(crate) fn target_text(&self, target: &BindTarget) -> String {
+    pub(crate) fn target_text(&self, target: v::Target) -> String {
         match target {
-            BindTarget::Name(n) => n.name.clone(),
-            BindTarget::Discard(_) => "_".into(),
-            BindTarget::Tuple(items, _) => items
-                .iter()
+            v::Target::Name(n) => n.to_string(),
+            v::Target::Discard(_) => "_".into(),
+            v::Target::Targets(ts) => ts
+                .items()
                 .map(|t| self.target_text(t))
                 .collect::<Vec<_>>()
                 .join(", "),

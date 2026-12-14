@@ -13,11 +13,12 @@
 //! errors: whatever parsed and resolved can be navigated.
 
 use crate::driver::span::{FileId, Span};
-use crate::pipeline::ast::*;
+use crate::pipeline::ast::ImportKind;
 use crate::pipeline::sema::info::TypeKind;
 use crate::pipeline::sema::resolve::{FuncId, Item, Res};
 use crate::pipeline::sema::typed::MemberRef;
 use crate::pipeline::sema::types::{DefId, Type};
+use crate::pipeline::tree::{relation, v, Node};
 use crate::Analysis;
 
 mod describe;
@@ -44,19 +45,22 @@ pub struct Found {
 
 /// Every declaration in the module: top-level ones, and the members of
 /// records.
-fn all_decls(module: &Module) -> impl Iterator<Item = &Decl> {
-    let own = || {
-        module
-            .decls
-            .iter()
-            .filter(|d| d.span.file != crate::driver::source::PRELUDE_FILE)
-    };
-    own().chain(own().flat_map(|d| {
-        d.members.iter().filter_map(|m| match m {
-            Member::Decl(d) => Some(d),
-            Member::Field(_) | Member::Const(_) => None,
+fn all_decls(tree: &[Node]) -> Vec<v::DeclParts<'_>> {
+    let own: Vec<v::DeclParts> = own_decls(tree).collect();
+    let members = own.iter().flat_map(|d| {
+        d.members().items().filter_map(|m| match m {
+            v::Member::Decl(d) => Some(d.parts()),
+            _ => None,
         })
-    }))
+    });
+    own.iter().copied().chain(members).collect()
+}
+
+/// The top-level declarations outside the prelude.
+fn own_decls(tree: &[Node]) -> impl Iterator<Item = v::DeclParts<'_>> {
+    tree.iter()
+        .filter(|d| d.span.file != crate::driver::source::PRELUDE_FILE)
+        .map(v::DeclParts)
 }
 
 pub(crate) fn func_found(a: &Analysis, f: FuncId, span: Span) -> Found {
@@ -71,20 +75,14 @@ pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
     names.extend(crate::constructs::macros::lsp::names(a));
     names.extend(res.uses.keys());
     names.extend(res.bindings.keys());
-    names.extend(all_decls(&a.module).map(|d| d.name.span));
-    names.extend(
-        a.module
-            .decls
-            .iter()
-            .filter(|d| d.span.file != crate::driver::source::PRELUDE_FILE)
-            .flat_map(|d| {
-                d.members.iter().filter_map(|m| match m {
-                    Member::Field(f) => Some(f.name.span),
-                    Member::Const(c) => Some(c.name.span),
-                    Member::Decl(_) => None,
-                })
-            }),
-    );
+    names.extend(all_decls(&a.tree).iter().map(|d| d.name().span()));
+    names.extend(own_decls(&a.tree).flat_map(|d| {
+        d.members().items().filter_map(|m| match m {
+            v::Member::Field(f) => Some(f.name().span()),
+            v::Member::Const(c) => Some(c.name().span()),
+            v::Member::Decl(_) | v::Member::Hole(_) => None,
+        })
+    }));
     // The cases of enums and their payload fields, at their declarations.
     for info in a.typed.types.iter() {
         if let TypeKind::Enum(e) = &info.kind {
@@ -110,7 +108,7 @@ pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
             .iter()
             .filter_map(|(s, acc)| date_field(*s, acc).map(|f| f.0)),
     );
-    let kwargs = keyword_args(&a.module);
+    let kwargs = keyword_args(&a.tree);
     names.extend(crate::constructs::strings::lsp::call_names(a));
     names.extend(crate::constructs::dicts::lsp::call_names(a));
     names.extend(kwargs.iter().map(|k| k.name));
@@ -193,18 +191,11 @@ fn import_names(a: &Analysis) -> Vec<(Span, Imported)> {
     }
     // `implements Checked` on a declaration.
     if res.scopes.iter().any(|s| s.checked.is_some()) {
-        for d in all_decls(&a.module) {
-            if let Some(Relation {
-                target:
-                    TypeExpr {
-                        kind: TypeExprKind::Name { name, .. },
-                        ..
-                    },
-                ..
-            }) = &d.relation
-            {
-                if name.name == "Checked" {
-                    out.push((name.span, Imported::Checked));
+        for d in all_decls(&a.tree) {
+            let first = relation(d).and_then(|r| r.targets().next());
+            if let Some(v::TypeExpr::TName(t)) = first {
+                if t.name().text() == "Checked" {
+                    out.push((t.name().span(), Imported::Checked));
                 }
             }
         }

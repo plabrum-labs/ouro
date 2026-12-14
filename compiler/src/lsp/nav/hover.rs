@@ -9,41 +9,35 @@ pub(super) fn error_names(_a: &Analysis, raises: &[Type]) -> String {
 }
 
 /// A type annotation as written (without its layout).
-pub(super) fn type_text(t: &TypeExpr) -> String {
-    match &t.kind {
-        TypeExprKind::Name { name, args } if args.is_empty() => name.name.clone(),
-        TypeExprKind::Name { name, args } => {
-            let args: Vec<String> = args.iter().map(type_text).collect();
-            format!("{}[{}]", name.name, args.join(", "))
-        }
-        TypeExprKind::None => "None".into(),
-        TypeExprKind::Union(parts) => parts.iter().map(type_text).collect::<Vec<_>>().join(" | "),
-        TypeExprKind::Fn {
-            params,
-            ret,
-            lends,
-            raises,
-        } => {
-            let params: Vec<String> = params.iter().map(type_text).collect();
-            let mut out = format!("fn({}) -> {}", params.join(", "), type_text(ret));
-            if lends.is_some() {
+pub(super) fn type_text(t: v::TypeExpr) -> String {
+    let all = |ts: &mut dyn Iterator<Item = v::TypeExpr>, sep: &str| {
+        ts.map(type_text).collect::<Vec<_>>().join(sep)
+    };
+    match t {
+        v::TypeExpr::TName(n) if n.args().len() == 0 => n.name().to_string(),
+        v::TypeExpr::TName(n) => format!("{}[{}]", n.name(), all(&mut n.args(), ", ")),
+        v::TypeExpr::TNone(_) => "None".into(),
+        v::TypeExpr::TUnion(u) => all(&mut u.members(), " | "),
+        v::TypeExpr::TFn(f) => {
+            let params = all(&mut f.params().items(), ", ");
+            let mut out = format!("fn({params}) -> {}", type_text(f.ret()));
+            if f.lends().is_some() {
                 out += " lends";
             }
-            if let Some(r) = raises {
-                let types: Vec<String> = r.types.iter().map(type_text).collect();
-                out += &format!(" raises {}", types.join(" | "));
+            if let Some(r) = f.raises() {
+                out += &format!(" raises {}", all(&mut r.types(), " | "));
             }
             out
         }
-        TypeExprKind::Param { name, ty, default } => format!(
+        v::TypeExpr::TParam(p) => format!(
             "{}: {}{}",
-            name.name,
-            type_text(ty),
-            if default.is_some() { " = ..." } else { "" }
+            p.name(),
+            type_text(p.ty()),
+            if p.default().is_some() { " = ..." } else { "" }
         ),
-        TypeExprKind::Paren(inner) => format!("({})", type_text(inner)),
-        TypeExprKind::Hole(_) => "{...}".into(),
-        TypeExprKind::Error => "...".into(),
+        v::TypeExpr::TParen(p) => format!("({})", type_text(p.inner())),
+        v::TypeExpr::THole(_) => "{...}".into(),
+        v::TypeExpr::TError(_) => "...".into(),
     }
 }
 
@@ -106,10 +100,10 @@ pub(super) fn signature(a: &Analysis, f: FuncId, at: Option<Span>) -> Option<Str
         })
         .collect::<Vec<_>>()
         .join(", ");
-    let decl = a.typed.res.func_decl(&a.module, f);
-    let head = decl.head.as_str();
-    let name = &decl.name.name;
-    let extern_ = if decl.external.is_some() {
+    let decl = a.typed.res.func_parts(&a.tree, f);
+    let head = crate::pipeline::tree::head_word(decl.kind());
+    let name = decl.name();
+    let extern_ = if decl.external().is_some() {
         "extern "
     } else {
         ""
@@ -119,7 +113,7 @@ pub(super) fn signature(a: &Analysis, f: FuncId, at: Option<Span>) -> Option<Str
         sig.ret.subst(&map),
         if sig.lends { " lends" } else { "" },
         raises_text(a, &sig.raises),
-        if decl.stub.is_some() { ": ..." } else { "" }
+        if decl.stub().is_some() { ": ..." } else { "" }
     ))
 }
 
