@@ -237,6 +237,8 @@ pub struct Typed {
     pub rust_refs: HashMap<Span, Type>,
     /// Library functions that take a hidden trailing location.
     pub loc_fns: HashSet<FuncId>,
+    /// Functions declared with `...`, and the name messages use.
+    pub stubs: HashMap<FuncId, String>,
     /// Direct calls inside library functions: (caller, callee).
     pub lib_calls: Vec<(FuncId, FuncId)>,
     /// Each field access (`ExprKind::Field`), keyed by its span.

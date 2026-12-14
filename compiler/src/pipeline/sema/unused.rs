@@ -94,7 +94,15 @@ pub fn unused(module: &Module, res: &Resolution, syntax_errors: &[Span]) -> Vec<
             let library = Some(m) != res.entry && decl.private.is_none();
             let is_macro =
                 decl.head == crate::pipeline::ast::DeclHead::Macro || decl.name.span.mark != 0;
-            if used || name == "main" || name.starts_with('_') || !is_first || library || is_macro {
+            let stub = decl.stub.is_some();
+            if used
+                || name == "main"
+                || name.starts_with('_')
+                || !is_first
+                || library
+                || is_macro
+                || stub
+            {
                 continue;
             }
             diags.push(

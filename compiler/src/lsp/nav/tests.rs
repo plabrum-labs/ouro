@@ -659,3 +659,11 @@ fn an_implementation_outside_the_declaration_has_hover_and_definitions() {
     let (_, text) = def_at(EXT_SRC, "item.describe", 0).unwrap();
     assert_eq!(text, "item");
 }
+
+#[test]
+fn hover_on_a_stub_shows_its_dots() {
+    assert_eq!(
+        hover_at("def later(x: int) -> int: ...\n", "later", 0, 0).as_deref(),
+        Some("def later(x: int) -> int: ...")
+    );
+}

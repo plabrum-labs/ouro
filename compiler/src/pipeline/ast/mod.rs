@@ -182,6 +182,9 @@ pub struct Decl {
     /// The `extern` of `extern def f(...) -> T`: a runtime function with this
     /// signature, and no body.
     pub external: Option<Span>,
+    /// The `...` of `def f() -> T: ...`: declared, not written yet. Nothing
+    /// may call it.
+    pub stub: Option<Span>,
     pub span: Span,
 }
 

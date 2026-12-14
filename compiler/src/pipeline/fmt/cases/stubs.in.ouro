@@ -1,0 +1,9 @@
+record Query:
+    text: str
+
+    def where(self,c:str)->Query:   ...  # filters
+
+    property size(self)->int:...
+
+
+def later[T](x:T)->list[T]:  ...

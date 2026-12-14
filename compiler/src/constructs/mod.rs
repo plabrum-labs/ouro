@@ -49,5 +49,7 @@ pub mod records;
 pub mod rust;
 /// Strings: `str`, literals and quoting, f-strings and format specs.
 pub mod strings;
+/// Stubs: functions declared with `...` in place of a body.
+pub mod stubs;
 /// Web forms: `group`, `detail`, `listing` and `action` declarations.
 pub mod web;

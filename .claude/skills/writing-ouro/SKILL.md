@@ -42,6 +42,8 @@ record Point implements Eq, Show:  # Eq gives ==, Show gives .show()
     def first[T](self, xs: list[T]) -> T | None:   # a generic method, inferred at the call
         return xs[0]
 
+    def scaled(self, k: int) -> Point: ...   # a stub: signature checked, body not written; calling it is an error
+
 
 record OrderId(int)                # a distinct type over int: OrderId(5), id.value
 

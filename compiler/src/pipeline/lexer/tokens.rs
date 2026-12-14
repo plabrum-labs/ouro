@@ -55,6 +55,8 @@ pub enum TokenKind {
     Comma,
     Colon,
     Dot,
+    /// `...`, the body of a function that is declared but not written yet.
+    Ellipsis,
     Arrow,
     /// `=>`, between a lambda's parameters and its body.
     FatArrow,

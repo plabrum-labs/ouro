@@ -289,8 +289,11 @@ module.exports = grammar({
       optional('lends'),
       optional(field('raises', $.raises_clause)),
       ':',
-      field('body', $.block),
+      field('body', choice($.block, $.stub)),
     ),
+
+    /** `...` in place of a body: declared, not written yet. */
+    stub: $ => seq('...', $._newline),
 
     /** `[T]`, `[A, B]`, `[T: Eq]` after a `def`, `record` or `enum` name. */
     type_parameters: $ => seq('[', commaSep1($.type_parameter), ']'),
@@ -403,7 +406,7 @@ module.exports = grammar({
       '->',
       field('return_type', $._type),
       ':',
-      field('body', $.block),
+      field('body', choice($.block, $.stub)),
     ),
 
     /** `type Cents = int` */

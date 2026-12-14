@@ -115,10 +115,11 @@ pub(super) fn signature(a: &Analysis, f: FuncId, at: Option<Span>) -> Option<Str
         ""
     };
     Some(format!(
-        "{extern_}{head} {name}{generics}({params}) -> {}{}{}",
+        "{extern_}{head} {name}{generics}({params}) -> {}{}{}{}",
         sig.ret.subst(&map),
         if sig.lends { " lends" } else { "" },
-        raises_text(a, &sig.raises)
+        raises_text(a, &sig.raises),
+        if decl.stub.is_some() { ": ..." } else { "" }
     ))
 }
 

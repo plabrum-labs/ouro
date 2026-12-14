@@ -268,6 +268,7 @@ impl Parser<'_> {
             on: None,
             derive: None,
             external: None,
+            stub: None,
             span: head_span,
         }
     }

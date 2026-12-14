@@ -315,6 +315,7 @@ impl<'a> Lexer<'a> {
         let (kind, len) = match (c, next) {
             ('*', Some('*')) if self.peek_at(2) == Some('=') => (T::AugAssign("**="), 3),
             ('/', Some('/')) if self.peek_at(2) == Some('=') => (T::AugAssign("//="), 3),
+            ('.', Some('.')) if self.peek_at(2) == Some('.') => (T::Ellipsis, 3),
             ('*', Some('*')) => (T::StarStar, 2),
             ('/', Some('/')) => (T::SlashSlash, 2),
             ('-', Some('>')) => (T::Arrow, 2),

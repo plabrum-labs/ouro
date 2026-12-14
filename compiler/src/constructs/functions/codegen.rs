@@ -18,6 +18,9 @@ impl Gen<'_> {
         let sig = self.typed.sigs[self.func.0 as usize]
             .clone()
             .expect("a checked function has a signature");
+        if decl.stub.is_some() {
+            return;
+        }
         if decl.external.is_some() {
             self.extern_decl(decl, &sig, &name);
             return;

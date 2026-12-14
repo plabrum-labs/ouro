@@ -481,6 +481,9 @@ impl<'a> Formatter<'a> {
             }
             self.last_end = raises.span.end;
         }
+        if d.stub.is_some() {
+            out.push(text(": ..."));
+        }
         let Some(body) = d.body.as_ref() else {
             // A required hook in a contract: the signature alone.
             self.last_end = d.span.end;

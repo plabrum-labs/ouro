@@ -371,3 +371,39 @@ extern def connect_at(path: str) -> Database
         (identifier)
         (type_identifier)))
     (type_identifier)))
+
+================================================================================
+Stub bodies
+================================================================================
+
+def later(x: int) -> int: ...
+
+record Query:
+    text: str
+
+    property size(self) -> int: ...
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (stub))
+  (record_definition
+    (type_identifier)
+    (record_body
+      (field_declaration
+        (identifier)
+        (type_identifier))
+      (property_definition
+        (identifier)
+        (parameters
+          (parameter
+            (identifier)))
+        (type_identifier)
+        (stub)))))

@@ -2122,6 +2122,10 @@
           {
             "type": "block",
             "named": true
+          },
+          {
+            "type": "stub",
+            "named": true
           }
         ]
       },
@@ -3979,6 +3983,10 @@
           {
             "type": "block",
             "named": true
+          },
+          {
+            "type": "stub",
+            "named": true
           }
         ]
       },
@@ -4480,6 +4488,11 @@
         }
       ]
     }
+  },
+  {
+    "type": "stub",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "subscript",

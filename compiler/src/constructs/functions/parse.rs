@@ -212,6 +212,19 @@ impl Parser<'_> {
         {
             return Ok(());
         }
+        if self.at(&T::Colon) && self.peek_nth(1) == &T::Ellipsis {
+            self.bump();
+            let dots = self.bump().span;
+            if self.hooks == HookCtx::Contract {
+                self.error_at(
+                    dots,
+                    "a hook without a body is already required: drop the `: ...`",
+                );
+            } else {
+                decl.stub = Some(dots);
+            }
+            return self.line_end();
+        }
         if self.colon_or_missing(&context)? {
             decl.body = Some(self.block(&context));
         }
@@ -264,13 +277,10 @@ impl Parser<'_> {
         self.bump();
         let ty = self.type_expr()?;
         let default = if self.eat(&T::Assign) {
-            let at = self.span().start;
-            for _ in 0..3 {
-                if !self.eat(&T::Dot) {
-                    return Err(self.expected("`...` after `=` in a function type"));
-                }
+            if !self.at(&T::Ellipsis) {
+                return Err(self.expected("`...` after `=` in a function type"));
             }
-            Some(self.since(at))
+            Some(self.bump().span)
         } else {
             None
         };
