@@ -50,3 +50,41 @@ fn library_modules_parse_and_import_only_internal_and_library_modules() {
         }
     }
 }
+
+#[test]
+fn library_modules_check_cleanly() {
+    use std::path::PathBuf;
+    let main = PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let imports: String = library::names()
+        .iter()
+        .map(|n| format!("import {n}\n"))
+        .collect();
+    let text = format!("{imports}\n\ndef main() -> None:\n    print(\"a\")\n");
+    let read = |p: &Path| -> Result<String, String> {
+        if p == Path::new("/proj/main.ouro") {
+            Ok(text.clone())
+        } else {
+            Err("missing".to_string())
+        }
+    };
+    let mut map = crate::SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read);
+    let found: Vec<&str> = a.diagnostics.iter().map(|d| d.message.as_str()).collect();
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn staged_modules_parse_and_are_formatted() {
+    for (n, src) in [
+        ("core", include_str!("library/next/core.ouro")),
+        ("dates", include_str!("library/next/dates.ouro")),
+    ] {
+        let formatted = crate::format_source(src).unwrap_or_else(|d| panic!("{n}: {d:?}"));
+        assert_eq!(formatted, src, "{n} is formatted");
+    }
+}

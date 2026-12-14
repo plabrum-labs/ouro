@@ -500,3 +500,97 @@ macro update(use: Use) -> Syntax:
             "`update` is a method of a session: `session.update(user, ...)`",
         )
     return quote: {Syntax.call(quote: replace, [row], use.settings)}.saved({session})
+
+
+# Queries: `session.query(Post).where(Post.likes > 3).order_by(Post.id.desc()).all()`.
+# TODO(G5) every `...` below.
+
+
+# One term of ORDER BY.
+record Order[T]:
+    sql: str
+
+
+# `Post.id.asc()` and `Post.id.desc()`: a field as an ORDER BY term.
+contract Sortable[T]:
+    def asc(self) -> Order[T]
+
+    def desc(self) -> Order[T]
+
+
+[T, V: SqlValue] Field[T, V] implements Sortable[T]:
+    def asc(self) -> Order[T]:
+        return Order(sql=self.name)
+
+    def desc(self) -> Order[T]:
+        return Order(sql=self.name + " DESC")
+
+
+# One column of a query, as the right side of `in`:
+# `Post.author_id in session.query(Follow).select(Follow.followee_id)`.
+record Subquery[V]:
+    sql: str
+    params: list[Value]
+
+    # TODO(G5) `field IN (subquery)`; `in` calls it once there is a contract for `in`.
+    def has[T](self, field: Field[T, V]) -> Condition[T]: ...
+
+
+# A SELECT on the rows of model `T`, built by its methods and run by `all`,
+# `first`, `count`, `exists` and `delete` in the session it was made in. The
+# `query` macro fills in the model's table, columns and row reader.
+record Query[T]:
+    session: Session
+    table: str
+    columns: str
+    read: fn(Row) -> T
+    conditions: list[Condition[T]] = []
+    joins: list[str] = []
+    orders: list[Order[T]] = []
+    max_rows: int | None = None
+    skipped: int = 0
+
+    # TODO(G5) keeps the rows where `cond` holds; every `where` must hold.
+    def where(self, cond: Condition[T]) -> Query[T]: ...
+
+    # TODO(G5) fills the relationship `rel` with a JOIN, so reading it doesn't trap.
+    def load[R](self, rel: Field[T, R]) -> Query[T]: ...
+
+    # TODO(G5) sorts by `order`, after the orders already given.
+    def order_by(self, order: Order[T]) -> Query[T]: ...
+
+    # TODO(G5) at most `n` rows.
+    def limit(self, n: int) -> Query[T]: ...
+
+    # TODO(G5) skips the first `n` rows.
+    def offset(self, n: int) -> Query[T]: ...
+
+    # TODO(G5) one column of the matching rows, for `in`.
+    def select[V: SqlValue](self, field: Field[T, V]) -> Subquery[V]: ...
+
+    # TODO(G5) runs the query.
+    def all(self) -> list[T]: ...
+
+    # TODO(G5) the first matching row, with LIMIT 1.
+    def first(self) -> T | None: ...
+
+    # TODO(G5) SELECT COUNT(*) over the conditions, ignoring limit and offset.
+    def count(self) -> int: ...
+
+    # TODO(G5) whether a row matches, with SELECT EXISTS.
+    def exists(self) -> bool: ...
+
+    # TODO(G5) deletes the matching rows and returns how many.
+    def delete(self) -> int: ...
+
+    # TODO(G5) runs the query and applies `f` to each row.
+    def map[U](self, f: fn(T) -> U) -> list[U]: ...
+
+
+# TODO(G5) `session.query(Post)`: a `Query[Post]` in the session.
+macro query(use: Use) -> Syntax:
+    return error(use.syntax, "`query` isn't implemented yet")
+
+
+# TODO(G5) `session.query(Post).where(...).update(likes=0)`: an UPDATE of the
+# matching rows; the `update` macro sees a `Query` receiver and makes it.

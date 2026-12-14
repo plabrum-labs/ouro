@@ -2687,7 +2687,7 @@ pub(crate) mod m2_macros {
             ::std::unreachable!();
         }
     }
-    impl crate::m6__prelude_::k_Eq for e_Kind {
+    impl crate::m7__prelude_::k_Eq for e_Kind {
         fn f_eq(v_self: Self, v_other: Self) -> bool { <Self>::f_eq(v_self, v_other) }
     }
     impl PartialEq for e_Kind { fn eq(&self, other: &Self) -> bool { <Self>::f_eq(self.clone(), other.clone()) } }
@@ -2769,7 +2769,7 @@ pub(crate) mod m2_macros {
     impl r_Def {
         pub(crate) fn f_with_params(v_self: crate::m2_macros::r_Def, v_ps: ::ouro_rt::List<crate::m2_macros::r_Param>) -> crate::m2_macros::r_Def {
             let v_params: crate::m2_macros::r_Syntax = crate::m2_macros::r_Syntax(::ouro_rt::Link::new(crate::m2_macros::d_Syntax { v_kind: crate::m2_macros::e_Kind(::std::rc::Rc::new(crate::m2_macros::d_Kind::c_Params)), v_text: ::ouro_rt::Str::from(""), v_children: ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_ps.clone()), { move |v_p| (v_p.clone()).0.v_syntax.clone() })), v_at: ((v_self.clone()).0.v_syntax.clone()).0.v_at.clone() }));
-            let v_kids: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(crate::m6__prelude_::f_enumerate::<crate::m2_macros::r_Syntax>(((v_self.clone()).0.v_syntax.clone()).0.v_children.clone())), { let v_params = v_params.clone(); move |(v_i, v_c)| (if (v_i.clone() == (2i64)) { v_params.clone() } else { v_c.clone() }) }));
+            let v_kids: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(crate::m7__prelude_::f_enumerate::<crate::m2_macros::r_Syntax>(((v_self.clone()).0.v_syntax.clone()).0.v_children.clone())), { let v_params = v_params.clone(); move |(v_i, v_c)| (if (v_i.clone() == (2i64)) { v_params.clone() } else { v_c.clone() }) }));
             return crate::m2_macros::f_def_of(crate::m2_macros::r_Syntax(::ouro_rt::Link::new(crate::m2_macros::d_Syntax { v_kind: ((v_self.clone()).0.v_syntax.clone()).0.v_kind.clone(), v_text: ((v_self.clone()).0.v_syntax.clone()).0.v_text.clone(), v_children: v_kids.clone(), v_at: ((v_self.clone()).0.v_syntax.clone()).0.v_at.clone() })));
         }
     }
@@ -3407,7 +3407,7 @@ pub(crate) mod m3_deps {
             ::std::unreachable!();
         }
     }
-    impl crate::m6__prelude_::k_Eq for e_Scope {
+    impl crate::m7__prelude_::k_Eq for e_Scope {
         fn f_eq(v_self: Self, v_other: Self) -> bool { <Self>::f_eq(v_self, v_other) }
     }
     impl PartialEq for e_Scope { fn eq(&self, other: &Self) -> bool { <Self>::f_eq(self.clone(), other.clone()) } }
@@ -3573,67 +3573,67 @@ pub(crate) mod m4_orm {
             return crate::m4_orm::r_Condition(::std::rc::Rc::new(crate::m4_orm::d_Condition::<t_T> { v_sql: ::ouro_rt::str_concat(&::ouro_rt::Str::from("NOT "), &(v_self.clone()).0.v_sql.clone()), v_params: (v_self.clone()).0.v_params.clone(), __ph0: ::std::marker::PhantomData }));
         }
     }
-    impl<t_T: Clone + 'static + ::ouro_rt::Nullable> crate::m6__prelude_::k_BitAnd<crate::m4_orm::r_Condition<t_T>, crate::m4_orm::r_Condition<t_T>> for r_Condition<t_T> {
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable> crate::m7__prelude_::k_BitAnd<crate::m4_orm::r_Condition<t_T>, crate::m4_orm::r_Condition<t_T>> for r_Condition<t_T> {
         fn f_bit_and(v_self: Self, v_other: crate::m4_orm::r_Condition<t_T>) -> crate::m4_orm::r_Condition<t_T> { <Self>::f_bit_and(v_self, v_other) }
     }
-    impl<t_T: Clone + 'static + ::ouro_rt::Nullable> crate::m6__prelude_::k_BitOr<crate::m4_orm::r_Condition<t_T>, crate::m4_orm::r_Condition<t_T>> for r_Condition<t_T> {
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable> crate::m7__prelude_::k_BitOr<crate::m4_orm::r_Condition<t_T>, crate::m4_orm::r_Condition<t_T>> for r_Condition<t_T> {
         fn f_bit_or(v_self: Self, v_other: crate::m4_orm::r_Condition<t_T>) -> crate::m4_orm::r_Condition<t_T> { <Self>::f_bit_or(v_self, v_other) }
     }
-    impl<t_T: Clone + 'static + ::ouro_rt::Nullable> crate::m6__prelude_::k_Invert<crate::m4_orm::r_Condition<t_T>> for r_Condition<t_T> {
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable> crate::m7__prelude_::k_Invert<crate::m4_orm::r_Condition<t_T>> for r_Condition<t_T> {
         fn f_invert(v_self: Self) -> crate::m4_orm::r_Condition<t_T> { <Self>::f_invert(v_self) }
     }
     
     
-    pub(crate) fn j_ext32_equals<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m6__prelude_::r_Field<t_T, t_V>, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> {
+    pub(crate) fn j_ext32_equals<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m7__prelude_::r_Field<t_T, t_V>, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> {
         return crate::m4_orm::r_Condition(::std::rc::Rc::new(crate::m4_orm::d_Condition::<t_T> { v_sql: ::ouro_rt::str_concat(&(v_self.clone()).0.v_name.clone(), &::ouro_rt::Str::from(" = ?")), v_params: ::ouro_rt::List::<::ouro_rt::rust::Value>::from_vec(::std::vec![<t_V as crate::m4_orm::k_SqlValue>::f_sql_value(v_other.clone())]), __ph0: ::std::marker::PhantomData }));
     }
     
-    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m6__prelude_::k_Equals<t_V, crate::m4_orm::r_Condition<t_T>> for crate::m6__prelude_::r_Field<t_T, t_V> {
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m7__prelude_::k_Equals<t_V, crate::m4_orm::r_Condition<t_T>> for crate::m7__prelude_::r_Field<t_T, t_V> {
         fn f_equals(v_self: Self, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> { j_ext32_equals(v_self, v_other) }
     }
     
     
-    pub(crate) fn j_ext33_not_equals<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m6__prelude_::r_Field<t_T, t_V>, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> {
+    pub(crate) fn j_ext33_not_equals<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m7__prelude_::r_Field<t_T, t_V>, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> {
         return crate::m4_orm::r_Condition(::std::rc::Rc::new(crate::m4_orm::d_Condition::<t_T> { v_sql: ::ouro_rt::str_concat(&(v_self.clone()).0.v_name.clone(), &::ouro_rt::Str::from(" != ?")), v_params: ::ouro_rt::List::<::ouro_rt::rust::Value>::from_vec(::std::vec![<t_V as crate::m4_orm::k_SqlValue>::f_sql_value(v_other.clone())]), __ph0: ::std::marker::PhantomData }));
     }
     
-    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m6__prelude_::k_NotEquals<t_V, crate::m4_orm::r_Condition<t_T>> for crate::m6__prelude_::r_Field<t_T, t_V> {
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m7__prelude_::k_NotEquals<t_V, crate::m4_orm::r_Condition<t_T>> for crate::m7__prelude_::r_Field<t_T, t_V> {
         fn f_not_equals(v_self: Self, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> { j_ext33_not_equals(v_self, v_other) }
     }
     
     
-    pub(crate) fn j_ext34_lt<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m6__prelude_::r_Field<t_T, t_V>, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> {
+    pub(crate) fn j_ext34_lt<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m7__prelude_::r_Field<t_T, t_V>, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> {
         return crate::m4_orm::r_Condition(::std::rc::Rc::new(crate::m4_orm::d_Condition::<t_T> { v_sql: ::ouro_rt::str_concat(&(v_self.clone()).0.v_name.clone(), &::ouro_rt::Str::from(" < ?")), v_params: ::ouro_rt::List::<::ouro_rt::rust::Value>::from_vec(::std::vec![<t_V as crate::m4_orm::k_SqlValue>::f_sql_value(v_other.clone())]), __ph0: ::std::marker::PhantomData }));
     }
     
-    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m6__prelude_::k_Lt<t_V, crate::m4_orm::r_Condition<t_T>> for crate::m6__prelude_::r_Field<t_T, t_V> {
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m7__prelude_::k_Lt<t_V, crate::m4_orm::r_Condition<t_T>> for crate::m7__prelude_::r_Field<t_T, t_V> {
         fn f_lt(v_self: Self, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> { j_ext34_lt(v_self, v_other) }
     }
     
     
-    pub(crate) fn j_ext35_le<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m6__prelude_::r_Field<t_T, t_V>, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> {
+    pub(crate) fn j_ext35_le<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m7__prelude_::r_Field<t_T, t_V>, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> {
         return crate::m4_orm::r_Condition(::std::rc::Rc::new(crate::m4_orm::d_Condition::<t_T> { v_sql: ::ouro_rt::str_concat(&(v_self.clone()).0.v_name.clone(), &::ouro_rt::Str::from(" <= ?")), v_params: ::ouro_rt::List::<::ouro_rt::rust::Value>::from_vec(::std::vec![<t_V as crate::m4_orm::k_SqlValue>::f_sql_value(v_other.clone())]), __ph0: ::std::marker::PhantomData }));
     }
     
-    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m6__prelude_::k_Le<t_V, crate::m4_orm::r_Condition<t_T>> for crate::m6__prelude_::r_Field<t_T, t_V> {
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m7__prelude_::k_Le<t_V, crate::m4_orm::r_Condition<t_T>> for crate::m7__prelude_::r_Field<t_T, t_V> {
         fn f_le(v_self: Self, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> { j_ext35_le(v_self, v_other) }
     }
     
     
-    pub(crate) fn j_ext36_gt<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m6__prelude_::r_Field<t_T, t_V>, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> {
+    pub(crate) fn j_ext36_gt<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m7__prelude_::r_Field<t_T, t_V>, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> {
         return crate::m4_orm::r_Condition(::std::rc::Rc::new(crate::m4_orm::d_Condition::<t_T> { v_sql: ::ouro_rt::str_concat(&(v_self.clone()).0.v_name.clone(), &::ouro_rt::Str::from(" > ?")), v_params: ::ouro_rt::List::<::ouro_rt::rust::Value>::from_vec(::std::vec![<t_V as crate::m4_orm::k_SqlValue>::f_sql_value(v_other.clone())]), __ph0: ::std::marker::PhantomData }));
     }
     
-    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m6__prelude_::k_Gt<t_V, crate::m4_orm::r_Condition<t_T>> for crate::m6__prelude_::r_Field<t_T, t_V> {
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m7__prelude_::k_Gt<t_V, crate::m4_orm::r_Condition<t_T>> for crate::m7__prelude_::r_Field<t_T, t_V> {
         fn f_gt(v_self: Self, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> { j_ext36_gt(v_self, v_other) }
     }
     
     
-    pub(crate) fn j_ext37_ge<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m6__prelude_::r_Field<t_T, t_V>, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> {
+    pub(crate) fn j_ext37_ge<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m7__prelude_::r_Field<t_T, t_V>, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> {
         return crate::m4_orm::r_Condition(::std::rc::Rc::new(crate::m4_orm::d_Condition::<t_T> { v_sql: ::ouro_rt::str_concat(&(v_self.clone()).0.v_name.clone(), &::ouro_rt::Str::from(" >= ?")), v_params: ::ouro_rt::List::<::ouro_rt::rust::Value>::from_vec(::std::vec![<t_V as crate::m4_orm::k_SqlValue>::f_sql_value(v_other.clone())]), __ph0: ::std::marker::PhantomData }));
     }
     
-    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m6__prelude_::k_Ge<t_V, crate::m4_orm::r_Condition<t_T>> for crate::m6__prelude_::r_Field<t_T, t_V> {
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m7__prelude_::k_Ge<t_V, crate::m4_orm::r_Condition<t_T>> for crate::m7__prelude_::r_Field<t_T, t_V> {
         fn f_ge(v_self: Self, v_other: t_V) -> crate::m4_orm::r_Condition<t_T> { j_ext37_ge(v_self, v_other) }
     }
     
@@ -3704,14 +3704,14 @@ pub(crate) mod m4_orm {
         let mut __lent: ::std::result::Result<(), crate::__Raised> = ::std::result::Result::Ok(());
         let v_tx: ::ouro_rt::rust::Session = crate::m4_orm::f_begin_at(v_db.clone(), __loc);
         __lent = __with(v_tx.clone());
-        let v_outcome = if __lent.is_ok() { crate::m6__prelude_::e_Outcome(::std::rc::Rc::new(crate::m6__prelude_::d_Outcome::c_Ok)) } else { crate::m6__prelude_::e_Outcome(::std::rc::Rc::new(crate::m6__prelude_::d_Outcome::c_Failed)) };
+        let v_outcome = if __lent.is_ok() { crate::m7__prelude_::e_Outcome(::std::rc::Rc::new(crate::m7__prelude_::d_Outcome::c_Ok)) } else { crate::m7__prelude_::e_Outcome(::std::rc::Rc::new(crate::m7__prelude_::d_Outcome::c_Failed)) };
         let __t292 = v_outcome.clone();
         '__m293: {
-            if ::std::matches!(&*(__t292).0, crate::m6__prelude_::d_Outcome::c_Ok) {
+            if ::std::matches!(&*(__t292).0, crate::m7__prelude_::d_Outcome::c_Ok) {
                 crate::m4_orm::f_commit_at(v_tx.clone(), __loc);
                 break '__m293;
             }
-            if ::std::matches!(&*(__t292).0, crate::m6__prelude_::d_Outcome::c_Failed) {
+            if ::std::matches!(&*(__t292).0, crate::m7__prelude_::d_Outcome::c_Failed) {
                 crate::m4_orm::f_rollback_at(v_tx.clone(), __loc);
                 break '__m293;
             }
@@ -3824,9 +3824,9 @@ pub(crate) mod m4_orm {
         let v_reads: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::ouro_rt::List::concat(&::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("arg", "id", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "read", ::std::vec![], -9976), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "row", ::std::vec![], -9981)], -9981), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("int", "0", ::std::vec![], -9986)], -9986)], -9976)], -9973), ::std::vec![]))]), &::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_columns.clone()), { move |v_c| crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("arg", "{0}", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "read", ::std::vec![], -10018), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "row", ::std::vec![], -10023)], -10023), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -10028)], -10028)], -10018)], -10009), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_c.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_c.clone()).0.v_index.clone()))])) })));
         let v_names: ::ouro_rt::List<::ouro_rt::Str> = ::std::iter::Iterator::collect::<::ouro_rt::List<::ouro_rt::Str>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_columns.clone()), { move |v_c| (v_c.clone()).0.v_name.clone() }));
         let v_returning: ::ouro_rt::Str = { let __t295 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(::ouro_rt::List::concat(&::ouro_rt::List::<::ouro_rt::Str>::from_vec(::std::vec![::ouro_rt::Str::from("id")]), &v_names.clone()), __t295) };
-        let v_numbered: ::ouro_rt::List<::ouro_rt::Str> = ::std::iter::Iterator::collect::<::ouro_rt::List<::ouro_rt::Str>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(crate::m6__prelude_::f_enumerate::<::ouro_rt::Str>(v_names.clone())), { move |(v_i, _)| ::ouro_rt::str_concat(&::ouro_rt::Str::from("?"), &::ouro_rt::to_str(&::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 392, col: 29 }))) }));
+        let v_numbered: ::ouro_rt::List<::ouro_rt::Str> = ::std::iter::Iterator::collect::<::ouro_rt::List<::ouro_rt::Str>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(crate::m7__prelude_::f_enumerate::<::ouro_rt::Str>(v_names.clone())), { move |(v_i, _)| ::ouro_rt::str_concat(&::ouro_rt::Str::from("?"), &::ouro_rt::to_str(&::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 392, col: 29 }))) }));
         let v_insert_sql: ::ouro_rt::Str = (if (::ouro_rt::List::len(&v_names.clone()) == (0i64)) { ::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::Str::from("INSERT INTO "), &v_table.clone()), &::ouro_rt::Str::from(" DEFAULT VALUES RETURNING ")), &v_returning.clone()) } else { ::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::Str::from("INSERT INTO "), &v_table.clone()), &::ouro_rt::Str::from(" (")), &{ let __t296 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(v_names.clone(), __t296) }), &::ouro_rt::Str::from(") VALUES (")), &{ let __t297 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(v_numbered.clone(), __t297) }), &::ouro_rt::Str::from(") RETURNING ")), &v_returning.clone()) });
-        let v_sets: ::ouro_rt::List<::ouro_rt::Str> = ::std::iter::Iterator::collect::<::ouro_rt::List<::ouro_rt::Str>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(crate::m6__prelude_::f_enumerate::<::ouro_rt::Str>(v_names.clone())), { move |(v_i, v_n)| ::ouro_rt::str_concat(&::ouro_rt::str_concat(&v_n.clone(), &::ouro_rt::Str::from(" = ?")), &::ouro_rt::to_str(&::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 398, col: 32 }))) }));
+        let v_sets: ::ouro_rt::List<::ouro_rt::Str> = ::std::iter::Iterator::collect::<::ouro_rt::List<::ouro_rt::Str>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(crate::m7__prelude_::f_enumerate::<::ouro_rt::Str>(v_names.clone())), { move |(v_i, v_n)| ::ouro_rt::str_concat(&::ouro_rt::str_concat(&v_n.clone(), &::ouro_rt::Str::from(" = ?")), &::ouro_rt::to_str(&::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 398, col: 32 }))) }));
         let v_update_sql: ::ouro_rt::Str = ::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::Str::from("UPDATE "), &v_table.clone()), &::ouro_rt::Str::from(" SET ")), &{ let __t298 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(v_sets.clone(), __t298) }), &::ouro_rt::Str::from(" WHERE id = ?")), &::ouro_rt::to_str(&::ouro_rt::add(::ouro_rt::List::len(&v_names.clone()), (1i64), &::ouro_rt::Loc { file: __FILE, line: 400, col: 20 }))), &::ouro_rt::Str::from(" RETURNING ")), &v_returning.clone());
         let v_inserted: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_columns.clone()), { move |v_c| crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "sql_value", ::std::vec![::ouro_rt::macros::Node::new("field", "{0}", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -10700)], -10700)], -10700)], -10700), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_c.clone()).0.v_name.clone()))])) }));
         let v_updated: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::ouro_rt::List::concat(&v_inserted.clone(), &::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "sql_value", ::std::vec![::ouro_rt::macros::Node::new("field", "id", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -10777)], -10777)], -10777)], -10777), ::std::vec![]))]));
@@ -3848,7 +3848,7 @@ pub(crate) mod m4_orm {
             return crate::m2_macros::f_error(::std::option::Option::Some((v_id_field.clone()).0.v_type.clone()), ::ouro_rt::Str::from("the `id` field's type is a new name for the model's ids, as in `id: UserId`"));
         }
         let v_id_type: ::ouro_rt::Str = ((v_id_field.clone()).0.v_type.clone()).0.v_text.clone();
-        let v_columns: ::ouro_rt::List<crate::m4_orm::r_Column> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m4_orm::r_Column>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(crate::m6__prelude_::f_enumerate::<crate::m2_macros::r_FieldDef>(::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_FieldDef>>(::std::iter::Iterator::map(::std::iter::Iterator::filter(::std::iter::IntoIterator::into_iter((v_use.clone()).0.v_fields.clone()), { move |v_f: &_| ((v_f.clone()).0.v_name.clone() != ::ouro_rt::Str::from("id")) }), { move |v_f| v_f.clone() })))), { let v_use = v_use.clone(); let v_id_type = v_id_type.clone(); let v_table = v_table.clone(); move |(v_i, v_f)| crate::m4_orm::f_column_of(v_f.clone(), ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 449, col: 24 }), (v_use.clone()).0.v_name.clone(), v_id_type.clone(), v_table.clone()) }));
+        let v_columns: ::ouro_rt::List<crate::m4_orm::r_Column> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m4_orm::r_Column>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(crate::m7__prelude_::f_enumerate::<crate::m2_macros::r_FieldDef>(::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_FieldDef>>(::std::iter::Iterator::map(::std::iter::Iterator::filter(::std::iter::IntoIterator::into_iter((v_use.clone()).0.v_fields.clone()), { move |v_f: &_| ((v_f.clone()).0.v_name.clone() != ::ouro_rt::Str::from("id")) }), { move |v_f| v_f.clone() })))), { let v_use = v_use.clone(); let v_id_type = v_id_type.clone(); let v_table = v_table.clone(); move |(v_i, v_f)| crate::m4_orm::f_column_of(v_f.clone(), ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 449, col: 24 }), (v_use.clone()).0.v_name.clone(), v_id_type.clone(), v_table.clone()) }));
         let v_problems: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::flat_map(::std::iter::IntoIterator::into_iter(v_columns.clone()), { move |v_c| ::std::iter::Iterator::map(::std::iter::Iterator::filter(::std::iter::IntoIterator::into_iter(::ouro_rt::List::<::std::option::Option<crate::m2_macros::r_Syntax>>::from_vec(::std::vec![(v_c.clone()).0.v_problem.clone()])), { move |v_p: &_| v_p.clone().is_some() }), { move |v_p| v_p.clone().unwrap() }) }));
         if (::ouro_rt::List::len(&v_problems.clone()) > (0i64)) {
             return crate::m2_macros::r_Syntax(::ouro_rt::Link::new(crate::m2_macros::d_Syntax { v_kind: crate::m2_macros::e_Kind(::std::rc::Rc::new(crate::m2_macros::d_Kind::c_Decls)), v_text: ::ouro_rt::Str::from(""), v_children: v_problems.clone(), v_at: ((v_use.clone()).0.v_syntax.clone()).0.v_at.clone() }));
@@ -3878,13 +3878,552 @@ pub(crate) mod m4_orm {
         }
         return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "saved", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -14348)], -14348), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -14405)], -14405)], -14348), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::r_Syntax::f_call(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("name", "replace", ::std::vec![], -14368), ::std::vec![])), ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![v_row.clone()]), (v_use.clone()).0.v_settings.clone()))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_session.clone().unwrap()))]));
     }
+    
+    #[derive(Clone)]
+    pub(crate) struct r_Order<t_T>(pub(crate) ::std::rc::Rc<d_Order<t_T>>);
+    impl<t_T> ::ouro_rt::Nullable for r_Order<t_T> {}
+    #[derive(Clone)]
+    pub(crate) struct d_Order<t_T> {
+        pub(crate) v_sql: ::ouro_rt::Str,
+        pub(crate) __ph0: ::std::marker::PhantomData<fn() -> t_T>,
+    }
+    
+    pub(crate) trait k_Sortable<t_T>: Sized {
+        fn f_asc(v_self: Self) -> crate::m4_orm::r_Order<t_T>;
+        fn f_desc(v_self: Self) -> crate::m4_orm::r_Order<t_T>;
+    }
+    
+    
+    pub(crate) fn j_ext42_asc<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m7__prelude_::r_Field<t_T, t_V>) -> crate::m4_orm::r_Order<t_T> {
+        return crate::m4_orm::r_Order(::std::rc::Rc::new(crate::m4_orm::d_Order::<t_T> { v_sql: (v_self.clone()).0.v_name.clone(), __ph0: ::std::marker::PhantomData }));
+    }
+    
+    pub(crate) fn j_ext42_desc<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue>(v_self: crate::m7__prelude_::r_Field<t_T, t_V>) -> crate::m4_orm::r_Order<t_T> {
+        return crate::m4_orm::r_Order(::std::rc::Rc::new(crate::m4_orm::d_Order::<t_T> { v_sql: ::ouro_rt::str_concat(&(v_self.clone()).0.v_name.clone(), &::ouro_rt::Str::from(" DESC")), __ph0: ::std::marker::PhantomData }));
+    }
+    
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable + crate::m4_orm::k_SqlValue> crate::m4_orm::k_Sortable<t_T> for crate::m7__prelude_::r_Field<t_T, t_V> {
+        fn f_asc(v_self: Self) -> crate::m4_orm::r_Order<t_T> { j_ext42_asc(v_self) }
+        fn f_desc(v_self: Self) -> crate::m4_orm::r_Order<t_T> { j_ext42_desc(v_self) }
+    }
+    
+    #[derive(Clone)]
+    pub(crate) struct r_Subquery<t_V>(pub(crate) ::std::rc::Rc<d_Subquery<t_V>>);
+    impl<t_V> ::ouro_rt::Nullable for r_Subquery<t_V> {}
+    #[derive(Clone)]
+    pub(crate) struct d_Subquery<t_V> {
+        pub(crate) v_sql: ::ouro_rt::Str,
+        pub(crate) v_params: ::ouro_rt::List<::ouro_rt::rust::Value>,
+        pub(crate) __ph0: ::std::marker::PhantomData<fn() -> t_V>,
+    }
+    impl<t_V: Clone + 'static + ::ouro_rt::Nullable> r_Subquery<t_V> {
+    }
+    
+    #[derive(Clone)]
+    pub(crate) struct r_Query<t_T>(pub(crate) ::std::rc::Rc<d_Query<t_T>>);
+    impl<t_T> ::ouro_rt::Nullable for r_Query<t_T> {}
+    #[derive(Clone)]
+    pub(crate) struct d_Query<t_T> {
+        pub(crate) v_session: ::ouro_rt::rust::Session,
+        pub(crate) v_table: ::ouro_rt::Str,
+        pub(crate) v_columns: ::ouro_rt::Str,
+        pub(crate) v_read: ::ouro_rt::Func<dyn ::std::ops::Fn(::ouro_rt::rust::Row) -> ::std::result::Result<t_T, crate::__Raised>>,
+        pub(crate) v_conditions: ::ouro_rt::List<crate::m4_orm::r_Condition<t_T>>,
+        pub(crate) v_joins: ::ouro_rt::List<::ouro_rt::Str>,
+        pub(crate) v_orders: ::ouro_rt::List<crate::m4_orm::r_Order<t_T>>,
+        pub(crate) v_max_rows: ::std::option::Option<i64>,
+        pub(crate) v_skipped: i64,
+    }
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable> r_Query<t_T> {
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+        
+    }
+    
+    pub(crate) fn f_query(v_use: crate::m2_macros::r_Use) -> crate::m2_macros::r_Syntax {
+        return crate::m2_macros::f_error(::std::option::Option::Some((v_use.clone()).0.v_syntax.clone()), ::ouro_rt::Str::from("`query` isn't implemented yet"));
+    }
 }
 
-pub(crate) mod m5_main {
+pub(crate) mod m5_web {
+    pub(crate) const __FILE: &str = "<ouro>/web.ouro";
+    
+    #[derive(Clone)]
+    pub(crate) struct r_Request(pub(crate) ::ouro_rt::Link<d_Request>);
+    impl ::ouro_rt::Nullable for r_Request {}
+    impl ::std::ops::Drop for r_Request {
+        fn drop(&mut self) {
+            self.0.release(|d, out| { for __x0 in ((&d.v_headers)).freed_on_drop() {   } });
+        }
+    }
+    #[derive(Clone)]
+    pub(crate) struct d_Request {
+        pub(crate) v_method: ::ouro_rt::Str,
+        pub(crate) v_path: ::ouro_rt::Str,
+        pub(crate) v_body: ::ouro_rt::Str,
+        pub(crate) v_headers: ::ouro_rt::List<(::ouro_rt::Str, ::ouro_rt::Str,)>,
+    }
+    impl r_Request {
+        
+    }
+    
+    #[derive(Clone)]
+    pub(crate) struct r_Response(pub(crate) ::std::rc::Rc<d_Response>);
+    impl ::ouro_rt::Nullable for r_Response {}
+    #[derive(Clone)]
+    pub(crate) struct d_Response {
+        pub(crate) v_status: i64,
+        pub(crate) v_body: ::ouro_rt::Str,
+    }
+    impl r_Response {
+        pub(crate) fn f_not_found() -> crate::m5_web::r_Response {
+            return crate::m5_web::r_Response(::std::rc::Rc::new(crate::m5_web::d_Response { v_status: (404i64), v_body: ::ouro_rt::Str::from("") }));
+        }
+        
+    }
+    
+    #[derive(Clone)]
+    pub(crate) struct r_Route(pub(crate) ::std::rc::Rc<d_Route>);
+    impl ::ouro_rt::Nullable for r_Route {}
+    #[derive(Clone)]
+    pub(crate) struct d_Route {
+        pub(crate) v_method: ::ouro_rt::Str,
+        pub(crate) v_path: ::ouro_rt::Str,
+        pub(crate) v_handle: ::ouro_rt::Func<dyn ::std::ops::Fn(crate::m5_web::r_Request) -> ::std::result::Result<crate::m5_web::r_Response, crate::__Raised>>,
+    }
+    
+    #[derive(Clone)]
+    pub(crate) struct r_Router(pub(crate) ::std::rc::Rc<d_Router>);
+    impl ::ouro_rt::Nullable for r_Router {}
+    #[derive(Clone)]
+    pub(crate) struct d_Router {
+        pub(crate) v_routes: ::ouro_rt::List<crate::m5_web::r_Route>,
+        pub(crate) v_names: crate::m1_json::e_Names,
+    }
+    impl r_Router {
+    }
+    
+    
+    
+    pub(crate) fn f_router(v_use: crate::m2_macros::r_Use) -> crate::m2_macros::r_Syntax {
+        return crate::m2_macros::f_error(::std::option::Option::Some((v_use.clone()).0.v_syntax.clone()), ::ouro_rt::Str::from("`router` isn't implemented yet"));
+    }
+    
+    pub(crate) fn f_detail(v_use: crate::m2_macros::r_Use) -> crate::m2_macros::r_Syntax {
+        return crate::m2_macros::f_error(::std::option::Option::Some((v_use.clone()).0.v_syntax.clone()), ::ouro_rt::Str::from("`detail` isn't implemented yet"));
+    }
+    
+    #[derive(Clone)]
+    pub(crate) struct r_Page<t_T>(pub(crate) ::std::rc::Rc<d_Page<t_T>>);
+    impl<t_T> ::ouro_rt::Nullable for r_Page<t_T> {}
+    #[derive(Clone)]
+    pub(crate) struct d_Page<t_T> {
+        pub(crate) v_items: ::ouro_rt::List<t_T>,
+        pub(crate) v_total: i64,
+        pub(crate) v_limit: i64,
+        pub(crate) v_offset: i64,
+        pub(crate) v_has_more: bool,
+    }
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable + crate::m1_json::k_Json> r_Page<t_T> {
+        pub(crate) fn f_to_json(v_self: crate::m5_web::r_Page<t_T>, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_JsonValue {
+            return crate::m1_json::e_JsonValue::f_of_members(::ouro_rt::List::<(::ouro_rt::Str, crate::m1_json::e_JsonValue,)>::from_vec(::std::vec![(crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("items")), crate::m1_json::f_to_json_of::<::ouro_rt::List<t_T>>((v_self.clone()).0.v_items.clone(), v_names.clone()),), (crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("total")), crate::m1_json::f_to_json_of::<i64>((v_self.clone()).0.v_total.clone(), v_names.clone()),), (crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("limit")), crate::m1_json::f_to_json_of::<i64>((v_self.clone()).0.v_limit.clone(), v_names.clone()),), (crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("offset")), crate::m1_json::f_to_json_of::<i64>((v_self.clone()).0.v_offset.clone(), v_names.clone()),), (crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("has_more")), crate::m1_json::f_to_json_of::<bool>((v_self.clone()).0.v_has_more.clone(), v_names.clone()),)]));
+        }
+        
+        pub(crate) fn f_from_json(v_value: crate::m1_json::e_JsonValue, v_path: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_Decoded<crate::m5_web::r_Page<t_T>> {
+            let v_obj: ::std::option::Option<::ouro_rt::Dict<::ouro_rt::Str, crate::m1_json::e_JsonValue>> = crate::m1_json::e_JsonValue::f_as_object(v_value.clone());
+            if v_obj.clone().is_none() {
+                return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::str_concat(&::ouro_rt::Str::from("expected an object, got "), &crate::m1_json::e_JsonValue::f_kind(v_value.clone()))) }));
+            }
+            let v_d_items: crate::m1_json::e_Decoded<::ouro_rt::List<t_T>> = { let __d = crate::m1_json::f_field::<::ouro_rt::List<t_T>>(v_obj.clone().unwrap(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("items")), v_path.clone(), v_names.clone()); let _ = crate::m1_json::f_key_path(v_path.clone(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("items"))); __d };
+            let v_d_total: crate::m1_json::e_Decoded<i64> = { let __d = crate::m1_json::f_field::<i64>(v_obj.clone().unwrap(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("total")), v_path.clone(), v_names.clone()); let _ = crate::m1_json::f_key_path(v_path.clone(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("total"))); __d };
+            let v_d_limit: crate::m1_json::e_Decoded<i64> = { let __d = crate::m1_json::f_field::<i64>(v_obj.clone().unwrap(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("limit")), v_path.clone(), v_names.clone()); let _ = crate::m1_json::f_key_path(v_path.clone(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("limit"))); __d };
+            let v_d_offset: crate::m1_json::e_Decoded<i64> = { let __d = crate::m1_json::f_field::<i64>(v_obj.clone().unwrap(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("offset")), v_path.clone(), v_names.clone()); let _ = crate::m1_json::f_key_path(v_path.clone(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("offset"))); __d };
+            let v_d_has_more: crate::m1_json::e_Decoded<bool> = { let __d = crate::m1_json::f_field::<bool>(v_obj.clone().unwrap(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("has_more")), v_path.clone(), v_names.clone()); let _ = crate::m1_json::f_key_path(v_path.clone(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("has_more"))); __d };
+            let v_problems: ::std::option::Option<crate::m1_json::r_Problems> = crate::m1_json::f_join_problems(::ouro_rt::List::<::std::option::Option<crate::m1_json::r_Problems>>::from_vec(::std::vec![crate::m1_json::f_unknown_keys(v_obj.clone().unwrap(), ::ouro_rt::List::<::ouro_rt::Str>::from_vec(::std::vec![crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("items")), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("total")), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("limit")), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("offset")), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("has_more"))]), v_path.clone()), crate::m1_json::f_problems_of::<::ouro_rt::List<t_T>>(v_d_items.clone()), crate::m1_json::f_problems_of::<i64>(v_d_total.clone()), crate::m1_json::f_problems_of::<i64>(v_d_limit.clone()), crate::m1_json::f_problems_of::<i64>(v_d_offset.clone()), crate::m1_json::f_problems_of::<bool>(v_d_has_more.clone())]));
+            if v_problems.clone().is_some() {
+                return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: v_problems.clone().unwrap() }));
+            }
+            let __t299 = v_d_items.clone();
+            '__m300: {
+                if ::std::matches!(&*(__t299).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_v_items: ::ouro_rt::List<t_T> = (match &*(__t299).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    let __t301 = v_d_total.clone();
+                    '__m302: {
+                        if ::std::matches!(&*(__t301).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                            let v_v_total: i64 = (match &*(__t301).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                            let __t303 = v_d_limit.clone();
+                            '__m304: {
+                                if ::std::matches!(&*(__t303).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                                    let v_v_limit: i64 = (match &*(__t303).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                                    let __t305 = v_d_offset.clone();
+                                    '__m306: {
+                                        if ::std::matches!(&*(__t305).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                                            let v_v_offset: i64 = (match &*(__t305).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                                            let __t307 = v_d_has_more.clone();
+                                            '__m308: {
+                                                if ::std::matches!(&*(__t307).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                                                    let v_v_has_more: bool = (match &*(__t307).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                                                    return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Value { v_value: crate::m5_web::r_Page(::std::rc::Rc::new(crate::m5_web::d_Page::<t_T> { v_items: v_v_items.clone(), v_total: v_v_total.clone(), v_limit: v_v_limit.clone(), v_offset: v_v_offset.clone(), v_has_more: v_v_has_more.clone() })) }));
+                                                    break '__m308;
+                                                }
+                                                if true {
+                                                    return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
+                                                    break '__m308;
+                                                }
+                                                ::std::unreachable!();
+                                            };
+                                            ::std::unreachable!();
+                                            break '__m306;
+                                        }
+                                        if true {
+                                            return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
+                                            break '__m306;
+                                        }
+                                        ::std::unreachable!();
+                                    };
+                                    ::std::unreachable!();
+                                    break '__m304;
+                                }
+                                if true {
+                                    return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
+                                    break '__m304;
+                                }
+                                ::std::unreachable!();
+                            };
+                            ::std::unreachable!();
+                            break '__m302;
+                        }
+                        if true {
+                            return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
+                            break '__m302;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m300;
+                }
+                if true {
+                    return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
+                    break '__m300;
+                }
+                ::std::unreachable!();
+            };
+            ::std::unreachable!();
+        }
+        
+        pub(crate) fn f_encode(v_self: crate::m5_web::r_Page<t_T>, v_names: crate::m1_json::e_Names) -> ::ouro_rt::Str {
+            return crate::m1_json::f_render(crate::m5_web::r_Page::f_to_json(v_self.clone(), v_names.clone()));
+        }
+        
+        pub(crate) fn f_decode(v_text: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> ::std::result::Result<crate::m5_web::r_Page<t_T>, crate::__Raised> {
+            let v_decoded: crate::m1_json::e_Decoded<crate::m5_web::r_Page<t_T>> = crate::m5_web::r_Page::f_from_json(match crate::m1_json::f_parse(v_text.clone()) { ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => return ::std::result::Result::Err(__e) }, ::ouro_rt::Str::from(""), v_names.clone());
+            let __t309 = v_decoded.clone();
+            '__m310: {
+                if ::std::matches!(&*(__t309).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_value: crate::m5_web::r_Page<t_T> = (match &*(__t309).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    return ::std::result::Result::Ok(v_value.clone());
+                    break '__m310;
+                }
+                if ::std::matches!(&*(__t309).0, crate::m1_json::d_Decoded::c_Failed { .. }) {
+                    let v_found: crate::m1_json::r_Problems = (match &*(__t309).0 { crate::m1_json::d_Decoded::c_Failed { v_problems: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    { let __e = crate::__Raised::E1(crate::m1_json::r_ValidationError(::std::rc::Rc::new(crate::m1_json::d_ValidationError { v_problems: (v_found.clone()).0.v_items.clone(), v_status: (422i64) }))); return ::std::result::Result::Err(__e); }
+                    break '__m310;
+                }
+                ::std::unreachable!();
+            };
+            ::std::unreachable!();
+        }
+    }
+    impl<t_T: Clone + 'static + ::ouro_rt::Nullable + crate::m1_json::k_Json> crate::m1_json::k_Json for r_Page<t_T> {
+        fn f_to_json(v_self: Self, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_JsonValue { <Self>::f_to_json(v_self, v_names) }
+        fn f_from_json(v_value: crate::m1_json::e_JsonValue, v_path: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_Decoded<Self> { <Self>::f_from_json(v_value, v_path, v_names) }
+        fn f_encode(v_self: Self, v_names: crate::m1_json::e_Names) -> ::ouro_rt::Str { <Self>::f_encode(v_self, v_names) }
+        fn f_decode(v_text: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> ::std::result::Result<Self, crate::__Raised> { <Self>::f_decode(v_text, v_names) }
+    }
+    
+    
+    
+    pub(crate) fn f_listing(v_use: crate::m2_macros::r_Use) -> crate::m2_macros::r_Syntax {
+        return crate::m2_macros::f_error(::std::option::Option::Some((v_use.clone()).0.v_syntax.clone()), ::ouro_rt::Str::from("`listing` isn't implemented yet"));
+    }
+    
+    #[derive(Clone)]
+    pub(crate) struct r_ActionGroup<t_T>(pub(crate) ::std::rc::Rc<d_ActionGroup<t_T>>);
+    impl<t_T> ::ouro_rt::Nullable for r_ActionGroup<t_T> {}
+    #[derive(Clone)]
+    pub(crate) struct d_ActionGroup<t_T> {
+        pub(crate) v_path: ::ouro_rt::Str,
+        pub(crate) v_routes: ::ouro_rt::List<crate::m5_web::r_Route>,
+        pub(crate) __ph0: ::std::marker::PhantomData<fn() -> t_T>,
+    }
+    
+    #[derive(Clone)]
+    pub(crate) struct r_ActionResult(pub(crate) ::std::rc::Rc<d_ActionResult>);
+    impl ::ouro_rt::Nullable for r_ActionResult {}
+    #[derive(Clone)]
+    pub(crate) struct d_ActionResult {
+        pub(crate) v_message: ::std::option::Option<::ouro_rt::Str>,
+        pub(crate) v_created_id: ::std::option::Option<i64>,
+        pub(crate) v_invalidate: ::ouro_rt::List<::ouro_rt::Str>,
+    }
+    impl r_ActionResult {
+        pub(crate) fn f_to_json(v_self: crate::m5_web::r_ActionResult, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_JsonValue {
+            return crate::m1_json::e_JsonValue::f_of_members(::ouro_rt::List::<(::ouro_rt::Str, crate::m1_json::e_JsonValue,)>::from_vec(::std::vec![(crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("message")), crate::m1_json::f_to_json_of::<::std::option::Option<::ouro_rt::Str>>((v_self.clone()).0.v_message.clone(), v_names.clone()),), (crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("created_id")), crate::m1_json::f_to_json_of::<::std::option::Option<i64>>((v_self.clone()).0.v_created_id.clone(), v_names.clone()),), (crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("invalidate")), crate::m1_json::f_to_json_of::<::ouro_rt::List<::ouro_rt::Str>>((v_self.clone()).0.v_invalidate.clone(), v_names.clone()),)]));
+        }
+        
+        pub(crate) fn f_from_json(v_value: crate::m1_json::e_JsonValue, v_path: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_Decoded<crate::m5_web::r_ActionResult> {
+            let v_obj: ::std::option::Option<::ouro_rt::Dict<::ouro_rt::Str, crate::m1_json::e_JsonValue>> = crate::m1_json::e_JsonValue::f_as_object(v_value.clone());
+            if v_obj.clone().is_none() {
+                return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionResult>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::str_concat(&::ouro_rt::Str::from("expected an object, got "), &crate::m1_json::e_JsonValue::f_kind(v_value.clone()))) }));
+            }
+            let v_d_message: crate::m1_json::e_Decoded<::std::option::Option<::ouro_rt::Str>> = { let __d = crate::m1_json::f_field_or::<::std::option::Option<::ouro_rt::Str>>(v_obj.clone().unwrap(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("message")), v_path.clone(), v_names.clone(), { let _: () = (); ::std::option::Option::None }); let _ = crate::m1_json::f_key_path(v_path.clone(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("message"))); __d };
+            let v_d_created_id: crate::m1_json::e_Decoded<::std::option::Option<i64>> = { let __d = crate::m1_json::f_field_or::<::std::option::Option<i64>>(v_obj.clone().unwrap(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("created_id")), v_path.clone(), v_names.clone(), { let _: () = (); ::std::option::Option::None }); let _ = crate::m1_json::f_key_path(v_path.clone(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("created_id"))); __d };
+            let v_d_invalidate: crate::m1_json::e_Decoded<::ouro_rt::List<::ouro_rt::Str>> = { let __d = crate::m1_json::f_field_or::<::ouro_rt::List<::ouro_rt::Str>>(v_obj.clone().unwrap(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("invalidate")), v_path.clone(), v_names.clone(), ::ouro_rt::List::<::ouro_rt::Str>::from_vec(::std::vec![])); let _ = crate::m1_json::f_key_path(v_path.clone(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("invalidate"))); __d };
+            let v_problems: ::std::option::Option<crate::m1_json::r_Problems> = crate::m1_json::f_join_problems(::ouro_rt::List::<::std::option::Option<crate::m1_json::r_Problems>>::from_vec(::std::vec![crate::m1_json::f_unknown_keys(v_obj.clone().unwrap(), ::ouro_rt::List::<::ouro_rt::Str>::from_vec(::std::vec![crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("message")), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("created_id")), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("invalidate"))]), v_path.clone()), crate::m1_json::f_problems_of::<::std::option::Option<::ouro_rt::Str>>(v_d_message.clone()), crate::m1_json::f_problems_of::<::std::option::Option<i64>>(v_d_created_id.clone()), crate::m1_json::f_problems_of::<::ouro_rt::List<::ouro_rt::Str>>(v_d_invalidate.clone())]));
+            if v_problems.clone().is_some() {
+                return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionResult>::c_Failed { v_problems: v_problems.clone().unwrap() }));
+            }
+            let __t311 = v_d_message.clone();
+            '__m312: {
+                if ::std::matches!(&*(__t311).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_v_message: ::std::option::Option<::ouro_rt::Str> = (match &*(__t311).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    let __t313 = v_d_created_id.clone();
+                    '__m314: {
+                        if ::std::matches!(&*(__t313).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                            let v_v_created_id: ::std::option::Option<i64> = (match &*(__t313).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                            let __t315 = v_d_invalidate.clone();
+                            '__m316: {
+                                if ::std::matches!(&*(__t315).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                                    let v_v_invalidate: ::ouro_rt::List<::ouro_rt::Str> = (match &*(__t315).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                                    return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionResult>::c_Value { v_value: crate::m5_web::r_ActionResult(::std::rc::Rc::new(crate::m5_web::d_ActionResult { v_message: v_v_message.clone(), v_created_id: v_v_created_id.clone(), v_invalidate: v_v_invalidate.clone() })) }));
+                                    break '__m316;
+                                }
+                                if true {
+                                    return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionResult>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
+                                    break '__m316;
+                                }
+                                ::std::unreachable!();
+                            };
+                            ::std::unreachable!();
+                            break '__m314;
+                        }
+                        if true {
+                            return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionResult>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
+                            break '__m314;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m312;
+                }
+                if true {
+                    return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionResult>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
+                    break '__m312;
+                }
+                ::std::unreachable!();
+            };
+            ::std::unreachable!();
+        }
+        
+        pub(crate) fn f_encode(v_self: crate::m5_web::r_ActionResult, v_names: crate::m1_json::e_Names) -> ::ouro_rt::Str {
+            return crate::m1_json::f_render(crate::m5_web::r_ActionResult::f_to_json(v_self.clone(), v_names.clone()));
+        }
+        
+        pub(crate) fn f_decode(v_text: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> ::std::result::Result<crate::m5_web::r_ActionResult, crate::__Raised> {
+            let v_decoded: crate::m1_json::e_Decoded<crate::m5_web::r_ActionResult> = crate::m5_web::r_ActionResult::f_from_json(match crate::m1_json::f_parse(v_text.clone()) { ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => return ::std::result::Result::Err(__e) }, ::ouro_rt::Str::from(""), v_names.clone());
+            let __t317 = v_decoded.clone();
+            '__m318: {
+                if ::std::matches!(&*(__t317).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_value: crate::m5_web::r_ActionResult = (match &*(__t317).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    return ::std::result::Result::Ok(v_value.clone());
+                    break '__m318;
+                }
+                if ::std::matches!(&*(__t317).0, crate::m1_json::d_Decoded::c_Failed { .. }) {
+                    let v_found: crate::m1_json::r_Problems = (match &*(__t317).0 { crate::m1_json::d_Decoded::c_Failed { v_problems: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    { let __e = crate::__Raised::E1(crate::m1_json::r_ValidationError(::std::rc::Rc::new(crate::m1_json::d_ValidationError { v_problems: (v_found.clone()).0.v_items.clone(), v_status: (422i64) }))); return ::std::result::Result::Err(__e); }
+                    break '__m318;
+                }
+                ::std::unreachable!();
+            };
+            ::std::unreachable!();
+        }
+    }
+    impl crate::m1_json::k_Json for r_ActionResult {
+        fn f_to_json(v_self: Self, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_JsonValue { <Self>::f_to_json(v_self, v_names) }
+        fn f_from_json(v_value: crate::m1_json::e_JsonValue, v_path: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_Decoded<Self> { <Self>::f_from_json(v_value, v_path, v_names) }
+        fn f_encode(v_self: Self, v_names: crate::m1_json::e_Names) -> ::ouro_rt::Str { <Self>::f_encode(v_self, v_names) }
+        fn f_decode(v_text: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> ::std::result::Result<Self, crate::__Raised> { <Self>::f_decode(v_text, v_names) }
+    }
+    
+    #[derive(Clone)]
+    pub(crate) struct r_ActionUnavailable(pub(crate) ::std::rc::Rc<d_ActionUnavailable>);
+    impl ::ouro_rt::Nullable for r_ActionUnavailable {}
+    #[derive(Clone)]
+    pub(crate) struct d_ActionUnavailable {
+        pub(crate) v_status: i64,
+    }
+    impl r_ActionUnavailable {
+        pub(crate) fn f_to_json(v_self: crate::m5_web::r_ActionUnavailable, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_JsonValue {
+            return crate::m1_json::e_JsonValue::f_of_members(::ouro_rt::List::<(::ouro_rt::Str, crate::m1_json::e_JsonValue,)>::from_vec(::std::vec![(crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("status")), crate::m1_json::f_to_json_of::<i64>((v_self.clone()).0.v_status.clone(), v_names.clone()),)]));
+        }
+        
+        pub(crate) fn f_from_json(v_value: crate::m1_json::e_JsonValue, v_path: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_Decoded<crate::m5_web::r_ActionUnavailable> {
+            let v_obj: ::std::option::Option<::ouro_rt::Dict<::ouro_rt::Str, crate::m1_json::e_JsonValue>> = crate::m1_json::e_JsonValue::f_as_object(v_value.clone());
+            if v_obj.clone().is_none() {
+                return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionUnavailable>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::str_concat(&::ouro_rt::Str::from("expected an object, got "), &crate::m1_json::e_JsonValue::f_kind(v_value.clone()))) }));
+            }
+            let v_d_status: crate::m1_json::e_Decoded<i64> = { let __d = crate::m1_json::f_field_or::<i64>(v_obj.clone().unwrap(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("status")), v_path.clone(), v_names.clone(), (403i64)); let _ = crate::m1_json::f_key_path(v_path.clone(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("status"))); __d };
+            let v_problems: ::std::option::Option<crate::m1_json::r_Problems> = crate::m1_json::f_join_problems(::ouro_rt::List::<::std::option::Option<crate::m1_json::r_Problems>>::from_vec(::std::vec![crate::m1_json::f_unknown_keys(v_obj.clone().unwrap(), ::ouro_rt::List::<::ouro_rt::Str>::from_vec(::std::vec![crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("status"))]), v_path.clone()), crate::m1_json::f_problems_of::<i64>(v_d_status.clone())]));
+            if v_problems.clone().is_some() {
+                return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionUnavailable>::c_Failed { v_problems: v_problems.clone().unwrap() }));
+            }
+            let __t319 = v_d_status.clone();
+            '__m320: {
+                if ::std::matches!(&*(__t319).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_v_status: i64 = (match &*(__t319).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionUnavailable>::c_Value { v_value: crate::m5_web::r_ActionUnavailable(::std::rc::Rc::new(crate::m5_web::d_ActionUnavailable { v_status: v_v_status.clone() })) }));
+                    break '__m320;
+                }
+                if true {
+                    return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionUnavailable>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
+                    break '__m320;
+                }
+                ::std::unreachable!();
+            };
+            ::std::unreachable!();
+        }
+        
+        pub(crate) fn f_encode(v_self: crate::m5_web::r_ActionUnavailable, v_names: crate::m1_json::e_Names) -> ::ouro_rt::Str {
+            return crate::m1_json::f_render(crate::m5_web::r_ActionUnavailable::f_to_json(v_self.clone(), v_names.clone()));
+        }
+        
+        pub(crate) fn f_decode(v_text: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> ::std::result::Result<crate::m5_web::r_ActionUnavailable, crate::__Raised> {
+            let v_decoded: crate::m1_json::e_Decoded<crate::m5_web::r_ActionUnavailable> = crate::m5_web::r_ActionUnavailable::f_from_json(match crate::m1_json::f_parse(v_text.clone()) { ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => return ::std::result::Result::Err(__e) }, ::ouro_rt::Str::from(""), v_names.clone());
+            let __t321 = v_decoded.clone();
+            '__m322: {
+                if ::std::matches!(&*(__t321).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_value: crate::m5_web::r_ActionUnavailable = (match &*(__t321).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    return ::std::result::Result::Ok(v_value.clone());
+                    break '__m322;
+                }
+                if ::std::matches!(&*(__t321).0, crate::m1_json::d_Decoded::c_Failed { .. }) {
+                    let v_found: crate::m1_json::r_Problems = (match &*(__t321).0 { crate::m1_json::d_Decoded::c_Failed { v_problems: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    { let __e = crate::__Raised::E1(crate::m1_json::r_ValidationError(::std::rc::Rc::new(crate::m1_json::d_ValidationError { v_problems: (v_found.clone()).0.v_items.clone(), v_status: (422i64) }))); return ::std::result::Result::Err(__e); }
+                    break '__m322;
+                }
+                ::std::unreachable!();
+            };
+            ::std::unreachable!();
+        }
+    }
+    impl crate::m1_json::k_Json for r_ActionUnavailable {
+        fn f_to_json(v_self: Self, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_JsonValue { <Self>::f_to_json(v_self, v_names) }
+        fn f_from_json(v_value: crate::m1_json::e_JsonValue, v_path: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_Decoded<Self> { <Self>::f_from_json(v_value, v_path, v_names) }
+        fn f_encode(v_self: Self, v_names: crate::m1_json::e_Names) -> ::ouro_rt::Str { <Self>::f_encode(v_self, v_names) }
+        fn f_decode(v_text: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> ::std::result::Result<Self, crate::__Raised> { <Self>::f_decode(v_text, v_names) }
+    }
+    
+    #[derive(Clone)]
+    pub(crate) struct r_ActionDisabled(pub(crate) ::std::rc::Rc<d_ActionDisabled>);
+    impl ::ouro_rt::Nullable for r_ActionDisabled {}
+    #[derive(Clone)]
+    pub(crate) struct d_ActionDisabled {
+        pub(crate) v_reason: ::ouro_rt::Str,
+        pub(crate) v_status: i64,
+    }
+    impl r_ActionDisabled {
+        pub(crate) fn f_to_json(v_self: crate::m5_web::r_ActionDisabled, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_JsonValue {
+            return crate::m1_json::e_JsonValue::f_of_members(::ouro_rt::List::<(::ouro_rt::Str, crate::m1_json::e_JsonValue,)>::from_vec(::std::vec![(crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("reason")), crate::m1_json::f_to_json_of::<::ouro_rt::Str>((v_self.clone()).0.v_reason.clone(), v_names.clone()),), (crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("status")), crate::m1_json::f_to_json_of::<i64>((v_self.clone()).0.v_status.clone(), v_names.clone()),)]));
+        }
+        
+        pub(crate) fn f_from_json(v_value: crate::m1_json::e_JsonValue, v_path: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_Decoded<crate::m5_web::r_ActionDisabled> {
+            let v_obj: ::std::option::Option<::ouro_rt::Dict<::ouro_rt::Str, crate::m1_json::e_JsonValue>> = crate::m1_json::e_JsonValue::f_as_object(v_value.clone());
+            if v_obj.clone().is_none() {
+                return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionDisabled>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::str_concat(&::ouro_rt::Str::from("expected an object, got "), &crate::m1_json::e_JsonValue::f_kind(v_value.clone()))) }));
+            }
+            let v_d_reason: crate::m1_json::e_Decoded<::ouro_rt::Str> = { let __d = crate::m1_json::f_field::<::ouro_rt::Str>(v_obj.clone().unwrap(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("reason")), v_path.clone(), v_names.clone()); let _ = crate::m1_json::f_key_path(v_path.clone(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("reason"))); __d };
+            let v_d_status: crate::m1_json::e_Decoded<i64> = { let __d = crate::m1_json::f_field_or::<i64>(v_obj.clone().unwrap(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("status")), v_path.clone(), v_names.clone(), (409i64)); let _ = crate::m1_json::f_key_path(v_path.clone(), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("status"))); __d };
+            let v_problems: ::std::option::Option<crate::m1_json::r_Problems> = crate::m1_json::f_join_problems(::ouro_rt::List::<::std::option::Option<crate::m1_json::r_Problems>>::from_vec(::std::vec![crate::m1_json::f_unknown_keys(v_obj.clone().unwrap(), ::ouro_rt::List::<::ouro_rt::Str>::from_vec(::std::vec![crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("reason")), crate::m1_json::f_wire(v_names.clone(), ::ouro_rt::Str::from("status"))]), v_path.clone()), crate::m1_json::f_problems_of::<::ouro_rt::Str>(v_d_reason.clone()), crate::m1_json::f_problems_of::<i64>(v_d_status.clone())]));
+            if v_problems.clone().is_some() {
+                return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionDisabled>::c_Failed { v_problems: v_problems.clone().unwrap() }));
+            }
+            let __t323 = v_d_reason.clone();
+            '__m324: {
+                if ::std::matches!(&*(__t323).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_v_reason: ::ouro_rt::Str = (match &*(__t323).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    let __t325 = v_d_status.clone();
+                    '__m326: {
+                        if ::std::matches!(&*(__t325).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                            let v_v_status: i64 = (match &*(__t325).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                            return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionDisabled>::c_Value { v_value: crate::m5_web::r_ActionDisabled(::std::rc::Rc::new(crate::m5_web::d_ActionDisabled { v_reason: v_v_reason.clone(), v_status: v_v_status.clone() })) }));
+                            break '__m326;
+                        }
+                        if true {
+                            return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionDisabled>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
+                            break '__m326;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m324;
+                }
+                if true {
+                    return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionDisabled>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
+                    break '__m324;
+                }
+                ::std::unreachable!();
+            };
+            ::std::unreachable!();
+        }
+        
+        pub(crate) fn f_encode(v_self: crate::m5_web::r_ActionDisabled, v_names: crate::m1_json::e_Names) -> ::ouro_rt::Str {
+            return crate::m1_json::f_render(crate::m5_web::r_ActionDisabled::f_to_json(v_self.clone(), v_names.clone()));
+        }
+        
+        pub(crate) fn f_decode(v_text: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> ::std::result::Result<crate::m5_web::r_ActionDisabled, crate::__Raised> {
+            let v_decoded: crate::m1_json::e_Decoded<crate::m5_web::r_ActionDisabled> = crate::m5_web::r_ActionDisabled::f_from_json(match crate::m1_json::f_parse(v_text.clone()) { ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => return ::std::result::Result::Err(__e) }, ::ouro_rt::Str::from(""), v_names.clone());
+            let __t327 = v_decoded.clone();
+            '__m328: {
+                if ::std::matches!(&*(__t327).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_value: crate::m5_web::r_ActionDisabled = (match &*(__t327).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    return ::std::result::Result::Ok(v_value.clone());
+                    break '__m328;
+                }
+                if ::std::matches!(&*(__t327).0, crate::m1_json::d_Decoded::c_Failed { .. }) {
+                    let v_found: crate::m1_json::r_Problems = (match &*(__t327).0 { crate::m1_json::d_Decoded::c_Failed { v_problems: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    { let __e = crate::__Raised::E1(crate::m1_json::r_ValidationError(::std::rc::Rc::new(crate::m1_json::d_ValidationError { v_problems: (v_found.clone()).0.v_items.clone(), v_status: (422i64) }))); return ::std::result::Result::Err(__e); }
+                    break '__m328;
+                }
+                ::std::unreachable!();
+            };
+            ::std::unreachable!();
+        }
+    }
+    impl crate::m1_json::k_Json for r_ActionDisabled {
+        fn f_to_json(v_self: Self, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_JsonValue { <Self>::f_to_json(v_self, v_names) }
+        fn f_from_json(v_value: crate::m1_json::e_JsonValue, v_path: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> crate::m1_json::e_Decoded<Self> { <Self>::f_from_json(v_value, v_path, v_names) }
+        fn f_encode(v_self: Self, v_names: crate::m1_json::e_Names) -> ::ouro_rt::Str { <Self>::f_encode(v_self, v_names) }
+        fn f_decode(v_text: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> ::std::result::Result<Self, crate::__Raised> { <Self>::f_decode(v_text, v_names) }
+    }
+    
+    pub(crate) fn f_action(v_use: crate::m2_macros::r_Use) -> crate::m2_macros::r_Syntax {
+        return crate::m2_macros::f_error(::std::option::Option::Some((v_use.clone()).0.v_syntax.clone()), ::ouro_rt::Str::from("`action` isn't implemented yet"));
+    }
+}
+
+pub(crate) mod m6_main {
     pub(crate) const __FILE: &str = "<builtins>/main.ouro";
 }
 
-pub(crate) mod m6__prelude_ {
+pub(crate) mod m7__prelude_ {
     pub(crate) const __FILE: &str = "<ouro>/checks.ouro";
     
     #[derive(Clone)]
@@ -3913,8 +4452,8 @@ pub(crate) mod m6__prelude_ {
         pub(crate) v_read: ::ouro_rt::Func<dyn ::std::ops::Fn(t_T) -> ::std::result::Result<t_V, crate::__Raised>>,
     }
     impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable> r_Field<t_T, t_V> {
-        pub(crate) fn f_get(v_self: crate::m6__prelude_::r_Field<t_T, t_V>, v_row: t_T) -> t_V {
-            return { let __t299 = (v_self.clone()).0.v_read.clone(); let __t300 = v_row.clone(); match (__t299.0)(__t300) { ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(_) => ::std::unreachable!() } };
+        pub(crate) fn f_get(v_self: crate::m7__prelude_::r_Field<t_T, t_V>, v_row: t_T) -> t_V {
+            return { let __t329 = (v_self.clone()).0.v_read.clone(); let __t330 = v_row.clone(); match (__t329.0)(__t330) { ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(_) => ::std::unreachable!() } };
         }
     }
     
@@ -4234,10 +4773,15 @@ pub fn expand(name: &str, node: ::ouro_rt::macros::Node) -> ::std::option::Optio
         "model" => ::std::option::Option::Some(crate::__to_node(&crate::m4_orm::f_model(crate::m2_macros::f_use_of(crate::__from_node(node))))),
         "add" => ::std::option::Option::Some(crate::__to_node(&crate::m4_orm::f_add(crate::m2_macros::f_use_of(crate::__from_node(node))))),
         "update" => ::std::option::Option::Some(crate::__to_node(&crate::m4_orm::f_update(crate::m2_macros::f_use_of(crate::__from_node(node))))),
+        "query" => ::std::option::Option::Some(crate::__to_node(&crate::m4_orm::f_query(crate::m2_macros::f_use_of(crate::__from_node(node))))),
+        "router" => ::std::option::Option::Some(crate::__to_node(&crate::m5_web::f_router(crate::m2_macros::f_use_of(crate::__from_node(node))))),
+        "detail" => ::std::option::Option::Some(crate::__to_node(&crate::m5_web::f_detail(crate::m2_macros::f_use_of(crate::__from_node(node))))),
+        "listing" => ::std::option::Option::Some(crate::__to_node(&crate::m5_web::f_listing(crate::m2_macros::f_use_of(crate::__from_node(node))))),
+        "action" => ::std::option::Option::Some(crate::__to_node(&crate::m5_web::f_action(crate::m2_macros::f_use_of(crate::__from_node(node))))),
         _ => ::std::option::Option::None,
     }
 }
 
 pub fn has_macro(name: &str) -> bool {
-    matches!(name, "and" | "or" | "elif" | "show_derive" | "eq_derive" | "json_derive" | "dependency" | "model" | "add" | "update")
+    matches!(name, "and" | "or" | "elif" | "show_derive" | "eq_derive" | "json_derive" | "dependency" | "model" | "add" | "update" | "query" | "router" | "detail" | "listing" | "action")
 }

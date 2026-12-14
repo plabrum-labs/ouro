@@ -1,0 +1,331 @@
+# The implicit `core` module: the built-in types as records over Rust, and
+# the contracts the compiler's operators, indexing and comprehensions call.
+#
+# Not registered yet: `int`, `str`, `list` and the rest are still the
+# compiler's, so this file is only parsed and formatted. G11 registers it
+# with the contracts; G12 and G13 move each type here and delete its tables
+# in the compiler; `rust.Str`, `rust.List`, `rust.Dict` and `rust.Iter` join
+# `constructs/rust` `NAMES` then.
+# TODO(G11, G12, G13) every `...` below.
+
+
+# `a + b`, `a - b`, `a * b`, `a / b`, `a // b`, `a % b`, `a ** b`, `-a`. Like
+# the comparison contracts (now in the prelude, moving here), the right operand
+# `O` and the result `R` are the implementation's choice.
+contract Add[O, R]:
+    def add(self, other: O) -> R
+
+
+contract Sub[O, R]:
+    def sub(self, other: O) -> R
+
+
+contract Mul[O, R]:
+    def mul(self, other: O) -> R
+
+
+contract Div[O, R]:
+    def div(self, other: O) -> R
+
+
+contract FloorDiv[O, R]:
+    def floor_div(self, other: O) -> R
+
+
+contract Mod[O, R]:
+    def mod(self, other: O) -> R
+
+
+contract Pow[O, R]:
+    def pow(self, other: O) -> R
+
+
+contract Neg[R]:
+    def neg(self) -> R
+
+
+# `<`, `<=`, `>`, `>=`, `sorted` and `max` on one type: negative, zero or
+# positive.
+contract Ord:
+    def compare(self, other: Self) -> int
+
+
+# `x[i]`.
+contract Index[I, R]:
+    def at(self, i: I) -> R
+
+
+# `x[a:b]`.
+contract Slice[R]:
+    def slice(self, start: int | None, stop: int | None) -> R
+
+
+# `item in x`.
+contract Contains[I]:
+    def contains(self, item: I) -> bool
+
+
+# `for x in xs` in a comprehension, `len`, `sum`, `any`, `all`.
+contract Iterable[T]:
+    def items(self) -> rust.Iter[T]
+
+
+# `str(x)` and f-strings.
+contract Display:
+    def display(self) -> str
+
+
+record bool(rust.bool) implements Eq, Show, Display:
+    def eq(self, other: bool) -> bool:
+        return bool_eq(self, other)
+
+    def show(self) -> str:
+        return bool_show(self)
+
+    def display(self) -> str:
+        return bool_show(self)
+
+
+# Arithmetic traps on overflow and division by zero, at the caller.
+record int(rust.i64) implements Add[int, int], Sub[int, int], Mul[int, int], FloorDiv[int, int], Mod[int, int], Pow[int, int], Neg[int], Div[int, float], Ord, Eq, Show, Display:
+    def add(self, other: int) -> int:
+        return int_add_at(self, other)
+
+    def sub(self, other: int) -> int:
+        return int_sub_at(self, other)
+
+    def mul(self, other: int) -> int:
+        return int_mul_at(self, other)
+
+    def floor_div(self, other: int) -> int:
+        return int_floor_div_at(self, other)
+
+    def mod(self, other: int) -> int:
+        return int_mod_at(self, other)
+
+    def pow(self, other: int) -> int:
+        return int_pow_at(self, other)
+
+    def neg(self) -> int:
+        return int_neg_at(self)
+
+    def div(self, other: int) -> float:
+        return int_div_at(self, other)
+
+    def compare(self, other: int) -> int:
+        return int_compare(self, other)
+
+    def eq(self, other: int) -> bool:
+        return int_eq(self, other)
+
+    def show(self) -> str:
+        return int_show(self)
+
+    def display(self) -> str:
+        return int_show(self)
+
+    # TODO(G12) `checked_add(a, b)` and the others, as methods: `None` on overflow.
+    def checked_add(self, other: int) -> int | None: ...
+
+    def checked_sub(self, other: int) -> int | None: ...
+
+    def checked_mul(self, other: int) -> int | None: ...
+
+    def checked_div(self, other: int) -> int | None: ...
+
+    def checked_mod(self, other: int) -> int | None: ...
+
+    def checked_pow(self, other: int) -> int | None: ...
+
+
+# Not `Eq`: compare with a tolerance.
+record float(rust.f64) implements Add[float, float], Sub[float, float], Mul[float, float], Div[float, float], Pow[float, float], Neg[float], Ord, Show, Display:
+    def add(self, other: float) -> float:
+        return float_add(self, other)
+
+    def sub(self, other: float) -> float:
+        return float_sub(self, other)
+
+    def mul(self, other: float) -> float:
+        return float_mul(self, other)
+
+    def div(self, other: float) -> float:
+        return float_div_at(self, other)
+
+    def pow(self, other: float) -> float:
+        return float_pow(self, other)
+
+    def neg(self) -> float:
+        return float_neg(self)
+
+    def compare(self, other: float) -> int:
+        return float_compare(self, other)
+
+    def show(self) -> str:
+        return float_show(self)
+
+    def display(self) -> str:
+        return float_show(self)
+
+
+record str(rust.Str) implements Add[str, str], Mul[int, str], Index[int, str | None], Slice[str], Contains[str], Iterable[str], Ord, Eq, Show, Display:
+    def add(self, other: str) -> str:
+        return str_concat(self, other)
+
+    def mul(self, other: int) -> str:
+        return str_repeat_at(self, other)
+
+    def at(self, i: int) -> str | None:
+        return str_at(self, i)
+
+    def slice(self, start: int | None, stop: int | None) -> str:
+        return str_slice(self, start, stop)
+
+    def contains(self, item: str) -> bool:
+        return str_contains(self, item)
+
+    def items(self) -> rust.Iter[str]:
+        return str_chars_iter(self)
+
+    def compare(self, other: str) -> int:
+        return str_compare(self, other)
+
+    def eq(self, other: str) -> bool:
+        return str_eq(self, other)
+
+    def show(self) -> str:
+        return str_show(self)
+
+    def display(self) -> str:
+        return self
+
+    # TODO(G13) the methods `StrMethod` has today.
+    def startswith(self, prefix: str) -> bool: ...
+
+    def endswith(self, suffix: str) -> bool: ...
+
+    def lower(self) -> str: ...
+
+    def upper(self) -> str: ...
+
+    def strip(self) -> str: ...
+
+    def chars(self) -> list[str]: ...
+
+    def split(self, sep: str) -> list[str]: ...
+
+    def join(self, parts: list[str]) -> str: ...
+
+    def replace(self, old: str, new: str) -> str: ...
+
+    def removeprefix(self, prefix: str) -> str: ...
+
+    def removesuffix(self, suffix: str) -> str: ...
+
+    def find(self, sub: str) -> int | None: ...
+
+
+# TODO(G13) `record list[T](rust.List[T])`: a generic record can't wrap a
+# value yet, so the parser and the checker learn that first.
+record list[T] implements Add[list[T], list[T]], Index[int, T | None], Slice[list[T]], Iterable[T]:
+    value: rust.List[T]
+
+    def add(self, other: list[T]) -> list[T]:
+        return list_concat(self, other)
+
+    def at(self, i: int) -> T | None:
+        return list_at(self, i)
+
+    def slice(self, start: int | None, stop: int | None) -> list[T]:
+        return list_slice(self, start, stop)
+
+    def items(self) -> rust.Iter[T]:
+        return list_iter(self)
+
+    # TODO(G13) the methods `ListMethod` has today; `in` and `==` need
+    # `[T: Eq]` implementations outside the record.
+    def map[U](self, f: fn(T) -> U) -> list[U]: ...
+
+    def filter(self, keep: fn(T) -> bool) -> list[T]: ...
+
+    def fold[A](self, start: A, f: fn(A, T) -> A) -> A: ...
+
+    def any(self, test: fn(T) -> bool) -> bool: ...
+
+    def all(self, test: fn(T) -> bool) -> bool: ...
+
+    def find(self, test: fn(T) -> bool) -> T | None: ...
+
+    def sorted_by[K: Ord](self, key: fn(T) -> K) -> list[T]: ...
+
+
+[T: Ord] list[T] implements Sorted[T]:
+    def sorted(self) -> list[T]:
+        return list_sorted(self)
+
+
+[T: Eq] list[T] implements Contains[T]:
+    def contains(self, item: T) -> bool:
+        return list_contains(self, item)
+
+
+# `xs.sorted()`, for elements that are `Ord`.
+contract Sorted[T]:
+    def sorted(self) -> list[T]
+
+
+# Insertion-ordered; `d[k]` is `V | None`. Keys are `Eq`, checked where a
+# dict is built or used.
+record dict[K, V] implements Index[K, V | None], Contains[K], Iterable[K]:
+    value: rust.Dict[K, V]
+
+    def at(self, k: K) -> V | None:
+        return dict_get(self, k)
+
+    def contains(self, k: K) -> bool:
+        return dict_has(self, k)
+
+    def items(self) -> rust.Iter[K]:
+        return dict_keys_iter(self)
+
+    # TODO(G13) the methods `DictMethod` has today.
+    def get(self, k: K) -> V | None: ...
+
+    def set(self, k: K, v: V) -> dict[K, V]: ...
+
+    def without(self, k: K) -> dict[K, V]: ...
+
+    def keys(self) -> list[K]: ...
+
+    def values(self) -> list[V]: ...
+
+    def pairs(self) -> list[tuple[K, V]]: ...
+
+
+# TODO(G13) the built-in functions `Builtin` has today, except `replace`,
+# `collect` and `definition`, which stay in the compiler.
+def print[T: Display](x: T) -> None: ...
+
+
+def len[T, C: Iterable[T]](xs: C) -> int: ...
+
+
+def sum(xs: list[int]) -> int: ...
+
+
+def max[T: Ord](xs: list[T]) -> T | None: ...
+
+
+def min[T: Ord](xs: list[T]) -> T | None: ...
+
+
+def range(start: int, stop: int | None = None) -> list[int]: ...
+
+
+def parse_int(s: str) -> int | None: ...
+
+
+def exp(x: float) -> float: ...
+
+
+def log(x: float) -> float | None: ...

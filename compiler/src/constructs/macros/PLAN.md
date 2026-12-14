@@ -28,6 +28,8 @@ Calls made in G4, for review:
 
 ## Remaining groups
 
+The remaining API is scaffolded as checked signatures: a `...` body is a stub (calling one is a compile error) and a macro that isn't written returns an "isn't implemented yet" error. Each is marked `TODO(Gn)`; `grep -rn "TODO(G" compiler/src/driver/source/library` is what's left. `orm.ouro` (queries), `web.ouro` and `regex.ouro` are type-checked by `library_modules_check_cleanly`; `library/next/core.ouro` and `next/dates.ouro` can only be parsed until their names stop being built-in.
+
 - **G5** ORM queries: `Query[T]`, `query`/`where` to SQL (optional filters, `and`/`or`, `in` subqueries, string methods, errors for what can't run in SQL); `all`, `first`, `count`, `exists`, `delete`; `load` (JOINs), `select`, `order_by`/`.desc`, `limit`/`offset`, `update(field=...)`, `map`.
 - **G6** `web`: `Request`, `Response`, `Route`, `Router`, `handle`/`serve` as Ouro; `router` macro (prefixing, nested `.routes`, duplicate method+path, `names=`); `detail`; request-scoped dependencies by name; app scope; layered `guards=`, outermost first.
 - **G7** `ActionGroup` and `action` (check order, returned vs raised errors); `listing` over a `Query` (`sort`/`search`/`filters` in SQL, `Page[T]`, in-memory paging for `list[T]`, `actions=` per row).
