@@ -1,7 +1,8 @@
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::lexer::TokenKind as T;
+use crate::pipeline::parser::DeclDraft;
 use crate::pipeline::parser::{HookCtx, PResult, Parser, Recover};
+use ouro_rt::syntax::{view as v, Kind, Node};
 
 impl Parser<'_> {
     /// `def name(params) -> T:` + block, or `property name(self) -> T:` +
@@ -9,10 +10,10 @@ impl Parser<'_> {
     /// bare `self` and a broken header skips just this member. Returns
     /// `None` only if there is no name to declare.
     /// `extern def name(params) -> T`: a runtime function, with no body.
-    pub(crate) fn extern_def(&mut self) -> Option<Decl> {
+    pub(crate) fn extern_def(&mut self) -> Option<DeclDraft> {
         let kw = self.bump().span;
         self.extern_kw = Some(kw);
-        let mut decl = self.def(DeclHead::Def, false);
+        let mut decl = self.def(Kind::Def, false);
         self.extern_kw = None;
         if let Some(d) = &mut decl {
             d.span = kw.to(d.span);
@@ -20,11 +21,11 @@ impl Parser<'_> {
         decl
     }
 
-    pub(crate) fn def(&mut self, head: DeclHead, member: bool) -> Option<Decl> {
+    pub(crate) fn def(&mut self, head: Kind, member: bool) -> Option<DeclDraft> {
         let head_tok = self.bump();
         let start = head_tok.span.start;
         let what = match head {
-            DeclHead::Property => "a property name after `property`",
+            Kind::Property => "a property name after `property`",
             _ if member => "a method name after `def`",
             _ => "a function name after `def`",
         };
@@ -36,7 +37,7 @@ impl Parser<'_> {
             }
             return None;
         };
-        let mut decl = Self::empty_decl(head, head_tok.span, name);
+        let mut decl = DeclDraft::new(head, head_tok.span, name);
         decl.params = Some(Vec::new());
         decl.external = self.extern_kw.take();
         if self.header(&mut decl, member).is_err() {
@@ -51,9 +52,9 @@ impl Parser<'_> {
         Some(decl)
     }
 
-    pub(crate) fn header(&mut self, decl: &mut Decl, member: bool) -> PResult<()> {
-        let what = match decl.head {
-            DeclHead::Property => "property",
+    pub(crate) fn header(&mut self, decl: &mut DeclDraft, member: bool) -> PResult<()> {
+        let what = match decl.kind {
+            Kind::Property => "property",
             _ if member => "method",
             _ => "function",
         };
@@ -65,10 +66,7 @@ impl Parser<'_> {
         while !self.at(&T::RParen) {
             if self.at(&T::LBrace) && !self.quotes.is_empty() {
                 let (i, span) = self.hole()?;
-                let name = Ident {
-                    name: format!("{{{i}}}"),
-                    span,
-                };
+                let name = Node::leaf(Kind::Name, &format!("{{{i}}}"), span);
                 let (mut ty, mut default) = (None, None);
                 if self.eat(&T::Colon) {
                     ty = Some(self.type_expr()?);
@@ -81,12 +79,7 @@ impl Parser<'_> {
                     .map(|d| d.span)
                     .or(ty.as_ref().map(|t| t.span))
                     .unwrap_or(span);
-                params.push(Param {
-                    span: span.to(end),
-                    name,
-                    ty,
-                    default,
-                });
+                params.push(Self::param_node(span.to(end), name, ty, default));
                 if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                     return Err(self.expected("`,` or `)` in the parameter list"));
                 }
@@ -96,19 +89,11 @@ impl Parser<'_> {
                 return Err(self.expected("a parameter name"));
             };
             let name_tok = self.bump();
-            let name = Ident {
-                name: n.clone(),
-                span: name_tok.span,
-            };
+            let name = Node::leaf(Kind::Name, &n, name_tok.span);
             // A posting hook's parameter may be left without a type: it is
             // the contract's.
             if self.hooks == HookCtx::Posting && !self.at(&T::Colon) {
-                params.push(Param {
-                    span: name.span,
-                    name,
-                    ty: None,
-                    default: None,
-                });
+                params.push(Self::param_node(name.span, name, None, None));
                 if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                     return Err(self.expected("`,` or `)` in the parameter list"));
                 }
@@ -121,12 +106,7 @@ impl Parser<'_> {
                 && n == "self"
                 && !self.at(&T::Colon)
             {
-                params.push(Param {
-                    span: name.span,
-                    name,
-                    ty: None,
-                    default: None,
-                });
+                params.push(Self::param_node(name.span, name, None, None));
                 if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                     return Err(self.expected("`,` or `)` in the parameter list"));
                 }
@@ -153,22 +133,15 @@ impl Parser<'_> {
                     name_tok.span,
                     format!("parameter `{n}` needs a type annotation, as in `{n}: int`"),
                 );
-                TypeExpr {
-                    kind: TypeExprKind::Error,
-                    span: name_tok.span,
-                }
+                Node::leaf(Kind::TError, "", name_tok.span)
             };
             let default = if self.eat(&T::Assign) {
                 Some(self.expr()?)
             } else {
                 None
             };
-            params.push(Param {
-                span: name.span.to(default.as_ref().map_or(ty.span, |d| d.span)),
-                name,
-                ty: Some(ty),
-                default,
-            });
+            let span = name.span.to(default.as_ref().map_or(ty.span, |d| d.span));
+            params.push(Self::param_node(span, name, Some(ty), default));
             if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                 return Err(self.expected("`,` or `)` in the parameter list"));
             }
@@ -234,7 +207,17 @@ impl Parser<'_> {
     /// `fn(A, B) -> R raises E`: the `fn` is the current token. The result
     /// is a full type, so `| None` belongs to it, and `raises` goes to the
     /// nearest `fn`.
-    pub(crate) fn fn_type(&mut self) -> PResult<TypeExpr> {
+    /// A parameter; `{i}` alone is a hole for parameters in a quote.
+    fn param_node(span: Span, name: Node, ty: Option<Node>, default: Option<Node>) -> Node {
+        match crate::pipeline::parser::draft::hole_index(&name.text) {
+            Some(i) if ty.is_none() && default.is_none() => {
+                Node::leaf(Kind::Hole, &i.to_string(), span)
+            }
+            _ => v::Param::new(span, name, ty, default),
+        }
+    }
+
+    pub(crate) fn fn_type(&mut self) -> PResult<Node> {
         let fn_tok = self.bump();
         self.expect(&T::LParen, "`(` after `fn` in a function type")?;
         let mut params = Vec::new();
@@ -256,19 +239,19 @@ impl Parser<'_> {
         } else {
             None
         };
-        Ok(TypeExpr {
-            kind: TypeExprKind::Fn {
-                params,
-                ret: Box::new(ret),
-                lends,
-                raises,
-            },
-            span: self.since(fn_tok.span.start),
-        })
+        let span = self.since(fn_tok.span.start);
+        let lends = lends.map(|s| Node::leaf(Kind::Lends, "", s));
+        Ok(v::TFn::new(
+            span,
+            v::Types::new(span, params),
+            ret,
+            lends,
+            raises,
+        ))
     }
 
     /// A parameter of a function type: `T`, `name: T` or `name: T = ...`.
-    fn fn_type_param(&mut self) -> PResult<TypeExpr> {
+    fn fn_type_param(&mut self) -> PResult<Node> {
         let (T::Name(n), T::Colon) = (self.peek().clone(), self.peek_nth(1)) else {
             return self.type_expr();
         };
@@ -284,22 +267,14 @@ impl Parser<'_> {
         } else {
             None
         };
-        Ok(TypeExpr {
-            kind: TypeExprKind::Param {
-                name: Ident {
-                    name: n,
-                    span: tok.span,
-                },
-                ty: Box::new(ty),
-                default,
-            },
-            span: self.since(start),
-        })
+        let name = Node::leaf(Kind::Name, &n, tok.span);
+        let default = default.map(|s| Node::leaf(Kind::HasDefault, "", s));
+        Ok(v::TParam::new(self.since(start), name, ty, default))
     }
 
     /// Arguments after `(`, through the closing `)`.
-    pub(crate) fn call_args(&mut self) -> PResult<Vec<Arg>> {
-        let mut args: Vec<Arg> = Vec::new();
+    pub(crate) fn call_args(&mut self) -> PResult<Vec<Node>> {
+        let mut args: Vec<Node> = Vec::new();
         let mut reported_order = false;
         while !self.at(&T::RParen) {
             let start = self.span().start;
@@ -310,38 +285,25 @@ impl Parser<'_> {
                 let name = self.decl_name("a name").ok_or(Recover)?;
                 self.bump();
                 let value = self.expr()?;
-                Arg {
-                    name: Some(name),
-                    span: self.since(start),
-                    value,
-                }
+                v::Arg::new(self.since(start), Some(name), value)
             } else if let (T::Name(n), T::Assign) = (self.peek().clone(), self.peek_nth(1)) {
                 let t = self.bump();
                 self.bump();
                 let value = self.expr()?;
-                Arg {
-                    name: Some(Ident {
-                        name: n,
-                        span: t.span,
-                    }),
-                    span: self.since(start),
-                    value,
-                }
+                let name = Node::leaf(Kind::Name, &n, t.span);
+                v::Arg::new(self.since(start), Some(name), value)
             } else {
                 let value = self.expr()?;
-                let spliced = matches!(value.kind, ExprKind::Hole(_));
-                if !reported_order && !spliced && args.iter().any(|a| a.name.is_some()) {
+                let spliced = value.kind == Kind::Hole;
+                let named = |a: &Node| !a.children[0].is_absent();
+                if !reported_order && !spliced && args.iter().any(named) {
                     reported_order = true;
                     self.error_at(
                         value.span,
                         "positional arguments must come before keyword arguments",
                     );
                 }
-                Arg {
-                    name: None,
-                    span: value.span,
-                    value,
-                }
+                v::Arg::new(value.span, None, value)
             };
             args.push(arg);
             if !self.eat(&T::Comma) && !self.at(&T::RParen) {

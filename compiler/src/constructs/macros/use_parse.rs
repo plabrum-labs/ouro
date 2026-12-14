@@ -1,20 +1,18 @@
-use crate::pipeline::ast::*;
+use ouro_rt::syntax::{view as v, Kind, Node};
+
 use crate::pipeline::lexer::TokenKind as T;
-use crate::pipeline::parser::{PResult, Parser};
+use crate::pipeline::parser::{DeclDraft, PResult, Parser};
 
 impl Parser<'_> {
     /// A top-level macro use: `word a.b [on x] [(params)] [-> T raises E]
     /// [: block]`. The current token is the head word, followed by a name.
-    pub(crate) fn form_decl(&mut self) -> Option<Decl> {
+    pub(crate) fn form_decl(&mut self) -> Option<DeclDraft> {
         let head_tok = self.bump();
         let start = head_tok.span.start;
         let T::Name(word) = head_tok.kind.clone() else {
             return None;
         };
-        let word = Ident {
-            name: word,
-            span: head_tok.span,
-        };
+        let word = Node::leaf(Kind::Name, &word, head_tok.span);
         let first = self.decl_name("a name after the macro's name")?;
         let mut parts = vec![first];
         while self.at(&T::Dot) {
@@ -25,17 +23,12 @@ impl Parser<'_> {
             };
             parts.push(part);
         }
-        let path = ModPath {
-            span: parts[0].span.to(parts[parts.len() - 1].span),
-            parts,
-        };
-        let name = Ident {
-            name: path.dotted(),
-            span: path.span,
-        };
-        let mut decl = Self::empty_decl(DeclHead::Form, head_tok.span, name);
+        let span = parts[0].span.to(parts[parts.len() - 1].span);
+        let dotted: Vec<&str> = parts.iter().map(|p| &*p.text).collect();
+        let name = Node::leaf(Kind::Name, &dotted.join("."), span);
+        let mut decl = DeclDraft::new(Kind::Use, head_tok.span, name);
         decl.params = Some(Vec::new());
-        decl.form = Some(FormHead { word, path });
+        decl.form = Some(v::FormHead::new(span, word, parts));
         let header = if matches!(self.peek(), T::Name(w) if w == "on") {
             self.bump();
             self.on_target().map(|e| decl.on = Some(e))
@@ -50,7 +43,7 @@ impl Parser<'_> {
         Some(decl)
     }
 
-    fn use_header(&mut self, decl: &mut Decl) -> PResult<()> {
+    fn use_header(&mut self, decl: &mut DeclDraft) -> PResult<()> {
         if self.eat(&T::LParen) {
             self.use_params(decl)?;
         }
@@ -76,17 +69,14 @@ impl Parser<'_> {
         Ok(())
     }
 
-    fn use_params(&mut self, decl: &mut Decl) -> PResult<()> {
+    fn use_params(&mut self, decl: &mut DeclDraft) -> PResult<()> {
         let mut params = Vec::new();
         while !self.at(&T::RParen) {
             let T::Name(n) = self.peek().clone() else {
                 return Err(self.expected("a parameter name"));
             };
             let name_tok = self.bump();
-            let name = Ident {
-                name: n,
-                span: name_tok.span,
-            };
+            let name = Node::leaf(Kind::Name, &n, name_tok.span);
             let mut ty = None;
             let mut default = None;
             if self.eat(&T::Colon) {
@@ -94,12 +84,12 @@ impl Parser<'_> {
             } else if self.eat(&T::Assign) {
                 default = Some(self.expr()?);
             }
-            params.push(Param {
-                span: self.since(name.span.start),
+            params.push(v::Param::new(
+                self.since(name.span.start),
                 name,
                 ty,
                 default,
-            });
+            ));
             if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                 return Err(self.expected("`,` or `)` in the parameter list"));
             }
@@ -128,7 +118,7 @@ impl Parser<'_> {
         }
     }
 
-    fn fields_block(&mut self, decl: &mut Decl) {
+    fn fields_block(&mut self, decl: &mut DeclDraft) {
         self.bump();
         self.bump();
         let mut members = Vec::new();

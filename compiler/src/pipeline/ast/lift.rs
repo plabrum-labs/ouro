@@ -465,7 +465,7 @@ fn hole_decl(h: v::Hole) -> Decl {
         name: format!("{{{}}}", h.text()),
         span,
     };
-    crate::pipeline::parser::Parser::empty_decl(DeclHead::Hole, span, name)
+    Decl::empty(DeclHead::Hole, span, name)
 }
 
 pub fn decl_head(k: Kind) -> Option<DeclHead> {

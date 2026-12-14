@@ -1,18 +1,19 @@
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
+use ouro_rt::syntax::{view as v, Kind, Node};
+
 use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::reserved_message;
-use crate::pipeline::parser::{PResult, Parser, Recover};
+use crate::pipeline::parser::{DeclDraft, PResult, Parser, Recover};
 
 impl Parser<'_> {
     /// `record Name:` or `record Name implements Target:`, then an indented
     /// body of fields, methods and properties.
-    pub(crate) fn record(&mut self) -> Option<Decl> {
+    pub(crate) fn record(&mut self) -> Option<DeclDraft> {
         let head = self.bump();
         let start = head.span.start;
         let name = self.decl_name("a record name after `record`")?;
-        let mut decl = Self::empty_decl(DeclHead::Record, head.span, name);
+        let mut decl = DeclDraft::new(Kind::Record, head.span, name);
         if self.record_header(&mut decl).is_err() {
             decl.header_error = true;
             self.skip_to_top_level();
@@ -21,7 +22,7 @@ impl Parser<'_> {
         Some(decl)
     }
 
-    pub(crate) fn record_header(&mut self, decl: &mut Decl) -> PResult<()> {
+    pub(crate) fn record_header(&mut self, decl: &mut DeclDraft) -> PResult<()> {
         if self.at(&T::LBracket) {
             self.type_params(decl)?;
         }
@@ -31,16 +32,13 @@ impl Parser<'_> {
                     "a record's fields go in its body, one per line, as in `id: str`",
                 ));
             }
-            if !decl.type_params.is_empty() {
+            if !decl.tparams.is_empty() {
                 return Err(self.error_here("a generic record can't wrap a value yet"));
             }
             let open = self.bump();
             // Even when the type is broken, this is a record that wraps a
             // value, not one with fields.
-            decl.value = Some(TypeExpr {
-                kind: TypeExprKind::Error,
-                span: open.span,
-            });
+            decl.value = Some(Node::leaf(Kind::TError, "", open.span));
             decl.value = Some(self.type_expr()?);
             if self.at(&T::Comma) {
                 return Err(self.error_here(
@@ -50,22 +48,7 @@ impl Parser<'_> {
             self.expect(&T::RParen, "`)` after the wrapped type")?;
         }
         if matches!(self.peek(), T::Name(w) if w == "implements") {
-            let word = self.bump();
-            let target = self.type_expr()?;
-            let mut more = Vec::new();
-            while self.eat(&T::Comma) {
-                more.push(self.type_expr()?);
-            }
-            let last = more.last().map_or(target.span, |t| t.span);
-            decl.relation = Some(Relation {
-                span: word.span.to(last),
-                word: Ident {
-                    name: "implements".into(),
-                    span: word.span,
-                },
-                target,
-                more,
-            });
+            decl.relation = Some(self.implements_clause()?);
         }
         // `record InvoiceId(str)`: no body.
         if decl.value.is_some() && !self.at(&T::Colon) {
@@ -97,7 +80,7 @@ impl Parser<'_> {
         self.bump();
         if let (T::DocStr(text), T::Newline) = (self.peek().clone(), self.peek_nth(1)) {
             let span = self.bump().span;
-            decl.doc = Some(DocString { text, span });
+            decl.doc = Some(Node::leaf(Kind::Doc, &text, span));
             self.bump();
         }
         let mut members = Vec::new();
@@ -110,18 +93,18 @@ impl Parser<'_> {
         }
         if let Some(base) = &decl.value {
             let base = &self.src[base.span.start..base.span.end];
-            for m in &members {
-                if let Member::Field(f) = m {
+            for f in members.iter().filter(|m| m.kind == Kind::Field) {
+                {
                     self.diags.push(
                         Diagnostic::error(
                             f.span,
-                            format!("`{}` wraps one `{base}`, so it can't declare fields", decl.name.name),
+                            format!("`{}` wraps one `{base}`, so it can't declare fields", decl.name.text),
                         )
                         .with_note("the wrapped value is `.value`; for more fields, declare a record with its fields in the body"),
                     );
                 }
             }
-            members.retain(|m| !matches!(m, Member::Field(_)));
+            members.retain(|m| m.kind != Kind::Field);
         }
         if let (Some(doc), None, true) = (&decl.doc, &decl.value, members.is_empty()) {
             self.error_at(
@@ -134,7 +117,19 @@ impl Parser<'_> {
     }
 
     /// Record members until the `Dedent` closing the body, which is consumed.
-    pub(crate) fn members_until_dedent(&mut self, members: &mut Vec<Member>) {
+    /// `implements A, B[C]`, with `implements` the current token.
+    pub(crate) fn implements_clause(&mut self) -> PResult<Node> {
+        let word = self.bump();
+        let mut targets = vec![self.type_expr()?];
+        while self.eat(&T::Comma) {
+            targets.push(self.type_expr()?);
+        }
+        let last = targets.last().map_or(word.span, |t| t.span);
+        let kw = Some(Node::leaf(Kind::Keyword, "implements", word.span));
+        Ok(v::Implements::new(word.span.to(last), kw, targets))
+    }
+
+    pub(crate) fn members_until_dedent(&mut self, members: &mut Vec<Node>) {
         loop {
             match self.peek().clone() {
                 T::Dedent => {
@@ -151,22 +146,22 @@ impl Parser<'_> {
                     self.members_until_dedent(members);
                 }
                 T::Def => {
-                    if let Some(d) = self.def(DeclHead::Def, true) {
-                        members.push(Member::Decl(d));
+                    if let Some(d) = self.def(Kind::Def, true) {
+                        members.push(d.finish());
                     }
                 }
                 T::LBrace if !self.quotes.is_empty() => {
                     if self.after_hole() == Some(&T::Colon) {
-                        if let Some(f) = self.field() {
-                            members.push(Member::Field(f));
+                        if let Some(f) = self.field(None) {
+                            members.push(f);
                         }
                     } else if let Some(d) = self.hole_decl() {
-                        members.push(Member::Decl(d));
+                        members.push(d.finish());
                     }
                 }
                 T::Name(w) if w == "property" && self.named_next() => {
-                    if let Some(d) = self.def(DeclHead::Property, true) {
-                        members.push(Member::Decl(d));
+                    if let Some(d) = self.def(Kind::Property, true) {
+                        members.push(d.finish());
                     }
                 }
                 T::Name(w)
@@ -177,14 +172,14 @@ impl Parser<'_> {
                 {
                     let kw = self.bump().span;
                     let head = if self.peek() == &T::Def {
-                        DeclHead::Def
+                        Kind::Def
                     } else {
-                        DeclHead::Property
+                        Kind::Property
                     };
                     if let Some(mut d) = self.def(head, true) {
                         d.private = Some(kw);
                         d.span = kw.to(d.span);
-                        members.push(Member::Decl(d));
+                        members.push(d.finish());
                     }
                 }
                 T::Name(w)
@@ -193,15 +188,13 @@ impl Parser<'_> {
                         && self.peek_nth(2) == &T::Colon =>
                 {
                     let kw = self.bump().span;
-                    if let Some(mut f) = self.field() {
-                        f.private = Some(kw);
-                        f.span = kw.to(f.span);
-                        members.push(Member::Field(f));
+                    if let Some(f) = self.field(Some(kw)) {
+                        members.push(f);
                     }
                 }
                 T::Name(_) if self.peek_nth(1) == &T::Colon => {
-                    if let Some(f) = self.field() {
-                        members.push(Member::Field(f));
+                    if let Some(f) = self.field(None) {
+                        members.push(f);
                     }
                 }
                 T::Name(n) if self.peek_nth(1) == &T::Assign => {
@@ -236,7 +229,7 @@ impl Parser<'_> {
     }
 
     /// A docstring indented under a field: INDENT DocStr NEWLINE DEDENT.
-    fn field_doc(&mut self) -> Option<DocString> {
+    fn field_doc(&mut self) -> Option<Node> {
         let T::DocStr(text) = self.peek_nth(1).clone() else {
             return None;
         };
@@ -250,28 +243,29 @@ impl Parser<'_> {
         let span = self.bump().span;
         self.bump();
         self.bump();
-        Some(DocString { text, span })
+        Some(Node::leaf(Kind::Doc, &text, span))
     }
 
     /// `name: Type` or `name: Type = default`, through the end of the line.
-    pub(crate) fn field(&mut self) -> Option<Field> {
+    /// `private` is the keyword before the field, if any.
+    pub(crate) fn field(&mut self, private: Option<Span>) -> Option<Node> {
         let name = self.decl_name("a field name")?;
+        let start = private.unwrap_or(name.span).start;
+        let private = private.map(|s| Node::leaf(Kind::Private, "", s));
         self.bump(); // `:`
         let ty = match self.type_expr() {
             Ok(ty) => ty,
             Err(Recover) => {
                 self.skip_stmt();
-                return Some(Field {
-                    private: None,
-                    span: self.since(name.span.start),
-                    ty: TypeExpr {
-                        kind: TypeExprKind::Error,
-                        span: name.span,
-                    },
+                let ty = Node::leaf(Kind::TError, "", name.span);
+                return Some(v::Field::new(
+                    self.since(start),
+                    private,
                     name,
-                    default: None,
-                    doc: None,
-                });
+                    ty,
+                    None,
+                    None,
+                ));
             }
         };
         let mut default = None;
@@ -281,29 +275,17 @@ impl Parser<'_> {
                 Ok(e) => default = Some(e),
                 Err(Recover) => {
                     self.skip_stmt();
-                    return Some(Field {
-                        private: None,
-                        span: self.since(name.span.start),
-                        name,
-                        ty,
-                        default: Some(self.error_expr(at)),
-                        doc: None,
-                    });
+                    let default = Some(self.error_expr(at));
+                    let span = self.since(start);
+                    return Some(v::Field::new(span, private, name, ty, default, None));
                 }
             }
         }
-        let span = self.since(name.span.start);
+        let span = self.since(start);
         if self.line_end().is_err() {
             self.skip_stmt();
         }
         let doc = self.field_doc();
-        Some(Field {
-            private: None,
-            name,
-            ty,
-            default,
-            doc,
-            span,
-        })
+        Some(v::Field::new(span, private, name, ty, default, doc))
     }
 }

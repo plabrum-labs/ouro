@@ -4,7 +4,7 @@
 //! The parser never stops at the first error. Recovery points:
 //! - a statement that fails records one error and skips to the next line at
 //!   the same or a lower indentation (its nested block, if any, is skipped
-//!   with it) and becomes [`StmtKind::Error`];
+//!   with it) and becomes a `StmtError` node;
 //! - a broken declaration header skips to the next top-level declaration.
 //!
 //! Internally, parse functions return `Err(Recover)` after reporting a
@@ -17,9 +17,14 @@ use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
 use crate::pipeline::ast::*;
 use crate::pipeline::lexer::{self, Comment, Token, TokenKind as T};
+pub(crate) use draft::DeclDraft;
+pub(crate) use ouro_rt::syntax::{view as v, Kind, Node, View};
 
 pub struct ParseOutput {
     pub module: Module,
+    /// The module's declarations as the parser builds them; `module.decls`
+    /// is lifted from these.
+    pub tree: Vec<Node>,
     pub comments: Vec<Comment>,
     /// Lexer and parser diagnostics, sorted by position.
     pub diagnostics: Vec<Diagnostic>,
@@ -34,7 +39,12 @@ fn parse_here(file: FileId, src: &str) -> ParseOutput {
     let lexed = lexer::lex(file, src);
     let mut p = Parser::new(file, src, lexed.tokens);
     p.unclosed = lexed.unclosed;
-    let module = p.module();
+    let (imports, tree) = p.module();
+    let module = Module {
+        imports,
+        decls: tree.iter().map(crate::pipeline::ast::lift::decl).collect(),
+        span: p.sp(0, src.len()),
+    };
     let mut diagnostics = lexed.diagnostics;
     diagnostics.extend(p.diags);
     if !p.too_deep {
@@ -43,6 +53,7 @@ fn parse_here(file: FileId, src: &str) -> ParseOutput {
     diagnostics.sort_by_key(|d| (d.span.file, d.span.start));
     ParseOutput {
         module,
+        tree,
         comments: lexed.comments,
         diagnostics,
     }
@@ -78,7 +89,7 @@ fn first_line(src: &str, span: Span) -> Span {
 /// parsing it doesn't recurse), at the innermost statement holding the
 /// deepest point. Walks the tree without recursion.
 fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
-    enum Node<'a> {
+    enum Item<'a> {
         Stmt(&'a Stmt),
         Expr(&'a Expr),
     }
@@ -92,10 +103,10 @@ fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
     for decl in module.decls.iter().chain(members) {
         let Some(body) = &decl.body else { continue };
         // (node, its depth, the innermost statement around it)
-        let mut stack: Vec<(Node, usize, Span)> = body
+        let mut stack: Vec<(Item, usize, Span)> = body
             .stmts
             .iter()
-            .map(|s| (Node::Stmt(s), 1, s.span))
+            .map(|s| (Item::Stmt(s), 1, s.span))
             .collect();
         while let Some((node, depth, stmt)) = stack.pop() {
             if depth > MAX_NESTING {
@@ -104,23 +115,23 @@ fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
             }
             let d = depth + 1;
             match node {
-                Node::Stmt(s) => match &s.kind {
+                Item::Stmt(s) => match &s.kind {
                     StmtKind::Let { value: e, .. }
                     | StmtKind::Return(Some(e))
                     | StmtKind::Raise(Some(e))
-                    | StmtKind::Expr(e) => stack.push((Node::Expr(e), d, s.span)),
-                    StmtKind::Yield { value: e, .. } => stack.push((Node::Expr(e), d, s.span)),
+                    | StmtKind::Expr(e) => stack.push((Item::Expr(e), d, s.span)),
+                    StmtKind::Yield { value: e, .. } => stack.push((Item::Expr(e), d, s.span)),
                     StmtKind::With { call, body, .. } => {
-                        stack.push((Node::Expr(call), d, s.span));
-                        stack.extend(body.stmts.iter().map(|s| (Node::Stmt(s), d, s.span)));
+                        stack.push((Item::Expr(call), d, s.span));
+                        stack.extend(body.stmts.iter().map(|s| (Item::Stmt(s), d, s.span)));
                     }
                     StmtKind::Try { body, arms, .. } => {
-                        stack.extend(body.stmts.iter().map(|s| (Node::Stmt(s), d, s.span)));
+                        stack.extend(body.stmts.iter().map(|s| (Item::Stmt(s), d, s.span)));
                         for arm in arms {
                             if let Some(g) = &arm.guard {
-                                stack.push((Node::Expr(g), d, s.span));
+                                stack.push((Item::Expr(g), d, s.span));
                             }
-                            stack.extend(arm.body.stmts.iter().map(|s| (Node::Stmt(s), d, s.span)));
+                            stack.extend(arm.body.stmts.iter().map(|s| (Item::Stmt(s), d, s.span)));
                         }
                     }
                     StmtKind::If {
@@ -129,19 +140,19 @@ fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
                     } => {
                         let blocks = branches.iter().map(|b| &b.body).chain(else_body);
                         for b in branches {
-                            stack.push((Node::Expr(&b.cond), d, s.span));
+                            stack.push((Item::Expr(&b.cond), d, s.span));
                         }
                         for b in blocks {
-                            stack.extend(b.stmts.iter().map(|s| (Node::Stmt(s), d, s.span)));
+                            stack.extend(b.stmts.iter().map(|s| (Item::Stmt(s), d, s.span)));
                         }
                     }
                     StmtKind::Match { scrutinee, arms } => {
-                        stack.push((Node::Expr(scrutinee), d, s.span));
+                        stack.push((Item::Expr(scrutinee), d, s.span));
                         for arm in arms {
                             if let Some(g) = &arm.guard {
-                                stack.push((Node::Expr(g), d, s.span));
+                                stack.push((Item::Expr(g), d, s.span));
                             }
-                            stack.extend(arm.body.stmts.iter().map(|s| (Node::Stmt(s), d, s.span)));
+                            stack.extend(arm.body.stmts.iter().map(|s| (Item::Stmt(s), d, s.span)));
                         }
                     }
                     StmtKind::Return(None)
@@ -149,7 +160,7 @@ fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
                     | StmtKind::Pass
                     | StmtKind::Error => {}
                 },
-                Node::Expr(e) => {
+                Item::Expr(e) => {
                     let kids: Vec<&Expr> = match &e.kind {
                         ExprKind::Paren(x)
                         | ExprKind::Spread(x)
@@ -200,7 +211,7 @@ fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
                         | ExprKind::Name(_)
                         | ExprKind::Error => Vec::new(),
                     };
-                    stack.extend(kids.into_iter().map(|x| (Node::Expr(x), d, stmt)));
+                    stack.extend(kids.into_iter().map(|x| (Item::Expr(x), d, stmt)));
                 }
             }
         }
@@ -254,7 +265,7 @@ pub(crate) struct Parser<'a> {
     /// The kind of hook body being parsed.
     pub(crate) hooks: HookCtx,
     /// The holes of each `quote:` being parsed, innermost last.
-    pub(crate) quotes: Vec<Vec<Hole>>,
+    pub(crate) quotes: Vec<Vec<Node>>,
     /// A `quote:` block just ended the line its statement started on.
     pub(crate) line_ended: bool,
     /// In a header that ends with `:`, where `quote:` is a name and a colon.
@@ -340,7 +351,7 @@ impl<'a> Parser<'a> {
     /// link nests the tree one level deeper on the left, so counting links
     /// keeps a long chain from building a tree too deep for later stages
     /// (or for dropping it).
-    pub(crate) fn chain(&mut self, f: impl FnOnce(&mut Self) -> PResult<Expr>) -> PResult<Expr> {
+    pub(crate) fn chain(&mut self, f: impl FnOnce(&mut Self) -> PResult<Node>) -> PResult<Node> {
         let depth = self.depth;
         let r = f(self);
         self.depth = depth;
@@ -349,6 +360,7 @@ impl<'a> Parser<'a> {
 }
 
 mod decls;
+pub(crate) mod draft;
 mod exprs;
 mod recover;
 mod stmts;

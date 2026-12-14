@@ -5,7 +5,6 @@ use crate::driver::diag::Diagnostic;
 use crate::driver::source::PRELUDE_FILE;
 use crate::driver::span::Span;
 use crate::pipeline::ast::*;
-use crate::pipeline::parser::Parser;
 
 impl Expander<'_> {
     fn macro_in(&self, m: usize, name: &str) -> Option<LibMacro> {
@@ -86,7 +85,7 @@ impl Expander<'_> {
         at: Span,
     ) -> Vec<Decl> {
         let ty = decls[i].name.name.clone();
-        let mut u = Parser::empty_decl(
+        let mut u = Decl::empty(
             DeclHead::Form,
             at,
             Ident {

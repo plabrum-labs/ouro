@@ -1,101 +1,90 @@
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::*;
 
 impl Parser<'_> {
-    pub(crate) fn binary(lhs: Expr, op: BinOp, op_span: Span, rhs: Expr) -> Expr {
+    pub(crate) fn binary(lhs: Node, op: &str, op_span: Span, rhs: Node) -> Node {
         let span = lhs.span.to(rhs.span);
-        Expr {
-            kind: ExprKind::Binary {
-                op,
-                op_span,
-                lhs: Box::new(lhs),
-                rhs: Box::new(rhs),
-            },
-            span,
-        }
+        v::Binary::new(span, lhs, Node::leaf(Kind::Op, op, op_span), rhs)
     }
 
-    pub(crate) fn or_expr(&mut self) -> PResult<Expr> {
+    fn unary_node(op: &str, op_span: Span, operand: Node) -> Node {
+        let span = op_span.to(operand.span);
+        v::Unary::new(span, Node::leaf(Kind::Op, op, op_span), operand)
+    }
+
+    pub(crate) fn or_expr(&mut self) -> PResult<Node> {
         self.chain(|p| {
             let mut lhs = p.and_expr()?;
             while p.at(&T::Or) {
                 p.deeper()?;
                 let op = p.bump().span;
                 let rhs = p.and_expr()?;
-                lhs = Self::binary(lhs, BinOp::Or, op, rhs);
+                lhs = Self::binary(lhs, "or", op, rhs);
             }
             Ok(lhs)
         })
     }
 
-    pub(crate) fn and_expr(&mut self) -> PResult<Expr> {
+    pub(crate) fn and_expr(&mut self) -> PResult<Node> {
         self.chain(|p| {
             let mut lhs = p.not_expr()?;
             while p.at(&T::And) {
                 p.deeper()?;
                 let op = p.bump().span;
                 let rhs = p.not_expr()?;
-                lhs = Self::binary(lhs, BinOp::And, op, rhs);
+                lhs = Self::binary(lhs, "and", op, rhs);
             }
             Ok(lhs)
         })
     }
 
-    pub(crate) fn not_expr(&mut self) -> PResult<Expr> {
+    pub(crate) fn not_expr(&mut self) -> PResult<Node> {
         if !self.at(&T::Not) {
             return self.comparison();
         }
         let op_span = self.bump().span;
         let operand = self.nested(|p| p.not_expr())?;
-        Ok(Expr {
-            span: op_span.to(operand.span),
-            kind: ExprKind::Unary {
-                op: UnaryOp::Not,
-                op_span,
-                operand: Box::new(operand),
-            },
-        })
+        Ok(Self::unary_node("not", op_span, operand))
     }
 
     /// If the current token is a comparison operator, consume it.
-    pub(crate) fn comparison_op(&mut self) -> Option<(BinOp, Span)> {
+    pub(crate) fn comparison_op(&mut self) -> Option<(&'static str, Span)> {
         let op = match self.peek() {
-            T::EqEq => BinOp::Eq,
-            T::NotEq => BinOp::NotEq,
-            T::Lt => BinOp::Lt,
-            T::LtEq => BinOp::LtEq,
-            T::Gt => BinOp::Gt,
-            T::GtEq => BinOp::GtEq,
-            T::Is => BinOp::Is,
-            T::In => BinOp::In,
+            T::EqEq => "==",
+            T::NotEq => "!=",
+            T::Lt => "<",
+            T::LtEq => "<=",
+            T::Gt => ">",
+            T::GtEq => ">=",
+            T::Is => "is",
+            T::In => "in",
             T::Not if *self.peek_nth(1) == T::In => {
                 let not = self.bump().span;
                 let inn = self.bump().span;
-                return Some((BinOp::NotIn, not.to(inn)));
+                return Some(("not in", not.to(inn)));
             }
             _ => return None,
         };
         let span = self.bump().span;
-        if op == BinOp::Is && self.at(&T::Not) {
+        if op == "is" && self.at(&T::Not) {
             let not = self.bump().span;
-            return Some((BinOp::IsNot, span.to(not)));
+            return Some(("is not", span.to(not)));
         }
         Some((op, span))
     }
 
-    pub(crate) fn comparison(&mut self) -> PResult<Expr> {
+    pub(crate) fn comparison(&mut self) -> PResult<Node> {
         let lhs = self.bit_or()?;
         let Some((op, op_span)) = self.comparison_op() else {
             return Ok(lhs);
         };
         let rhs = self.bit_or()?;
         if let Some((op2, span2)) = self.comparison_op() {
-            let snippet = |e: &Expr| self.src[e.span.start..e.span.end].to_string();
+            let snippet = |e: &Node| self.src[e.span.start..e.span.end].to_string();
             let (a, b) = (snippet(&lhs), snippet(&rhs));
-            let (o1, o2) = (op.as_str(), op2.as_str());
+            let (o1, o2) = (op, op2);
             let note = match self.bit_or() {
                 Ok(c) if !(a.clone() + &b + &snippet(&c)).contains('\n') => {
                     let c = snippet(&c);
@@ -110,39 +99,39 @@ impl Parser<'_> {
         Ok(Self::binary(lhs, op, op_span, rhs))
     }
 
-    pub(crate) fn bit_or(&mut self) -> PResult<Expr> {
+    pub(crate) fn bit_or(&mut self) -> PResult<Node> {
         self.chain(|p| {
             let mut lhs = p.bit_and()?;
             while p.at(&T::Pipe) {
                 p.deeper()?;
                 let op_span = p.bump().span;
                 let rhs = p.bit_and()?;
-                lhs = Self::binary(lhs, BinOp::BitOr, op_span, rhs);
+                lhs = Self::binary(lhs, "|", op_span, rhs);
             }
             Ok(lhs)
         })
     }
 
-    pub(crate) fn bit_and(&mut self) -> PResult<Expr> {
+    pub(crate) fn bit_and(&mut self) -> PResult<Node> {
         self.chain(|p| {
             let mut lhs = p.additive()?;
             while p.at(&T::Amp) {
                 p.deeper()?;
                 let op_span = p.bump().span;
                 let rhs = p.additive()?;
-                lhs = Self::binary(lhs, BinOp::BitAnd, op_span, rhs);
+                lhs = Self::binary(lhs, "&", op_span, rhs);
             }
             Ok(lhs)
         })
     }
 
-    pub(crate) fn additive(&mut self) -> PResult<Expr> {
+    pub(crate) fn additive(&mut self) -> PResult<Node> {
         self.chain(|p| {
             let mut lhs = p.multiplicative()?;
             loop {
                 let op = match p.peek() {
-                    T::Plus => BinOp::Add,
-                    T::Minus => BinOp::Sub,
+                    T::Plus => "+",
+                    T::Minus => "-",
                     _ => return Ok(lhs),
                 };
                 p.deeper()?;
@@ -153,15 +142,15 @@ impl Parser<'_> {
         })
     }
 
-    pub(crate) fn multiplicative(&mut self) -> PResult<Expr> {
+    pub(crate) fn multiplicative(&mut self) -> PResult<Node> {
         self.chain(|p| {
             let mut lhs = p.unary()?;
             loop {
                 let op = match p.peek() {
-                    T::Star => BinOp::Mul,
-                    T::Slash => BinOp::Div,
-                    T::SlashSlash => BinOp::FloorDiv,
-                    T::Percent => BinOp::Mod,
+                    T::Star => "*",
+                    T::Slash => "/",
+                    T::SlashSlash => "//",
+                    T::Percent => "%",
                     _ => return Ok(lhs),
                 };
                 p.deeper()?;
@@ -172,18 +161,11 @@ impl Parser<'_> {
         })
     }
 
-    pub(crate) fn unary(&mut self) -> PResult<Expr> {
+    pub(crate) fn unary(&mut self) -> PResult<Node> {
         if self.at(&T::Tilde) {
             let op_span = self.bump().span;
             let operand = self.nested(|p| p.unary())?;
-            return Ok(Expr {
-                span: op_span.to(operand.span),
-                kind: ExprKind::Unary {
-                    op: UnaryOp::Invert,
-                    op_span,
-                    operand: Box::new(operand),
-                },
-            });
+            return Ok(Self::unary_node("~", op_span, operand));
         }
         if !self.at(&T::Minus) {
             return self.power();
@@ -194,23 +176,17 @@ impl Parser<'_> {
         // (`-9223372036854775808 ** 2` is `-(9223372036854775808 ** 2)`).
         if self.at(&T::IntMinMagnitude) && !matches!(self.peek_nth(1), T::StarStar) {
             let lit = self.bump().span;
-            return Ok(Expr {
-                kind: ExprKind::Int(i64::MIN),
-                span: op_span.to(lit),
-            });
+            return Ok(Node::leaf(
+                Kind::Int,
+                &i64::MIN.to_string(),
+                op_span.to(lit),
+            ));
         }
         let operand = self.nested(|p| p.unary())?;
-        Ok(Expr {
-            span: op_span.to(operand.span),
-            kind: ExprKind::Unary {
-                op: UnaryOp::Neg,
-                op_span,
-                operand: Box::new(operand),
-            },
-        })
+        Ok(Self::unary_node("-", op_span, operand))
     }
 
-    pub(crate) fn power(&mut self) -> PResult<Expr> {
+    pub(crate) fn power(&mut self) -> PResult<Node> {
         let base = self.postfix()?;
         if !self.at(&T::StarStar) {
             return Ok(base);
@@ -218,6 +194,6 @@ impl Parser<'_> {
         let op_span = self.bump().span;
         // Right-associative, and the exponent may be negated: `2 ** -1`.
         let exp = self.nested(|p| p.unary())?;
-        Ok(Self::binary(base, BinOp::Pow, op_span, exp))
+        Ok(Self::binary(base, "**", op_span, exp))
     }
 }

@@ -193,6 +193,36 @@ pub struct Decl {
     pub span: Span,
 }
 
+impl Decl {
+    pub fn empty(head: DeclHead, head_span: Span, name: Ident) -> Decl {
+        Decl {
+            head,
+            head_span,
+            name,
+            doc: None,
+            type_params: Vec::new(),
+            params: None,
+            ret: None,
+            lends: None,
+            raises: None,
+            relation: None,
+            value: None,
+            init: None,
+            private: None,
+            body: None,
+            members: Vec::new(),
+            variants: Vec::new(),
+            header_error: false,
+            form: None,
+            on: None,
+            derive: None,
+            external: None,
+            stub: None,
+            span: head_span,
+        }
+    }
+}
+
 /// The head of a form: `action posts.delete(...)`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FormHead {

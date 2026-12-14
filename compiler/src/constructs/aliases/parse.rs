@@ -1,13 +1,14 @@
-use crate::pipeline::ast::*;
+use ouro_rt::syntax::Kind;
+
 use crate::pipeline::lexer::TokenKind as T;
-use crate::pipeline::parser::Parser;
+use crate::pipeline::parser::{DeclDraft, Parser};
 
 impl Parser<'_> {
     /// `type Name = Type`, through the end of the line.
-    pub(crate) fn type_decl(&mut self) -> Option<Decl> {
+    pub(crate) fn type_decl(&mut self) -> Option<DeclDraft> {
         let head_tok = self.bump();
         let name = self.decl_name("a type name after `type`")?;
-        let mut decl = Self::empty_decl(DeclHead::Type, head_tok.span, name);
+        let mut decl = DeclDraft::new(Kind::Type, head_tok.span, name);
         let parsed = (|| {
             if self.at(&T::LBracket) {
                 return Err(self.error_here("generic type declarations aren't supported yet"));

@@ -3,7 +3,7 @@ use super::*;
 impl Parser<'_> {
     // ----- types --------------------------------------------------------
 
-    pub(crate) fn type_expr(&mut self) -> PResult<TypeExpr> {
+    pub(crate) fn type_expr(&mut self) -> PResult<Node> {
         let first = self.type_atom()?;
         if !self.at(&T::Pipe) {
             return Ok(first);
@@ -13,14 +13,11 @@ impl Parser<'_> {
         while self.eat(&T::Pipe) {
             parts.push(self.type_atom()?);
         }
-        Ok(TypeExpr {
-            kind: TypeExprKind::Union(parts),
-            span: self.since(start),
-        })
+        Ok(v::TUnion::new(self.since(start), parts))
     }
 
     /// The type arguments after an opening `[`, through the closing `]`.
-    pub(crate) fn type_arg_list(&mut self) -> PResult<Vec<TypeExpr>> {
+    pub(crate) fn type_arg_list(&mut self) -> PResult<Vec<Node>> {
         let mut args = Vec::new();
         loop {
             args.push(self.type_expr()?);
@@ -35,49 +32,34 @@ impl Parser<'_> {
         Ok(args)
     }
 
-    pub(super) fn type_atom(&mut self) -> PResult<TypeExpr> {
+    pub(super) fn type_atom(&mut self) -> PResult<Node> {
         match self.peek().clone() {
             T::None => {
                 let t = self.bump();
-                Ok(TypeExpr {
-                    kind: TypeExprKind::None,
-                    span: t.span,
-                })
+                Ok(Node::leaf(Kind::TNone, "", t.span))
             }
             T::Name(n) if n == "rust" && matches!(self.peek_nth(1), T::Dot) => {
                 self.rust_type_atom()
             }
             T::Name(n) => {
                 let t = self.bump();
-                let name = Ident {
-                    name: n,
-                    span: t.span,
-                };
+                let name = Node::leaf(Kind::Name, &n, t.span);
                 let mut args = Vec::new();
                 if self.eat(&T::LBracket) {
                     args = self.type_arg_list()?;
                 }
-                Ok(TypeExpr {
-                    kind: TypeExprKind::Name { name, args },
-                    span: self.since(t.span.start),
-                })
+                Ok(v::TName::new(self.since(t.span.start), name, args))
             }
             T::LBrace if !self.quotes.is_empty() => {
                 let (i, span) = self.hole()?;
-                Ok(TypeExpr {
-                    kind: TypeExprKind::Hole(i),
-                    span,
-                })
+                Ok(Node::leaf(Kind::THole, &i.to_string(), span))
             }
             T::Fn => self.nested(|p| p.fn_type()),
             T::LParen => {
                 let open = self.bump();
                 let inner = self.nested(|p| p.type_expr())?;
                 self.expect(&T::RParen, "`)` after the parenthesized type")?;
-                Ok(TypeExpr {
-                    kind: TypeExprKind::Paren(Box::new(inner)),
-                    span: self.since(open.span.start),
-                })
+                Ok(v::TParen::new(self.since(open.span.start), inner))
             }
             _ => Err(self.expected("a type")),
         }

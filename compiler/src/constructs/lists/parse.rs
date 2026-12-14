@@ -1,4 +1,3 @@
-use crate::pipeline::ast::*;
 use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::*;
 
@@ -6,7 +5,7 @@ impl Parser<'_> {
     /// A comprehension's `for` with a tuple pattern.
     /// What a comprehension's `for` binds: `x`, `_`, or names in a tuple
     /// (`i, x` or `(i, x)`).
-    pub(crate) fn comp_target(&mut self) -> PResult<CompTarget> {
+    pub(crate) fn comp_target(&mut self) -> PResult<Node> {
         let start = self.span().start;
         let paren = self.eat(&T::LParen);
         let mut items = vec![self.target_name()?];
@@ -22,20 +21,17 @@ impl Parser<'_> {
         if items.len() == 1 {
             return Ok(items.remove(0));
         }
-        Ok(CompTarget::Tuple(items, self.since(start)))
+        Ok(v::Targets::new(self.since(start), items))
     }
 
-    fn target_name(&mut self) -> PResult<CompTarget> {
+    fn target_name(&mut self) -> PResult<Node> {
         match self.peek().clone() {
             T::Name(n) => {
                 let t = self.bump();
                 Ok(if n == "_" {
-                    CompTarget::Discard(t.span)
+                    Node::leaf(Kind::Discard, "", t.span)
                 } else {
-                    CompTarget::Name(Ident {
-                        name: n,
-                        span: t.span,
-                    })
+                    Node::leaf(Kind::Name, &n, t.span)
                 })
             }
             _ => Err(self.expected("a name after `for`")),
@@ -43,7 +39,7 @@ impl Parser<'_> {
     }
 
     /// After `(`: a parenthesized expression or a tuple, through the `)`.
-    pub(crate) fn paren_or_tuple(&mut self, start: usize) -> PResult<Expr> {
+    pub(crate) fn paren_or_tuple(&mut self, start: usize) -> PResult<Node> {
         if self.at(&T::RParen) {
             let _ = self.error_here(
                 "an empty tuple `()` isn't supported; a tuple has at least two elements",
@@ -53,10 +49,7 @@ impl Parser<'_> {
         let first = self.expr()?;
         if !self.at(&T::Comma) {
             self.expect(&T::RParen, "`)`")?;
-            return Ok(Expr {
-                kind: ExprKind::Paren(Box::new(first)),
-                span: self.since(start),
-            });
+            return Ok(v::Paren::new(self.since(start), first));
         }
         let mut items = vec![first];
         while self.eat(&T::Comma) {
@@ -75,24 +68,18 @@ impl Parser<'_> {
             return Err(self.expected("`,` or `)` in the tuple"));
         }
         self.bump();
-        Ok(Expr {
-            kind: ExprKind::Tuple(items),
-            span: self.since(start),
-        })
+        Ok(v::Tuple::new(self.since(start), items))
     }
 
     /// After `[`: a list literal or a comprehension, through the `]`.
-    pub(crate) fn list_or_comprehension(&mut self, start: usize) -> PResult<Expr> {
+    pub(crate) fn list_or_comprehension(&mut self, start: usize) -> PResult<Node> {
         let mut items = Vec::new();
         while !self.at(&T::RBracket) {
             let item = if self.at(&T::Star) {
                 let star = self.span().start;
                 self.bump();
                 let inner = self.expr()?;
-                Expr {
-                    kind: ExprKind::Spread(Box::new(inner)),
-                    span: self.since(star),
-                }
+                v::Spread::new(self.since(star), inner)
             } else {
                 self.expr()?
             };
@@ -105,16 +92,13 @@ impl Parser<'_> {
             }
         }
         self.bump();
-        Ok(Expr {
-            kind: ExprKind::List(items),
-            span: self.since(start),
-        })
+        Ok(v::List::new(self.since(start), items))
     }
 
     /// The clauses of a comprehension after its element, through the `]`.
     /// An iterable or condition is an `or` expression, as in Python, so
     /// `[x for x in xs if p(x)]` doesn't read `xs if ...` as a conditional.
-    pub(crate) fn comprehension(&mut self, start: usize, elem: Expr, close: &T) -> PResult<Expr> {
+    pub(crate) fn comprehension(&mut self, start: usize, elem: Node, close: &T) -> PResult<Node> {
         let mut clauses = Vec::new();
         loop {
             let clause_start = self.span().start;
@@ -124,31 +108,20 @@ impl Parser<'_> {
                     let target = self.comp_target()?;
                     self.expect(&T::In, "`in`")?;
                     let iter = self.or_expr()?;
-                    clauses.push(CompClause::For {
-                        target,
-                        span: self.since(clause_start),
-                        iter,
-                    });
+                    clauses.push(v::CompFor::new(self.since(clause_start), target, iter));
                 }
                 T::If => {
                     self.bump();
                     let cond = self.or_expr()?;
-                    clauses.push(CompClause::If {
-                        span: self.since(clause_start),
-                        cond,
-                    });
+                    clauses.push(v::CompIf::new(self.since(clause_start), cond));
                 }
                 t if t == *close => {
                     self.bump();
-                    let (elem, dict) = (Box::new(elem), *close == T::RBrace);
-                    let kind = if dict {
-                        ExprKind::DictComp { elem, clauses }
+                    let span = self.since(start);
+                    return Ok(if *close == T::RBrace {
+                        v::DictComp::new(span, elem, clauses)
                     } else {
-                        ExprKind::Comprehension { elem, clauses }
-                    };
-                    return Ok(Expr {
-                        kind,
-                        span: self.since(start),
+                        v::Comp::new(span, elem, clauses)
                     });
                 }
                 _ if *close == T::RBrace => {

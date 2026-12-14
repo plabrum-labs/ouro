@@ -1,16 +1,17 @@
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
+use ouro_rt::syntax::{view as v, Kind, Node};
+
 use crate::pipeline::lexer::TokenKind as T;
-use crate::pipeline::parser::{reserved_message, PResult, Parser};
+use crate::pipeline::parser::{reserved_message, DeclDraft, PResult, Parser};
 
 impl Parser<'_> {
     /// `enum Name:` or `enum Name implements Target:`, then an indented
     /// body of variants.
-    pub(crate) fn enum_decl(&mut self) -> Option<Decl> {
+    pub(crate) fn enum_decl(&mut self) -> Option<DeclDraft> {
         let head = self.bump();
         let start = head.span.start;
         let name = self.decl_name("an enum name after `enum`")?;
-        let mut decl = Self::empty_decl(DeclHead::Enum, head.span, name);
+        let mut decl = DeclDraft::new(Kind::Enum, head.span, name);
         if self.enum_header(&mut decl).is_err() {
             decl.header_error = true;
             self.skip_to_top_level();
@@ -19,7 +20,7 @@ impl Parser<'_> {
         Some(decl)
     }
 
-    pub(crate) fn enum_header(&mut self, decl: &mut Decl) -> PResult<()> {
+    pub(crate) fn enum_header(&mut self, decl: &mut DeclDraft) -> PResult<()> {
         if self.at(&T::LBracket) {
             self.type_params(decl)?;
         }
@@ -27,22 +28,7 @@ impl Parser<'_> {
             return Err(self.error_here("enums with values aren't supported yet"));
         }
         if matches!(self.peek(), T::Name(w) if w == "implements") {
-            let word = self.bump();
-            let target = self.type_expr()?;
-            let mut more = Vec::new();
-            while self.eat(&T::Comma) {
-                more.push(self.type_expr()?);
-            }
-            let last = more.last().map_or(target.span, |t| t.span);
-            decl.relation = Some(Relation {
-                span: word.span.to(last),
-                word: Ident {
-                    name: "implements".into(),
-                    span: word.span,
-                },
-                target,
-                more,
-            });
+            decl.relation = Some(self.implements_clause()?);
         }
         self.colon_or_missing("after the enum header")?;
         if !self.at(&T::Newline) {
@@ -79,8 +65,8 @@ impl Parser<'_> {
     /// Enum variants until the `Dedent` closing the body, which is consumed.
     pub(crate) fn variants_until_dedent(
         &mut self,
-        variants: &mut Vec<Variant>,
-        members: &mut Vec<Member>,
+        variants: &mut Vec<Node>,
+        members: &mut Vec<Node>,
     ) {
         loop {
             match self.peek().clone() {
@@ -98,8 +84,8 @@ impl Parser<'_> {
                     self.variants_until_dedent(variants, members);
                 }
                 T::Def => {
-                    if let Some(d) = self.def(DeclHead::Def, true) {
-                        members.push(Member::Decl(d));
+                    if let Some(d) = self.def(Kind::Def, true) {
+                        members.push(d.finish());
                     }
                 }
                 T::Name(_) => {
@@ -123,15 +109,12 @@ impl Parser<'_> {
     }
 
     /// `Name` or `Name(field: Type, ...)`, through the end of the line.
-    pub(crate) fn variant(&mut self) -> Option<Variant> {
+    pub(crate) fn variant(&mut self) -> Option<Node> {
         let T::Name(n) = self.peek().clone() else {
             unreachable!("variant() is called at a name");
         };
         let t = self.bump();
-        let name = Ident {
-            name: n,
-            span: t.span,
-        };
+        let name = Node::leaf(Kind::Name, &n, t.span);
         let mut fields = Vec::new();
         let mut parens = false;
         if self.at(&T::LParen) {
@@ -143,26 +126,23 @@ impl Parser<'_> {
                         return Err(self.expected("a field name"));
                     };
                     let ft = self.bump();
-                    let fname = Ident {
-                        name: fname,
-                        span: ft.span,
-                    };
+                    let fname = Node::leaf(Kind::Name, &fname, ft.span);
                     if !self.at(&T::Colon) {
                         return Err(self.expected(&format!(
                             "`:` and a type after the field name, as in `{}: int`",
-                            fname.name
+                            fname.text
                         )));
                     }
                     self.bump();
                     let ty = self.type_expr()?;
-                    fields.push(Field {
-                        private: None,
-                        span: fname.span.to(ty.span),
-                        name: fname,
+                    fields.push(v::Field::new(
+                        fname.span.to(ty.span),
+                        None,
+                        fname,
                         ty,
-                        default: None,
-                        doc: None,
-                    });
+                        None,
+                        None,
+                    ));
                     if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                         return Err(self.expected("`,` or `)` in the case's fields"));
                     }
@@ -172,25 +152,24 @@ impl Parser<'_> {
             })();
             if parsed.is_err() {
                 self.skip_stmt();
-                return Some(Variant {
-                    span: self.since(name.span.start),
-                    name,
-                    fields,
-                    parens,
-                    broken: true,
-                });
+                let span = self.since(name.span.start);
+                return Some(Self::variant_node(span, name, fields, parens, true));
             }
         }
         let span = self.since(name.span.start);
         if self.line_end().is_err() {
             self.skip_stmt();
         }
-        Some(Variant {
-            name,
-            fields,
-            parens,
-            broken: false,
+        Some(Self::variant_node(span, name, fields, parens, false))
+    }
+
+    fn variant_node(span: Span, name: Node, fields: Vec<Node>, parens: bool, broken: bool) -> Node {
+        v::Variant::new(
             span,
-        })
+            name,
+            v::Fields::new(span, fields),
+            parens.then(|| Node::leaf(Kind::Parens, "", span)),
+            broken.then(|| Node::leaf(Kind::Broken, "", span)),
+        )
     }
 }

@@ -1,36 +1,50 @@
 use crate::driver::diag::Diagnostic;
-use crate::pipeline::ast::*;
+use crate::driver::span::Span;
 use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::*;
 
 impl Parser<'_> {
-    pub(crate) fn return_stmt(&mut self) -> StmtKind {
-        self.bump();
+    pub(crate) fn return_stmt(&mut self) -> Node {
+        let kw = self.bump().span;
         if self.at_line_end() {
             self.eat(&T::Newline);
-            return StmtKind::Return(None);
+            return v::Return::new(kw, None);
         }
         let at = self.span().start;
         match self.expr() {
-            Ok(e) => self.line_end_or_skip(StmtKind::Return(Some(e))),
+            Ok(e) => {
+                let r = v::Return::new(kw, Some(e));
+                self.line_end_or_skip(r)
+            }
             Err(Recover) => {
                 self.skip_stmt();
                 // Keep the `return` so later stages don't report a missing
                 // return on top of the syntax error.
-                StmtKind::Return(Some(self.error_expr(at)))
+                v::Return::new(kw, Some(self.error_expr(at)))
             }
         }
     }
 
-    pub(crate) fn simple_stmt(&mut self) -> StmtKind {
+    /// `target: ty = value except ...`; its span is set by `stmt`.
+    fn let_node(&self, target: Node, ty: Option<Node>, value: Node, except: Option<Node>) -> Node {
+        v::Let::new(
+            Span::point(self.file, self.prev_end),
+            target,
+            ty,
+            value,
+            except,
+        )
+    }
+
+    pub(crate) fn simple_stmt(&mut self) -> Node {
         let lhs = match self.expr() {
             Ok(e) => e,
             Err(Recover) => {
                 self.skip_stmt();
-                return StmtKind::Error;
+                return self.stmt_error();
             }
         };
-        let lhs = if self.at(&T::Comma) && matches!(lhs.kind, ExprKind::Name(_)) {
+        let lhs = if self.at(&T::Comma) && lhs.kind == Kind::Name {
             let start = lhs.span.start;
             let mut items = vec![lhs];
             while self.eat(&T::Comma) {
@@ -38,44 +52,38 @@ impl Parser<'_> {
                     Ok(e) => items.push(e),
                     Err(Recover) => {
                         self.skip_stmt();
-                        return StmtKind::Error;
+                        return self.stmt_error();
                     }
                 }
             }
             if !self.at(&T::Assign) {
                 let _ = self.expected("`=` after the names");
                 self.skip_stmt();
-                return StmtKind::Error;
+                return self.stmt_error();
             }
-            Expr {
-                kind: ExprKind::Tuple(items),
-                span: self.since(start),
-            }
+            v::Tuple::new(self.since(start), items)
         } else {
             lhs
         };
         match self.peek().clone() {
             // `x: T = e` needs a name before the `:`; anything else (often
             // a misspelled keyword, as in `iff x:`) is a stray `:`.
-            T::Colon if !matches!(lhs.kind, ExprKind::Name(_)) => {
-                self.line_end_or_skip(StmtKind::Expr(lhs))
+            T::Colon if lhs.kind != Kind::Name => {
+                let e = v::ExprStmt::new(lhs.span, lhs);
+                self.line_end_or_skip(e)
             }
             T::Assign | T::Colon => {
                 let Some(target) = self.bind_target(&lhs) else {
                     self.skip_stmt();
-                    return StmtKind::Error;
+                    return self.stmt_error();
                 };
                 let ty = if self.eat(&T::Colon) {
                     match self.type_expr() {
                         Ok(t) => Some(t),
                         Err(Recover) => {
                             self.skip_stmt();
-                            return StmtKind::Let {
-                                target,
-                                ty: None,
-                                value: self.error_expr(lhs.span.start),
-                                except: None,
-                            };
+                            let value = self.error_expr(lhs.span.start);
+                            return self.let_node(target, None, value, None);
                         }
                     }
                 } else {
@@ -88,12 +96,8 @@ impl Parser<'_> {
                         self.expected("`=`")
                     };
                     self.skip_stmt();
-                    return StmtKind::Let {
-                        target,
-                        ty,
-                        value: self.error_expr(lhs.span.start),
-                        except: None,
-                    };
+                    let value = self.error_expr(lhs.span.start);
+                    return self.let_node(target, ty, value, None);
                 }
                 self.bump();
                 if ty.is_none() && self.at(&T::Yield) {
@@ -105,43 +109,23 @@ impl Parser<'_> {
                         let except = if self.at(&T::Except) {
                             match self.except_clause() {
                                 Some(e) => Some(e),
-                                None => {
-                                    return StmtKind::Let {
-                                        target,
-                                        ty,
-                                        value,
-                                        except: None,
-                                    };
-                                }
+                                None => return self.let_node(target, ty, value, None),
                             }
                         } else {
                             None
                         };
                         if except.is_some() {
                             // The block has consumed its own line end.
-                            StmtKind::Let {
-                                target,
-                                ty,
-                                value,
-                                except,
-                            }
+                            self.let_node(target, ty, value, except)
                         } else {
-                            self.line_end_or_skip(StmtKind::Let {
-                                target,
-                                ty,
-                                value,
-                                except: None,
-                            })
+                            let l = self.let_node(target, ty, value, None);
+                            self.line_end_or_skip(l)
                         }
                     }
                     Err(Recover) => {
                         self.skip_stmt();
-                        StmtKind::Let {
-                            target,
-                            ty,
-                            value: self.error_expr(at),
-                            except: None,
-                        }
+                        let value = self.error_expr(at);
+                        self.let_node(target, ty, value, None)
                     }
                 }
             }
@@ -163,31 +147,28 @@ impl Parser<'_> {
                     format!("bindings are immutable; write a new name instead of `{shown}`"),
                 );
                 self.skip_stmt();
-                StmtKind::Error
+                self.stmt_error()
             }
-            _ => self.line_end_or_skip(StmtKind::Expr(lhs)),
+            _ => {
+                let e = v::ExprStmt::new(lhs.span, lhs);
+                self.line_end_or_skip(e)
+            }
         }
     }
 
-    pub(crate) fn bind_target(&mut self, lhs: &Expr) -> Option<BindTarget> {
-        match &lhs.kind {
-            ExprKind::Name(n) if n == "_" => Some(BindTarget::Discard(lhs.span)),
-            ExprKind::Name(n) => Some(BindTarget::Name(Ident {
-                name: n.clone(),
-                span: lhs.span,
-            })),
-            ExprKind::Error => None,
-            ExprKind::Tuple(items) => {
+    pub(crate) fn bind_target(&mut self, lhs: &Node) -> Option<Node> {
+        match lhs.kind {
+            Kind::Name if &*lhs.text == "_" => Some(Node::leaf(Kind::Discard, "", lhs.span)),
+            Kind::Name => Some(lhs.clone()),
+            Kind::ErrorExpr => None,
+            Kind::Tuple => {
                 let mut targets = Vec::new();
-                for item in items {
-                    match &item.kind {
-                        ExprKind::Name(n) if n == "_" => {
-                            targets.push(BindTarget::Discard(item.span))
+                for item in lhs.children.iter() {
+                    match item.kind {
+                        Kind::Name if &*item.text == "_" => {
+                            targets.push(Node::leaf(Kind::Discard, "", item.span))
                         }
-                        ExprKind::Name(n) => targets.push(BindTarget::Name(Ident {
-                            name: n.clone(),
-                            span: item.span,
-                        })),
+                        Kind::Name => targets.push(item.clone()),
                         _ => {
                             self.error_at(
                                 item.span,
@@ -197,9 +178,10 @@ impl Parser<'_> {
                         }
                     }
                 }
-                Some(BindTarget::Tuple(targets, lhs.span))
+                Some(v::Targets::new(lhs.span, targets))
             }
-            ExprKind::Field { base, name } => {
+            Kind::Attr => {
+                let (base, name) = (&lhs.children[0], &lhs.children[1]);
                 let line_end = self.tokens[self.pos..]
                     .iter()
                     .find(|t| matches!(t.kind, T::Newline | T::Eof))
@@ -218,14 +200,14 @@ impl Parser<'_> {
                 )
                 .with_note(format!(
                     "make an updated copy with `replace({base}, {}={value})`",
-                    name.name
+                    name.text
                 ));
                 if !self.line_has_lexer_error() {
                     self.diags.push(d);
                 }
                 None
             }
-            ExprKind::Index { .. } => {
+            Kind::Index => {
                 self.error_at(lhs.span, "elements can't be assigned; values are immutable");
                 None
             }
@@ -238,7 +220,7 @@ impl Parser<'_> {
 
     /// The condition and block of an `if` or `elif` (the keyword has been
     /// consumed).
-    pub(crate) fn cond_block(&mut self, start: usize, context: &str) -> CondBlock {
+    pub(crate) fn cond_block(&mut self, start: usize, context: &str) -> Node {
         let cond_at = self.span().start;
         let cond = match self.header_expr() {
             Ok(e) if self.at(&T::Assign) => {
@@ -247,10 +229,7 @@ impl Parser<'_> {
                 if self.skip_to_colon_on_line() {
                     // The half before `=` isn't the intended condition; keep
                     // it as an error node so the checker says nothing more.
-                    Expr {
-                        kind: ExprKind::Error,
-                        span: e.span,
-                    }
+                    Node::leaf(Kind::ErrorExpr, "", e.span)
                 } else {
                     return self.failed_branch(start);
                 }
@@ -268,10 +247,7 @@ impl Parser<'_> {
         // Without its `:` the header is probably half-typed: its names
         // aren't worth checking.
         let cond = if self.colon_was_missing {
-            Expr {
-                kind: ExprKind::Error,
-                span: cond.span,
-            }
+            Node::leaf(Kind::ErrorExpr, "", cond.span)
         } else {
             cond
         };
@@ -279,36 +255,20 @@ impl Parser<'_> {
             Ok(_) => self.block(context),
             Err(Recover) => return self.failed_branch(start),
         };
-        CondBlock {
-            cond,
-            body,
-            span: self.since(start),
-        }
+        v::Branch::new(self.since(start), cond, body)
     }
 
     /// A branch whose header could not be parsed: skip it and stand in a
     /// body that later stages treat as unknown.
-    pub(crate) fn failed_branch(&mut self, start: usize) -> CondBlock {
+    pub(crate) fn failed_branch(&mut self, start: usize) -> Node {
         let at = self.prev_end;
         self.skip_stmt();
         let span = self.sp(start, at);
-        CondBlock {
-            cond: Expr {
-                kind: ExprKind::Error,
-                span,
-            },
-            body: Block {
-                stmts: vec![Stmt {
-                    kind: StmtKind::Error,
-                    span,
-                }],
-                span,
-            },
-            span,
-        }
+        let body = v::Block::new(span, vec![Node::leaf(Kind::StmtError, "", span)]);
+        v::Branch::new(span, Node::leaf(Kind::ErrorExpr, "", span), body)
     }
 
-    pub(crate) fn if_stmt(&mut self) -> StmtKind {
+    pub(crate) fn if_stmt(&mut self) -> Node {
         let start = self.bump().span.start;
         let mut branches = vec![self.cond_block(start, "after the `if` condition")];
         while self.at(&T::Elif) {
@@ -320,12 +280,9 @@ impl Parser<'_> {
             self.bump();
             else_body = Some(match self.colon_or_missing("after `else`") {
                 Ok(_) => self.block("after `else`"),
-                Err(Recover) => self.failed_branch(self.prev_end).body,
+                Err(Recover) => self.failed_branch(self.prev_end).children[1].clone(),
             });
         }
-        StmtKind::If {
-            branches,
-            else_body,
-        }
+        v::If::new(self.sp(start, self.prev_end), branches, else_body)
     }
 }

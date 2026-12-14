@@ -3,19 +3,22 @@ use super::*;
 impl Parser<'_> {
     // ----- declarations -------------------------------------------------
 
-    pub(super) fn module(&mut self) -> Module {
+    pub(super) fn module(&mut self) -> (Vec<Import>, Vec<Node>) {
         let mut decls = Vec::new();
         let mut imports = Vec::new();
         while self.top_item(&mut decls, &mut imports) {}
-        Module {
-            imports,
-            decls,
-            span: self.sp(0, self.src.len()),
-        }
+        (imports, decls)
     }
 
     /// One top-level item; `false` at the end of the file.
-    pub(crate) fn top_item(&mut self, decls: &mut Vec<Decl>, imports: &mut Vec<Import>) -> bool {
+    pub(crate) fn top_item(&mut self, decls: &mut Vec<Node>, imports: &mut Vec<Import>) -> bool {
+        let mut drafts = Vec::new();
+        let more = self.top_draft(&mut drafts, imports);
+        decls.extend(drafts.into_iter().map(DeclDraft::finish));
+        more
+    }
+
+    fn top_draft(&mut self, decls: &mut Vec<DeclDraft>, imports: &mut Vec<Import>) -> bool {
         {
             match self.peek().clone() {
                 T::Eof => return false,
@@ -45,7 +48,7 @@ impl Parser<'_> {
                     self.bump();
                 }
                 T::Def => {
-                    if let Some(d) = self.def(DeclHead::Def, false) {
+                    if let Some(d) = self.def(Kind::Def, false) {
                         decls.push(d);
                     }
                 }
@@ -131,9 +134,9 @@ impl Parser<'_> {
     }
 
     /// A declaration after `private`.
-    pub(super) fn top_decl(&mut self) -> Option<Decl> {
+    pub(super) fn top_decl(&mut self) -> Option<DeclDraft> {
         match self.peek().clone() {
-            T::Def => self.def(DeclHead::Def, false),
+            T::Def => self.def(Kind::Def, false),
             T::Name(w) if w == "extern" && self.peek_nth(1) == &T::Def => self.extern_def(),
             T::Name(w) if w == "record" && self.named_next() => self.record(),
             T::Name(w) if w == "type" && self.named_next() => self.type_decl(),
@@ -151,29 +154,26 @@ impl Parser<'_> {
     }
 
     /// `name = expr` or `name: T = expr` at the top level.
-    pub(super) fn value_decl(&mut self) -> Option<Decl> {
+    pub(super) fn value_decl(&mut self) -> Option<DeclDraft> {
         let start = self.span().start;
-        let kind = self.simple_stmt();
+        let stmt = self.simple_stmt();
         let span = self.since(start);
-        match kind {
-            StmtKind::Let {
-                target: BindTarget::Name(name),
-                ty,
-                value,
-                ..
-            } => {
-                let mut d = Self::empty_decl(DeclHead::Value, name.span, name);
-                d.ret = ty;
-                d.init = Some(value);
-                d.span = span;
-                Some(d)
-            }
-            StmtKind::Let { .. } => {
-                self.error_at(span, "a top-level binding needs a name, not `_`");
-                None
-            }
-            _ => None,
+        if stmt.kind != Kind::Let {
+            return None;
         }
+        let v::Stmt::Let(l) = v::Stmt::of(&stmt) else {
+            return None;
+        };
+        if l.target().node().kind != Kind::Name {
+            self.error_at(span, "a top-level binding needs a name, not `_`");
+            return None;
+        }
+        let name = l.target().node().clone();
+        let mut d = DeclDraft::new(Kind::Value, name.span, name);
+        d.ret = l.ty().map(|t| t.node().clone());
+        d.init = Some(l.value().node().clone());
+        d.span = span;
+        Some(d)
     }
 
     /// A name follows the head word: a plain one, or a hole in a quote.
@@ -186,21 +186,15 @@ impl Parser<'_> {
     }
 
     /// The name after a declaration's head word, or report `what` missing.
-    pub(crate) fn decl_name(&mut self, what: &str) -> Option<Ident> {
+    pub(crate) fn decl_name(&mut self, what: &str) -> Option<Node> {
         if self.at(&T::LBrace) && !self.quotes.is_empty() {
             let (i, span) = self.hole().ok()?;
-            return Some(Ident {
-                name: format!("{{{i}}}"),
-                span,
-            });
+            return Some(Node::leaf(Kind::Name, &format!("{{{i}}}"), span));
         }
         match self.peek().clone() {
             T::Name(n) => {
                 let t = self.bump();
-                Some(Ident {
-                    name: n,
-                    span: t.span,
-                })
+                Some(Node::leaf(Kind::Name, &n, t.span))
             }
             _ => {
                 let _ = self.expected(what);
@@ -210,17 +204,14 @@ impl Parser<'_> {
     }
 
     /// `[T, U: Eq]` after a declaration name (the `[` is the next token).
-    pub(crate) fn type_params(&mut self, decl: &mut Decl) -> PResult<()> {
+    pub(crate) fn type_params(&mut self, decl: &mut DeclDraft) -> PResult<()> {
         self.bump(); // `[`
         loop {
             let T::Name(n) = self.peek().clone() else {
                 return Err(self.expected("a type parameter name, as in `[T]`"));
             };
             let t = self.bump();
-            let name = Ident {
-                name: n,
-                span: t.span,
-            };
+            let name = Node::leaf(Kind::Name, &n, t.span);
             let bound = if self.eat(&T::Colon) {
                 Some(self.type_expr()?)
             } else {
@@ -230,7 +221,7 @@ impl Parser<'_> {
                 Some(b) => name.span.to(b.span),
                 None => name.span,
             };
-            decl.type_params.push(TypeParam { name, bound, span });
+            decl.tparams.push(v::Tparam::new(span, name, bound));
             if self.eat(&T::Comma) {
                 if self.at(&T::RBracket) {
                     break;
@@ -243,34 +234,6 @@ impl Parser<'_> {
             return Err(self.expected("`,` or `]` in the type parameters"));
         }
         Ok(())
-    }
-
-    pub(crate) fn empty_decl(head: DeclHead, head_span: Span, name: Ident) -> Decl {
-        Decl {
-            head,
-            head_span,
-            name,
-            doc: None,
-            type_params: Vec::new(),
-            params: None,
-            ret: None,
-            lends: None,
-            raises: None,
-            relation: None,
-            value: None,
-            init: None,
-            private: None,
-            body: None,
-            members: Vec::new(),
-            variants: Vec::new(),
-            header_error: false,
-            form: None,
-            on: None,
-            derive: None,
-            external: None,
-            stub: None,
-            span: head_span,
-        }
     }
 
     /// Expect the `:` that opens a block. If it is missing but the next line

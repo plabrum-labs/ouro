@@ -5,7 +5,7 @@ impl Parser<'_> {
 
     /// Parse an indented block; the `:` has been consumed (or reported
     /// missing). Always returns a block; errors are reported inside.
-    pub(crate) fn block(&mut self, context: &str) -> Block {
+    pub(crate) fn block(&mut self, context: &str) -> Node {
         let start = self.prev_end;
         let mut reported = false;
         if !self.at(&T::Newline) {
@@ -23,13 +23,8 @@ impl Parser<'_> {
                 };
                 self.error_at(span, format!("expected an indented block {context}"));
             }
-            return Block {
-                stmts: vec![Stmt {
-                    kind: StmtKind::Error,
-                    span: Span::point(self.file, start),
-                }],
-                span: Span::point(self.file, start),
-            };
+            let at = Span::point(self.file, start);
+            return v::Block::new(at, vec![Node::leaf(Kind::StmtError, "", at)]);
         }
         self.bump();
         let mut stmts = Vec::new();
@@ -40,16 +35,17 @@ impl Parser<'_> {
         if nested.is_err() {
             // Too deep: skip the whole block.
             self.skip_rest_of_block();
-            stmts.push(Stmt {
-                kind: StmtKind::Error,
-                span: Span::point(self.file, start),
-            });
+            stmts.push(Node::leaf(
+                Kind::StmtError,
+                "",
+                Span::point(self.file, start),
+            ));
         }
         let span = match (stmts.first(), stmts.last()) {
             (Some(a), Some(b)) => a.span.to(b.span),
             _ => Span::point(self.file, start),
         };
-        Block { stmts, span }
+        v::Block::new(span, stmts)
     }
 
     /// Skip to just after the `Dedent` that closes the current block.
@@ -74,7 +70,7 @@ impl Parser<'_> {
 
     /// Parse statements until the `Dedent` closing the current block, and
     /// consume it.
-    pub(crate) fn stmts_until_dedent(&mut self, stmts: &mut Vec<Stmt>) {
+    pub(crate) fn stmts_until_dedent(&mut self, stmts: &mut Vec<Node>) {
         loop {
             match self.peek() {
                 T::Dedent => {
@@ -87,7 +83,7 @@ impl Parser<'_> {
                 }
                 T::Indent => self.orphan_lines(stmts),
                 _ => {
-                    let after_error = stmts.last().is_some_and(|s| s.kind == StmtKind::Error);
+                    let after_error = stmts.last().is_some_and(|s| s.kind == Kind::StmtError);
                     stmts.push(self.stmt(after_error));
                 }
             }
@@ -96,26 +92,28 @@ impl Parser<'_> {
 
     /// Over-indented lines: report once, then parse them as part of this
     /// block so their contents still count.
-    pub(crate) fn orphan_lines(&mut self, stmts: &mut Vec<Stmt>) {
+    pub(crate) fn orphan_lines(&mut self, stmts: &mut Vec<Node>) {
         self.bump();
         // One error says enough (none, if the line above already
         // has one).
-        let after_error = stmts.last().is_some_and(|s| s.kind == StmtKind::Error);
+        let after_error = stmts.last().is_some_and(|s| s.kind == Kind::StmtError);
         if !after_error {
             let _ = self.error_here("unexpected indentation");
         }
         let before = self.diags.len();
         let mut orphans = Vec::new();
         self.stmts_until_dedent(&mut orphans);
-        let bare_return = matches!(stmts.last().map(|s| &s.kind), Some(StmtKind::Return(None)));
-        let half_typed = stmts.last().is_some_and(Stmt::ends_with_name);
+        let bare_return = stmts
+            .last()
+            .is_some_and(|s| s.kind == Kind::Return && s.children[0].is_absent());
+        let half_typed = stmts.last().is_some_and(ends_with_name);
         if self.diags.len() > before || after_error || bare_return || half_typed {
             // The lines are the orphaned rest of a line that was
             // edited, not code: what they say is dropped, and
             // so is what the line above says.
             self.diags.truncate(before);
             if let Some(last) = stmts.last_mut() {
-                last.forget_expression();
+                forget_expression(last);
             }
         } else {
             // Over-indented but fine: keep their contents.
@@ -125,12 +123,13 @@ impl Parser<'_> {
 
     /// One statement. `after_error`: the previous statement in this block
     /// failed to parse.
-    pub(crate) fn stmt(&mut self, after_error: bool) -> Stmt {
+    pub(crate) fn stmt(&mut self, after_error: bool) -> Node {
         let start = self.span().start;
-        let kind = match self.peek().clone() {
+        let mut stmt = match self.peek().clone() {
             T::Pass => {
                 self.bump();
-                self.line_end_or_skip(StmtKind::Pass)
+                let pass = Node::leaf(Kind::Pass, "", self.span());
+                self.line_end_or_skip(pass)
             }
             T::Return => self.return_stmt(),
             T::Raise => self.raise_stmt(),
@@ -140,7 +139,7 @@ impl Parser<'_> {
             T::Except => {
                 let _ = self.stray_except();
                 self.skip_stmt();
-                StmtKind::Error
+                self.stmt_error()
             }
             T::If => self.if_stmt(),
             T::Name(w) if w == "match" && self.at_match_stmt() => self.match_stmt(),
@@ -152,7 +151,7 @@ impl Parser<'_> {
                 self.bump();
                 let _ = self.error_here("expected an expression after `match`");
                 self.skip_stmt();
-                StmtKind::Error
+                self.stmt_error()
             }
             T::Elif | T::Else => {
                 let word = if self.at(&T::Elif) { "elif" } else { "else" };
@@ -163,7 +162,7 @@ impl Parser<'_> {
                     self.error_at(span, format!("`{word}` without a matching `if`"));
                 }
                 self.skip_stmt();
-                StmtKind::Error
+                self.stmt_error()
             }
             T::Def => {
                 let span = self.span();
@@ -172,36 +171,39 @@ impl Parser<'_> {
                     "functions can't be defined inside other functions; move this `def` to the top level",
                 );
                 self.skip_stmt();
-                StmtKind::Error
+                self.stmt_error()
             }
             T::Reserved(w) => {
                 let span = self.span();
                 self.error_at(span, reserved_message(w));
                 self.skip_stmt();
-                StmtKind::Error
+                self.stmt_error()
             }
             T::For => {
                 let span = self.span();
                 self.error_at(span, reserved_message("for"));
                 self.skip_stmt();
-                StmtKind::Error
+                self.stmt_error()
             }
             _ => self.simple_stmt(),
         };
-        Stmt {
-            kind,
-            span: self.since(start),
-        }
+        stmt.span = self.since(start);
+        stmt
+    }
+
+    /// A failed statement; whoever parsed it from its start gives it its span.
+    pub(crate) fn stmt_error(&self) -> Node {
+        Node::leaf(Kind::StmtError, "", Span::point(self.file, self.prev_end))
     }
 
     /// Expect the end of the line. On failure, report, skip the line, and
     /// return `Error`; otherwise return `kind`.
-    pub(crate) fn line_end_or_skip(&mut self, kind: StmtKind) -> StmtKind {
+    pub(crate) fn line_end_or_skip(&mut self, stmt: Node) -> Node {
         match self.line_end() {
-            Ok(()) => kind,
+            Ok(()) => stmt,
             Err(Recover) => {
                 self.skip_stmt();
-                StmtKind::Error
+                self.stmt_error()
             }
         }
     }
@@ -220,10 +222,39 @@ impl Parser<'_> {
         }
     }
 
-    pub(crate) fn error_expr(&self, at: usize) -> Expr {
-        Expr {
-            kind: ExprKind::Error,
-            span: self.sp(at, self.prev_end.max(at)),
-        }
+    pub(crate) fn error_expr(&self, at: usize) -> Node {
+        Node::leaf(Kind::ErrorExpr, "", self.sp(at, self.prev_end.max(at)))
     }
+}
+
+/// Where the expression a statement ends with is: `x = e`, `return e`, `e`,
+/// `raise e`.
+fn last_expr_slot(s: &Node) -> Option<usize> {
+    match s.kind {
+        Kind::Let => Some(2),
+        Kind::Return | Kind::ExprStmt | Kind::Raise => Some(0),
+        _ => None,
+    }
+}
+
+/// Whether the statement ends with a lone name: when more indented lines
+/// follow, most likely a half-typed one.
+fn ends_with_name(s: &Node) -> bool {
+    last_expr_slot(s).is_some_and(|i| s.children[i].kind == Kind::Name)
+}
+
+/// Make the expression the statement ends with an error node, keeping any
+/// name it binds: the code after it shows the line was cut off.
+fn forget_expression(s: &mut Node) {
+    let Some(i) = last_expr_slot(s) else {
+        return;
+    };
+    let old = &s.children[i];
+    if old.is_absent() && s.kind == Kind::Raise {
+        return;
+    }
+    let span = if old.is_absent() { s.span } else { old.span };
+    let mut kids = s.children.to_vec();
+    kids[i] = Node::leaf(Kind::ErrorExpr, "", span);
+    *s = Node::new(s.kind, &s.text, kids, s.span);
 }

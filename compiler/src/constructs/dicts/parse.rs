@@ -1,10 +1,9 @@
-use crate::pipeline::ast::*;
 use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::*;
 
 impl Parser<'_> {
     /// After `{`: a dict literal or a dict comprehension, through the `}`.
-    pub(crate) fn dict_or_comprehension(&mut self, start: usize) -> PResult<Expr> {
+    pub(crate) fn dict_or_comprehension(&mut self, start: usize) -> PResult<Node> {
         let mut items = Vec::new();
         while !self.at(&T::RBrace) {
             let item_start = self.span().start;
@@ -14,10 +13,7 @@ impl Parser<'_> {
             }
             self.bump();
             let value = self.expr()?;
-            let pair = Expr {
-                kind: ExprKind::Tuple(vec![key, value]),
-                span: self.since(item_start),
-            };
+            let pair = v::Tuple::new(self.since(item_start), vec![key, value]);
             if items.is_empty() && self.at(&T::For) {
                 return self.comprehension(start, pair, &T::RBrace);
             }
@@ -27,9 +23,6 @@ impl Parser<'_> {
             }
         }
         self.bump();
-        Ok(Expr {
-            kind: ExprKind::Dict(items),
-            span: self.since(start),
-        })
+        Ok(v::Dict::new(self.since(start), items))
     }
 }

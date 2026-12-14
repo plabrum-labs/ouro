@@ -6,10 +6,9 @@ mod schema;
 #[cfg(test)]
 mod tests;
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::json::{self, Value};
-use crate::Str;
 
 pub use schema::{view, Kind};
 
@@ -81,8 +80,8 @@ impl Span {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node {
     pub kind: Kind,
-    pub text: Str,
-    pub children: Rc<[Node]>,
+    pub text: Arc<str>,
+    pub children: Arc<[Node]>,
     pub span: Span,
 }
 
@@ -90,7 +89,7 @@ impl Node {
     pub fn new(kind: Kind, text: &str, children: Vec<Node>, span: Span) -> Node {
         Node {
             kind,
-            text: Str::from(text),
+            text: Arc::from(text),
             children: children.into(),
             span,
         }
@@ -145,7 +144,7 @@ impl Node {
             return Err("a syntax node must be an object".into());
         };
         let mut kind = None;
-        let mut text = Str::from("");
+        let mut text: Arc<str> = Arc::from("");
         let mut children = Vec::new();
         let mut span = None;
         for (k, v) in fields {
@@ -153,7 +152,7 @@ impl Node {
                 ("k", Value::String(s)) => {
                     kind = Some(Kind::from_name(s).ok_or_else(|| format!("no node kind `{s}`"))?);
                 }
-                ("t", Value::String(s)) => text = Str::from(s.as_str()),
+                ("t", Value::String(s)) => text = Arc::from(s.as_str()),
                 ("c", Value::Array(items)) => {
                     children = items
                         .iter()

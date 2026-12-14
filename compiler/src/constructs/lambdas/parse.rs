@@ -1,11 +1,11 @@
 use crate::driver::diag::Diagnostic;
-use crate::pipeline::ast::*;
+use crate::driver::span::Span;
 use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::*;
 
 impl Parser<'_> {
     /// `fn(x, y: T) -> R => body`: the `fn` is the current token.
-    pub(crate) fn lambda(&mut self) -> PResult<Expr> {
+    pub(crate) fn lambda(&mut self) -> PResult<Node> {
         let fn_tok = self.bump();
         self.expect(&T::LParen, "`(` after `fn`")?;
         let mut params = Vec::new();
@@ -14,21 +14,13 @@ impl Parser<'_> {
                 return Err(self.expected("a parameter name"));
             };
             let name_tok = self.bump();
-            let name = Ident {
-                name: n,
-                span: name_tok.span,
-            };
+            let name = Node::leaf(Kind::Name, &n, name_tok.span);
             let ty = if self.eat(&T::Colon) {
                 Some(self.type_expr()?)
             } else {
                 None
             };
-            params.push(Param {
-                span: self.since(name.span.start),
-                name,
-                ty,
-                default: None,
-            });
+            params.push(v::Param::new(self.since(name.span.start), name, ty, None));
             if !self.eat(&T::Comma) && !self.at(&T::RParen) {
                 return Err(self.expected("`,` or `)` in the parameter list"));
             }
@@ -63,27 +55,17 @@ impl Parser<'_> {
                     );
                 }
                 let body = self.expr()?;
-                return Ok(Expr {
-                    span: fn_tok.span.to(body.span),
-                    kind: ExprKind::Lambda(Box::new(Lambda {
-                        params,
-                        ret: None,
-                        body,
-                        fn_span: fn_tok.span,
-                    })),
-                });
+                return Ok(Self::lambda_node(fn_tok.span, params, None, body));
             }
         }
         self.expect(&T::FatArrow, "`=>` and the body of the lambda")?;
         let body = self.expr()?;
-        Ok(Expr {
-            span: fn_tok.span.to(body.span),
-            kind: ExprKind::Lambda(Box::new(Lambda {
-                params,
-                ret,
-                body,
-                fn_span: fn_tok.span,
-            })),
-        })
+        Ok(Self::lambda_node(fn_tok.span, params, ret, body))
+    }
+
+    fn lambda_node(fn_span: Span, params: Vec<Node>, ret: Option<Node>, body: Node) -> Node {
+        let span = fn_span.to(body.span);
+        let kw = Some(Node::leaf(Kind::Keyword, "fn", fn_span));
+        v::Lambda::new(span, kw, v::Params::new(span, params), ret, body)
     }
 }

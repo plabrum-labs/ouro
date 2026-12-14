@@ -1,5 +1,4 @@
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::*;
 
@@ -19,24 +18,21 @@ impl Parser<'_> {
     }
 
     /// `raises E1 | E2`: the keyword is the current token.
-    pub(crate) fn raises_clause(&mut self) -> PResult<Raises> {
+    pub(crate) fn raises_clause(&mut self) -> PResult<Node> {
         let kw = self.bump();
         let ty = self.type_expr()?;
         let types = match ty.kind {
-            TypeExprKind::Union(parts) => parts,
+            Kind::TUnion => ty.children.to_vec(),
             _ => vec![ty],
         };
-        Ok(Raises {
-            types,
-            span: self.since(kw.span.start),
-        })
+        Ok(v::Raises::new(self.since(kw.span.start), types))
     }
 
-    pub(crate) fn raise_stmt(&mut self) -> StmtKind {
-        self.bump();
+    pub(crate) fn raise_stmt(&mut self) -> Node {
+        let kw = self.bump().span;
         if self.at_line_end() {
             self.eat(&T::Newline);
-            return StmtKind::Raise(None);
+            return v::Raise::new(kw, None);
         }
         let at = self.span().start;
         match self.expr() {
@@ -49,23 +45,24 @@ impl Parser<'_> {
                             .push(d.with_note("put the cause in a field of the error"));
                     }
                     self.skip_stmt();
-                    return StmtKind::Raise(Some(e));
+                    return v::Raise::new(kw, Some(e));
                 }
-                self.line_end_or_skip(StmtKind::Raise(Some(e)))
+                let r = v::Raise::new(kw, Some(e));
+                self.line_end_or_skip(r)
             }
             Err(Recover) => {
                 self.skip_stmt();
-                StmtKind::Raise(Some(self.error_expr(at)))
+                v::Raise::new(kw, Some(self.error_expr(at)))
             }
         }
     }
 
     /// `try:` block, then one or more `except` arms.
-    pub(crate) fn try_stmt(&mut self) -> StmtKind {
+    pub(crate) fn try_stmt(&mut self) -> Node {
         let try_tok = self.bump();
         if self.colon_or_missing("after `try`").is_err() {
             self.skip_stmt();
-            return StmtKind::Error;
+            return self.stmt_error();
         }
         let body = self.block("after `try`");
         let mut arms = Vec::new();
@@ -74,11 +71,11 @@ impl Parser<'_> {
         }
         if arms.is_empty() {
             // A missing body has been reported; one mistake, one report.
-            let body_missing = matches!(body.stmts.as_slice(), [s] if s.kind == StmtKind::Error);
+            let body_missing = matches!(&body.children[..], [s] if s.kind == Kind::StmtError);
             if !body_missing {
                 self.error_at(try_tok.span, "`try` needs at least one `except` clause");
             }
-            return StmtKind::Error;
+            return self.stmt_error();
         }
         if self.at(&T::Else) {
             let span = self.span();
@@ -89,33 +86,20 @@ impl Parser<'_> {
             }
             self.skip_stmt();
         }
-        StmtKind::Try {
-            body,
-            arms,
-            try_span: try_tok.span,
-        }
+        let kw = Some(Node::leaf(Kind::Keyword, "try", try_tok.span));
+        v::Try::new(try_tok.span, kw, body, arms)
     }
 
     /// `except [pattern [if guard]]:` and its body (a block, or one
     /// statement on the same line).
-    pub(crate) fn except_arm(&mut self) -> ExceptArm {
+    pub(crate) fn except_arm(&mut self) -> Node {
         let start = self.bump().span.start;
-        let failed = |p: &mut Self, pattern: Option<Pattern>| {
+        let failed = |p: &mut Self, pattern: Option<Node>| {
             let at = p.prev_end;
             p.skip_stmt();
             let span = p.sp(at, at);
-            ExceptArm {
-                pattern,
-                guard: None,
-                body: Block {
-                    stmts: vec![Stmt {
-                        kind: StmtKind::Error,
-                        span,
-                    }],
-                    span,
-                },
-                span: p.since(start),
-            }
+            let body = v::Block::new(span, vec![Node::leaf(Kind::StmtError, "", span)]);
+            v::ExceptArm::new(p.since(start), pattern, None, body)
         };
         let mut pattern = None;
         if !self.at(&T::Colon) && !self.at(&T::If) {
@@ -124,18 +108,11 @@ impl Parser<'_> {
                 Err(Recover) => {
                     let at = self.prev_end;
                     if !self.skip_to_colon_on_line() {
-                        return failed(
-                            self,
-                            Some(Pattern {
-                                kind: PatternKind::Error,
-                                span: Span::point(self.file, at),
-                            }),
-                        );
+                        let p = Node::leaf(Kind::PError, "", Span::point(self.file, at));
+                        return failed(self, Some(p));
                     }
-                    pattern = Some(Pattern {
-                        kind: PatternKind::Error,
-                        span: self.sp(at, self.span().start),
-                    });
+                    let span = self.sp(at, self.span().start);
+                    pattern = Some(Node::leaf(Kind::PError, "", span));
                 }
             }
         }
@@ -160,32 +137,20 @@ impl Parser<'_> {
             self.block("after `except`")
         } else {
             let stmt = self.stmt(false);
-            let span = stmt.span;
-            Block {
-                stmts: vec![stmt],
-                span,
-            }
+            v::Block::new(stmt.span, vec![stmt])
         };
-        ExceptArm {
-            pattern,
-            guard,
-            body,
-            span: self.since(start),
-        }
+        v::ExceptArm::new(self.since(start), pattern, guard, body)
     }
 
     /// `except [name]:` followed by an indented block, or by one simple
     /// statement on the same line. Consumes the line end. Reports and
     /// recovers (returning `None`) on a malformed clause.
-    pub(crate) fn except_clause(&mut self) -> Option<Box<Except>> {
+    pub(crate) fn except_clause(&mut self) -> Option<Node> {
         let kw = self.bump();
         let binding = match self.peek().clone() {
             T::Name(n) => {
                 let t = self.bump();
-                Some(Ident {
-                    name: n,
-                    span: t.span,
-                })
+                Some(Node::leaf(Kind::Name, &n, t.span))
             }
             _ => None,
         };
@@ -199,17 +164,8 @@ impl Parser<'_> {
             self.block("after `except:`")
         } else {
             let stmt = self.stmt(false);
-            let span = stmt.span;
-            Block {
-                stmts: vec![stmt],
-                span,
-            }
+            v::Block::new(stmt.span, vec![stmt])
         };
-        let span = self.since(kw.span.start);
-        Some(Box::new(Except {
-            binding,
-            block,
-            span,
-        }))
+        Some(v::Except::new(self.since(kw.span.start), binding, block))
     }
 }

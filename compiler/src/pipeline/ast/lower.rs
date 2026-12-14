@@ -133,7 +133,7 @@ fn quote_body(b: &QuoteBody, span: Span) -> Node {
     }
 }
 
-fn format_spec(f: &FormatSpec) -> Node {
+pub fn format_spec(f: &FormatSpec) -> Node {
     let align = match f.align {
         Some(Align::Left) => "<",
         Some(Align::Right) => ">",
