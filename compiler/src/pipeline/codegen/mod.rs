@@ -297,7 +297,6 @@ impl Gen<'_> {
             self.line("}");
         }
         self.file = self.map.file(typed.res.modules[0].file);
-        self.emit_web();
         self.emit_json();
         if typed.uses_syntax || self.macro_lib.is_some() {
             self.emit_syntax();
@@ -375,15 +374,6 @@ impl Gen<'_> {
                     self.func = f;
                     if decl.head == DeclHead::Value {
                         self.value(decl);
-                    } else if res.modules[m].name == "legacy_web" && decl.name.name == "handle" {
-                        self.web_handle(decl);
-                    } else if res.modules[m].name == "legacy_web" && decl.name.name == "serve" {
-                        self.web_serve(decl);
-                    } else if res.modules[m].library
-                        && res.modules[m].name == "legacy_orm"
-                        && crate::constructs::orm::codegen::is_orm_stub(&decl.name.name)
-                    {
-                        self.orm_stub(decl);
                     } else if res.modules[m].library
                         && res.modules[m].name == "json"
                         && crate::constructs::json::value::is_value_stub(&decl.name.name)
@@ -398,11 +388,8 @@ impl Gen<'_> {
                         .find(|&t| res.type_decls[t] == i)
                         .map(|t| DefId(t as u32))
                         .expect("every record has an id");
-                    // `Query` is the runtime's type, not a generated struct.
-                    if !types::is_orm_query(self.typed, id) {
-                        self.line("");
-                        self.record(id);
-                    }
+                    self.line("");
+                    self.record(id);
                 }
                 DeclHead::Enum => {
                     let id = (0..res.type_decls.len())
@@ -438,33 +425,7 @@ impl Gen<'_> {
                     }
                 }
                 DeclHead::Hole => {}
-                DeclHead::Form => {
-                    if crate::constructs::orm::resolve::is_model(decl) {
-                        self.orm_model(i);
-                    }
-                    if crate::constructs::deps::is_dependency(decl)
-                        && res.scopes[m].forms.contains("dependency")
-                    {
-                        let f = (0..res.func_locs.len())
-                            .map(|f| FuncId(f as u32))
-                            .find(|&f| res.func_locs[f.0 as usize].decl == i && res.is_top_level(f))
-                            .expect("every dependency has an id");
-                        self.line("");
-                        self.dependency_decl(decl, f);
-                    }
-                    if crate::constructs::web::check::is_group(decl)
-                        && res.scopes[m].forms.contains("group")
-                    {
-                        let f = (0..res.func_locs.len())
-                            .map(|f| FuncId(f as u32))
-                            .find(|&f| res.func_locs[f.0 as usize].decl == i && res.is_top_level(f))
-                            .expect("every group has an id");
-                        self.line("");
-                        self.func = f;
-                        self.web_group(decl, f);
-                    }
-                }
-                DeclHead::Type | DeclHead::Property => {}
+                DeclHead::Type | DeclHead::Property | DeclHead::Form => {}
             }
         }
         if self.is_json_library(m) {

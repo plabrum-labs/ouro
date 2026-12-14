@@ -53,12 +53,6 @@ pub enum CallKind {
     Method { func: FuncId, receiver: bool },
     /// `replace(inv, f=v)` on a record.
     Replace(DefId),
-    /// `session.add(...)`, `session.update(...)` or `session.delete(...)` on
-    /// the `orm` library's `Session`, on rows of this model.
-    Session(crate::constructs::orm::session::SessionOp, DefId),
-    /// `q.where(...)` and the other methods of an `orm` `Query`: the model
-    /// of the query, unless it was narrowed to one column by `select`.
-    Query(crate::constructs::orm::query::QueryOp, Option<DefId>),
     /// `Date.of(y, m, d)`
     DateOf,
     /// `DateTime.of(y, mo, d, h, mi, s, offset_minutes)`
@@ -312,36 +306,6 @@ pub struct Typed {
     pub raises_at: HashMap<Span, Type>,
     /// Each `try` statement, keyed by the statement's span.
     pub tries: HashMap<Span, TryInfo>,
-    /// Each `group` declaration's `load`.
-    pub groups: HashMap<FuncId, crate::constructs::web::GroupInfo>,
-    /// `dependencies=` layers, `Router(...)` call sites and each member's
-    /// creation plan per site.
-    pub deps: crate::constructs::deps::DepInfo,
-    /// Each `listing` whose body returns a query: where its rows come from.
-    /// Each `listing`'s `sort=` columns, in order, when it returns a query.
-    pub listing_sorts: HashMap<FuncId, Vec<crate::constructs::orm::columns::ColumnRef>>,
-    /// Each `listing`'s `filters=` columns with their filter kinds, in order.
-    pub listing_filters: HashMap<
-        FuncId,
-        Vec<(
-            crate::constructs::orm::columns::ColumnRef,
-            crate::constructs::web::listing_filters::FilterSpec,
-        )>,
-    >,
-    pub listing_searches: HashMap<FuncId, Vec<crate::constructs::orm::columns::ColumnRef>>,
-    pub listing_sources: HashMap<FuncId, crate::constructs::web::ListingSource>,
-    /// Each `model` declaration's table, id type and relationships, by the
-    /// model's type.
-    pub models: HashMap<DefId, crate::constructs::orm::model::ModelInfo>,
-    /// Each column reference (`Post.author.name`, `Post.posted_at.desc`) in a
-    /// query method's arguments, by the span of the whole reference.
-    pub columns: HashMap<Span, crate::constructs::orm::columns::ColumnRef>,
-    /// The relationship paths each `.load(...)` call loads, by the span of
-    /// the call. Each is a `ColumnRef` whose `field` is a relationship.
-    pub loads: HashMap<Span, Vec<crate::constructs::orm::columns::ColumnRef>>,
-    /// Each read of a relationship on a model value (`post.author`): the
-    /// span of the read, the model and the relationship's name.
-    pub relation_reads: HashMap<Span, (DefId, String)>,
     /// The calls of `encode` and `decode` that leave out `names`, which then
     /// is `Names.AsWritten`.
     pub default_names: HashSet<Span>,

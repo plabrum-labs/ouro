@@ -141,4 +141,89 @@ impl Formatter<'_> {
         }
         out.push(Doc::Indent(items));
     }
+
+    /// A top-level macro use and its block, if it has one.
+    pub(crate) fn form(&mut self, d: &Decl, limit: usize) -> Doc {
+        if d.body.is_none() && !d.members.is_empty() {
+            let mut out = self.form_header_doc(d);
+            out.push(text(":"));
+            self.members_body(d, limit, &mut out);
+            return Doc::Concat(out);
+        }
+        let mut out = self.form_header_doc(d);
+        let Some(body) = d.body.as_ref() else {
+            self.last_end = d.span.end;
+            self.stmt_eol(d.span.end, &mut out);
+            return Doc::Concat(out);
+        };
+        out.push(text(":"));
+        let mut doc_items = Vec::new();
+        if let Some(doc) = &d.doc {
+            self.eol_before(doc.span.start, &mut out);
+            doc_items.push(Doc::HardLine);
+            doc_items.push(self.docstring(doc));
+            self.stmt_eol(doc.span.end, &mut doc_items);
+        }
+        let col = column(self.src, d.span.start);
+        if d.members.is_empty() {
+            self.body(body, col, limit, &mut out);
+        } else {
+            self.use_body(body, &d.members, col, limit, &mut out);
+        }
+        if let Some(Doc::Indent(items)) = out.last_mut() {
+            items.splice(0..0, doc_items);
+        }
+        Doc::Concat(out)
+    }
+
+    /// The use's macro name, name, settings, return type and `raises`.
+    pub(crate) fn form_header_doc(&mut self, d: &Decl) -> Vec<Doc> {
+        let word = d
+            .form
+            .as_ref()
+            .map_or(d.head.as_str(), |f| f.word.name.as_str());
+        let name = self.name_text(&d.name);
+        let mut out = vec![text(word), text(" "), name];
+        self.last_end = d.name.span.end;
+        if let Some(on) = &d.on {
+            out.push(text(" on "));
+            out.push(self.expr(on, on.span.end));
+            self.last_end = on.span.end;
+        }
+        let params = d.params.as_deref().unwrap_or(&[]);
+        if !params.is_empty() || self.src[self.last_end..].trim_start().starts_with('(') {
+            let after_params = params.last().map_or(self.last_end, |p| p.span.end);
+            let close = self.find(after_params, d.span.end, ")");
+            out.push(self.list(
+                "(",
+                ")",
+                params,
+                close,
+                close + 1,
+                true,
+                |p| p.span,
+                |f, p| f.param(p),
+            ));
+        }
+        if let Some(ret) = &d.ret {
+            out.push(text(" -> "));
+            out.push(self.type_expr(ret));
+            self.last_end = ret.span.end;
+        }
+        if let Some(lends) = d.lends {
+            out.push(text(" lends"));
+            self.last_end = lends.end;
+        }
+        if let Some(raises) = &d.raises {
+            out.push(text(" raises "));
+            for (i, t) in raises.types.iter().enumerate() {
+                if i > 0 {
+                    out.push(text(" | "));
+                }
+                out.push(self.type_expr(t));
+            }
+            self.last_end = raises.span.end;
+        }
+        out
+    }
 }

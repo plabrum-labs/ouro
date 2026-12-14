@@ -23,8 +23,7 @@ Principle 8 decides where code goes: a feature belongs in an Ouro library unless
 3. codegen lowers it (`codegen.rs`; the lowering table is in `compiler/src/CLAUDE.md`);
 4. the formatter prints it (`fmt.rs`; cases in `pipeline/fmt/cases/`, `just snapshots` then review the diff);
 5. the tree-sitter grammar parses it (`editors/tree-sitter-ouro/grammar.js`, then `just grammar` and commit the generated `src/`);
-6. the language server hovers and navigates it (`lsp.rs`);
-7. an example uses it (extend an existing one in `examples/`), so the smoke test covers it.
+6. the language server hovers and navigates it (`lsp.rs`).
 
 Then update the tables in `.claude/skills/writing-ouro/SKILL.md`.
 
@@ -61,7 +60,7 @@ Useful shapes:
 - **Generated Rust**: `analyze_project`, then `crate::pipeline::codegen::generate(&a.program.module, &a.typed, &map)`, and assert on a substring (`constructs/lending/tests.rs`).
 - **Break-it check**: back up a file, change one line with `sed`, run `just test <name>`, restore it.
 
-`just test [filter]` while working, `just ci` before committing, and `just examples` after codegen or runtime changes (slow, not part of ci). Run `just fix` if lint fails on formatting.
+`just test [filter]` while working, `just ci` before committing, and after a codegen or runtime change `just run` a small program in the scratchpad that uses it. Run `just fix` if lint fails on formatting.
 
 ## Debugging
 

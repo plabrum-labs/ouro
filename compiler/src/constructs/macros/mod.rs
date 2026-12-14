@@ -17,6 +17,7 @@ mod parse;
 pub(crate) mod resolve;
 pub(crate) mod run;
 pub mod unroll;
+mod use_parse;
 
 pub use decode::Expansion;
 pub use expand::expand;

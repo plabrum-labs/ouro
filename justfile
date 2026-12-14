@@ -2,7 +2,7 @@
 default:
     @just --list
 
-# Check, compile and run a program: just run examples/life/main.ouro
+# Check, compile and run a program: just run main.ouro
 run file:
     cargo run -q -p ouro -- run {{file}}
 
@@ -22,10 +22,6 @@ compile:
 test filter="":
     cargo test --workspace --lib {{filter}}
 
-# The smoke test: every example through check, fmt, the LSP and tree-sitter
-smoke:
-    cargo test -p ouro --test smoke
-
 # Check formatting of uncommitted Rust changes, then clippy with warnings as errors
 lint:
     #!/usr/bin/env bash
@@ -39,17 +35,13 @@ fix:
     cargo fmt --all
     cargo clippy --fix --allow-dirty --workspace --all-targets
 
-# Lint, unit tests, smoke test: run before calling any change done
+# Lint and unit tests: run before calling any change done
 ci: lint
-    cargo test --workspace --lib --test smoke
+    cargo test --workspace --lib
 
 # Rewrite the formatter cases' .out.ouro files (review the diff afterwards)
 snapshots:
     UPDATE_SNAPSHOTS=1 cargo test -p ouro --lib fmt::tests::cases
-
-# Build and run every example against its expected.stdout (not part of ci)
-examples:
-    for d in examples/*/; do just --justfile "$d/justfile" test || exit 1; done
 
 # Build the Neovim parser (editors/tree-sitter-ouro/build/ouro.so)
 parser:

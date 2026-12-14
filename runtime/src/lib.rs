@@ -21,8 +21,6 @@ pub mod macros;
 pub mod orm;
 #[cfg(feature = "orm")]
 mod orm_glue;
-#[cfg(feature = "orm")]
-pub mod orm_query;
 pub mod prelude;
 mod regex;
 pub mod rust;
@@ -31,7 +29,6 @@ pub mod server;
 mod show;
 mod strings;
 mod unions;
-pub mod web;
 
 pub use arith::*;
 pub use dates::*;
@@ -348,8 +345,6 @@ pub mod stack_guard {
 
 #[cfg(test)]
 mod json_tests;
-#[cfg(all(test, feature = "orm"))]
-mod orm_query_tests;
 #[cfg(all(test, feature = "orm"))]
 mod orm_tests;
 #[cfg(test)]

@@ -119,38 +119,6 @@ fn definitions_and_hover_cross_files() {
 }
 
 #[test]
-fn ledger_example_has_no_diagnostics_and_navigates_across_files() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../examples/ledger");
-    let root = root.canonicalize().unwrap();
-    let main = root.join("main.ouro");
-    let main_uri = path_to_uri(&main);
-    let c = check(&HashMap::new(), &main_uri).unwrap();
-    let d = c.diagnostics();
-    assert!(d.values().all(Vec::is_empty), "{d:?}");
-    let text = std::fs::read_to_string(&main).unwrap();
-    // `InvoiceRecognition.descriptor` is the posting declared in invoices.ouro.
-    let def = c.definition(&main_uri, &pos(&text, "descriptor", 0));
-    assert!(
-        def["uri"].as_str().unwrap().ends_with("invoices.ouro"),
-        "{def}"
-    );
-    // A hook's name in the posting jumps to the contract in ledger.ouro.
-    let inv = root.join("invoices.ouro");
-    let inv_uri = path_to_uri(&inv);
-    let itext = std::fs::read_to_string(&inv).unwrap();
-    let first_hook = itext[itext.find("posting InvoiceRecognition").unwrap()..]
-        .find("def ")
-        .map(|i| i + itext.find("posting InvoiceRecognition").unwrap() + 4)
-        .unwrap();
-    let p = LineIndex::new(&itext).position(first_hook);
-    let def = c.definition(&inv_uri, &p);
-    assert!(
-        def["uri"].as_str().unwrap().ends_with("ledger.ouro"),
-        "{def}"
-    );
-}
-
-#[test]
 fn a_file_outside_any_project_is_not_a_project() {
     assert!(check(&HashMap::new(), "untitled:Untitled-1").is_none());
 }

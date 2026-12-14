@@ -1,13 +1,12 @@
 # Ouro
 
 A statically typed, functional language with Python's syntax. The compiler is
-written in Rust and compiles Ouro programs to native binaries. See
-`examples/` for what the language looks like.
+written in Rust and compiles Ouro programs to native binaries.
 
 ```sh
-just run examples/collatz/main.ouro   # check, compile and run
+just run main.ouro                    # check, compile and run
 just check path/to/program.ouro       # report errors only
-just ci                               # lint, unit tests, smoke test
+just ci                               # lint and unit tests
 ```
 
 A program is a `.ouro` file with `def main() -> None:`. Build files go in a

@@ -2,7 +2,6 @@
 //! `from <name> import ...` can find them without a file on disk. They live in
 //! the source map under the path `<ouro>/<name>.ouro`.
 //!
-//! `checks`, `deps`, `json`, `macros`, `orm`, `regex`, `web` and the `legacy_` web, orm and deps are real library modules;
 //! `library/next/` holds `core` and `dates`, not registered until they replace the built-in types. The `ouro_testlib*` modules are
 //! test-only: they are available when `cfg!(test)` is true or the environment
 //! variable `OURO_TEST_LIBRARY` is set and non-empty.
@@ -14,9 +13,6 @@ const MODULES: &[(&str, &str)] = &[
     ("checks", include_str!("library/checks.ouro")),
     ("deps", include_str!("library/deps.ouro")),
     ("json", include_str!("library/json.ouro")),
-    ("legacy_deps", include_str!("library/legacy_deps.ouro")),
-    ("legacy_web", include_str!("library/legacy_web.ouro")),
-    ("legacy_orm", include_str!("library/legacy_orm.ouro")),
     ("macros", include_str!("library/macros.ouro")),
     ("orm", include_str!("library/orm.ouro")),
     ("ouro_testlib", include_str!("library/ouro_testlib.ouro")),

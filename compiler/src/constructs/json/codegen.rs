@@ -20,23 +20,6 @@ impl Gen<'_> {
         self.json.len() - 1
     }
 
-    /// The Rust `bool` for a `names=` value `e` (Rust of the expression):
-    /// whether it is `Names.Camel`.
-    pub(crate) fn json_camel_of(&self, e: &str) -> String {
-        let id = self
-            .typed
-            .res
-            .scopes
-            .iter()
-            .find_map(|s| s.json_names)
-            .expect("`names=` was checked against `Names`");
-        let name = &self.typed.types[id.0 as usize].name;
-        let m = self.typed.res.type_module(id);
-        let d = item_path(self.typed, m, &mangle("d", name));
-        let case = mangle("c", "Camel");
-        format!("::std::matches!(&*({e}).0, {d}::{case})")
-    }
-
     /// The module with every function the program's calls need.
     pub(crate) fn emit_json(&mut self) {
         if self.json.is_empty() {

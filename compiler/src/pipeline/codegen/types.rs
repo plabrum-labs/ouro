@@ -29,14 +29,6 @@ pub fn rust_type(t: &Type, typed: &Typed) -> String {
         }
         Type::Named(id, name, args) => match typed.wrapped_base(*id) {
             Some(base) => rust_type(base, typed),
-            None if is_orm_named(typed, *id, "MappedQuery") => format!(
-                "::ouro_rt::orm::Mapped<{}, {}>",
-                rust_type(&args[0], typed),
-                fn_dyn(&args[..1], &args[1], false, typed)
-            ),
-            None if is_orm_query(typed, *id) => {
-                format!("::ouro_rt::orm::Query{}", generics(args, typed))
-            }
             None => {
                 let prefix = if typed.enum_info(*id).is_some() {
                     "e"
@@ -341,16 +333,4 @@ pub(crate) fn generic_params(
 fn contract_trait_path(typed: &Typed, id: DefId) -> String {
     let name = &typed.types[id.0 as usize].name;
     item_path(typed, typed.res.type_module(id), &mangle("k", name))
-}
-
-/// Whether `id` is the `Query` record of the shipped `orm` module, which is
-/// the runtime's `Query` instead of a generated struct.
-pub(crate) fn is_orm_query(typed: &Typed, id: DefId) -> bool {
-    is_orm_named(typed, id, "Query") || is_orm_named(typed, id, "MappedQuery")
-}
-
-/// Whether `id` is the record `name` of the shipped `orm` module.
-fn is_orm_named(typed: &Typed, id: DefId, name: &str) -> bool {
-    let module = &typed.res.modules[typed.res.type_module(id)];
-    module.library && module.name == "legacy_orm" && typed.types[id.0 as usize].name == name
 }

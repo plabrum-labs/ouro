@@ -58,11 +58,6 @@ impl Gen<'_> {
             );
             self.line(&line);
         }
-        for (slot, _, rt) in self.orm_slots(id) {
-            self.line(&format!(
-                "    pub(crate) {slot}: ::ouro_rt::orm::Loaded<{rt}>,"
-            ));
-        }
         for k in marker_params(id, typed) {
             let t = mangle("t", &params[k].name);
             self.line(&format!(
@@ -134,16 +129,7 @@ impl Gen<'_> {
 
     /// `r_R(Rc::new(d_R { fields }))`.
     pub(crate) fn build(&self, id: DefId, fields: &[String], targs: &[Type]) -> String {
-        // A model's relationship slots start empty unless given.
         let mut fields = fields.to_vec();
-        for (slot, ..) in self.orm_slots(id) {
-            if !fields
-                .iter()
-                .any(|f| f.starts_with(&format!("{slot}:")) || *f == slot)
-            {
-                fields.push(format!("{slot}: ::ouro_rt::orm::Loaded::empty()"));
-            }
-        }
         for k in marker_params(id, self.typed) {
             fields.push(format!("__ph{k}: ::std::marker::PhantomData"));
         }

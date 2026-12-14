@@ -200,7 +200,7 @@ model User(table="users"):
 --------------------------------------------------------------------------------
 
 (module
-  (model_declaration
+  (form_declaration
     (identifier)
     (form_name
       (identifier))
@@ -209,11 +209,11 @@ model User(table="users"):
         (identifier)
         (string
           (string_content))))
-    (record_body
+    (block
       (field_declaration
         (identifier)
         (type_identifier))
-      (field_declaration
+      (binding
         (identifier)
         (type_identifier)
         (string))
@@ -228,7 +228,6 @@ Dependency declarations
 ================================================================================
 
 dependency pool(scope=Scope.App) -> Pool:
-    """The shared pool."""
     return Pool(n=4)
 
 dependency conn(p: Pool) -> Pool lends raises Busy:
@@ -251,7 +250,6 @@ app = Router(groups=[posts], dependencies=[pool, legacy_orm.session])
           (identifier))))
     (type_identifier)
     (block
-      (docstring)
       (return_statement
         (call
           (identifier)

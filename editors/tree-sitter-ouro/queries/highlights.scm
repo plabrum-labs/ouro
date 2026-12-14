@@ -23,10 +23,6 @@
 
 (hole ["{" "}" ".."] @punctuation.special)
 
-(model_declaration
-  head: (identifier) @keyword
-  name: (form_name (identifier) @type))
-
 (call
   function: (identifier) @function.call)
 

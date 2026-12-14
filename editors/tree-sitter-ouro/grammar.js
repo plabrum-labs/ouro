@@ -119,7 +119,6 @@ module.exports = grammar({
       $.posting_definition,
       $.implementation_definition,
       $.constant_definition,
-      $.model_declaration,
       $.macro_definition,
       $.form_declaration,
     ),
@@ -147,10 +146,10 @@ module.exports = grammar({
     ),
 
     /**
-     * `group posts(path="/p")`, `detail posts(post) -> T:`,
-     * `action posts.delete(post) -> None raises E:`. The head word is a soft
-     * keyword; `group` has no body, the others may. A macro is used the
-     * same way: `field_names point_fields on Point`.
+     * A top-level macro use: `dependency user(session: Session) -> User:`,
+     * `field_names point_fields on Point`. The block is statements and
+     * `def`s, or record fields and methods when it starts with a field
+     * (`model User(table="users"):`).
      */
     form_declaration: $ => seq(
       field('head', $.identifier),
@@ -165,24 +164,14 @@ module.exports = grammar({
       ),
     ),
 
-    /** A form body; a `dependency` may start it with a docstring. */
+    /** `name: T` in a use's block; `name: T = v` reads as a binding. */
+    use_field: $ => seq(field('name', $.identifier), ':', field('type', $._type)),
+
+    /** A use's block: statements, `def`s, or record fields. */
     form_block: $ => seq(
       $._indent,
-      optional(seq(field('doc', $.docstring), $._newline)),
-      repeat1(choice($._statement, $.function_definition)),
+      repeat1(choice($._statement, $.function_definition, seq(alias($.use_field, $.field_declaration), $._newline))),
       $._dedent,
-    ),
-
-    /**
-     * `model User(table="users"):` + record fields (from `orm`). The `model`
-     * word is a soft keyword, like the other form heads.
-     */
-    model_declaration: $ => seq(
-      field('head', alias('model', $.identifier)),
-      field('name', $.form_name),
-      field('parameters', $.form_parameters),
-      ':',
-      field('body', $.record_body),
     ),
 
     form_name: $ => sep1($.identifier, '.'),

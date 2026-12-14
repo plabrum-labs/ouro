@@ -261,7 +261,14 @@ impl Expander<'_> {
             );
             return None;
         }
-        out.push(d);
+        self.diags.push(
+            Diagnostic::error(word.span, format!("`{}` isn't a macro", word.name)).with_note(
+                format!(
+                    "a use like this one runs a macro, which is imported: `from mylib import {}`",
+                    word.name
+                ),
+            ),
+        );
         None
     }
 

@@ -3,8 +3,8 @@ use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::{PResult, Parser};
 
 impl Parser<'_> {
-    /// `word a.b(params) -> T raises E:` + optional block. The current token
-    /// is the head word, followed by a name.
+    /// A top-level macro use: `word a.b [on x] [(params)] [-> T raises E]
+    /// [: block]`. The current token is the head word, followed by a name.
     pub(crate) fn form_decl(&mut self) -> Option<Decl> {
         let head_tok = self.bump();
         let start = head_tok.span.start;
@@ -15,7 +15,7 @@ impl Parser<'_> {
             name: word,
             span: head_tok.span,
         };
-        let first = self.decl_name("a name after the form word")?;
+        let first = self.decl_name("a name after the macro's name")?;
         let mut parts = vec![first];
         while self.at(&T::Dot) {
             self.bump();
@@ -42,7 +42,7 @@ impl Parser<'_> {
         } else {
             Ok(())
         };
-        if header.and_then(|()| self.form_header(&mut decl)).is_err() {
+        if header.and_then(|()| self.use_header(&mut decl)).is_err() {
             decl.header_error = true;
             self.skip_to_top_level();
         }
@@ -50,14 +50,33 @@ impl Parser<'_> {
         Some(decl)
     }
 
-    fn form_header(&mut self, decl: &mut Decl) -> PResult<()> {
+    fn use_header(&mut self, decl: &mut Decl) -> PResult<()> {
         if self.eat(&T::LParen) {
-            self.form_params(decl)?;
+            self.use_params(decl)?;
         }
-        self.form_rest(decl)
+        if self.eat(&T::Arrow) {
+            decl.ret = Some(self.type_expr()?);
+            decl.lends = self.lends_kw();
+            if self.at(&T::Raises) {
+                decl.raises = Some(self.raises_clause()?);
+            }
+        }
+        let context = "after the macro use";
+        if self.at(&T::Colon) || (self.at(&T::Newline) && self.peek_nth(1) == &T::Indent) {
+            if self.colon_or_missing(context)? {
+                if self.at_fields_block() {
+                    self.fields_block(decl);
+                } else {
+                    self.use_block(decl, context);
+                }
+            }
+        } else if !matches!(self.peek(), T::Newline | T::Eof | T::Dedent) {
+            return Err(self.expected("`:` or the end of the line after the macro use"));
+        }
+        Ok(())
     }
 
-    fn form_params(&mut self, decl: &mut Decl) -> PResult<()> {
+    fn use_params(&mut self, decl: &mut Decl) -> PResult<()> {
         let mut params = Vec::new();
         while !self.at(&T::RParen) {
             let T::Name(n) = self.peek().clone() else {
@@ -90,33 +109,38 @@ impl Parser<'_> {
         Ok(())
     }
 
-    fn form_rest(&mut self, decl: &mut Decl) -> PResult<()> {
-        if self.eat(&T::Arrow) {
-            decl.ret = Some(self.type_expr()?);
-            decl.lends = self.lends_kw();
-            if self.at(&T::Raises) {
-                decl.raises = Some(self.raises_clause()?);
+    /// The block's first line is `name: T` with no value: a field, as in a
+    /// record body, so the block is fields and methods.
+    fn at_fields_block(&self) -> bool {
+        if !(self.at(&T::Newline) && self.peek_nth(1) == &T::Indent) {
+            return false;
+        }
+        if !(matches!(self.peek_nth(2), T::Name(_)) && self.peek_nth(3) == &T::Colon) {
+            return false;
+        }
+        let mut i = 4;
+        loop {
+            match self.peek_nth(i) {
+                T::Newline | T::Eof => return true,
+                T::Assign => return false,
+                _ => i += 1,
             }
         }
-        if decl
-            .form
-            .as_ref()
-            .is_some_and(|f| f.word.name == crate::constructs::orm::MODEL_WORD)
+    }
+
+    fn fields_block(&mut self, decl: &mut Decl) {
+        self.bump();
+        self.bump();
+        let mut members = Vec::new();
+        if self
+            .nested(|p| {
+                p.members_until_dedent(&mut members);
+                Ok(())
+            })
+            .is_err()
         {
-            return self.model_body(decl);
+            self.skip_rest_of_block();
         }
-        let context = "after the form header";
-        if self.at(&T::Colon) || (self.at(&T::Newline) && self.peek_nth(1) == &T::Indent) {
-            if self.colon_or_missing(context)? {
-                if crate::constructs::deps::is_dependency(decl) {
-                    decl.body = Some(self.dependency_body(decl, context));
-                } else {
-                    self.use_block(decl, context);
-                }
-            }
-        } else if !matches!(self.peek(), T::Newline | T::Eof | T::Dedent) {
-            return Err(self.expected("`:` or the end of the line after the form header"));
-        }
-        Ok(())
+        decl.members = members;
     }
 }

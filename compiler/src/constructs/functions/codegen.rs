@@ -45,7 +45,7 @@ impl Gen<'_> {
             )
             .collect();
         let fallible = !sig.raises.is_empty();
-        let ret = self.web_body_ret(&sig.ret);
+        let ret = rust_type(&sig.ret, self.typed);
         let ret = if fallible {
             format!("::std::result::Result<{ret}, crate::__Raised>")
         } else {

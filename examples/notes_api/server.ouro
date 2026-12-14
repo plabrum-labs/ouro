@@ -1,9 +1,0 @@
-from notes import notes
-from legacy_web import Router, serve
-
-
-APP = Router(groups=[notes])
-
-
-def main() -> None:
-    serve(APP, port=8080)

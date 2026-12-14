@@ -11,8 +11,6 @@ pub mod control;
 pub mod dates;
 /// The `deps` library: `Scope` and the `dependency` macro.
 pub mod dependencies;
-/// Legacy dependencies: the compiler-known `dependency` form from `legacy_deps`.
-pub mod deps;
 /// Dicts: `dict[K, V]`, `{k: v}` literals, comprehensions and methods.
 pub mod dicts;
 /// Enums: declarations with payload cases, and constructing a case.
@@ -21,8 +19,6 @@ pub mod enums;
 pub mod errors;
 /// Functions: `def`, parameters, generics, calls and function values.
 pub mod functions;
-/// Guards: functions listed in `guards=` on a Router, group or member.
-pub mod guards;
 /// Imports: `import` and `from ... import` statements.
 pub mod imports;
 /// `Json`: the generated `encode` and strict `decode` of a record or enum.
@@ -41,8 +37,6 @@ pub mod matching;
 pub mod models;
 /// Operators: arithmetic, comparison, `and`/`or`/`not` and `None` tests.
 pub mod operators;
-/// ORM models: `model` declarations from the `orm` library.
-pub mod orm;
 /// Records and single-value records (`record X(base)`).
 pub mod records;
 /// `rust.T` types from the runtime crate, for shipped library modules.
@@ -51,5 +45,3 @@ pub mod rust;
 pub mod strings;
 /// Stubs: functions declared with `...` in place of a body.
 pub mod stubs;
-/// Web forms: `group`, `detail`, `listing` and `action` declarations.
-pub mod web;

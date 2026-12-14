@@ -30,25 +30,6 @@ impl Gen<'_> {
             ExprKind::Bool(b) => b.to_string(),
             ExprKind::None => "()".into(),
             ExprKind::FStr(parts) => self.fstring(parts),
-            ExprKind::Name(_) | ExprKind::Field { .. }
-                if self.typed.deps.guard_names.contains(&e.span) =>
-            {
-                match self.typed.res.uses.get(&e.span) {
-                    Some(&Res::Func(f)) => self.guard_ref(f),
-                    _ => unreachable!("a guard name is a function"),
-                }
-            }
-            ExprKind::Name(_) | ExprKind::Field { .. }
-                if matches!(
-                    self.typed.res.uses.get(&e.span),
-                    Some(&(Res::Value(f) | Res::Func(f))) if self.is_dependency_func(f)
-                ) =>
-            {
-                match self.typed.res.uses.get(&e.span) {
-                    Some(&(Res::Value(f) | Res::Func(f))) => self.dependency_ref(f),
-                    _ => unreachable!(),
-                }
-            }
             ExprKind::Name(name) => match self.typed.res.uses.get(&e.span) {
                 Some(&Res::Value(f)) => self.value_ref(f),
                 Some(&Res::Type(id)) => self.contract_value(id),
@@ -66,15 +47,6 @@ impl Gen<'_> {
                     Some(&Res::Type(id)) => self.contract_value(id),
                     Some(&Res::Func(f)) => self.func_value(f, self.func_path(f), e),
                     _ => unreachable!(),
-                }
-            }
-            ExprKind::Field { base, name } if self.typed.relation_reads.contains_key(&e.span) => {
-                let b = self.expr(base);
-                let slot = format!("__{}", name.name);
-                if matches!(self.ty(e), Type::Optional(_)) {
-                    format!("({b}).0.{slot}.get_opt().cloned()")
-                } else {
-                    format!("({b}).0.{slot}.get().clone()")
                 }
             }
             ExprKind::Field { base, name } => {
@@ -355,8 +327,6 @@ impl Gen<'_> {
                 let call = self.failing(span, format!("({t}.0)({})", vals.join(", ")));
                 format!("{{ let {t} = {f}; {prelude}{call} }}")
             }
-            CallKind::Session(op, model) => self.session_call_code(op, model, span, func, args),
-            CallKind::Query(op, model) => self.query_call_code(op, model, span, func, args),
             CallKind::ListMethod(m) => self.list_method(m, span, func, args),
             CallKind::StrMethod(m) => self.str_method(m, func, args),
             CallKind::DictMethod(m) => self.dict_method(m, func, args),
@@ -550,14 +520,8 @@ impl Gen<'_> {
                 }
                 for (f, given) in info.fields.iter().zip(given) {
                     if !given {
-                        let v = match self.router_site_number(id, span, &f.name) {
-                            Some(n) => format!("({n}i64)"),
-                            None => {
-                                let default =
-                                    f.default.as_ref().expect("a missing field has a default");
-                                self.expr(default)
-                            }
-                        };
+                        let default = f.default.as_ref().expect("a missing field has a default");
+                        let v = self.expr(default);
                         parts.push(format!("{}: {v}", mangle("v", &f.name)));
                     }
                 }
@@ -585,9 +549,6 @@ impl Gen<'_> {
                         let n = mangle("v", &f.name);
                         parts.push(format!("{n}: {t}.0.{n}.clone()"));
                     }
-                }
-                for (slot, ..) in self.orm_slots(id) {
-                    parts.push(format!("{slot}: {t}.0.{slot}.clone()"));
                 }
                 let built = self.build(id, &parts, &[]);
                 let built = format!("{{ let {t} = {base}; {built} }}");

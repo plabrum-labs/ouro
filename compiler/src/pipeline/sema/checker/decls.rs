@@ -10,19 +10,17 @@ impl Checker<'_> {
         let count = self.typed.res.type_decls.len();
         for i in 0..count {
             let decl = self.typed.res.type_decl(module, DefId(i as u32));
-            let kind = self
-                .model_type_kind(DefId(i as u32))
-                .unwrap_or(match decl.head {
-                    DeclHead::Record => TypeKind::Record(RecordInfo::default()),
-                    DeclHead::Enum => TypeKind::Enum(EnumInfo::default()),
-                    DeclHead::Contract => TypeKind::Contract(ContractInfo::default()),
-                    DeclHead::Module | DeclHead::Posting | DeclHead::Impl => {
-                        TypeKind::Impl(ImplInfo::default())
-                    }
-                    _ => TypeKind::Alias {
-                        target: Type::Error,
-                    },
-                });
+            let kind = match decl.head {
+                DeclHead::Record => TypeKind::Record(RecordInfo::default()),
+                DeclHead::Enum => TypeKind::Enum(EnumInfo::default()),
+                DeclHead::Contract => TypeKind::Contract(ContractInfo::default()),
+                DeclHead::Module | DeclHead::Posting | DeclHead::Impl => {
+                    TypeKind::Impl(ImplInfo::default())
+                }
+                _ => TypeKind::Alias {
+                    target: Type::Error,
+                },
+            };
             // An implementation's bounds name contracts declared anywhere, so
             // its parameters wait until every type has an entry.
             let params = if decl.head == DeclHead::Impl {
@@ -30,16 +28,7 @@ impl Checker<'_> {
             } else {
                 self.declare_tparams(decl, true)
             };
-            // The id type of a model is named by the model's `id` field.
-            let (name, span) = match (
-                self.typed.res.model_types.get(&DefId(i as u32)),
-                crate::constructs::orm::resolve::model_id_type(decl),
-            ) {
-                (Some(crate::pipeline::sema::resolve::ModelRole::Id { .. }), Some(id)) => {
-                    (id.name, id.span)
-                }
-                _ => (decl.name.name.clone(), decl.name.span),
-            };
+            let (name, span) = (decl.name.name.clone(), decl.name.span);
             self.typed.types.push(TypeInfo {
                 name,
                 span,
@@ -129,7 +118,6 @@ impl Checker<'_> {
             }
         }
         self.record_contracts();
-        self.models();
         for i in 0..count {
             let id = DefId(i as u32);
             let decl = self.typed.res.type_decl(module, id);

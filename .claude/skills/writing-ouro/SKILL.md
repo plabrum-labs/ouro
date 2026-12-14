@@ -7,8 +7,6 @@ description: How to write Ouro code (.ouro files): programs, examples, test inpu
 
 Ouro is statically typed and functional, with Python's syntax. Python habits mostly carry over; where they don't, the compiler usually says what to write instead. Read its errors and notes before guessing.
 
-For style, read a program in `examples/` close to what you're writing: `orders` (records, enums, errors), `calc` (a parser and an evaluator), `ledger`, `todo`, `chirp` (web and ORM).
-
 ## Workflow
 
 ```sh
@@ -203,10 +201,5 @@ Read the module's source in `compiler/src/driver/source/library/<name>.ouro` bef
 - `macros`: what a macro library writes with: `Syntax`, the views `Param`, `Setting`, `Def`, `FieldDef`, `Definition`, `Use`, `quote:` with holes in names, parameters and members, and the builders `Syntax.name`, `Syntax.call`, `use.as_def()`, `use.as_record(...)`. The `extending-the-compiler` skill says how.
 - `orm`: `connect`, `transaction`, `create_tables`, `model` (the record implements `Model[UserId]`), `session.add/update` (import `add`, `update`), `session.delete(row)` and `session.select_where(cond)`, methods. `Post.likes > 3`, `==`, `!=`, `<`, `<=`, `>=` build a `Condition`, which `&`, `|` and `~` combine; the value's type must implement `SqlValue` (`int`, `float`, `bool`, `str`, an id, or `T | None` of them), or it is a compile error.
 - A shipped module may declare a runtime function with `extern def f(x: int) -> int` (no body; `_at` in the name passes the caller's location): `orm.ouro` and the prelude do.
-- `legacy_web`, `legacy_orm`, `legacy_deps`: the old compiler-known framework that `examples/chirp` uses, being replaced.
-
-## Examples
-
-`examples/NAME/` holds `main.ouro`, `expected.stdout`, `README.md` and a `justfile` (`just run`, `just test`, `just update`). An example is a program someone would write, not a feature checklist. It should run in well under a second. Check `expected.stdout` by hand.
 
 This skill describes the language as it is now. When a feature lands, update the tables above in the same change.

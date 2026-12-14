@@ -56,8 +56,6 @@ pub fn check<'a>(
         srcs: src,
         syntax_errors,
         damaged: false,
-        in_query: 0,
-        query_models: Vec::new(),
         unknown_stmts: HashSet::new(),
         typed: Typed {
             local_types: vec![Type::Error; res.locals.len()],
@@ -84,7 +82,6 @@ pub fn check<'a>(
         error_set: Default::default(),
         in_types: false,
         cur_fn: None,
-        listing_ret: None,
         fn_errs: HashMap::new(),
         errors_ready: false,
         pending_error_args: Vec::new(),
@@ -106,8 +103,6 @@ pub fn check<'a>(
         let decl = c.typed.res.func_decl(module, f);
         c.decl(f, decl);
     }
-    c.resolve_dependencies();
-    c.endpoint_errors();
     c.member_value_cycles(module);
     c.nested_optionals();
     c.finish_errors();
@@ -217,12 +212,6 @@ pub(crate) struct Checker<'a> {
     pub(crate) lend_cleanup: HashSet<Span>,
     /// The statement being checked runs after the `yield`.
     pub(crate) in_cleanup: bool,
-    /// How many query-method argument lists enclose the expression being
-    /// checked: columns are allowed only when it is above zero.
-    pub(crate) in_query: u32,
-    /// The models of the queries whose method arguments are being checked,
-    /// innermost last.
-    pub(crate) query_models: Vec<DefId>,
     /// Top-level values whose type inference has started.
     value_started: HashSet<FuncId>,
     /// `x = <T | None>` bindings already reported as used without handling
@@ -255,8 +244,6 @@ pub(crate) struct Checker<'a> {
     pub(crate) in_types: bool,
     /// The function whose body is being checked.
     pub(crate) cur_fn: Option<FuncId>,
-    /// The listing being checked, and the returns seen in it.
-    pub(crate) listing_ret: Option<crate::constructs::web::listing::ListingRet>,
     /// The error types and generic calls of each function body, for
     /// [`Checker::finish_errors`].
     pub(crate) fn_errs: HashMap<FuncId, FnErrs>,

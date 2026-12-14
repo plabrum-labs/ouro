@@ -27,19 +27,7 @@ impl Checker<'_> {
         match target {
             Some(Res::Type(id)) => {
                 self.typed.expr_types.insert(func.span, Type::Error);
-                if self.is_web_router(id) {
-                    for a in args
-                        .iter()
-                        .filter(|a| a.name.as_ref().is_some_and(|n| n.name == "guards"))
-                    {
-                        self.mark_guard_names(&a.value);
-                    }
-                }
-                let t = self.type_call(call, id, args, hint);
-                if self.is_web_router(id) {
-                    self.router_site(func, args);
-                }
-                t
+                self.type_call(call, id, args, hint)
             }
             Some(Res::Ctor(id, i)) => {
                 self.typed.expr_types.insert(func.span, Type::Error);
@@ -400,20 +388,6 @@ impl Checker<'_> {
                         self.might_be_none(base, &bt);
                         self.synth_args(args);
                         return Type::Error;
-                    }
-                    Type::Named(id, ..)
-                        if self.is_orm_session(*id)
-                            && crate::constructs::orm::session::SessionOp::from_name(n)
-                                .is_some() =>
-                    {
-                        let op = crate::constructs::orm::session::SessionOp::from_name(n);
-                        return self.session_call(call, op.expect("checked above"), args);
-                    }
-                    Type::Named(id, ..) if self.is_orm_type(*id, "Query") => {
-                        return self.query_call(call, &bt, name, args);
-                    }
-                    Type::Named(id, ..) if self.is_orm_type(*id, "MappedQuery") => {
-                        return self.mapped_query_call(&bt, name, args);
                     }
                     Type::Param(..) => {
                         return self.bound_hook_call(call, base, name, args, &bt, true);

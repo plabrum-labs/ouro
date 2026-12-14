@@ -507,3 +507,26 @@ fn nodes_built_for_the_user_stand_at_the_use() {
     assert_eq!((at.file, at.start, at.end), (FileId(1), 40, 60));
     assert_ne!(at.mark, 0);
 }
+
+#[test]
+fn a_use_of_a_word_that_isnt_a_macro_is_an_error() {
+    use std::path::{Path, PathBuf};
+    let main = PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let text = "frob thing(x=1):\n    return 2\n\n\ndef main() -> None:\n    print(\"a\")\n";
+    let read = |p: &Path| -> Result<String, String> {
+        if p == Path::new("/proj/main.ouro") {
+            Ok(text.to_string())
+        } else {
+            Err("missing".to_string())
+        }
+    };
+    let mut map = crate::SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read);
+    let found: Vec<&str> = a.diagnostics.iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(found, ["`frob` isn't a macro"]);
+}

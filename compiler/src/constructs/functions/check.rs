@@ -46,25 +46,6 @@ impl Checker<'_> {
                     continue;
                 }
             }
-            if decl.head == DeclHead::Form {
-                if crate::constructs::orm::resolve::is_model(decl) {
-                    // A model is a type, not a function: it has no signature.
-                    continue;
-                }
-                if !crate::constructs::web::check::is_group(decl) {
-                    // Waits for `form_signatures`: it needs every other one.
-                    continue;
-                }
-                // A `group` is a value of the `web` library's `Group`.
-                let m = self.typed.res.func_module(f);
-                self.typed.sigs[i] = self.typed.res.scopes[m].web_group.map(|g| FuncSig {
-                    params: Vec::new(),
-                    ret: self.named_type(g),
-                    tparams: Vec::new(),
-                    ..FuncSig::no_raises()
-                });
-                continue;
-            }
             if decl.head == DeclHead::Value {
                 // No annotation: the type is inferred from the initializer.
                 let sig = decl.ret.as_ref().map(|t| FuncSig {
@@ -154,7 +135,6 @@ impl Checker<'_> {
                 raises_inherited: false,
             });
         }
-        self.form_signatures();
         // `main`, if present, must be `def main() -> None`.
         if let Some(id) = self.typed.res.main_func() {
             let decl = self.typed.res.func_decl(module, id);
@@ -292,9 +272,6 @@ impl Checker<'_> {
 
     pub(crate) fn decl(&mut self, id: FuncId, decl: &Decl) {
         self.check_lends_placement(id, decl);
-        if decl.head == DeclHead::Form && !crate::constructs::orm::resolve::is_model(decl) {
-            self.form_decl(id, decl);
-        }
         let mark = self.tparams.len();
         self.push_owner_tparams(id);
         if let Some(Some(sig)) = self.typed.sigs.get(id.0 as usize) {
@@ -305,9 +282,6 @@ impl Checker<'_> {
         self.check_extern(id, decl);
         self.note_stub(id, decl);
         self.decl_inner(id, decl);
-        self.listing_sort(id, decl);
-        self.listing_search(id, decl);
-        self.listing_filters(id, decl);
         self.tparams.truncate(mark);
     }
 
@@ -867,9 +841,6 @@ impl Checker<'_> {
 
     /// A top-level `def` used as a value.
     pub(crate) fn func_value(&mut self, span: Span, f: FuncId, name: &str) -> Type {
-        if let Some(t) = self.guard_value(span, f) {
-            return t;
-        }
         let Some(sig) = self.typed.sigs[f.0 as usize].clone() else {
             return Type::Error;
         };

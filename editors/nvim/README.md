@@ -69,8 +69,7 @@ The steps assume the checkout is at `~/repos/ouro`. Use your own path.
    cargo install --path ~/repos/ouro/compiler
    ```
 
-4. **Check it.** Open any example, for example
-   `nvim ~/repos/ouro/examples/collatz/main.ouro`, then:
+4. **Check it.** Open any `.ouro` file, then:
 
    - `:Inspect` on `def` should show `@keyword.function`;
    - `o` after a line ending in `:` should indent one level;

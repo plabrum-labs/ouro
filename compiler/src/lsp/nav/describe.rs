@@ -28,16 +28,7 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
             }
         };
     }
-    if let Some(f) = crate::constructs::orm::lsp::describe(a, span) {
-        return f;
-    }
     if let Some(f) = crate::constructs::rust::lsp::describe(a, span) {
-        return f;
-    }
-    if let Some(f) = crate::constructs::deps::lsp::describe(a, span) {
-        return f;
-    }
-    if let Some(f) = crate::constructs::web::lsp::describe(a, span) {
         return f;
     }
     if let Some(&r) = res.uses.get(&span) {
@@ -232,8 +223,7 @@ pub(super) fn hook_of_contract(a: &Analysis, span: Span) -> Option<Found> {
 pub(super) fn func(a: &Analysis, f: FuncId, span: Span) -> Found {
     Found {
         span,
-        hover: crate::constructs::deps::lsp::hover(a, f)
-            .or_else(|| crate::constructs::guards::lsp::hover(a, f, signature(a, f, Some(span)))),
+        hover: signature(a, f, Some(span)),
         definition: Some(a.typed.res.func_decl(&a.module, f).name.span),
     }
 }

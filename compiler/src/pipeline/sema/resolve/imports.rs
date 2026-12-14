@@ -1,9 +1,6 @@
 //! Import resolution.
 
 use super::*;
-use crate::constructs::deps::DEPENDENCY_WORD;
-use crate::constructs::orm::MODEL_WORD;
-use crate::constructs::web::check::is_form_word;
 
 impl<'a> Resolver<'a> {
     /// Bring in the names of module `m`'s imports.
@@ -52,39 +49,6 @@ impl<'a> Resolver<'a> {
                                 self.res.scopes[m].posting = Some(contract);
                                 continue;
                             }
-                        }
-                        // `from legacy_web import group`: a form word, only from
-                        // the shipped `web` module.
-                        // `from legacy_orm import model`: the `model` form, only
-                        // from the shipped `orm` module.
-                        if name.name == MODEL_WORD && self.is_library(target, "legacy_orm") {
-                            if self.check_import_name(m, name, None) {
-                                self.res.scopes[m].forms.insert(name.name.clone());
-                            }
-                            continue;
-                        }
-                        // `from legacy_deps import dependency`: only from `deps`.
-                        if name.name == DEPENDENCY_WORD && self.is_library(target, "legacy_deps") {
-                            if self.check_import_name(m, name, None) {
-                                self.res.scopes[m].forms.insert(name.name.clone());
-                                if let Some(&Item::Type(d)) =
-                                    self.res.scopes[target].own.get("Dependency")
-                                {
-                                    self.res.scopes[m].dependency_type = Some(d);
-                                }
-                            }
-                            continue;
-                        }
-                        if is_form_word(&name.name) && self.is_library(target, "legacy_web") {
-                            if self.check_import_name(m, name, None) {
-                                self.res.scopes[m].forms.insert(name.name.clone());
-                                if let Some(&Item::Type(g)) =
-                                    self.res.scopes[target].own.get("Group")
-                                {
-                                    self.res.scopes[m].web_group = Some(g);
-                                }
-                            }
-                            continue;
                         }
                         if name.name == "collect" && self.is_library(target, "macros") {
                             if self.check_import_name(m, name, None) {
