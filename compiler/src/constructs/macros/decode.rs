@@ -895,6 +895,7 @@ impl Dec<'_> {
             "posting" => DeclHead::Posting,
             "use" => DeclHead::Form,
             "macro" => DeclHead::Macro,
+            "impl" => DeclHead::Impl,
             "error" => {
                 self.error_node(n);
                 return None;
@@ -1052,6 +1053,8 @@ impl Dec<'_> {
         if derive.kind == "derive" {
             d.derive = Some(self.ident(&derive.text, derive.at));
         }
+        d.external = self.flag(&k[slot::EXTERNAL]);
+        d.stub = self.flag(&k[slot::STUB]);
         Some(d)
     }
 }

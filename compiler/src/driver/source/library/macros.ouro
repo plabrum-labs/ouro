@@ -44,6 +44,7 @@ enum Kind implements Eq:
     Arg
     Field
     Index
+    Slice
     Paren
     Unary
     Binary
@@ -126,7 +127,12 @@ enum Kind implements Eq:
     Posting
     Use
     Macro
+    Impl
     Args
+    Default
+    Derive
+    Extern
+    Stub
 
 
 # The `at` of a node built for the user's module: its names mean what they
@@ -296,14 +302,14 @@ record Use:
     # The use as the function it is written like: its typed parameters
     # (not its settings), return type, `lends`, `raises`, and body.
     def as_def(self) -> Def:
-        kept = [0, 1, 3, 4, 5, 9, 10]
+        kept = [0, 1, 3, 4, 5, 9, 10, 19]
         typed = [p.syntax for p in params_of(self.syntax) if p.type is not None]
         params = Syntax(kind=Kind.Params, text="", children=typed, at=self.syntax.at)
         kids = [
             params
             if i == 2
             else (part(self.syntax, i) if i in kept else absent(self.syntax.at))
-            for i in range(18)
+            for i in range(20)
         ]
         return def_of(
             Syntax(kind=Kind.Def, text=self.name, children=kids, at=self.syntax.at),
@@ -316,7 +322,7 @@ record Use:
         members: list[Syntax] = [],
         implements: list[Syntax] = [],
     ) -> Syntax:
-        kids = [record_slot(self, i, members, implements) for i in range(18)]
+        kids = [record_slot(self, i, members, implements) for i in range(20)]
         return Syntax(
             kind=Kind.Record,
             text=self.name,

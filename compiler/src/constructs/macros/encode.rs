@@ -55,12 +55,15 @@ pub(crate) mod slot {
     pub const ARGS: usize = 15;
     pub const REST: usize = 16;
     pub const DERIVE: usize = 17;
-    pub const COUNT: usize = 18;
+    pub const EXTERNAL: usize = 18;
+    pub const STUB: usize = 19;
+    pub const COUNT: usize = 20;
 }
 
 pub(crate) fn decl_kind(head: DeclHead) -> &'static str {
     match head {
         DeclHead::Form => "use",
+        DeclHead::Impl => "impl",
         h => h.as_str(),
     }
 }
@@ -686,6 +689,8 @@ impl Enc {
         kids.push(self.opt(&d.derive, |s, m| {
             s.node("derive", &m.name, m.span, Vec::new())
         }));
+        kids.push(self.flag("extern", d.external));
+        kids.push(self.flag("stub", d.stub));
         let n = Node::new(decl_kind(d.head), &d.name.name, kids, at);
         self.save(&n, start, || Ast::Decl(Box::new(d.clone())));
         n

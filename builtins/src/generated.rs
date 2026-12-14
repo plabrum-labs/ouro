@@ -978,6 +978,7 @@ pub(crate) mod m2_macros {
         c_Arg,
         c_Field,
         c_Index,
+        c_Slice,
         c_Paren,
         c_Unary,
         c_Binary,
@@ -1060,7 +1061,12 @@ pub(crate) mod m2_macros {
         c_Posting,
         c_Use,
         c_Macro,
+        c_Impl,
         c_Args,
+        c_Default,
+        c_Derive,
+        c_Extern,
+        c_Stub,
     }
     impl e_Kind {
         pub(crate) fn f_eq(v_self: crate::m2_macros::e_Kind, v_other: crate::m2_macros::e_Kind) -> bool {
@@ -1354,16 +1360,32 @@ pub(crate) mod m2_macros {
                     ::std::unreachable!();
                     break '__m83;
                 }
-                if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Paren) {
+                if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Slice) {
                     let __t120 = v_other.clone();
                     '__m121: {
-                        if ::std::matches!(&*(__t120).0, crate::m2_macros::d_Kind::c_Paren) {
+                        if ::std::matches!(&*(__t120).0, crate::m2_macros::d_Kind::c_Slice) {
                             return true;
                             break '__m121;
                         }
                         if true {
                             return false;
                             break '__m121;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m83;
+                }
+                if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Paren) {
+                    let __t122 = v_other.clone();
+                    '__m123: {
+                        if ::std::matches!(&*(__t122).0, crate::m2_macros::d_Kind::c_Paren) {
+                            return true;
+                            break '__m123;
+                        }
+                        if true {
+                            return false;
+                            break '__m123;
                         }
                         ::std::unreachable!();
                     };
@@ -1371,15 +1393,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Unary) {
-                    let __t122 = v_other.clone();
-                    '__m123: {
-                        if ::std::matches!(&*(__t122).0, crate::m2_macros::d_Kind::c_Unary) {
+                    let __t124 = v_other.clone();
+                    '__m125: {
+                        if ::std::matches!(&*(__t124).0, crate::m2_macros::d_Kind::c_Unary) {
                             return true;
-                            break '__m123;
+                            break '__m125;
                         }
                         if true {
                             return false;
-                            break '__m123;
+                            break '__m125;
                         }
                         ::std::unreachable!();
                     };
@@ -1387,15 +1409,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Binary) {
-                    let __t124 = v_other.clone();
-                    '__m125: {
-                        if ::std::matches!(&*(__t124).0, crate::m2_macros::d_Kind::c_Binary) {
+                    let __t126 = v_other.clone();
+                    '__m127: {
+                        if ::std::matches!(&*(__t126).0, crate::m2_macros::d_Kind::c_Binary) {
                             return true;
-                            break '__m125;
+                            break '__m127;
                         }
                         if true {
                             return false;
-                            break '__m125;
+                            break '__m127;
                         }
                         ::std::unreachable!();
                     };
@@ -1403,15 +1425,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_List) {
-                    let __t126 = v_other.clone();
-                    '__m127: {
-                        if ::std::matches!(&*(__t126).0, crate::m2_macros::d_Kind::c_List) {
+                    let __t128 = v_other.clone();
+                    '__m129: {
+                        if ::std::matches!(&*(__t128).0, crate::m2_macros::d_Kind::c_List) {
                             return true;
-                            break '__m127;
+                            break '__m129;
                         }
                         if true {
                             return false;
-                            break '__m127;
+                            break '__m129;
                         }
                         ::std::unreachable!();
                     };
@@ -1419,15 +1441,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Tuple) {
-                    let __t128 = v_other.clone();
-                    '__m129: {
-                        if ::std::matches!(&*(__t128).0, crate::m2_macros::d_Kind::c_Tuple) {
+                    let __t130 = v_other.clone();
+                    '__m131: {
+                        if ::std::matches!(&*(__t130).0, crate::m2_macros::d_Kind::c_Tuple) {
                             return true;
-                            break '__m129;
+                            break '__m131;
                         }
                         if true {
                             return false;
-                            break '__m129;
+                            break '__m131;
                         }
                         ::std::unreachable!();
                     };
@@ -1435,15 +1457,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Spread) {
-                    let __t130 = v_other.clone();
-                    '__m131: {
-                        if ::std::matches!(&*(__t130).0, crate::m2_macros::d_Kind::c_Spread) {
+                    let __t132 = v_other.clone();
+                    '__m133: {
+                        if ::std::matches!(&*(__t132).0, crate::m2_macros::d_Kind::c_Spread) {
                             return true;
-                            break '__m131;
+                            break '__m133;
                         }
                         if true {
                             return false;
-                            break '__m131;
+                            break '__m133;
                         }
                         ::std::unreachable!();
                     };
@@ -1451,15 +1473,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Comp) {
-                    let __t132 = v_other.clone();
-                    '__m133: {
-                        if ::std::matches!(&*(__t132).0, crate::m2_macros::d_Kind::c_Comp) {
+                    let __t134 = v_other.clone();
+                    '__m135: {
+                        if ::std::matches!(&*(__t134).0, crate::m2_macros::d_Kind::c_Comp) {
                             return true;
-                            break '__m133;
+                            break '__m135;
                         }
                         if true {
                             return false;
-                            break '__m133;
+                            break '__m135;
                         }
                         ::std::unreachable!();
                     };
@@ -1467,15 +1489,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_CompFor) {
-                    let __t134 = v_other.clone();
-                    '__m135: {
-                        if ::std::matches!(&*(__t134).0, crate::m2_macros::d_Kind::c_CompFor) {
+                    let __t136 = v_other.clone();
+                    '__m137: {
+                        if ::std::matches!(&*(__t136).0, crate::m2_macros::d_Kind::c_CompFor) {
                             return true;
-                            break '__m135;
+                            break '__m137;
                         }
                         if true {
                             return false;
-                            break '__m135;
+                            break '__m137;
                         }
                         ::std::unreachable!();
                     };
@@ -1483,15 +1505,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_CompIf) {
-                    let __t136 = v_other.clone();
-                    '__m137: {
-                        if ::std::matches!(&*(__t136).0, crate::m2_macros::d_Kind::c_CompIf) {
+                    let __t138 = v_other.clone();
+                    '__m139: {
+                        if ::std::matches!(&*(__t138).0, crate::m2_macros::d_Kind::c_CompIf) {
                             return true;
-                            break '__m137;
+                            break '__m139;
                         }
                         if true {
                             return false;
-                            break '__m137;
+                            break '__m139;
                         }
                         ::std::unreachable!();
                     };
@@ -1499,15 +1521,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Dict) {
-                    let __t138 = v_other.clone();
-                    '__m139: {
-                        if ::std::matches!(&*(__t138).0, crate::m2_macros::d_Kind::c_Dict) {
+                    let __t140 = v_other.clone();
+                    '__m141: {
+                        if ::std::matches!(&*(__t140).0, crate::m2_macros::d_Kind::c_Dict) {
                             return true;
-                            break '__m139;
+                            break '__m141;
                         }
                         if true {
                             return false;
-                            break '__m139;
+                            break '__m141;
                         }
                         ::std::unreachable!();
                     };
@@ -1515,15 +1537,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_DictComp) {
-                    let __t140 = v_other.clone();
-                    '__m141: {
-                        if ::std::matches!(&*(__t140).0, crate::m2_macros::d_Kind::c_DictComp) {
+                    let __t142 = v_other.clone();
+                    '__m143: {
+                        if ::std::matches!(&*(__t142).0, crate::m2_macros::d_Kind::c_DictComp) {
                             return true;
-                            break '__m141;
+                            break '__m143;
                         }
                         if true {
                             return false;
-                            break '__m141;
+                            break '__m143;
                         }
                         ::std::unreachable!();
                     };
@@ -1531,15 +1553,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Cond) {
-                    let __t142 = v_other.clone();
-                    '__m143: {
-                        if ::std::matches!(&*(__t142).0, crate::m2_macros::d_Kind::c_Cond) {
+                    let __t144 = v_other.clone();
+                    '__m145: {
+                        if ::std::matches!(&*(__t144).0, crate::m2_macros::d_Kind::c_Cond) {
                             return true;
-                            break '__m143;
+                            break '__m145;
                         }
                         if true {
                             return false;
-                            break '__m143;
+                            break '__m145;
                         }
                         ::std::unreachable!();
                     };
@@ -1547,15 +1569,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Lambda) {
-                    let __t144 = v_other.clone();
-                    '__m145: {
-                        if ::std::matches!(&*(__t144).0, crate::m2_macros::d_Kind::c_Lambda) {
+                    let __t146 = v_other.clone();
+                    '__m147: {
+                        if ::std::matches!(&*(__t146).0, crate::m2_macros::d_Kind::c_Lambda) {
                             return true;
-                            break '__m145;
+                            break '__m147;
                         }
                         if true {
                             return false;
-                            break '__m145;
+                            break '__m147;
                         }
                         ::std::unreachable!();
                     };
@@ -1563,15 +1585,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Hole) {
-                    let __t146 = v_other.clone();
-                    '__m147: {
-                        if ::std::matches!(&*(__t146).0, crate::m2_macros::d_Kind::c_Hole) {
+                    let __t148 = v_other.clone();
+                    '__m149: {
+                        if ::std::matches!(&*(__t148).0, crate::m2_macros::d_Kind::c_Hole) {
                             return true;
-                            break '__m147;
+                            break '__m149;
                         }
                         if true {
                             return false;
-                            break '__m147;
+                            break '__m149;
                         }
                         ::std::unreachable!();
                     };
@@ -1579,15 +1601,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Quote) {
-                    let __t148 = v_other.clone();
-                    '__m149: {
-                        if ::std::matches!(&*(__t148).0, crate::m2_macros::d_Kind::c_Quote) {
+                    let __t150 = v_other.clone();
+                    '__m151: {
+                        if ::std::matches!(&*(__t150).0, crate::m2_macros::d_Kind::c_Quote) {
                             return true;
-                            break '__m149;
+                            break '__m151;
                         }
                         if true {
                             return false;
-                            break '__m149;
+                            break '__m151;
                         }
                         ::std::unreachable!();
                     };
@@ -1595,15 +1617,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_ErrorExpr) {
-                    let __t150 = v_other.clone();
-                    '__m151: {
-                        if ::std::matches!(&*(__t150).0, crate::m2_macros::d_Kind::c_ErrorExpr) {
+                    let __t152 = v_other.clone();
+                    '__m153: {
+                        if ::std::matches!(&*(__t152).0, crate::m2_macros::d_Kind::c_ErrorExpr) {
                             return true;
-                            break '__m151;
+                            break '__m153;
                         }
                         if true {
                             return false;
-                            break '__m151;
+                            break '__m153;
                         }
                         ::std::unreachable!();
                     };
@@ -1611,15 +1633,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_TName) {
-                    let __t152 = v_other.clone();
-                    '__m153: {
-                        if ::std::matches!(&*(__t152).0, crate::m2_macros::d_Kind::c_TName) {
+                    let __t154 = v_other.clone();
+                    '__m155: {
+                        if ::std::matches!(&*(__t154).0, crate::m2_macros::d_Kind::c_TName) {
                             return true;
-                            break '__m153;
+                            break '__m155;
                         }
                         if true {
                             return false;
-                            break '__m153;
+                            break '__m155;
                         }
                         ::std::unreachable!();
                     };
@@ -1627,15 +1649,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_TNone) {
-                    let __t154 = v_other.clone();
-                    '__m155: {
-                        if ::std::matches!(&*(__t154).0, crate::m2_macros::d_Kind::c_TNone) {
+                    let __t156 = v_other.clone();
+                    '__m157: {
+                        if ::std::matches!(&*(__t156).0, crate::m2_macros::d_Kind::c_TNone) {
                             return true;
-                            break '__m155;
+                            break '__m157;
                         }
                         if true {
                             return false;
-                            break '__m155;
+                            break '__m157;
                         }
                         ::std::unreachable!();
                     };
@@ -1643,15 +1665,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_TUnion) {
-                    let __t156 = v_other.clone();
-                    '__m157: {
-                        if ::std::matches!(&*(__t156).0, crate::m2_macros::d_Kind::c_TUnion) {
+                    let __t158 = v_other.clone();
+                    '__m159: {
+                        if ::std::matches!(&*(__t158).0, crate::m2_macros::d_Kind::c_TUnion) {
                             return true;
-                            break '__m157;
+                            break '__m159;
                         }
                         if true {
                             return false;
-                            break '__m157;
+                            break '__m159;
                         }
                         ::std::unreachable!();
                     };
@@ -1659,15 +1681,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_TFn) {
-                    let __t158 = v_other.clone();
-                    '__m159: {
-                        if ::std::matches!(&*(__t158).0, crate::m2_macros::d_Kind::c_TFn) {
+                    let __t160 = v_other.clone();
+                    '__m161: {
+                        if ::std::matches!(&*(__t160).0, crate::m2_macros::d_Kind::c_TFn) {
                             return true;
-                            break '__m159;
+                            break '__m161;
                         }
                         if true {
                             return false;
-                            break '__m159;
+                            break '__m161;
                         }
                         ::std::unreachable!();
                     };
@@ -1675,15 +1697,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_TParen) {
-                    let __t160 = v_other.clone();
-                    '__m161: {
-                        if ::std::matches!(&*(__t160).0, crate::m2_macros::d_Kind::c_TParen) {
+                    let __t162 = v_other.clone();
+                    '__m163: {
+                        if ::std::matches!(&*(__t162).0, crate::m2_macros::d_Kind::c_TParen) {
                             return true;
-                            break '__m161;
+                            break '__m163;
                         }
                         if true {
                             return false;
-                            break '__m161;
+                            break '__m163;
                         }
                         ::std::unreachable!();
                     };
@@ -1691,15 +1713,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_TParam) {
-                    let __t162 = v_other.clone();
-                    '__m163: {
-                        if ::std::matches!(&*(__t162).0, crate::m2_macros::d_Kind::c_TParam) {
+                    let __t164 = v_other.clone();
+                    '__m165: {
+                        if ::std::matches!(&*(__t164).0, crate::m2_macros::d_Kind::c_TParam) {
                             return true;
-                            break '__m163;
+                            break '__m165;
                         }
                         if true {
                             return false;
-                            break '__m163;
+                            break '__m165;
                         }
                         ::std::unreachable!();
                     };
@@ -1707,15 +1729,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_TError) {
-                    let __t164 = v_other.clone();
-                    '__m165: {
-                        if ::std::matches!(&*(__t164).0, crate::m2_macros::d_Kind::c_TError) {
+                    let __t166 = v_other.clone();
+                    '__m167: {
+                        if ::std::matches!(&*(__t166).0, crate::m2_macros::d_Kind::c_TError) {
                             return true;
-                            break '__m165;
+                            break '__m167;
                         }
                         if true {
                             return false;
-                            break '__m165;
+                            break '__m167;
                         }
                         ::std::unreachable!();
                     };
@@ -1723,15 +1745,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Types) {
-                    let __t166 = v_other.clone();
-                    '__m167: {
-                        if ::std::matches!(&*(__t166).0, crate::m2_macros::d_Kind::c_Types) {
+                    let __t168 = v_other.clone();
+                    '__m169: {
+                        if ::std::matches!(&*(__t168).0, crate::m2_macros::d_Kind::c_Types) {
                             return true;
-                            break '__m167;
+                            break '__m169;
                         }
                         if true {
                             return false;
-                            break '__m167;
+                            break '__m169;
                         }
                         ::std::unreachable!();
                     };
@@ -1739,15 +1761,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Raises) {
-                    let __t168 = v_other.clone();
-                    '__m169: {
-                        if ::std::matches!(&*(__t168).0, crate::m2_macros::d_Kind::c_Raises) {
+                    let __t170 = v_other.clone();
+                    '__m171: {
+                        if ::std::matches!(&*(__t170).0, crate::m2_macros::d_Kind::c_Raises) {
                             return true;
-                            break '__m169;
+                            break '__m171;
                         }
                         if true {
                             return false;
-                            break '__m169;
+                            break '__m171;
                         }
                         ::std::unreachable!();
                     };
@@ -1755,15 +1777,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Lends) {
-                    let __t170 = v_other.clone();
-                    '__m171: {
-                        if ::std::matches!(&*(__t170).0, crate::m2_macros::d_Kind::c_Lends) {
+                    let __t172 = v_other.clone();
+                    '__m173: {
+                        if ::std::matches!(&*(__t172).0, crate::m2_macros::d_Kind::c_Lends) {
                             return true;
-                            break '__m171;
+                            break '__m173;
                         }
                         if true {
                             return false;
-                            break '__m171;
+                            break '__m173;
                         }
                         ::std::unreachable!();
                     };
@@ -1771,15 +1793,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Let) {
-                    let __t172 = v_other.clone();
-                    '__m173: {
-                        if ::std::matches!(&*(__t172).0, crate::m2_macros::d_Kind::c_Let) {
+                    let __t174 = v_other.clone();
+                    '__m175: {
+                        if ::std::matches!(&*(__t174).0, crate::m2_macros::d_Kind::c_Let) {
                             return true;
-                            break '__m173;
+                            break '__m175;
                         }
                         if true {
                             return false;
-                            break '__m173;
+                            break '__m175;
                         }
                         ::std::unreachable!();
                     };
@@ -1787,15 +1809,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Except) {
-                    let __t174 = v_other.clone();
-                    '__m175: {
-                        if ::std::matches!(&*(__t174).0, crate::m2_macros::d_Kind::c_Except) {
+                    let __t176 = v_other.clone();
+                    '__m177: {
+                        if ::std::matches!(&*(__t176).0, crate::m2_macros::d_Kind::c_Except) {
                             return true;
-                            break '__m175;
+                            break '__m177;
                         }
                         if true {
                             return false;
-                            break '__m175;
+                            break '__m177;
                         }
                         ::std::unreachable!();
                     };
@@ -1803,15 +1825,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Return) {
-                    let __t176 = v_other.clone();
-                    '__m177: {
-                        if ::std::matches!(&*(__t176).0, crate::m2_macros::d_Kind::c_Return) {
+                    let __t178 = v_other.clone();
+                    '__m179: {
+                        if ::std::matches!(&*(__t178).0, crate::m2_macros::d_Kind::c_Return) {
                             return true;
-                            break '__m177;
+                            break '__m179;
                         }
                         if true {
                             return false;
-                            break '__m177;
+                            break '__m179;
                         }
                         ::std::unreachable!();
                     };
@@ -1819,15 +1841,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_If) {
-                    let __t178 = v_other.clone();
-                    '__m179: {
-                        if ::std::matches!(&*(__t178).0, crate::m2_macros::d_Kind::c_If) {
+                    let __t180 = v_other.clone();
+                    '__m181: {
+                        if ::std::matches!(&*(__t180).0, crate::m2_macros::d_Kind::c_If) {
                             return true;
-                            break '__m179;
+                            break '__m181;
                         }
                         if true {
                             return false;
-                            break '__m179;
+                            break '__m181;
                         }
                         ::std::unreachable!();
                     };
@@ -1835,15 +1857,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Branch) {
-                    let __t180 = v_other.clone();
-                    '__m181: {
-                        if ::std::matches!(&*(__t180).0, crate::m2_macros::d_Kind::c_Branch) {
+                    let __t182 = v_other.clone();
+                    '__m183: {
+                        if ::std::matches!(&*(__t182).0, crate::m2_macros::d_Kind::c_Branch) {
                             return true;
-                            break '__m181;
+                            break '__m183;
                         }
                         if true {
                             return false;
-                            break '__m181;
+                            break '__m183;
                         }
                         ::std::unreachable!();
                     };
@@ -1851,15 +1873,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Pass) {
-                    let __t182 = v_other.clone();
-                    '__m183: {
-                        if ::std::matches!(&*(__t182).0, crate::m2_macros::d_Kind::c_Pass) {
+                    let __t184 = v_other.clone();
+                    '__m185: {
+                        if ::std::matches!(&*(__t184).0, crate::m2_macros::d_Kind::c_Pass) {
                             return true;
-                            break '__m183;
+                            break '__m185;
                         }
                         if true {
                             return false;
-                            break '__m183;
+                            break '__m185;
                         }
                         ::std::unreachable!();
                     };
@@ -1867,15 +1889,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_ExprStmt) {
-                    let __t184 = v_other.clone();
-                    '__m185: {
-                        if ::std::matches!(&*(__t184).0, crate::m2_macros::d_Kind::c_ExprStmt) {
+                    let __t186 = v_other.clone();
+                    '__m187: {
+                        if ::std::matches!(&*(__t186).0, crate::m2_macros::d_Kind::c_ExprStmt) {
                             return true;
-                            break '__m185;
+                            break '__m187;
                         }
                         if true {
                             return false;
-                            break '__m185;
+                            break '__m187;
                         }
                         ::std::unreachable!();
                     };
@@ -1883,15 +1905,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Raise) {
-                    let __t186 = v_other.clone();
-                    '__m187: {
-                        if ::std::matches!(&*(__t186).0, crate::m2_macros::d_Kind::c_Raise) {
+                    let __t188 = v_other.clone();
+                    '__m189: {
+                        if ::std::matches!(&*(__t188).0, crate::m2_macros::d_Kind::c_Raise) {
                             return true;
-                            break '__m187;
+                            break '__m189;
                         }
                         if true {
                             return false;
-                            break '__m187;
+                            break '__m189;
                         }
                         ::std::unreachable!();
                     };
@@ -1899,15 +1921,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Try) {
-                    let __t188 = v_other.clone();
-                    '__m189: {
-                        if ::std::matches!(&*(__t188).0, crate::m2_macros::d_Kind::c_Try) {
+                    let __t190 = v_other.clone();
+                    '__m191: {
+                        if ::std::matches!(&*(__t190).0, crate::m2_macros::d_Kind::c_Try) {
                             return true;
-                            break '__m189;
+                            break '__m191;
                         }
                         if true {
                             return false;
-                            break '__m189;
+                            break '__m191;
                         }
                         ::std::unreachable!();
                     };
@@ -1915,15 +1937,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_ExceptArm) {
-                    let __t190 = v_other.clone();
-                    '__m191: {
-                        if ::std::matches!(&*(__t190).0, crate::m2_macros::d_Kind::c_ExceptArm) {
+                    let __t192 = v_other.clone();
+                    '__m193: {
+                        if ::std::matches!(&*(__t192).0, crate::m2_macros::d_Kind::c_ExceptArm) {
                             return true;
-                            break '__m191;
+                            break '__m193;
                         }
                         if true {
                             return false;
-                            break '__m191;
+                            break '__m193;
                         }
                         ::std::unreachable!();
                     };
@@ -1931,15 +1953,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Match) {
-                    let __t192 = v_other.clone();
-                    '__m193: {
-                        if ::std::matches!(&*(__t192).0, crate::m2_macros::d_Kind::c_Match) {
+                    let __t194 = v_other.clone();
+                    '__m195: {
+                        if ::std::matches!(&*(__t194).0, crate::m2_macros::d_Kind::c_Match) {
                             return true;
-                            break '__m193;
+                            break '__m195;
                         }
                         if true {
                             return false;
-                            break '__m193;
+                            break '__m195;
                         }
                         ::std::unreachable!();
                     };
@@ -1947,15 +1969,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Case) {
-                    let __t194 = v_other.clone();
-                    '__m195: {
-                        if ::std::matches!(&*(__t194).0, crate::m2_macros::d_Kind::c_Case) {
+                    let __t196 = v_other.clone();
+                    '__m197: {
+                        if ::std::matches!(&*(__t196).0, crate::m2_macros::d_Kind::c_Case) {
                             return true;
-                            break '__m195;
+                            break '__m197;
                         }
                         if true {
                             return false;
-                            break '__m195;
+                            break '__m197;
                         }
                         ::std::unreachable!();
                     };
@@ -1963,15 +1985,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Yield) {
-                    let __t196 = v_other.clone();
-                    '__m197: {
-                        if ::std::matches!(&*(__t196).0, crate::m2_macros::d_Kind::c_Yield) {
+                    let __t198 = v_other.clone();
+                    '__m199: {
+                        if ::std::matches!(&*(__t198).0, crate::m2_macros::d_Kind::c_Yield) {
                             return true;
-                            break '__m197;
+                            break '__m199;
                         }
                         if true {
                             return false;
-                            break '__m197;
+                            break '__m199;
                         }
                         ::std::unreachable!();
                     };
@@ -1979,15 +2001,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_With) {
-                    let __t198 = v_other.clone();
-                    '__m199: {
-                        if ::std::matches!(&*(__t198).0, crate::m2_macros::d_Kind::c_With) {
+                    let __t200 = v_other.clone();
+                    '__m201: {
+                        if ::std::matches!(&*(__t200).0, crate::m2_macros::d_Kind::c_With) {
                             return true;
-                            break '__m199;
+                            break '__m201;
                         }
                         if true {
                             return false;
-                            break '__m199;
+                            break '__m201;
                         }
                         ::std::unreachable!();
                     };
@@ -1995,15 +2017,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_StmtError) {
-                    let __t200 = v_other.clone();
-                    '__m201: {
-                        if ::std::matches!(&*(__t200).0, crate::m2_macros::d_Kind::c_StmtError) {
+                    let __t202 = v_other.clone();
+                    '__m203: {
+                        if ::std::matches!(&*(__t202).0, crate::m2_macros::d_Kind::c_StmtError) {
                             return true;
-                            break '__m201;
+                            break '__m203;
                         }
                         if true {
                             return false;
-                            break '__m201;
+                            break '__m203;
                         }
                         ::std::unreachable!();
                     };
@@ -2011,15 +2033,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Block) {
-                    let __t202 = v_other.clone();
-                    '__m203: {
-                        if ::std::matches!(&*(__t202).0, crate::m2_macros::d_Kind::c_Block) {
+                    let __t204 = v_other.clone();
+                    '__m205: {
+                        if ::std::matches!(&*(__t204).0, crate::m2_macros::d_Kind::c_Block) {
                             return true;
-                            break '__m203;
+                            break '__m205;
                         }
                         if true {
                             return false;
-                            break '__m203;
+                            break '__m205;
                         }
                         ::std::unreachable!();
                     };
@@ -2027,15 +2049,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_PWild) {
-                    let __t204 = v_other.clone();
-                    '__m205: {
-                        if ::std::matches!(&*(__t204).0, crate::m2_macros::d_Kind::c_PWild) {
+                    let __t206 = v_other.clone();
+                    '__m207: {
+                        if ::std::matches!(&*(__t206).0, crate::m2_macros::d_Kind::c_PWild) {
                             return true;
-                            break '__m205;
+                            break '__m207;
                         }
                         if true {
                             return false;
-                            break '__m205;
+                            break '__m207;
                         }
                         ::std::unreachable!();
                     };
@@ -2043,15 +2065,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_PBind) {
-                    let __t206 = v_other.clone();
-                    '__m207: {
-                        if ::std::matches!(&*(__t206).0, crate::m2_macros::d_Kind::c_PBind) {
+                    let __t208 = v_other.clone();
+                    '__m209: {
+                        if ::std::matches!(&*(__t208).0, crate::m2_macros::d_Kind::c_PBind) {
                             return true;
-                            break '__m207;
+                            break '__m209;
                         }
                         if true {
                             return false;
-                            break '__m207;
+                            break '__m209;
                         }
                         ::std::unreachable!();
                     };
@@ -2059,15 +2081,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_PLit) {
-                    let __t208 = v_other.clone();
-                    '__m209: {
-                        if ::std::matches!(&*(__t208).0, crate::m2_macros::d_Kind::c_PLit) {
+                    let __t210 = v_other.clone();
+                    '__m211: {
+                        if ::std::matches!(&*(__t210).0, crate::m2_macros::d_Kind::c_PLit) {
                             return true;
-                            break '__m209;
+                            break '__m211;
                         }
                         if true {
                             return false;
-                            break '__m209;
+                            break '__m211;
                         }
                         ::std::unreachable!();
                     };
@@ -2075,15 +2097,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_PNone) {
-                    let __t210 = v_other.clone();
-                    '__m211: {
-                        if ::std::matches!(&*(__t210).0, crate::m2_macros::d_Kind::c_PNone) {
+                    let __t212 = v_other.clone();
+                    '__m213: {
+                        if ::std::matches!(&*(__t212).0, crate::m2_macros::d_Kind::c_PNone) {
                             return true;
-                            break '__m211;
+                            break '__m213;
                         }
                         if true {
                             return false;
-                            break '__m211;
+                            break '__m213;
                         }
                         ::std::unreachable!();
                     };
@@ -2091,15 +2113,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_PCtor) {
-                    let __t212 = v_other.clone();
-                    '__m213: {
-                        if ::std::matches!(&*(__t212).0, crate::m2_macros::d_Kind::c_PCtor) {
+                    let __t214 = v_other.clone();
+                    '__m215: {
+                        if ::std::matches!(&*(__t214).0, crate::m2_macros::d_Kind::c_PCtor) {
                             return true;
-                            break '__m213;
+                            break '__m215;
                         }
                         if true {
                             return false;
-                            break '__m213;
+                            break '__m215;
                         }
                         ::std::unreachable!();
                     };
@@ -2107,15 +2129,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Parg) {
-                    let __t214 = v_other.clone();
-                    '__m215: {
-                        if ::std::matches!(&*(__t214).0, crate::m2_macros::d_Kind::c_Parg) {
+                    let __t216 = v_other.clone();
+                    '__m217: {
+                        if ::std::matches!(&*(__t216).0, crate::m2_macros::d_Kind::c_Parg) {
                             return true;
-                            break '__m215;
+                            break '__m217;
                         }
                         if true {
                             return false;
-                            break '__m215;
+                            break '__m217;
                         }
                         ::std::unreachable!();
                     };
@@ -2123,15 +2145,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Pargs) {
-                    let __t216 = v_other.clone();
-                    '__m217: {
-                        if ::std::matches!(&*(__t216).0, crate::m2_macros::d_Kind::c_Pargs) {
+                    let __t218 = v_other.clone();
+                    '__m219: {
+                        if ::std::matches!(&*(__t218).0, crate::m2_macros::d_Kind::c_Pargs) {
                             return true;
-                            break '__m217;
+                            break '__m219;
                         }
                         if true {
                             return false;
-                            break '__m217;
+                            break '__m219;
                         }
                         ::std::unreachable!();
                     };
@@ -2139,15 +2161,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_POr) {
-                    let __t218 = v_other.clone();
-                    '__m219: {
-                        if ::std::matches!(&*(__t218).0, crate::m2_macros::d_Kind::c_POr) {
+                    let __t220 = v_other.clone();
+                    '__m221: {
+                        if ::std::matches!(&*(__t220).0, crate::m2_macros::d_Kind::c_POr) {
                             return true;
-                            break '__m219;
+                            break '__m221;
                         }
                         if true {
                             return false;
-                            break '__m219;
+                            break '__m221;
                         }
                         ::std::unreachable!();
                     };
@@ -2155,15 +2177,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_PAs) {
-                    let __t220 = v_other.clone();
-                    '__m221: {
-                        if ::std::matches!(&*(__t220).0, crate::m2_macros::d_Kind::c_PAs) {
+                    let __t222 = v_other.clone();
+                    '__m223: {
+                        if ::std::matches!(&*(__t222).0, crate::m2_macros::d_Kind::c_PAs) {
                             return true;
-                            break '__m221;
+                            break '__m223;
                         }
                         if true {
                             return false;
-                            break '__m221;
+                            break '__m223;
                         }
                         ::std::unreachable!();
                     };
@@ -2171,15 +2193,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_PParen) {
-                    let __t222 = v_other.clone();
-                    '__m223: {
-                        if ::std::matches!(&*(__t222).0, crate::m2_macros::d_Kind::c_PParen) {
+                    let __t224 = v_other.clone();
+                    '__m225: {
+                        if ::std::matches!(&*(__t224).0, crate::m2_macros::d_Kind::c_PParen) {
                             return true;
-                            break '__m223;
+                            break '__m225;
                         }
                         if true {
                             return false;
-                            break '__m223;
+                            break '__m225;
                         }
                         ::std::unreachable!();
                     };
@@ -2187,15 +2209,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_PTuple) {
-                    let __t224 = v_other.clone();
-                    '__m225: {
-                        if ::std::matches!(&*(__t224).0, crate::m2_macros::d_Kind::c_PTuple) {
+                    let __t226 = v_other.clone();
+                    '__m227: {
+                        if ::std::matches!(&*(__t226).0, crate::m2_macros::d_Kind::c_PTuple) {
                             return true;
-                            break '__m225;
+                            break '__m227;
                         }
                         if true {
                             return false;
-                            break '__m225;
+                            break '__m227;
                         }
                         ::std::unreachable!();
                     };
@@ -2203,15 +2225,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_PList) {
-                    let __t226 = v_other.clone();
-                    '__m227: {
-                        if ::std::matches!(&*(__t226).0, crate::m2_macros::d_Kind::c_PList) {
+                    let __t228 = v_other.clone();
+                    '__m229: {
+                        if ::std::matches!(&*(__t228).0, crate::m2_macros::d_Kind::c_PList) {
                             return true;
-                            break '__m227;
+                            break '__m229;
                         }
                         if true {
                             return false;
-                            break '__m227;
+                            break '__m229;
                         }
                         ::std::unreachable!();
                     };
@@ -2219,15 +2241,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_PError) {
-                    let __t228 = v_other.clone();
-                    '__m229: {
-                        if ::std::matches!(&*(__t228).0, crate::m2_macros::d_Kind::c_PError) {
+                    let __t230 = v_other.clone();
+                    '__m231: {
+                        if ::std::matches!(&*(__t230).0, crate::m2_macros::d_Kind::c_PError) {
                             return true;
-                            break '__m229;
+                            break '__m231;
                         }
                         if true {
                             return false;
-                            break '__m229;
+                            break '__m231;
                         }
                         ::std::unreachable!();
                     };
@@ -2235,15 +2257,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Patterns) {
-                    let __t230 = v_other.clone();
-                    '__m231: {
-                        if ::std::matches!(&*(__t230).0, crate::m2_macros::d_Kind::c_Patterns) {
+                    let __t232 = v_other.clone();
+                    '__m233: {
+                        if ::std::matches!(&*(__t232).0, crate::m2_macros::d_Kind::c_Patterns) {
                             return true;
-                            break '__m231;
+                            break '__m233;
                         }
                         if true {
                             return false;
-                            break '__m231;
+                            break '__m233;
                         }
                         ::std::unreachable!();
                     };
@@ -2251,15 +2273,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Rest) {
-                    let __t232 = v_other.clone();
-                    '__m233: {
-                        if ::std::matches!(&*(__t232).0, crate::m2_macros::d_Kind::c_Rest) {
+                    let __t234 = v_other.clone();
+                    '__m235: {
+                        if ::std::matches!(&*(__t234).0, crate::m2_macros::d_Kind::c_Rest) {
                             return true;
-                            break '__m233;
+                            break '__m235;
                         }
                         if true {
                             return false;
-                            break '__m233;
+                            break '__m235;
                         }
                         ::std::unreachable!();
                     };
@@ -2267,15 +2289,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Param) {
-                    let __t234 = v_other.clone();
-                    '__m235: {
-                        if ::std::matches!(&*(__t234).0, crate::m2_macros::d_Kind::c_Param) {
+                    let __t236 = v_other.clone();
+                    '__m237: {
+                        if ::std::matches!(&*(__t236).0, crate::m2_macros::d_Kind::c_Param) {
                             return true;
-                            break '__m235;
+                            break '__m237;
                         }
                         if true {
                             return false;
-                            break '__m235;
+                            break '__m237;
                         }
                         ::std::unreachable!();
                     };
@@ -2283,15 +2305,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Params) {
-                    let __t236 = v_other.clone();
-                    '__m237: {
-                        if ::std::matches!(&*(__t236).0, crate::m2_macros::d_Kind::c_Params) {
+                    let __t238 = v_other.clone();
+                    '__m239: {
+                        if ::std::matches!(&*(__t238).0, crate::m2_macros::d_Kind::c_Params) {
                             return true;
-                            break '__m237;
+                            break '__m239;
                         }
                         if true {
                             return false;
-                            break '__m237;
+                            break '__m239;
                         }
                         ::std::unreachable!();
                     };
@@ -2299,15 +2321,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Tparam) {
-                    let __t238 = v_other.clone();
-                    '__m239: {
-                        if ::std::matches!(&*(__t238).0, crate::m2_macros::d_Kind::c_Tparam) {
+                    let __t240 = v_other.clone();
+                    '__m241: {
+                        if ::std::matches!(&*(__t240).0, crate::m2_macros::d_Kind::c_Tparam) {
                             return true;
-                            break '__m239;
+                            break '__m241;
                         }
                         if true {
                             return false;
-                            break '__m239;
+                            break '__m241;
                         }
                         ::std::unreachable!();
                     };
@@ -2315,15 +2337,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Tparams) {
-                    let __t240 = v_other.clone();
-                    '__m241: {
-                        if ::std::matches!(&*(__t240).0, crate::m2_macros::d_Kind::c_Tparams) {
+                    let __t242 = v_other.clone();
+                    '__m243: {
+                        if ::std::matches!(&*(__t242).0, crate::m2_macros::d_Kind::c_Tparams) {
                             return true;
-                            break '__m241;
+                            break '__m243;
                         }
                         if true {
                             return false;
-                            break '__m241;
+                            break '__m243;
                         }
                         ::std::unreachable!();
                     };
@@ -2331,15 +2353,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Doc) {
-                    let __t242 = v_other.clone();
-                    '__m243: {
-                        if ::std::matches!(&*(__t242).0, crate::m2_macros::d_Kind::c_Doc) {
+                    let __t244 = v_other.clone();
+                    '__m245: {
+                        if ::std::matches!(&*(__t244).0, crate::m2_macros::d_Kind::c_Doc) {
                             return true;
-                            break '__m243;
+                            break '__m245;
                         }
                         if true {
                             return false;
-                            break '__m243;
+                            break '__m245;
                         }
                         ::std::unreachable!();
                     };
@@ -2347,15 +2369,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Private) {
-                    let __t244 = v_other.clone();
-                    '__m245: {
-                        if ::std::matches!(&*(__t244).0, crate::m2_macros::d_Kind::c_Private) {
+                    let __t246 = v_other.clone();
+                    '__m247: {
+                        if ::std::matches!(&*(__t246).0, crate::m2_macros::d_Kind::c_Private) {
                             return true;
-                            break '__m245;
+                            break '__m247;
                         }
                         if true {
                             return false;
-                            break '__m245;
+                            break '__m247;
                         }
                         ::std::unreachable!();
                     };
@@ -2363,15 +2385,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Implements) {
-                    let __t246 = v_other.clone();
-                    '__m247: {
-                        if ::std::matches!(&*(__t246).0, crate::m2_macros::d_Kind::c_Implements) {
+                    let __t248 = v_other.clone();
+                    '__m249: {
+                        if ::std::matches!(&*(__t248).0, crate::m2_macros::d_Kind::c_Implements) {
                             return true;
-                            break '__m247;
+                            break '__m249;
                         }
                         if true {
                             return false;
-                            break '__m247;
+                            break '__m249;
                         }
                         ::std::unreachable!();
                     };
@@ -2379,15 +2401,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Members) {
-                    let __t248 = v_other.clone();
-                    '__m249: {
-                        if ::std::matches!(&*(__t248).0, crate::m2_macros::d_Kind::c_Members) {
+                    let __t250 = v_other.clone();
+                    '__m251: {
+                        if ::std::matches!(&*(__t250).0, crate::m2_macros::d_Kind::c_Members) {
                             return true;
-                            break '__m249;
+                            break '__m251;
                         }
                         if true {
                             return false;
-                            break '__m249;
+                            break '__m251;
                         }
                         ::std::unreachable!();
                     };
@@ -2395,15 +2417,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Const) {
-                    let __t250 = v_other.clone();
-                    '__m251: {
-                        if ::std::matches!(&*(__t250).0, crate::m2_macros::d_Kind::c_Const) {
+                    let __t252 = v_other.clone();
+                    '__m253: {
+                        if ::std::matches!(&*(__t252).0, crate::m2_macros::d_Kind::c_Const) {
                             return true;
-                            break '__m251;
+                            break '__m253;
                         }
                         if true {
                             return false;
-                            break '__m251;
+                            break '__m253;
                         }
                         ::std::unreachable!();
                     };
@@ -2411,15 +2433,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Variants) {
-                    let __t252 = v_other.clone();
-                    '__m253: {
-                        if ::std::matches!(&*(__t252).0, crate::m2_macros::d_Kind::c_Variants) {
+                    let __t254 = v_other.clone();
+                    '__m255: {
+                        if ::std::matches!(&*(__t254).0, crate::m2_macros::d_Kind::c_Variants) {
                             return true;
-                            break '__m253;
+                            break '__m255;
                         }
                         if true {
                             return false;
-                            break '__m253;
+                            break '__m255;
                         }
                         ::std::unreachable!();
                     };
@@ -2427,15 +2449,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Variant) {
-                    let __t254 = v_other.clone();
-                    '__m255: {
-                        if ::std::matches!(&*(__t254).0, crate::m2_macros::d_Kind::c_Variant) {
+                    let __t256 = v_other.clone();
+                    '__m257: {
+                        if ::std::matches!(&*(__t256).0, crate::m2_macros::d_Kind::c_Variant) {
                             return true;
-                            break '__m255;
+                            break '__m257;
                         }
                         if true {
                             return false;
-                            break '__m255;
+                            break '__m257;
                         }
                         ::std::unreachable!();
                     };
@@ -2443,15 +2465,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Fields) {
-                    let __t256 = v_other.clone();
-                    '__m257: {
-                        if ::std::matches!(&*(__t256).0, crate::m2_macros::d_Kind::c_Fields) {
+                    let __t258 = v_other.clone();
+                    '__m259: {
+                        if ::std::matches!(&*(__t258).0, crate::m2_macros::d_Kind::c_Fields) {
                             return true;
-                            break '__m257;
+                            break '__m259;
                         }
                         if true {
                             return false;
-                            break '__m257;
+                            break '__m259;
                         }
                         ::std::unreachable!();
                     };
@@ -2459,15 +2481,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Parens) {
-                    let __t258 = v_other.clone();
-                    '__m259: {
-                        if ::std::matches!(&*(__t258).0, crate::m2_macros::d_Kind::c_Parens) {
+                    let __t260 = v_other.clone();
+                    '__m261: {
+                        if ::std::matches!(&*(__t260).0, crate::m2_macros::d_Kind::c_Parens) {
                             return true;
-                            break '__m259;
+                            break '__m261;
                         }
                         if true {
                             return false;
-                            break '__m259;
+                            break '__m261;
                         }
                         ::std::unreachable!();
                     };
@@ -2475,15 +2497,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_FormHead) {
-                    let __t260 = v_other.clone();
-                    '__m261: {
-                        if ::std::matches!(&*(__t260).0, crate::m2_macros::d_Kind::c_FormHead) {
+                    let __t262 = v_other.clone();
+                    '__m263: {
+                        if ::std::matches!(&*(__t262).0, crate::m2_macros::d_Kind::c_FormHead) {
                             return true;
-                            break '__m261;
+                            break '__m263;
                         }
                         if true {
                             return false;
-                            break '__m261;
+                            break '__m263;
                         }
                         ::std::unreachable!();
                     };
@@ -2491,15 +2513,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Def) {
-                    let __t262 = v_other.clone();
-                    '__m263: {
-                        if ::std::matches!(&*(__t262).0, crate::m2_macros::d_Kind::c_Def) {
+                    let __t264 = v_other.clone();
+                    '__m265: {
+                        if ::std::matches!(&*(__t264).0, crate::m2_macros::d_Kind::c_Def) {
                             return true;
-                            break '__m263;
+                            break '__m265;
                         }
                         if true {
                             return false;
-                            break '__m263;
+                            break '__m265;
                         }
                         ::std::unreachable!();
                     };
@@ -2507,15 +2529,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Record) {
-                    let __t264 = v_other.clone();
-                    '__m265: {
-                        if ::std::matches!(&*(__t264).0, crate::m2_macros::d_Kind::c_Record) {
+                    let __t266 = v_other.clone();
+                    '__m267: {
+                        if ::std::matches!(&*(__t266).0, crate::m2_macros::d_Kind::c_Record) {
                             return true;
-                            break '__m265;
+                            break '__m267;
                         }
                         if true {
                             return false;
-                            break '__m265;
+                            break '__m267;
                         }
                         ::std::unreachable!();
                     };
@@ -2523,15 +2545,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Property) {
-                    let __t266 = v_other.clone();
-                    '__m267: {
-                        if ::std::matches!(&*(__t266).0, crate::m2_macros::d_Kind::c_Property) {
+                    let __t268 = v_other.clone();
+                    '__m269: {
+                        if ::std::matches!(&*(__t268).0, crate::m2_macros::d_Kind::c_Property) {
                             return true;
-                            break '__m267;
+                            break '__m269;
                         }
                         if true {
                             return false;
-                            break '__m267;
+                            break '__m269;
                         }
                         ::std::unreachable!();
                     };
@@ -2539,15 +2561,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Type) {
-                    let __t268 = v_other.clone();
-                    '__m269: {
-                        if ::std::matches!(&*(__t268).0, crate::m2_macros::d_Kind::c_Type) {
+                    let __t270 = v_other.clone();
+                    '__m271: {
+                        if ::std::matches!(&*(__t270).0, crate::m2_macros::d_Kind::c_Type) {
                             return true;
-                            break '__m269;
+                            break '__m271;
                         }
                         if true {
                             return false;
-                            break '__m269;
+                            break '__m271;
                         }
                         ::std::unreachable!();
                     };
@@ -2555,15 +2577,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Value) {
-                    let __t270 = v_other.clone();
-                    '__m271: {
-                        if ::std::matches!(&*(__t270).0, crate::m2_macros::d_Kind::c_Value) {
+                    let __t272 = v_other.clone();
+                    '__m273: {
+                        if ::std::matches!(&*(__t272).0, crate::m2_macros::d_Kind::c_Value) {
                             return true;
-                            break '__m271;
+                            break '__m273;
                         }
                         if true {
                             return false;
-                            break '__m271;
+                            break '__m273;
                         }
                         ::std::unreachable!();
                     };
@@ -2571,15 +2593,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Enum) {
-                    let __t272 = v_other.clone();
-                    '__m273: {
-                        if ::std::matches!(&*(__t272).0, crate::m2_macros::d_Kind::c_Enum) {
+                    let __t274 = v_other.clone();
+                    '__m275: {
+                        if ::std::matches!(&*(__t274).0, crate::m2_macros::d_Kind::c_Enum) {
                             return true;
-                            break '__m273;
+                            break '__m275;
                         }
                         if true {
                             return false;
-                            break '__m273;
+                            break '__m275;
                         }
                         ::std::unreachable!();
                     };
@@ -2587,15 +2609,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Contract) {
-                    let __t274 = v_other.clone();
-                    '__m275: {
-                        if ::std::matches!(&*(__t274).0, crate::m2_macros::d_Kind::c_Contract) {
+                    let __t276 = v_other.clone();
+                    '__m277: {
+                        if ::std::matches!(&*(__t276).0, crate::m2_macros::d_Kind::c_Contract) {
                             return true;
-                            break '__m275;
+                            break '__m277;
                         }
                         if true {
                             return false;
-                            break '__m275;
+                            break '__m277;
                         }
                         ::std::unreachable!();
                     };
@@ -2603,15 +2625,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Module) {
-                    let __t276 = v_other.clone();
-                    '__m277: {
-                        if ::std::matches!(&*(__t276).0, crate::m2_macros::d_Kind::c_Module) {
+                    let __t278 = v_other.clone();
+                    '__m279: {
+                        if ::std::matches!(&*(__t278).0, crate::m2_macros::d_Kind::c_Module) {
                             return true;
-                            break '__m277;
+                            break '__m279;
                         }
                         if true {
                             return false;
-                            break '__m277;
+                            break '__m279;
                         }
                         ::std::unreachable!();
                     };
@@ -2619,15 +2641,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Posting) {
-                    let __t278 = v_other.clone();
-                    '__m279: {
-                        if ::std::matches!(&*(__t278).0, crate::m2_macros::d_Kind::c_Posting) {
+                    let __t280 = v_other.clone();
+                    '__m281: {
+                        if ::std::matches!(&*(__t280).0, crate::m2_macros::d_Kind::c_Posting) {
                             return true;
-                            break '__m279;
+                            break '__m281;
                         }
                         if true {
                             return false;
-                            break '__m279;
+                            break '__m281;
                         }
                         ::std::unreachable!();
                     };
@@ -2635,15 +2657,15 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Use) {
-                    let __t280 = v_other.clone();
-                    '__m281: {
-                        if ::std::matches!(&*(__t280).0, crate::m2_macros::d_Kind::c_Use) {
+                    let __t282 = v_other.clone();
+                    '__m283: {
+                        if ::std::matches!(&*(__t282).0, crate::m2_macros::d_Kind::c_Use) {
                             return true;
-                            break '__m281;
+                            break '__m283;
                         }
                         if true {
                             return false;
-                            break '__m281;
+                            break '__m283;
                         }
                         ::std::unreachable!();
                     };
@@ -2651,15 +2673,31 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Macro) {
-                    let __t282 = v_other.clone();
-                    '__m283: {
-                        if ::std::matches!(&*(__t282).0, crate::m2_macros::d_Kind::c_Macro) {
+                    let __t284 = v_other.clone();
+                    '__m285: {
+                        if ::std::matches!(&*(__t284).0, crate::m2_macros::d_Kind::c_Macro) {
                             return true;
-                            break '__m283;
+                            break '__m285;
                         }
                         if true {
                             return false;
-                            break '__m283;
+                            break '__m285;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m83;
+                }
+                if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Impl) {
+                    let __t286 = v_other.clone();
+                    '__m287: {
+                        if ::std::matches!(&*(__t286).0, crate::m2_macros::d_Kind::c_Impl) {
+                            return true;
+                            break '__m287;
+                        }
+                        if true {
+                            return false;
+                            break '__m287;
                         }
                         ::std::unreachable!();
                     };
@@ -2667,15 +2705,79 @@ pub(crate) mod m2_macros {
                     break '__m83;
                 }
                 if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Args) {
-                    let __t284 = v_other.clone();
-                    '__m285: {
-                        if ::std::matches!(&*(__t284).0, crate::m2_macros::d_Kind::c_Args) {
+                    let __t288 = v_other.clone();
+                    '__m289: {
+                        if ::std::matches!(&*(__t288).0, crate::m2_macros::d_Kind::c_Args) {
                             return true;
-                            break '__m285;
+                            break '__m289;
                         }
                         if true {
                             return false;
-                            break '__m285;
+                            break '__m289;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m83;
+                }
+                if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Default) {
+                    let __t290 = v_other.clone();
+                    '__m291: {
+                        if ::std::matches!(&*(__t290).0, crate::m2_macros::d_Kind::c_Default) {
+                            return true;
+                            break '__m291;
+                        }
+                        if true {
+                            return false;
+                            break '__m291;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m83;
+                }
+                if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Derive) {
+                    let __t292 = v_other.clone();
+                    '__m293: {
+                        if ::std::matches!(&*(__t292).0, crate::m2_macros::d_Kind::c_Derive) {
+                            return true;
+                            break '__m293;
+                        }
+                        if true {
+                            return false;
+                            break '__m293;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m83;
+                }
+                if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Extern) {
+                    let __t294 = v_other.clone();
+                    '__m295: {
+                        if ::std::matches!(&*(__t294).0, crate::m2_macros::d_Kind::c_Extern) {
+                            return true;
+                            break '__m295;
+                        }
+                        if true {
+                            return false;
+                            break '__m295;
+                        }
+                        ::std::unreachable!();
+                    };
+                    ::std::unreachable!();
+                    break '__m83;
+                }
+                if ::std::matches!(&*(__t82).0, crate::m2_macros::d_Kind::c_Stub) {
+                    let __t296 = v_other.clone();
+                    '__m297: {
+                        if ::std::matches!(&*(__t296).0, crate::m2_macros::d_Kind::c_Stub) {
+                            return true;
+                            break '__m297;
+                        }
+                        if true {
+                            return false;
+                            break '__m297;
                         }
                         ::std::unreachable!();
                     };
@@ -2864,15 +2966,15 @@ pub(crate) mod m2_macros {
         }
         
         pub(crate) fn f_as_def(v_self: crate::m2_macros::r_Use) -> crate::m2_macros::r_Def {
-            let v_kept: ::ouro_rt::List<i64> = ::ouro_rt::List::<i64>::from_vec(::std::vec![(0i64), (1i64), (3i64), (4i64), (5i64), (9i64), (10i64)]);
+            let v_kept: ::ouro_rt::List<i64> = ::ouro_rt::List::<i64>::from_vec(::std::vec![(0i64), (1i64), (3i64), (4i64), (5i64), (9i64), (10i64), (19i64)]);
             let v_typed: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::Iterator::filter(::std::iter::IntoIterator::into_iter(crate::m2_macros::f_params_of((v_self.clone()).0.v_syntax.clone())), { move |v_p: &_| (v_p.clone()).0.v_type.clone().is_some() }), { move |v_p| (v_p.clone()).0.v_syntax.clone() }));
             let v_params: crate::m2_macros::r_Syntax = crate::m2_macros::r_Syntax(::ouro_rt::Link::new(crate::m2_macros::d_Syntax { v_kind: crate::m2_macros::e_Kind(::std::rc::Rc::new(crate::m2_macros::d_Kind::c_Params)), v_text: ::ouro_rt::Str::from(""), v_children: v_typed.clone(), v_at: ((v_self.clone()).0.v_syntax.clone()).0.v_at.clone() }));
-            let v_kids: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(::ouro_rt::range(0i64, (18i64))), { let v_params = v_params.clone(); let v_self = v_self.clone(); let v_kept = v_kept.clone(); move |v_i| (if (v_i.clone() == (2i64)) { v_params.clone() } else { (if ::ouro_rt::member(&v_i.clone(), &v_kept.clone()) { crate::m2_macros::f_part((v_self.clone()).0.v_syntax.clone(), v_i.clone()) } else { crate::m2_macros::f_absent(((v_self.clone()).0.v_syntax.clone()).0.v_at.clone()) }) }) }));
+            let v_kids: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(::ouro_rt::range(0i64, (20i64))), { let v_params = v_params.clone(); let v_self = v_self.clone(); let v_kept = v_kept.clone(); move |v_i| (if (v_i.clone() == (2i64)) { v_params.clone() } else { (if ::ouro_rt::member(&v_i.clone(), &v_kept.clone()) { crate::m2_macros::f_part((v_self.clone()).0.v_syntax.clone(), v_i.clone()) } else { crate::m2_macros::f_absent(((v_self.clone()).0.v_syntax.clone()).0.v_at.clone()) }) }) }));
             return crate::m2_macros::f_def_of(crate::m2_macros::r_Syntax(::ouro_rt::Link::new(crate::m2_macros::d_Syntax { v_kind: crate::m2_macros::e_Kind(::std::rc::Rc::new(crate::m2_macros::d_Kind::c_Def)), v_text: (v_self.clone()).0.v_name.clone(), v_children: v_kids.clone(), v_at: ((v_self.clone()).0.v_syntax.clone()).0.v_at.clone() })));
         }
         
         pub(crate) fn f_as_record(v_self: crate::m2_macros::r_Use, v_members: ::ouro_rt::List<crate::m2_macros::r_Syntax>, v_implements: ::ouro_rt::List<crate::m2_macros::r_Syntax>) -> crate::m2_macros::r_Syntax {
-            let v_kids: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(::ouro_rt::range(0i64, (18i64))), { let v_self = v_self.clone(); let v_members = v_members.clone(); let v_implements = v_implements.clone(); move |v_i| crate::m2_macros::f_record_slot(v_self.clone(), v_i.clone(), v_members.clone(), v_implements.clone()) }));
+            let v_kids: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(::ouro_rt::range(0i64, (20i64))), { let v_self = v_self.clone(); let v_members = v_members.clone(); let v_implements = v_implements.clone(); move |v_i| crate::m2_macros::f_record_slot(v_self.clone(), v_i.clone(), v_members.clone(), v_implements.clone()) }));
             return crate::m2_macros::r_Syntax(::ouro_rt::Link::new(crate::m2_macros::d_Syntax { v_kind: crate::m2_macros::e_Kind(::std::rc::Rc::new(crate::m2_macros::d_Kind::c_Record)), v_text: (v_self.clone()).0.v_name.clone(), v_children: v_kids.clone(), v_at: ((v_self.clone()).0.v_syntax.clone()).0.v_at.clone() }));
         }
     }
@@ -3031,18 +3133,18 @@ pub(crate) mod m2_macros {
     }
     
     pub(crate) fn f_and(v_use: crate::m2_macros::r_Use) -> crate::m2_macros::r_Syntax {
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("cond", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -13198), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -13215), ::ouro_rt::macros::Node::new("bool", "False", ::std::vec![], -13234)], -13198), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::List::get(&(v_use.clone()).0.v_args.clone(), (1i64)))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::List::get(&(v_use.clone()).0.v_args.clone(), (0i64))))]));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("cond", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -13264), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -13281), ::ouro_rt::macros::Node::new("bool", "False", ::std::vec![], -13300)], -13264), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::List::get(&(v_use.clone()).0.v_args.clone(), (1i64)))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::List::get(&(v_use.clone()).0.v_args.clone(), (0i64))))]));
     }
     
     pub(crate) fn f_or(v_use: crate::m2_macros::r_Use) -> crate::m2_macros::r_Syntax {
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("cond", "", ::std::vec![::ouro_rt::macros::Node::new("bool", "True", ::std::vec![], -13301), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -13309), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -13328)], -13301), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::List::get(&(v_use.clone()).0.v_args.clone(), (0i64)))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::List::get(&(v_use.clone()).0.v_args.clone(), (1i64))))]));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("cond", "", ::std::vec![::ouro_rt::macros::Node::new("bool", "True", ::std::vec![], -13367), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -13375), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -13394)], -13367), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::List::get(&(v_use.clone()).0.v_args.clone(), (0i64)))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::List::get(&(v_use.clone()).0.v_args.clone(), (1i64))))]));
     }
     
     pub(crate) fn f_elif(v_use: crate::m2_macros::r_Use) -> crate::m2_macros::r_Syntax {
         if (v_use.clone()).0.v_rest.clone().is_none() {
-            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -13510), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -13541)], -13541)], -13541)], -13507), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -13507), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::List::get(&(v_use.clone()).0.v_args.clone(), (0i64)))), ::ouro_rt::macros::Hole::Many(((v_use.clone()).0.v_body.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
+            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -13576), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -13607)], -13607)], -13607)], -13573), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -13573), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::List::get(&(v_use.clone()).0.v_args.clone(), (0i64)))), ::ouro_rt::macros::Hole::Many(((v_use.clone()).0.v_body.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
         }
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -13583), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -13610)], -13610)], -13610)], -13580), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -13649)], -13649)], -13649)], -13580), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::List::get(&(v_use.clone()).0.v_args.clone(), (0i64)))), ::ouro_rt::macros::Hole::Many(((v_use.clone()).0.v_body.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::Many(((v_use.clone()).0.v_rest.clone().unwrap()).as_slice().iter().map(crate::__Quote::node).collect())]));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -13649), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -13676)], -13676)], -13676)], -13646), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -13715)], -13715)], -13715)], -13646), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::List::get(&(v_use.clone()).0.v_args.clone(), (0i64)))), ::ouro_rt::macros::Hole::Many(((v_use.clone()).0.v_body.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::Many(((v_use.clone()).0.v_rest.clone().unwrap()).as_slice().iter().map(crate::__Quote::node).collect())]));
     }
     
     pub(crate) fn f_record_slot(v_use: crate::m2_macros::r_Use, v_i: i64, v_members: ::ouro_rt::List<crate::m2_macros::r_Syntax>, v_implements: ::ouro_rt::List<crate::m2_macros::r_Syntax>) -> crate::m2_macros::r_Syntax {
@@ -3084,7 +3186,7 @@ pub(crate) mod m2_macros {
     
     pub(crate) fn f_value_of(v_f: crate::m2_macros::r_FieldDef, v_bind: ::ouro_rt::Str) -> crate::m2_macros::r_Syntax {
         if (v_bind.clone() == ::ouro_rt::Str::from("")) {
-            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("field", "{0}", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -15285)], -15285), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_name.clone()))]));
+            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("field", "{0}", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -15351)], -15351), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_name.clone()))]));
         }
         return crate::m2_macros::r_Syntax(::ouro_rt::Link::new(crate::m2_macros::d_Syntax { v_kind: crate::m2_macros::e_Kind(::std::rc::Rc::new(crate::m2_macros::d_Kind::c_Name)), v_text: ::ouro_rt::str_concat(&v_bind.clone(), &(v_f.clone()).0.v_name.clone()), v_children: ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![]), v_at: (-1i64) }));
     }
@@ -3100,10 +3202,10 @@ pub(crate) mod m2_macros {
     
     pub(crate) fn f_show_arm(v_v: crate::m2_macros::r_Variant) -> crate::m2_macros::r_Syntax {
         if (::ouro_rt::List::len(&(v_v.clone()).0.v_fields.clone()) == (0i64)) {
-            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -16188), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -16221)], -16214)], -16214)], -16183), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
+            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -16254), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -16287)], -16280)], -16280)], -16249), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
         }
         let v_text: crate::m2_macros::r_Syntax = crate::m2_macros::f_shown((v_v.clone()).0.v_name.clone(), (v_v.clone()).0.v_fields.clone(), ::ouro_rt::Str::from("v_"));
-        let v_arm: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -16301), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -16330)], -16323)], -16323)], -16296), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_text.clone()))]));
+        let v_arm: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -16367), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -16396)], -16389)], -16389)], -16362), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_text.clone()))]));
         return crate::m2_macros::f_with_pattern(v_arm.clone(), crate::m2_macros::f_ctor_pattern(v_v.clone(), ::ouro_rt::Str::from("v_")));
     }
     
@@ -3114,11 +3216,11 @@ pub(crate) mod m2_macros {
         }
         if (v_d.clone()).0.v_variants.clone().is_some() {
             let v_arms: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter((v_d.clone()).0.v_variants.clone().unwrap()), { move |v_v| crate::m2_macros::f_show_arm(v_v.clone()) }));
-            return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "show", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -16799)], -1), ::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -16808), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -16835), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -16861)], -16829)], -16829), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -16790), ::std::vec![::ouro_rt::macros::Hole::Many((v_arms.clone()).as_slice().iter().map(crate::__Quote::node).collect())])));
+            return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "show", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -16865)], -1), ::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -16874), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -16901), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -16927)], -16895)], -16895), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -16856), ::std::vec![::ouro_rt::macros::Hole::Many((v_arms.clone()).as_slice().iter().map(crate::__Quote::node).collect())])));
         }
         let v_fields: ::ouro_rt::List<crate::m2_macros::r_FieldDef> = match (v_d.clone()).0.v_fields.clone() { ::std::option::Option::Some(__ok) => __ok, ::std::option::Option::None => { return ::std::option::Option::Some(crate::m2_macros::f_error((v_use.clone()).0.v_on.clone(), ::ouro_rt::Str::from("`Show` is for records and enums")));  } };
         let v_text: crate::m2_macros::r_Syntax = crate::m2_macros::f_shown((v_d.clone()).0.v_name.clone(), v_fields.clone(), ::ouro_rt::Str::from(""));
-        return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "show", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -17028)], -1), ::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -17037), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -17061)], -17054)], -17054), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -17019), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_text.clone()))])));
+        return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "show", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -17094)], -1), ::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -17103), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -17127)], -17120)], -17120), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -17085), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_text.clone()))])));
     }
     
     pub(crate) fn f_name_of(v_text: ::ouro_rt::Str) -> crate::m2_macros::r_Syntax {
@@ -3130,31 +3232,31 @@ pub(crate) mod m2_macros {
     }
     
     pub(crate) fn f_conj(v_es: ::ouro_rt::List<crate::m2_macros::r_Syntax>, v_i: i64) -> crate::m2_macros::r_Syntax {
-        let v_e: crate::m2_macros::r_Syntax = match ::ouro_rt::List::get(&v_es.clone(), v_i.clone()) { ::std::option::Option::Some(__ok) => __ok, ::std::option::Option::None => { return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("bool", "True", ::std::vec![], -17394), ::std::vec![]));  } };
-        if (::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 693, col: 10 }) == ::ouro_rt::List::len(&v_es.clone())) {
+        let v_e: crate::m2_macros::r_Syntax = match ::ouro_rt::List::get(&v_es.clone(), v_i.clone()) { ::std::option::Option::Some(__ok) => __ok, ::std::option::Option::None => { return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("bool", "True", ::std::vec![], -17460), ::std::vec![]));  } };
+        if (::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 699, col: 10 }) == ::ouro_rt::List::len(&v_es.clone())) {
             return v_e.clone();
         }
-        let v_rest: crate::m2_macros::r_Syntax = crate::m2_macros::f_conj(v_es.clone(), ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 695, col: 23 }));
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("cond", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -17486), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -17496), ::ouro_rt::macros::Node::new("bool", "False", ::std::vec![], -17505)], -17486), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_rest.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_e.clone()))]));
+        let v_rest: crate::m2_macros::r_Syntax = crate::m2_macros::f_conj(v_es.clone(), ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 701, col: 23 }));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("cond", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -17552), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -17562), ::ouro_rt::macros::Node::new("bool", "False", ::std::vec![], -17571)], -17552), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_rest.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_e.clone()))]));
     }
     
     pub(crate) fn f_otherwise() -> crate::m2_macros::r_Syntax {
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -17579), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("bool", "False", ::std::vec![], -17601)], -17594)], -17594)], -17574), ::std::vec![]));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -17645), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("bool", "False", ::std::vec![], -17667)], -17660)], -17660)], -17640), ::std::vec![]));
     }
     
     pub(crate) fn f_eq_arm(v_v: crate::m2_macros::r_Variant, v_several: bool) -> crate::m2_macros::r_Syntax {
         let v_other: crate::m2_macros::r_Syntax = crate::m2_macros::f_otherwise();
         if (::ouro_rt::List::len(&(v_v.clone()).0.v_fields.clone()) == (0i64)) {
-            let v_same: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -17756), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("bool", "True", ::std::vec![], -17789)], -17782)], -17782)], -17751), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
+            let v_same: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -17822), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("bool", "True", ::std::vec![], -17855)], -17848)], -17848)], -17817), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
             let v_inner: ::ouro_rt::List<crate::m2_macros::r_Syntax> = (if v_several.clone() { ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![v_same.clone(), v_other.clone()]) } else { ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![v_same.clone()]) });
-            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -17886), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "other", ::std::vec![], -17918), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -17945)], -17912)], -17912)], -17881), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::Many((v_inner.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
+            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -17952), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "other", ::std::vec![], -17984), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -18011)], -17978)], -17978)], -17947), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::Many((v_inner.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
         }
-        let v_conds: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter((v_v.clone()).0.v_fields.clone()), { move |v_f| crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -18005), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -18033)], -18005), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::str_concat(&::ouro_rt::Str::from("a_"), &(v_f.clone()).0.v_name.clone())))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::str_concat(&::ouro_rt::Str::from("b_"), &(v_f.clone()).0.v_name.clone()))))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone()) }));
+        let v_conds: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter((v_v.clone()).0.v_fields.clone()), { move |v_f| crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -18071), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -18099)], -18071), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::str_concat(&::ouro_rt::Str::from("a_"), &(v_f.clone()).0.v_name.clone())))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::str_concat(&::ouro_rt::Str::from("b_"), &(v_f.clone()).0.v_name.clone()))))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone()) }));
         let v_all_same: crate::m2_macros::r_Syntax = crate::m2_macros::f_conj(v_conds.clone(), (0i64));
-        let v_body: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -18187), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -18209)], -18202)], -18202)], -18182), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_all_same.clone()))]));
+        let v_body: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -18253), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -18275)], -18268)], -18268)], -18248), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_all_same.clone()))]));
         let v_same: crate::m2_macros::r_Syntax = crate::m2_macros::f_with_pattern(v_body.clone(), crate::m2_macros::f_ctor_pattern(v_v.clone(), ::ouro_rt::Str::from("b_")));
         let v_inner: ::ouro_rt::List<crate::m2_macros::r_Syntax> = (if v_several.clone() { ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![v_same.clone(), v_other.clone()]) } else { ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![v_same.clone()]) });
-        let v_outer: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -18354), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "other", ::std::vec![], -18375), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -18398)], -18369)], -18369)], -18349), ::std::vec![::ouro_rt::macros::Hole::Many((v_inner.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
+        let v_outer: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -18420), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "other", ::std::vec![], -18441), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -18464)], -18435)], -18435)], -18415), ::std::vec![::ouro_rt::macros::Hole::Many((v_inner.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
         return crate::m2_macros::f_with_pattern(v_outer.clone(), crate::m2_macros::f_ctor_pattern(v_v.clone(), ::ouro_rt::Str::from("a_")));
     }
     
@@ -3166,16 +3268,16 @@ pub(crate) mod m2_macros {
         if (v_d.clone()).0.v_variants.clone().is_some() {
             let v_several: bool = (::ouro_rt::List::len(&(v_d.clone()).0.v_variants.clone().unwrap()) > (1i64));
             let v_arms: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter((v_d.clone()).0.v_variants.clone().unwrap()), { let v_several = v_several.clone(); move |v_v| crate::m2_macros::f_eq_arm(v_v.clone(), v_several.clone()) }));
-            return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "eq", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -18883), ::ouro_rt::macros::Node::new("param", "other", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -18896), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -18889)], -1), ::ouro_rt::macros::Node::new("t_name", "bool", ::std::vec![], -18905), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -18933), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -18959)], -18927)], -18927), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -18876), ::std::vec![::ouro_rt::macros::Hole::Many((v_arms.clone()).as_slice().iter().map(crate::__Quote::node).collect())])));
+            return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "eq", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -18949), ::ouro_rt::macros::Node::new("param", "other", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -18962), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -18955)], -1), ::ouro_rt::macros::Node::new("t_name", "bool", ::std::vec![], -18971), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -18999), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -19025)], -18993)], -18993), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -18942), ::std::vec![::ouro_rt::macros::Hole::Many((v_arms.clone()).as_slice().iter().map(crate::__Quote::node).collect())])));
         }
         if (v_d.clone()).0.v_base.clone().is_some() {
-            let v_same: crate::m2_macros::r_Syntax = crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("field", "value", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -19025)], -19025), ::ouro_rt::macros::Node::new("field", "value", ::std::vec![::ouro_rt::macros::Node::new("name", "other", ::std::vec![], -19039)], -19039)], -19025), ::std::vec![])), ((v_d.clone()).0.v_base.clone().unwrap()).0.v_at.clone());
-            return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "eq", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -19104), ::ouro_rt::macros::Node::new("param", "other", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -19117), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -19110)], -1), ::ouro_rt::macros::Node::new("t_name", "bool", ::std::vec![], -19126), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -19155)], -19148)], -19148), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -19097), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_same.clone()))])));
+            let v_same: crate::m2_macros::r_Syntax = crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("field", "value", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -19091)], -19091), ::ouro_rt::macros::Node::new("field", "value", ::std::vec![::ouro_rt::macros::Node::new("name", "other", ::std::vec![], -19105)], -19105)], -19091), ::std::vec![])), ((v_d.clone()).0.v_base.clone().unwrap()).0.v_at.clone());
+            return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "eq", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -19170), ::ouro_rt::macros::Node::new("param", "other", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -19183), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -19176)], -1), ::ouro_rt::macros::Node::new("t_name", "bool", ::std::vec![], -19192), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -19221)], -19214)], -19214), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -19163), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_same.clone()))])));
         }
         let v_fields: ::ouro_rt::List<crate::m2_macros::r_FieldDef> = match (v_d.clone()).0.v_fields.clone() { ::std::option::Option::Some(__ok) => __ok, ::std::option::Option::None => { return ::std::option::Option::Some(crate::m2_macros::f_error((v_use.clone()).0.v_on.clone(), ::ouro_rt::Str::from("`Eq` is for records and enums")));  } };
-        let v_conds: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_fields.clone()), { move |v_f| crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("field", "{0}", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -19283)], -19283), ::ouro_rt::macros::Node::new("field", "{1}", ::std::vec![::ouro_rt::macros::Node::new("name", "other", ::std::vec![], -19300)], -19300)], -19283), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_name.clone()))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone()) }));
+        let v_conds: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_fields.clone()), { move |v_f| crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("field", "{0}", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -19349)], -19349), ::ouro_rt::macros::Node::new("field", "{1}", ::std::vec![::ouro_rt::macros::Node::new("name", "other", ::std::vec![], -19366)], -19366)], -19349), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_name.clone()))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone()) }));
         let v_all_same: crate::m2_macros::r_Syntax = crate::m2_macros::f_conj(v_conds.clone(), (0i64));
-        return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "eq", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -19422), ::ouro_rt::macros::Node::new("param", "other", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -19435), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -19428)], -1), ::ouro_rt::macros::Node::new("t_name", "bool", ::std::vec![], -19444), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -19469)], -19462)], -19462), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -19415), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_all_same.clone()))])));
+        return ::std::option::Option::Some(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "eq", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -19488), ::ouro_rt::macros::Node::new("param", "other", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -19501), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -19494)], -1), ::ouro_rt::macros::Node::new("t_name", "bool", ::std::vec![], -19510), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -19535)], -19528)], -19528), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -19481), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_all_same.clone()))])));
     }
     
     pub(crate) fn f_let_plain(v_name: ::ouro_rt::Str, v_value: crate::m2_macros::r_Syntax) -> crate::m2_macros::r_Syntax {
@@ -3187,16 +3289,16 @@ pub(crate) mod m2_macros {
     }
     
     pub(crate) fn f_wire_key(v_f: crate::m2_macros::r_FieldDef) -> crate::m2_macros::r_Syntax {
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "wire", ::std::vec![], -19965), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -19970)], -19970), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -19990)], -19990)], -19965), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("names")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_name.clone()))]));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "wire", ::std::vec![], -20031), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -20036)], -20036), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -20056)], -20056)], -20031), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("names")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_name.clone()))]));
     }
     
     pub(crate) fn f_json_member(v_f: crate::m2_macros::r_FieldDef, v_value: crate::m2_macros::r_Syntax) -> crate::m2_macros::r_Syntax {
-        let v_call: crate::m2_macros::r_Syntax = crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "to_json_of", ::std::vec![], -20091), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -20102)], -20102), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -20111)], -20111)], -20091), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_value.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("names"))))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone());
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("tuple", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -20164), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -20179)], -20163), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_wire_key(v_f.clone()))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_call.clone()))]));
+        let v_call: crate::m2_macros::r_Syntax = crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "to_json_of", ::std::vec![], -20157), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -20168)], -20168), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -20177)], -20177)], -20157), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_value.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("names"))))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone());
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("tuple", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -20230), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -20245)], -20229), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_wire_key(v_f.clone()))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_call.clone()))]));
     }
     
     pub(crate) fn f_self_member(v_f: crate::m2_macros::r_FieldDef) -> crate::m2_macros::r_Syntax {
-        return crate::m2_macros::f_json_member(v_f.clone(), crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("field", "{0}", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -20278)], -20278), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_name.clone()))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone()));
+        return crate::m2_macros::f_json_member(v_f.clone(), crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("field", "{0}", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -20344)], -20344), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_name.clone()))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone()));
     }
     
     pub(crate) fn f_bound_member(v_f: crate::m2_macros::r_FieldDef) -> crate::m2_macros::r_Syntax {
@@ -3210,17 +3312,17 @@ pub(crate) mod m2_macros {
         let v_key: crate::m2_macros::r_Syntax = crate::m2_macros::f_wire_key(v_f.clone());
         let v_default: ::std::option::Option<crate::m2_macros::r_Syntax> = (v_f.clone()).0.v_default.clone();
         if v_default.clone().is_none() {
-            return crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "field", ::std::vec![], -20660), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -20666)], -20666), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -20673)], -20673), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -20680)], -20680), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -20688)], -20688)], -20660), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_obj.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_key.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_path.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_names.clone()))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone());
+            return crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "field", ::std::vec![], -20726), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -20732)], -20732), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -20739)], -20739), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -20746)], -20746), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -20754)], -20754)], -20726), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_obj.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_key.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_path.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_names.clone()))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone());
         }
-        return crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "field_or", ::std::vec![], -20746), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -20755)], -20755), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -20762)], -20762), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -20769)], -20769), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -20777)], -20777), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "4", ::std::vec![], -20786)], -20786)], -20746), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_obj.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_key.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_path.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_names.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_default.clone().unwrap()))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone());
+        return crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "field_or", ::std::vec![], -20812), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -20821)], -20821), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -20828)], -20828), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -20835)], -20835), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -20843)], -20843), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "4", ::std::vec![], -20852)], -20852)], -20812), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_obj.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_key.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_path.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_names.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_default.clone().unwrap()))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone());
     }
     
     pub(crate) fn f_decoded_let(v_f: crate::m2_macros::r_FieldDef) -> crate::m2_macros::r_Syntax {
         let v_path: crate::m2_macros::r_Syntax = crate::m2_macros::f_name_of(::ouro_rt::Str::from("path"));
         let v_key: crate::m2_macros::r_Syntax = crate::m2_macros::f_wire_key(v_f.clone());
-        let v_template: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("let", "d", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_hole", "0", ::std::vec![], -20965)], -20957), ::ouro_rt::macros::Node::new("int", "0", ::std::vec![], -20977), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -20954), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_type.clone()))]));
+        let v_template: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("let", "d", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_hole", "0", ::std::vec![], -21031)], -21023), ::ouro_rt::macros::Node::new("int", "0", ::std::vec![], -21043), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -21020), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone()).0.v_type.clone()))]));
         let v_read: crate::m2_macros::r_Syntax = crate::m2_macros::f_field_read(v_f.clone());
-        let v_value: crate::m2_macros::r_Syntax = crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "checked_at", ::std::vec![], -21031), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -21042)], -21042), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "key_path", ::std::vec![], -21050), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -21059)], -21059), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -21067)], -21067)], -21050)], -21050)], -21031), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_read.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_path.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_key.clone()))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone());
+        let v_value: crate::m2_macros::r_Syntax = crate::m2_macros::f_located(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "checked_at", ::std::vec![], -21097), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -21108)], -21108), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "key_path", ::std::vec![], -21116), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -21125)], -21125), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -21133)], -21133)], -21116)], -21116)], -21097), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_read.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_path.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_key.clone()))])), ((v_f.clone()).0.v_syntax.clone()).0.v_at.clone());
         return crate::m2_macros::f_let_typed(v_template.clone(), ::ouro_rt::str_concat(&::ouro_rt::Str::from("d_"), &(v_f.clone()).0.v_name.clone()), v_value.clone());
     }
     
@@ -3237,20 +3339,20 @@ pub(crate) mod m2_macros {
     pub(crate) fn f_finished(v_made: crate::m2_macros::r_Syntax, v_checked: bool) -> ::ouro_rt::List<crate::m2_macros::r_Syntax> {
         let v_path: crate::m2_macros::r_Syntax = crate::m2_macros::f_name_of(::ouro_rt::Str::from("path"));
         if v_checked.clone() {
-            let v_guarded: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("try", "", ::std::vec![::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Value", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -21983)], -21983), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -21997)], -21997)], -21983)], -21976)], -21976), ::ouro_rt::macros::Node::new("except_arm", "", ::std::vec![::ouro_rt::macros::Node::new("p_as", "e", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "Invalid", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -22024)], -22024), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -22061)], -22061), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "problems_at", ::std::vec![], -22076), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -22088)], -22088), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("field", "message", ::std::vec![::ouro_rt::macros::Node::new("name", "e", ::std::vec![], -22096)], -22096)], -22096)], -22076)], -22076)], -22061)], -22054)], -22054)], -22017)], -21955), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_made.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_path.clone()))]));
+            let v_guarded: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("try", "", ::std::vec![::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Value", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -22049)], -22049), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -22063)], -22063)], -22049)], -22042)], -22042), ::ouro_rt::macros::Node::new("except_arm", "", ::std::vec![::ouro_rt::macros::Node::new("p_as", "e", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "Invalid", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -22090)], -22090), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -22127)], -22127), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "problems_at", ::std::vec![], -22142), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -22154)], -22154), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("field", "message", ::std::vec![::ouro_rt::macros::Node::new("name", "e", ::std::vec![], -22162)], -22162)], -22162)], -22142)], -22142)], -22127)], -22120)], -22120)], -22083)], -22021), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_made.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_path.clone()))]));
             return ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![v_guarded.clone()]);
         }
-        let v_plain: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Value", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -22167)], -22167), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -22181)], -22181)], -22167)], -22160), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_made.clone()))]));
+        let v_plain: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Value", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -22233)], -22233), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -22247)], -22247)], -22233)], -22226), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_made.clone()))]));
         return ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![v_plain.clone()]);
     }
     
     pub(crate) fn f_unwrapped(v_fields: ::ouro_rt::List<crate::m2_macros::r_FieldDef>, v_i: i64, v_made: crate::m2_macros::r_Syntax, v_checked: bool) -> ::ouro_rt::List<crate::m2_macros::r_Syntax> {
         let v_f: crate::m2_macros::r_FieldDef = match ::ouro_rt::List::get(&v_fields.clone(), v_i.clone()) { ::std::option::Option::Some(__ok) => __ok, ::std::option::Option::None => { return crate::m2_macros::f_finished(v_made.clone(), v_checked.clone());  } };
-        let v_inner: ::ouro_rt::List<crate::m2_macros::r_Syntax> = crate::m2_macros::f_unwrapped(v_fields.clone(), ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 868, col: 33 }), v_made.clone(), v_checked.clone());
-        let v_arm: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -22468), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -22483)], -22483)], -22483)], -22463), ::std::vec![::ouro_rt::macros::Hole::Many((v_inner.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
+        let v_inner: ::ouro_rt::List<crate::m2_macros::r_Syntax> = crate::m2_macros::f_unwrapped(v_fields.clone(), ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 874, col: 33 }), v_made.clone(), v_checked.clone());
+        let v_arm: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -22534), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -22549)], -22549)], -22549)], -22529), ::std::vec![::ouro_rt::macros::Hole::Many((v_inner.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
         let v_ok: crate::m2_macros::r_Syntax = crate::m2_macros::f_with_pattern(v_arm.clone(), crate::m2_macros::f_case_pattern(::ouro_rt::Str::from("Value"), ::ouro_rt::str_concat(&::ouro_rt::Str::from("v_"), &(v_f.clone()).0.v_name.clone())));
-        let v_other: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -22590), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -22612)], -22612), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "problems_at", ::std::vec![], -22627), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -22639)], -22639), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("str", "", ::std::vec![], -22658)], -22658)], -22627)], -22627)], -22612)], -22605)], -22605)], -22585), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("path"))))]));
-        let v_chosen: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -22697), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -22735), ::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -22752)], -22691), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::str_concat(&::ouro_rt::Str::from("d_"), &(v_f.clone()).0.v_name.clone())))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_ok.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_other.clone()))]));
+        let v_other: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -22656), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -22678)], -22678), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "problems_at", ::std::vec![], -22693), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -22705)], -22705), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("str", "", ::std::vec![], -22724)], -22724)], -22693)], -22693)], -22678)], -22671)], -22671)], -22651), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("path"))))]));
+        let v_chosen: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -22763), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -22801), ::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -22818)], -22757), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::str_concat(&::ouro_rt::Str::from("d_"), &(v_f.clone()).0.v_name.clone())))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_ok.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_other.clone()))]));
         return ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![v_chosen.clone()]);
     }
     
@@ -3258,11 +3360,11 @@ pub(crate) mod m2_macros {
         let v_obj: crate::m2_macros::r_Syntax = crate::m2_macros::f_name_of(::ouro_rt::Str::from("obj"));
         let v_path: crate::m2_macros::r_Syntax = crate::m2_macros::f_name_of(::ouro_rt::Str::from("path"));
         let v_known: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_fields.clone()), { move |v_f| crate::m2_macros::f_wire_key(v_f.clone()) }));
-        let v_extras: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_extra.clone()), { move |v_k| crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -23029), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_k.clone()))])) }));
+        let v_extras: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_extra.clone()), { move |v_k| crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -23095), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_k.clone()))])) }));
         let v_lets: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_fields.clone()), { move |v_f| crate::m2_macros::f_decoded_let(v_f.clone()) }));
-        let v_parts: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_fields.clone()), { move |v_f| crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "problems_of", ::std::vec![], -23113), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -23125)], -23125)], -23113), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::str_concat(&::ouro_rt::Str::from("d_"), &(v_f.clone()).0.v_name.clone()))))])) }));
-        let v_joined: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "join_problems", ::std::vec![], -23188), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "unknown_keys", ::std::vec![], -23212), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -23225)], -23225), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -23233), ::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -23245)], -23232)], -23232), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -23257)], -23257)], -23212), ::ouro_rt::macros::Node::new("hole", "4", ::std::vec![], -23266)], -23211)], -23211)], -23188), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_obj.clone())), ::ouro_rt::macros::Hole::Many((v_extras.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::Many((v_known.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_path.clone())), ::ouro_rt::macros::Hole::Many((v_parts.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
-        let v_found: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "is not", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -23314), ::ouro_rt::macros::Node::new("none", "", ::std::vec![], -23343)], -23314), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -23368)], -23368), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -23383)], -23383)], -23368)], -23361)], -23361)], -23311), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -23311), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("problems")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("problems"))))]));
+        let v_parts: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_fields.clone()), { move |v_f| crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "problems_of", ::std::vec![], -23179), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -23191)], -23191)], -23179), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::str_concat(&::ouro_rt::Str::from("d_"), &(v_f.clone()).0.v_name.clone()))))])) }));
+        let v_joined: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "join_problems", ::std::vec![], -23254), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "unknown_keys", ::std::vec![], -23278), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -23291)], -23291), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -23299), ::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -23311)], -23298)], -23298), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -23323)], -23323)], -23278), ::ouro_rt::macros::Node::new("hole", "4", ::std::vec![], -23332)], -23277)], -23277)], -23254), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_obj.clone())), ::ouro_rt::macros::Hole::Many((v_extras.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::Many((v_known.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_path.clone())), ::ouro_rt::macros::Hole::Many((v_parts.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
+        let v_found: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "is not", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -23380), ::ouro_rt::macros::Node::new("none", "", ::std::vec![], -23409)], -23380), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -23434)], -23434), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -23449)], -23449)], -23434)], -23427)], -23427)], -23377), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -23377), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("problems")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("problems"))))]));
         return ::ouro_rt::List::concat(&::ouro_rt::List::concat(&v_lets.clone(), &::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![crate::m2_macros::f_let_plain(::ouro_rt::Str::from("problems"), v_joined.clone()), v_found.clone()])), &crate::m2_macros::f_unwrapped(v_fields.clone(), (0i64), v_made.clone(), v_checked.clone()));
     }
     
@@ -3270,8 +3372,8 @@ pub(crate) mod m2_macros {
         let v_value: crate::m2_macros::r_Syntax = crate::m2_macros::f_name_of(::ouro_rt::Str::from("value"));
         let v_obj: crate::m2_macros::r_Syntax = crate::m2_macros::f_name_of(::ouro_rt::Str::from("obj"));
         let v_path: crate::m2_macros::r_Syntax = crate::m2_macros::f_name_of(::ouro_rt::Str::from("path"));
-        let v_members: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "as_object", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -23688)], -23688)], -23688), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_value.clone()))]));
-        let v_none: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "is", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -23737), ::ouro_rt::macros::Node::new("none", "", ::std::vec![], -23746)], -23737), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -23771)], -23771), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "problems_at", ::std::vec![], -23803), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -23815)], -23815), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "+", ::std::vec![::ouro_rt::macros::Node::new("str", "expected an object, got ", ::std::vec![], -23823), ::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "kind", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -23852)], -23852)], -23852)], -23823)], -23823)], -23803)], -23803)], -23771)], -23764)], -23764)], -23734), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -23734), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_obj.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_path.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_value.clone()))]));
+        let v_members: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "as_object", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -23754)], -23754)], -23754), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_value.clone()))]));
+        let v_none: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "is", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -23803), ::ouro_rt::macros::Node::new("none", "", ::std::vec![], -23812)], -23803), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -23837)], -23837), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "problems_at", ::std::vec![], -23869), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -23881)], -23881), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "+", ::std::vec![::ouro_rt::macros::Node::new("str", "expected an object, got ", ::std::vec![], -23889), ::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "kind", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -23918)], -23918)], -23918)], -23889)], -23889)], -23869)], -23869)], -23837)], -23830)], -23830)], -23800), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -23800), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_obj.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_path.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_value.clone()))]));
         return ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![crate::m2_macros::f_let_plain(::ouro_rt::Str::from("obj"), v_members.clone()), v_none.clone()]);
     }
     
@@ -3279,46 +3381,46 @@ pub(crate) mod m2_macros {
         let v_made: crate::m2_macros::r_Syntax = crate::m2_macros::f_built(v_type_node.clone(), v_fields.clone());
         let v_body: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::ouro_rt::List::concat(&crate::m2_macros::f_object_start(), &crate::m2_macros::f_object_block(v_fields.clone(), ::ouro_rt::List::<::ouro_rt::Str>::from_vec(::std::vec![]), v_made.clone(), v_checked.clone()));
         let v_members: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_fields.clone()), { move |v_f| crate::m2_macros::f_self_member(v_f.clone()) }));
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("def", "to_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24227), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -24240), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24233)], -1), ::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -24250), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "of_members", ::std::vec![::ouro_rt::macros::Node::new("name", "JsonValue", ::std::vec![], -24280)], -24280), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -24302)], -24301)], -24301)], -24280)], -24273)], -24273), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24215), ::ouro_rt::macros::Node::new("def", "from_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "value", ::std::vec![::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -24346), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24339), ::ouro_rt::macros::Node::new("param", "path", ::std::vec![::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -24363), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24357), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -24375), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24368)], -1), ::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -24393)], -24385), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -24412)], -24412)], -24412), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24325)], -24200), ::std::vec![::ouro_rt::macros::Hole::Many((v_members.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::Many((v_body.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("def", "to_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24293), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -24306), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24299)], -1), ::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -24316), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "of_members", ::std::vec![::ouro_rt::macros::Node::new("name", "JsonValue", ::std::vec![], -24346)], -24346), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -24368)], -24367)], -24367)], -24346)], -24339)], -24339), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24281), ::ouro_rt::macros::Node::new("def", "from_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "value", ::std::vec![::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -24412), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24405), ::ouro_rt::macros::Node::new("param", "path", ::std::vec![::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -24429), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24423), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -24441), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24434)], -1), ::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -24459)], -24451), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -24478)], -24478)], -24478), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24391)], -24266), ::std::vec![::ouro_rt::macros::Hole::Many((v_members.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::Many((v_body.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
     }
     
     pub(crate) fn f_json_wrapper(v_type_node: crate::m2_macros::r_Syntax, v_base: crate::m2_macros::r_Syntax, v_checked: bool) -> crate::m2_macros::r_Syntax {
         let v_made: crate::m2_macros::r_Syntax = crate::m2_macros::r_Syntax(::ouro_rt::Link::new(crate::m2_macros::d_Syntax { v_kind: crate::m2_macros::e_Kind(::std::rc::Rc::new(crate::m2_macros::d_Kind::c_Call)), v_text: ::ouro_rt::Str::from(""), v_children: ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![v_type_node.clone(), crate::m2_macros::r_Syntax(::ouro_rt::Link::new(crate::m2_macros::d_Syntax { v_kind: crate::m2_macros::e_Kind(::std::rc::Rc::new(crate::m2_macros::d_Kind::c_Arg)), v_text: ::ouro_rt::Str::from(""), v_children: ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![crate::m2_macros::f_name_of(::ouro_rt::Str::from("b"))]), v_at: (-1i64) }))]), v_at: (-1i64) }));
-        let v_ok: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -24746), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -24761)], -24761)], -24761)], -24741), ::std::vec![::ouro_rt::macros::Hole::Many((crate::m2_macros::f_finished(v_made.clone(), v_checked.clone())).as_slice().iter().map(crate::__Quote::node).collect())]));
-        let v_failed: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -24822), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -24844)], -24844), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -24859)], -24859)], -24844)], -24837)], -24837)], -24817), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("found"))))]));
-        let v_template: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("let", "d", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_hole", "0", ::std::vec![], -24920)], -24912), ::ouro_rt::macros::Node::new("int", "0", ::std::vec![], -24930), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24909), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_base.clone()))]));
-        let v_decoded: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "checked_at", ::std::vec![], -24953), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "from_json_of", ::std::vec![], -24964), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "value", ::std::vec![], -24977)], -24977), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "path", ::std::vec![], -24984)], -24984), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "names", ::std::vec![], -24990)], -24990)], -24964)], -24964), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "path", ::std::vec![], -24998)], -24998)], -24953), ::std::vec![]));
+        let v_ok: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -24812), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -24827)], -24827)], -24827)], -24807), ::std::vec![::ouro_rt::macros::Hole::Many((crate::m2_macros::f_finished(v_made.clone(), v_checked.clone())).as_slice().iter().map(crate::__Quote::node).collect())]));
+        let v_failed: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -24888), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -24910)], -24910), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -24925)], -24925)], -24910)], -24903)], -24903)], -24883), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("found"))))]));
+        let v_template: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("let", "d", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_hole", "0", ::std::vec![], -24986)], -24978), ::ouro_rt::macros::Node::new("int", "0", ::std::vec![], -24996), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -24975), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_base.clone()))]));
+        let v_decoded: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "checked_at", ::std::vec![], -25019), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "from_json_of", ::std::vec![], -25030), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "value", ::std::vec![], -25043)], -25043), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "path", ::std::vec![], -25050)], -25050), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "names", ::std::vec![], -25056)], -25056)], -25030)], -25030), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "path", ::std::vec![], -25064)], -25064)], -25019), ::std::vec![]));
         let v_inner: crate::m2_macros::r_Syntax = crate::m2_macros::f_let_typed(v_template.clone(), ::ouro_rt::Str::from("inner"), v_decoded.clone());
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("def", "to_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25092), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -25105), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25098)], -1), ::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -25115), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "to_json_of", ::std::vec![], -25145), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("field", "value", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -25156)], -25156)], -25156), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "names", ::std::vec![], -25168)], -25168)], -25145)], -25138)], -25138), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25080), ::ouro_rt::macros::Node::new("def", "from_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "value", ::std::vec![::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -25205), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25198), ::ouro_rt::macros::Node::new("param", "path", ::std::vec![::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -25222), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25216), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -25234), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25227)], -1), ::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -25252)], -25244), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -25271)], -25271), ::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -25297), ::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -25333), ::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -25396)], -25291)], -25271), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25184)], -25065), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_inner.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("inner")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_with_pattern(v_ok.clone(), crate::m2_macros::f_case_pattern(::ouro_rt::Str::from("Value"), ::ouro_rt::Str::from("b"))))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_with_pattern(v_failed.clone(), crate::m2_macros::f_case_pattern(::ouro_rt::Str::from("Failed"), ::ouro_rt::Str::from("found")))))]));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("def", "to_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25158), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -25171), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25164)], -1), ::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -25181), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "to_json_of", ::std::vec![], -25211), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("field", "value", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -25222)], -25222)], -25222), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "names", ::std::vec![], -25234)], -25234)], -25211)], -25204)], -25204), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25146), ::ouro_rt::macros::Node::new("def", "from_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "value", ::std::vec![::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -25271), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25264), ::ouro_rt::macros::Node::new("param", "path", ::std::vec![::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -25288), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25282), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -25300), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25293)], -1), ::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -25318)], -25310), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -25337)], -25337), ::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -25363), ::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -25399), ::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -25462)], -25357)], -25337), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25250)], -25131), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_inner.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("inner")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_with_pattern(v_ok.clone(), crate::m2_macros::f_case_pattern(::ouro_rt::Str::from("Value"), ::ouro_rt::Str::from("b"))))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_with_pattern(v_failed.clone(), crate::m2_macros::f_case_pattern(::ouro_rt::Str::from("Failed"), ::ouro_rt::Str::from("found")))))]));
     }
     
     pub(crate) fn f_plain_to_json(v_v: crate::m2_macros::r_Variant) -> crate::m2_macros::r_Syntax {
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25534), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Text", ::std::vec![::ouro_rt::macros::Node::new("name", "JsonValue", ::std::vec![], -25563)], -25563), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -25578)], -25578)], -25563)], -25556)], -25556)], -25529), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25600), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Text", ::std::vec![::ouro_rt::macros::Node::new("name", "JsonValue", ::std::vec![], -25629)], -25629), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -25644)], -25644)], -25629)], -25622)], -25622)], -25595), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
     }
     
     pub(crate) fn f_payload_to_json(v_v: crate::m2_macros::r_Variant) -> crate::m2_macros::r_Syntax {
         if (::ouro_rt::List::len(&(v_v.clone()).0.v_fields.clone()) == (0i64)) {
-            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25707), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Object", ::std::vec![::ouro_rt::macros::Node::new("name", "JsonValue", ::std::vec![], -25740)], -25740), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("tuple", "", ::std::vec![::ouro_rt::macros::Node::new("str", "type", ::std::vec![], -25759), ::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Text", ::std::vec![::ouro_rt::macros::Node::new("name", "JsonValue", ::std::vec![], -25767)], -25767), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -25782)], -25782)], -25767)], -25758)], -25757)], -25757)], -25740)], -25733)], -25733)], -25702), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
+            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_ctor", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -25773), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Object", ::std::vec![::ouro_rt::macros::Node::new("name", "JsonValue", ::std::vec![], -25806)], -25806), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("tuple", "", ::std::vec![::ouro_rt::macros::Node::new("str", "type", ::std::vec![], -25825), ::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Text", ::std::vec![::ouro_rt::macros::Node::new("name", "JsonValue", ::std::vec![], -25833)], -25833), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -25848)], -25848)], -25833)], -25824)], -25823)], -25823)], -25806)], -25799)], -25799)], -25768), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
         }
         let v_members: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter((v_v.clone()).0.v_fields.clone()), { move |v_f| crate::m2_macros::f_bound_member(v_f.clone()) }));
-        let v_arm: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -25875), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "of_members", ::std::vec![::ouro_rt::macros::Node::new("name", "JsonValue", ::std::vec![], -25897)], -25897), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("tuple", "", ::std::vec![::ouro_rt::macros::Node::new("str", "type", ::std::vec![], -25937), ::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Text", ::std::vec![::ouro_rt::macros::Node::new("name", "JsonValue", ::std::vec![], -25945)], -25945), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -25960)], -25960)], -25945)], -25936), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -25972)], -25935)], -25935)], -25897)], -25890)], -25890)], -25870), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::Many((v_members.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
+        let v_arm: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("case", "", ::std::vec![::ouro_rt::macros::Node::new("p_wild", "", ::std::vec![], -25941), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "of_members", ::std::vec![::ouro_rt::macros::Node::new("name", "JsonValue", ::std::vec![], -25963)], -25963), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("tuple", "", ::std::vec![::ouro_rt::macros::Node::new("str", "type", ::std::vec![], -26003), ::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Text", ::std::vec![::ouro_rt::macros::Node::new("name", "JsonValue", ::std::vec![], -26011)], -26011), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -26026)], -26026)], -26011)], -26002), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -26038)], -26001)], -26001)], -25963)], -25956)], -25956)], -25936), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::Many((v_members.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
         return crate::m2_macros::f_with_pattern(v_arm.clone(), crate::m2_macros::f_ctor_pattern(v_v.clone(), ::ouro_rt::Str::from("v_")));
     }
     
     pub(crate) fn f_variant_made(v_type_node: crate::m2_macros::r_Syntax, v_v: crate::m2_macros::r_Variant) -> crate::m2_macros::r_Syntax {
         if (::ouro_rt::List::len(&(v_v.clone()).0.v_fields.clone()) == (0i64)) {
-            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("field", "{1}", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -26170)], -26170), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_type_node.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
+            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("field", "{1}", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -26236)], -26236), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_type_node.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
         }
-        return crate::m2_macros::f_built(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("field", "{1}", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -26215)], -26215), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_type_node.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))])), (v_v.clone()).0.v_fields.clone());
+        return crate::m2_macros::f_built(crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("field", "{1}", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -26281)], -26281), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_type_node.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))])), (v_v.clone()).0.v_fields.clone());
     }
     
     pub(crate) fn f_plain_from_json(v_type_node: crate::m2_macros::r_Syntax, v_v: crate::m2_macros::r_Variant) -> crate::m2_macros::r_Syntax {
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -26348), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -26369)], -26348), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Value", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -26398)], -26398), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("field", "{3}", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -26412)], -26412)], -26412)], -26398)], -26391)], -26391)], -26345), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -26345), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("text")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_type_node.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -26414), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -26435)], -26414), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Value", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -26464)], -26464), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("field", "{3}", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -26478)], -26478)], -26478)], -26464)], -26457)], -26457)], -26411), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -26411), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("text")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_type_node.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone()))]));
     }
     
     pub(crate) fn f_payload_from_json(v_type_node: crate::m2_macros::r_Syntax, v_v: crate::m2_macros::r_Variant) -> crate::m2_macros::r_Syntax {
         let v_block: ::ouro_rt::List<crate::m2_macros::r_Syntax> = crate::m2_macros::f_object_block((v_v.clone()).0.v_fields.clone(), ::ouro_rt::List::<::ouro_rt::Str>::from_vec(::std::vec![::ouro_rt::Str::from("type")]), crate::m2_macros::f_variant_made(v_type_node.clone(), v_v.clone()), false);
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -26617), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -26638)], -26617), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -26660)], -26660)], -26660)], -26614), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -26614), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("kind")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::Many((v_block.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "==", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -26683), ::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -26704)], -26683), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -26726)], -26726)], -26726)], -26680), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -26680), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("kind")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_v.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::Many((v_block.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
     }
     
     pub(crate) fn f_json_enum(v_type_node: crate::m2_macros::r_Syntax, v_variants: ::ouro_rt::List<crate::m2_macros::r_Variant>) -> crate::m2_macros::r_Syntax {
@@ -3327,17 +3429,17 @@ pub(crate) mod m2_macros {
         if v_plain.clone() {
             let v_arms: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_variants.clone()), { move |v_v| crate::m2_macros::f_plain_to_json(v_v.clone()) }));
             let v_tests: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_variants.clone()), { let v_type_node = v_type_node.clone(); move |v_v| crate::m2_macros::f_plain_from_json(v_type_node.clone(), v_v.clone()) }));
-            let v_as_text: crate::m2_macros::r_Syntax = crate::m2_macros::f_let_plain(::ouro_rt::Str::from("text"), crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "as_str", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -27016)], -27016)], -27016), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("value"))))])));
-            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("def", "to_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27091), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -27104), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27097)], -1), ::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -27114), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -27147), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -27173)], -27141)], -27141), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27079), ::ouro_rt::macros::Node::new("def", "from_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "value", ::std::vec![::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -27216), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27209), ::ouro_rt::macros::Node::new("param", "path", ::std::vec![::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -27233), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27227), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -27245), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27238)], -1), ::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -27263)], -27255), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -27286)], -27286), ::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "is", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -27315), ::ouro_rt::macros::Node::new("none", "", ::std::vec![], -27325)], -27315), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -27358)], -27358), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "problems_at", ::std::vec![], -27398), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "path", ::std::vec![], -27410)], -27410), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "+", ::std::vec![::ouro_rt::macros::Node::new("str", "expected a string, got ", ::std::vec![], -27416), ::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "kind", ::std::vec![::ouro_rt::macros::Node::new("name", "value", ::std::vec![], -27444)], -27444)], -27444)], -27416)], -27416)], -27398)], -27398)], -27358)], -27351)], -27351)], -27312), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27312), ::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -27497)], -27497), ::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -27530)], -27530), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "unknown_case", ::std::vec![], -27545), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "path", ::std::vec![], -27558)], -27558), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "4", ::std::vec![], -27564)], -27564)], -27545)], -27545)], -27530)], -27523)], -27286), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27195)], -27060), ::std::vec![::ouro_rt::macros::Hole::Many((v_arms.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_as_text.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_text.clone())), ::ouro_rt::macros::Hole::Many((v_tests.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_text.clone()))]));
+            let v_as_text: crate::m2_macros::r_Syntax = crate::m2_macros::f_let_plain(::ouro_rt::Str::from("text"), crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "as_str", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -27082)], -27082)], -27082), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("value"))))])));
+            return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("def", "to_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27157), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -27170), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27163)], -1), ::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -27180), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -27213), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -27239)], -27207)], -27207), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27145), ::ouro_rt::macros::Node::new("def", "from_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "value", ::std::vec![::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -27282), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27275), ::ouro_rt::macros::Node::new("param", "path", ::std::vec![::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -27299), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27293), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -27311), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27304)], -1), ::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -27329)], -27321), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -27352)], -27352), ::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "is", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -27381), ::ouro_rt::macros::Node::new("none", "", ::std::vec![], -27391)], -27381), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -27424)], -27424), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "problems_at", ::std::vec![], -27464), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "path", ::std::vec![], -27476)], -27476), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "+", ::std::vec![::ouro_rt::macros::Node::new("str", "expected a string, got ", ::std::vec![], -27482), ::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "kind", ::std::vec![::ouro_rt::macros::Node::new("name", "value", ::std::vec![], -27510)], -27510)], -27510)], -27482)], -27482)], -27464)], -27464)], -27424)], -27417)], -27417)], -27378), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27378), ::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -27563)], -27563), ::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -27596)], -27596), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "unknown_case", ::std::vec![], -27611), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "path", ::std::vec![], -27624)], -27624), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "4", ::std::vec![], -27630)], -27630)], -27611)], -27611)], -27596)], -27589)], -27352), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27261)], -27126), ::std::vec![::ouro_rt::macros::Hole::Many((v_arms.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_as_text.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_text.clone())), ::ouro_rt::macros::Hole::Many((v_tests.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_text.clone()))]));
         }
         let v_arms: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_variants.clone()), { move |v_v| crate::m2_macros::f_payload_to_json(v_v.clone()) }));
         let v_tests: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_variants.clone()), { let v_type_node = v_type_node.clone(); move |v_v| crate::m2_macros::f_payload_from_json(v_type_node.clone(), v_v.clone()) }));
         let v_start: ::ouro_rt::List<crate::m2_macros::r_Syntax> = crate::m2_macros::f_object_start();
-        let v_template: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("let", "d", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -27755)], -27747), ::ouro_rt::macros::Node::new("int", "0", ::std::vec![], -27762), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27744), ::std::vec![]));
-        let v_tag: crate::m2_macros::r_Syntax = crate::m2_macros::f_let_typed(v_template.clone(), ::ouro_rt::Str::from("tag"), crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "case_of", ::std::vec![], -27833), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -27841)], -27841), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -27859)], -27859)], -27833), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("obj")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("path"))))])));
-        let v_tag_problems: crate::m2_macros::r_Syntax = crate::m2_macros::f_let_plain(::ouro_rt::Str::from("tag_problems"), crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "problems_of", ::std::vec![], -27937), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -27949)], -27949)], -27937), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("tag"))))])));
-        let v_kind: crate::m2_macros::r_Syntax = crate::m2_macros::f_let_plain(::ouro_rt::Str::from("kind"), crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "text_of", ::std::vec![], -28004), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -28012)], -28012)], -28004), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("tag"))))])));
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("def", "to_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28069), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -28082), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28075)], -1), ::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -28092), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -28121), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -28143)], -28115)], -28115), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28057), ::ouro_rt::macros::Node::new("def", "from_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "value", ::std::vec![::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -28182), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28175), ::ouro_rt::macros::Node::new("param", "path", ::std::vec![::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -28199), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28193), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -28211), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28204)], -1), ::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -28229)], -28221), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -28248)], -28248), ::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -28270)], -28270), ::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -28288)], -28288), ::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "is not", ::std::vec![::ouro_rt::macros::Node::new("hole", "4", ::std::vec![], -28318), ::ouro_rt::macros::Node::new("none", "", ::std::vec![], -28351)], -28318), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -28380)], -28380), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "5", ::std::vec![], -28395)], -28395)], -28380)], -28373)], -28373)], -28315), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28315), ::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "6", ::std::vec![], -28434)], -28434), ::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "7", ::std::vec![], -28453)], -28453), ::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -28482)], -28482), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "unknown_case", ::std::vec![], -28514), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "key_path", ::std::vec![], -28527), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "path", ::std::vec![], -28536)], -28536), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("str", "type", ::std::vec![], -28542)], -28542)], -28527)], -28527), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "8", ::std::vec![], -28551)], -28551)], -28514)], -28514)], -28482)], -28475)], -28248), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28161)], -28042), ::std::vec![::ouro_rt::macros::Hole::Many((v_arms.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::Many((v_start.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_tag.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_tag_problems.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("tag_problems")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("tag_problems")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_kind.clone())), ::ouro_rt::macros::Hole::Many((v_tests.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("kind"))))]));
+        let v_template: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("let", "d", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -27821)], -27813), ::ouro_rt::macros::Node::new("int", "0", ::std::vec![], -27828), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -27810), ::std::vec![]));
+        let v_tag: crate::m2_macros::r_Syntax = crate::m2_macros::f_let_typed(v_template.clone(), ::ouro_rt::Str::from("tag"), crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "case_of", ::std::vec![], -27899), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -27907)], -27907), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -27925)], -27925)], -27899), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("obj")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("path"))))])));
+        let v_tag_problems: crate::m2_macros::r_Syntax = crate::m2_macros::f_let_plain(::ouro_rt::Str::from("tag_problems"), crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "problems_of", ::std::vec![], -28003), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -28015)], -28015)], -28003), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("tag"))))])));
+        let v_kind: crate::m2_macros::r_Syntax = crate::m2_macros::f_let_plain(::ouro_rt::Str::from("kind"), crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "text_of", ::std::vec![], -28070), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -28078)], -28078)], -28070), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("tag"))))])));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("def", "to_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28135), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -28148), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28141)], -1), ::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -28158), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("match", "", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -28187), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -28209)], -28181)], -28181), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28123), ::ouro_rt::macros::Node::new("def", "from_json", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "value", ::std::vec![::ouro_rt::macros::Node::new("t_name", "JsonValue", ::std::vec![], -28248), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28241), ::ouro_rt::macros::Node::new("param", "path", ::std::vec![::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -28265), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28259), ::ouro_rt::macros::Node::new("param", "names", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Names", ::std::vec![], -28277), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28270)], -1), ::ouro_rt::macros::Node::new("t_name", "Decoded", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Self", ::std::vec![], -28295)], -28287), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -28314)], -28314), ::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -28336)], -28336), ::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -28354)], -28354), ::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "is not", ::std::vec![::ouro_rt::macros::Node::new("hole", "4", ::std::vec![], -28384), ::ouro_rt::macros::Node::new("none", "", ::std::vec![], -28417)], -28384), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -28446)], -28446), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "5", ::std::vec![], -28461)], -28461)], -28446)], -28439)], -28439)], -28381), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28381), ::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "6", ::std::vec![], -28500)], -28500), ::ouro_rt::macros::Node::new("expr_stmt", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "7", ::std::vec![], -28519)], -28519), ::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "Failed", ::std::vec![::ouro_rt::macros::Node::new("name", "Decoded", ::std::vec![], -28548)], -28548), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "unknown_case", ::std::vec![], -28580), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "key_path", ::std::vec![], -28593), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "path", ::std::vec![], -28602)], -28602), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("str", "type", ::std::vec![], -28608)], -28608)], -28593)], -28593), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "8", ::std::vec![], -28617)], -28617)], -28580)], -28580)], -28548)], -28541)], -28314), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -28227)], -28108), ::std::vec![::ouro_rt::macros::Hole::Many((v_arms.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::Many((v_start.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_tag.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_tag_problems.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("tag_problems")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("tag_problems")))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_kind.clone())), ::ouro_rt::macros::Hole::Many((v_tests.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&crate::m2_macros::f_name_of(::ouro_rt::Str::from("kind"))))]));
     }
     
     pub(crate) fn f_json_derive(v_use: crate::m2_macros::r_Use) -> ::std::option::Option<crate::m2_macros::r_Syntax> {
@@ -3368,39 +3470,39 @@ pub(crate) mod m3_deps {
     }
     impl e_Scope {
         pub(crate) fn f_eq(v_self: crate::m3_deps::e_Scope, v_other: crate::m3_deps::e_Scope) -> bool {
-            let __t286 = v_self.clone();
-            '__m287: {
-                if ::std::matches!(&*(__t286).0, crate::m3_deps::d_Scope::c_App) {
-                    let __t288 = v_other.clone();
-                    '__m289: {
-                        if ::std::matches!(&*(__t288).0, crate::m3_deps::d_Scope::c_App) {
+            let __t298 = v_self.clone();
+            '__m299: {
+                if ::std::matches!(&*(__t298).0, crate::m3_deps::d_Scope::c_App) {
+                    let __t300 = v_other.clone();
+                    '__m301: {
+                        if ::std::matches!(&*(__t300).0, crate::m3_deps::d_Scope::c_App) {
                             return true;
-                            break '__m289;
+                            break '__m301;
                         }
                         if true {
                             return false;
-                            break '__m289;
+                            break '__m301;
                         }
                         ::std::unreachable!();
                     };
                     ::std::unreachable!();
-                    break '__m287;
+                    break '__m299;
                 }
-                if ::std::matches!(&*(__t286).0, crate::m3_deps::d_Scope::c_Request) {
-                    let __t290 = v_other.clone();
-                    '__m291: {
-                        if ::std::matches!(&*(__t290).0, crate::m3_deps::d_Scope::c_Request) {
+                if ::std::matches!(&*(__t298).0, crate::m3_deps::d_Scope::c_Request) {
+                    let __t302 = v_other.clone();
+                    '__m303: {
+                        if ::std::matches!(&*(__t302).0, crate::m3_deps::d_Scope::c_Request) {
                             return true;
-                            break '__m291;
+                            break '__m303;
                         }
                         if true {
                             return false;
-                            break '__m291;
+                            break '__m303;
                         }
                         ::std::unreachable!();
                     };
                     ::std::unreachable!();
-                    break '__m287;
+                    break '__m299;
                 }
                 ::std::unreachable!();
             };
@@ -3436,7 +3538,7 @@ pub(crate) mod m3_deps {
     
     pub(crate) fn f_build(v_use: crate::m2_macros::r_Use, v_which: ::ouro_rt::Str) -> crate::m2_macros::r_Syntax {
         let v_function: crate::m2_macros::r_Def = crate::m2_macros::r_Use::f_as_def(v_use.clone());
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("value", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("field", "{1}", ::std::vec![::ouro_rt::macros::Node::new("name", "Scope", ::std::vec![], -1336)], -1336), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -1309), ::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -1358)], -1294), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::str_concat(&::ouro_rt::Str::from("scope_of_"), &(v_use.clone()).0.v_name.clone()))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_which.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_function.clone()))]));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("value", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("field", "{1}", ::std::vec![::ouro_rt::macros::Node::new("name", "Scope", ::std::vec![], -1336)], -1336), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -1309), ::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -1358)], -1294), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::str_concat(&::ouro_rt::Str::from("scope_of_"), &(v_use.clone()).0.v_name.clone()))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_which.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_function.clone()))]));
     }
 }
 
@@ -3705,15 +3807,15 @@ pub(crate) mod m4_orm {
         let v_tx: ::ouro_rt::rust::Session = crate::m4_orm::f_begin_at(v_db.clone(), __loc);
         __lent = __with(v_tx.clone());
         let v_outcome = if __lent.is_ok() { crate::m7__prelude_::e_Outcome(::std::rc::Rc::new(crate::m7__prelude_::d_Outcome::c_Ok)) } else { crate::m7__prelude_::e_Outcome(::std::rc::Rc::new(crate::m7__prelude_::d_Outcome::c_Failed)) };
-        let __t292 = v_outcome.clone();
-        '__m293: {
-            if ::std::matches!(&*(__t292).0, crate::m7__prelude_::d_Outcome::c_Ok) {
+        let __t304 = v_outcome.clone();
+        '__m305: {
+            if ::std::matches!(&*(__t304).0, crate::m7__prelude_::d_Outcome::c_Ok) {
                 crate::m4_orm::f_commit_at(v_tx.clone(), __loc);
-                break '__m293;
+                break '__m305;
             }
-            if ::std::matches!(&*(__t292).0, crate::m7__prelude_::d_Outcome::c_Failed) {
+            if ::std::matches!(&*(__t304).0, crate::m7__prelude_::d_Outcome::c_Failed) {
                 crate::m4_orm::f_rollback_at(v_tx.clone(), __loc);
-                break '__m293;
+                break '__m305;
             }
             ::std::unreachable!();
         };
@@ -3799,7 +3901,7 @@ pub(crate) mod m4_orm {
     
     pub(crate) fn f_ddl(v_table: ::ouro_rt::Str, v_columns: ::ouro_rt::List<crate::m4_orm::r_Column>) -> ::ouro_rt::Str {
         let v_parts: ::ouro_rt::List<::ouro_rt::Str> = ::std::iter::Iterator::collect::<::ouro_rt::List<::ouro_rt::Str>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_columns.clone()), { move |v_c| crate::m4_orm::f_ddl_column(v_c.clone()) }));
-        return ::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::Str::from("CREATE TABLE IF NOT EXISTS "), &v_table.clone()), &::ouro_rt::Str::from(" (")), &{ let __t294 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(::ouro_rt::List::concat(&::ouro_rt::List::<::ouro_rt::Str>::from_vec(::std::vec![::ouro_rt::Str::from("id INTEGER PRIMARY KEY")]), &v_parts.clone()), __t294) }), &::ouro_rt::Str::from(")"));
+        return ::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::Str::from("CREATE TABLE IF NOT EXISTS "), &v_table.clone()), &::ouro_rt::Str::from(" (")), &{ let __t306 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(::ouro_rt::List::concat(&::ouro_rt::List::<::ouro_rt::Str>::from_vec(::std::vec![::ouro_rt::Str::from("id INTEGER PRIMARY KEY")]), &v_parts.clone()), __t306) }), &::ouro_rt::Str::from(")"));
     }
     
     pub(crate) fn f_ddl_column(v_c: crate::m4_orm::r_Column) -> ::ouro_rt::Str {
@@ -3814,7 +3916,7 @@ pub(crate) mod m4_orm {
         if v_f.clone().is_none() {
             return ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![((v_c.clone()).0.v_field.clone()).0.v_syntax.clone()]);
         }
-        let v_quoted: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("field", "{0}", ::std::vec![::ouro_rt::macros::Node::new("t_hole", "1", ::std::vec![], -9486), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9476), ::ouro_rt::macros::Node::new("field", "{2}", ::std::vec![::ouro_rt::macros::Node::new("t_union", "", ::std::vec![::ouro_rt::macros::Node::new("t_hole", "3", ::std::vec![], -9519), ::ouro_rt::macros::Node::new("t_none", "", ::std::vec![], -9530)], -9519), ::ouro_rt::macros::Node::new("none", "", ::std::vec![], -9537), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9503), ::ouro_rt::macros::Node::new("property", "{4}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9568)], -1), ::ouro_rt::macros::Node::new("t_hole", "5", ::std::vec![], -9577), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("let", "found", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("field", "{6}", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -9607)], -9607), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9599), ::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "is", ::std::vec![::ouro_rt::macros::Node::new("name", "found", ::std::vec![], -9642), ::ouro_rt::macros::Node::new("none", "", ::std::vec![], -9651)], -9642), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "not_loaded_at", ::std::vec![], -9680), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "7", ::std::vec![], -9694)], -9694)], -9680)], -9673)], -9673)], -9639), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9639), ::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("name", "found", ::std::vec![], -9737)], -9730)], -9599), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9550)], -9461), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_c.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_c.clone()).0.v_type.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::str_concat(&::ouro_rt::Str::from("_"), &(v_f.clone().unwrap()).0.v_name.clone()))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone().unwrap()).0.v_type.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone().unwrap()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone().unwrap()).0.v_type.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::str_concat(&::ouro_rt::Str::from("_"), &(v_f.clone().unwrap()).0.v_name.clone()))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&v_owner.clone(), &::ouro_rt::Str::from(".")), &(v_f.clone().unwrap()).0.v_name.clone())))]));
+        let v_quoted: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("field", "{0}", ::std::vec![::ouro_rt::macros::Node::new("t_hole", "1", ::std::vec![], -9486), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9476), ::ouro_rt::macros::Node::new("field", "{2}", ::std::vec![::ouro_rt::macros::Node::new("t_union", "", ::std::vec![::ouro_rt::macros::Node::new("t_hole", "3", ::std::vec![], -9519), ::ouro_rt::macros::Node::new("t_none", "", ::std::vec![], -9530)], -9519), ::ouro_rt::macros::Node::new("none", "", ::std::vec![], -9537), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9503), ::ouro_rt::macros::Node::new("property", "{4}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9568)], -1), ::ouro_rt::macros::Node::new("t_hole", "5", ::std::vec![], -9577), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("let", "found", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("field", "{6}", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -9607)], -9607), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9599), ::ouro_rt::macros::Node::new("if", "", ::std::vec![::ouro_rt::macros::Node::new("branch", "", ::std::vec![::ouro_rt::macros::Node::new("binary", "is", ::std::vec![::ouro_rt::macros::Node::new("name", "found", ::std::vec![], -9642), ::ouro_rt::macros::Node::new("none", "", ::std::vec![], -9651)], -9642), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "not_loaded_at", ::std::vec![], -9680), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "7", ::std::vec![], -9694)], -9694)], -9680)], -9673)], -9673)], -9639), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9639), ::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("name", "found", ::std::vec![], -9737)], -9730)], -9599), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -9550)], -9461), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_c.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_c.clone()).0.v_type.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::str_concat(&::ouro_rt::Str::from("_"), &(v_f.clone().unwrap()).0.v_name.clone()))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone().unwrap()).0.v_type.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone().unwrap()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_f.clone().unwrap()).0.v_type.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::str_concat(&::ouro_rt::Str::from("_"), &(v_f.clone().unwrap()).0.v_name.clone()))), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&v_owner.clone(), &::ouro_rt::Str::from(".")), &(v_f.clone().unwrap()).0.v_name.clone())))]));
         return (v_quoted.clone()).0.v_children.clone();
     }
     
@@ -3823,15 +3925,15 @@ pub(crate) mod m4_orm {
         let v_id_name: crate::m2_macros::r_Syntax = crate::m2_macros::r_Syntax::f_name(v_id_type.clone());
         let v_reads: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::ouro_rt::List::concat(&::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("arg", "id", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "read", ::std::vec![], -9976), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "row", ::std::vec![], -9981)], -9981), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("int", "0", ::std::vec![], -9986)], -9986)], -9976)], -9973), ::std::vec![]))]), &::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_columns.clone()), { move |v_c| crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("arg", "{0}", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "read", ::std::vec![], -10018), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "row", ::std::vec![], -10023)], -10023), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -10028)], -10028)], -10018)], -10009), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_c.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_c.clone()).0.v_index.clone()))])) })));
         let v_names: ::ouro_rt::List<::ouro_rt::Str> = ::std::iter::Iterator::collect::<::ouro_rt::List<::ouro_rt::Str>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_columns.clone()), { move |v_c| (v_c.clone()).0.v_name.clone() }));
-        let v_returning: ::ouro_rt::Str = { let __t295 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(::ouro_rt::List::concat(&::ouro_rt::List::<::ouro_rt::Str>::from_vec(::std::vec![::ouro_rt::Str::from("id")]), &v_names.clone()), __t295) };
+        let v_returning: ::ouro_rt::Str = { let __t307 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(::ouro_rt::List::concat(&::ouro_rt::List::<::ouro_rt::Str>::from_vec(::std::vec![::ouro_rt::Str::from("id")]), &v_names.clone()), __t307) };
         let v_numbered: ::ouro_rt::List<::ouro_rt::Str> = ::std::iter::Iterator::collect::<::ouro_rt::List<::ouro_rt::Str>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(crate::m7__prelude_::f_enumerate::<::ouro_rt::Str>(v_names.clone())), { move |(v_i, _)| ::ouro_rt::str_concat(&::ouro_rt::Str::from("?"), &::ouro_rt::to_str(&::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 392, col: 29 }))) }));
-        let v_insert_sql: ::ouro_rt::Str = (if (::ouro_rt::List::len(&v_names.clone()) == (0i64)) { ::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::Str::from("INSERT INTO "), &v_table.clone()), &::ouro_rt::Str::from(" DEFAULT VALUES RETURNING ")), &v_returning.clone()) } else { ::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::Str::from("INSERT INTO "), &v_table.clone()), &::ouro_rt::Str::from(" (")), &{ let __t296 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(v_names.clone(), __t296) }), &::ouro_rt::Str::from(") VALUES (")), &{ let __t297 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(v_numbered.clone(), __t297) }), &::ouro_rt::Str::from(") RETURNING ")), &v_returning.clone()) });
+        let v_insert_sql: ::ouro_rt::Str = (if (::ouro_rt::List::len(&v_names.clone()) == (0i64)) { ::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::Str::from("INSERT INTO "), &v_table.clone()), &::ouro_rt::Str::from(" DEFAULT VALUES RETURNING ")), &v_returning.clone()) } else { ::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::Str::from("INSERT INTO "), &v_table.clone()), &::ouro_rt::Str::from(" (")), &{ let __t308 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(v_names.clone(), __t308) }), &::ouro_rt::Str::from(") VALUES (")), &{ let __t309 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(v_numbered.clone(), __t309) }), &::ouro_rt::Str::from(") RETURNING ")), &v_returning.clone()) });
         let v_sets: ::ouro_rt::List<::ouro_rt::Str> = ::std::iter::Iterator::collect::<::ouro_rt::List<::ouro_rt::Str>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(crate::m7__prelude_::f_enumerate::<::ouro_rt::Str>(v_names.clone())), { move |(v_i, v_n)| ::ouro_rt::str_concat(&::ouro_rt::str_concat(&v_n.clone(), &::ouro_rt::Str::from(" = ?")), &::ouro_rt::to_str(&::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 398, col: 32 }))) }));
-        let v_update_sql: ::ouro_rt::Str = ::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::Str::from("UPDATE "), &v_table.clone()), &::ouro_rt::Str::from(" SET ")), &{ let __t298 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(v_sets.clone(), __t298) }), &::ouro_rt::Str::from(" WHERE id = ?")), &::ouro_rt::to_str(&::ouro_rt::add(::ouro_rt::List::len(&v_names.clone()), (1i64), &::ouro_rt::Loc { file: __FILE, line: 400, col: 20 }))), &::ouro_rt::Str::from(" RETURNING ")), &v_returning.clone());
+        let v_update_sql: ::ouro_rt::Str = ::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::str_concat(&::ouro_rt::Str::from("UPDATE "), &v_table.clone()), &::ouro_rt::Str::from(" SET ")), &{ let __t310 = ::ouro_rt::Str::from(", "); ::ouro_rt::join(v_sets.clone(), __t310) }), &::ouro_rt::Str::from(" WHERE id = ?")), &::ouro_rt::to_str(&::ouro_rt::add(::ouro_rt::List::len(&v_names.clone()), (1i64), &::ouro_rt::Loc { file: __FILE, line: 400, col: 20 }))), &::ouro_rt::Str::from(" RETURNING ")), &v_returning.clone());
         let v_inserted: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(v_columns.clone()), { move |v_c| crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "sql_value", ::std::vec![::ouro_rt::macros::Node::new("field", "{0}", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -10700)], -10700)], -10700)], -10700), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_c.clone()).0.v_name.clone()))])) }));
         let v_updated: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::ouro_rt::List::concat(&v_inserted.clone(), &::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "sql_value", ::std::vec![::ouro_rt::macros::Node::new("field", "id", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -10777)], -10777)], -10777)], -10777), ::std::vec![]))]));
-        let v_fixed: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("def", "table", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -10840), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -10864)], -10857)], -10857), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10825), ::ouro_rt::macros::Node::new("def", "columns", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -10898), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -10922)], -10915)], -10915), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10881), ::ouro_rt::macros::Node::new("def", "key", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10951)], -1), ::ouro_rt::macros::Node::new("t_hole", "2", ::std::vec![], -10960), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("field", "id", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -10990)], -10990)], -10983)], -10983), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10943), ::ouro_rt::macros::Node::new("def", "from_row", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "row", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Row", ::std::vec![], -11025), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11020)], -1), ::ouro_rt::macros::Node::new("t_hole", "3", ::std::vec![], -11033), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "4", ::std::vec![], -11058), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "5", ::std::vec![], -11063)], -11063)], -11058)], -11051)], -11051), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11007), ::ouro_rt::macros::Node::new("def", "inserted", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11096), ::ouro_rt::macros::Node::new("param", "tx", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Session", ::std::vec![], -11106), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11102)], -1), ::ouro_rt::macros::Node::new("t_hole", "6", ::std::vec![], -11118), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "from_row", ::std::vec![::ouro_rt::macros::Node::new("hole", "7", ::std::vec![], -11143)], -11143), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "insert_at", ::std::vec![], -11157), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "tx", ::std::vec![], -11167)], -11167), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "8", ::std::vec![], -11171)], -11171), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "9", ::std::vec![], -11186)], -11185)], -11185)], -11157)], -11157)], -11143)], -11136)], -11136), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11083)], -10810), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_table.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_returning.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_id_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_me.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_me.clone())), ::ouro_rt::macros::Hole::Many((v_reads.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_me.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_me.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_insert_sql.clone())), ::ouro_rt::macros::Hole::Many((v_inserted.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
-        let v_saved: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "saved", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11239), ::ouro_rt::macros::Node::new("param", "tx", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Session", ::std::vec![], -11249), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11245)], -1), ::ouro_rt::macros::Node::new("t_hole", "0", ::std::vec![], -11261), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "from_row", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -11286)], -11286), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "update_at", ::std::vec![], -11300), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "tx", ::std::vec![], -11310)], -11310), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -11314)], -11314), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -11329)], -11328)], -11328)], -11300)], -11300)], -11286)], -11279)], -11279), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11229), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_me.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_me.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_update_sql.clone())), ::ouro_rt::macros::Hole::Many((v_updated.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
+        let v_fixed: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("def", "table", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -10840), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -10864)], -10857)], -10857), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10825), ::ouro_rt::macros::Node::new("def", "columns", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("t_name", "str", ::std::vec![], -10898), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -10922)], -10915)], -10915), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10881), ::ouro_rt::macros::Node::new("def", "key", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10951)], -1), ::ouro_rt::macros::Node::new("t_hole", "2", ::std::vec![], -10960), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("field", "id", ::std::vec![::ouro_rt::macros::Node::new("name", "self", ::std::vec![], -10990)], -10990)], -10983)], -10983), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -10943), ::ouro_rt::macros::Node::new("def", "from_row", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "row", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Row", ::std::vec![], -11025), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11020)], -1), ::ouro_rt::macros::Node::new("t_hole", "3", ::std::vec![], -11033), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "4", ::std::vec![], -11058), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "5", ::std::vec![], -11063)], -11063)], -11058)], -11051)], -11051), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11007), ::ouro_rt::macros::Node::new("def", "inserted", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11096), ::ouro_rt::macros::Node::new("param", "tx", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Session", ::std::vec![], -11106), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11102)], -1), ::ouro_rt::macros::Node::new("t_hole", "6", ::std::vec![], -11118), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "from_row", ::std::vec![::ouro_rt::macros::Node::new("hole", "7", ::std::vec![], -11143)], -11143), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "insert_at", ::std::vec![], -11157), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "tx", ::std::vec![], -11167)], -11167), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "8", ::std::vec![], -11171)], -11171), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "9", ::std::vec![], -11186)], -11185)], -11185)], -11157)], -11157)], -11143)], -11136)], -11136), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11083)], -10810), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_table.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_returning.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_id_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_me.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_me.clone())), ::ouro_rt::macros::Hole::Many((v_reads.clone()).as_slice().iter().map(crate::__Quote::node).collect()), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_me.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_me.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_insert_sql.clone())), ::ouro_rt::macros::Hole::Many((v_inserted.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
+        let v_saved: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("def", "saved", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![::ouro_rt::macros::Node::new("param", "self", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11239), ::ouro_rt::macros::Node::new("param", "tx", ::std::vec![::ouro_rt::macros::Node::new("t_name", "Session", ::std::vec![], -11249), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11245)], -1), ::ouro_rt::macros::Node::new("t_hole", "0", ::std::vec![], -11261), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "from_row", ::std::vec![::ouro_rt::macros::Node::new("hole", "1", ::std::vec![], -11286)], -11286), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("name", "update_at", ::std::vec![], -11300), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("name", "tx", ::std::vec![], -11310)], -11310), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -11314)], -11314), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("list", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -11329)], -11328)], -11328)], -11300)], -11300)], -11286)], -11279)], -11279), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -11229), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_me.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_me.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_update_sql.clone())), ::ouro_rt::macros::Hole::Many((v_updated.clone()).as_slice().iter().map(crate::__Quote::node).collect())]));
         return ::ouro_rt::List::concat(&(v_fixed.clone()).0.v_children.clone(), &(if (::ouro_rt::List::len(&v_names.clone()) == (0i64)) { ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![]) } else { ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![v_saved.clone()]) }));
     }
     
@@ -3858,7 +3960,7 @@ pub(crate) mod m4_orm {
         let v_id_member: crate::m2_macros::r_Syntax = crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("field", "{0}", ::std::vec![::ouro_rt::macros::Node::new("t_hole", "1", ::std::vec![], -12833), ::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("field", "unsaved", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -12851)], -12851)], -12851), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -12816), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_id_field.clone()).0.v_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&(v_id_field.clone()).0.v_type.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_id_name.clone()))]));
         let v_members: ::ouro_rt::List<crate::m2_macros::r_Syntax> = ::ouro_rt::List::concat(&::ouro_rt::List::concat(&::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![v_id_member.clone()]), &::std::iter::Iterator::collect::<::ouro_rt::List<crate::m2_macros::r_Syntax>>(::std::iter::Iterator::flat_map(::std::iter::IntoIterator::into_iter(v_columns.clone()), { let v_use = v_use.clone(); move |v_c| ::std::iter::Iterator::map(::std::iter::IntoIterator::into_iter(crate::m4_orm::f_members_of(v_c.clone(), (v_use.clone()).0.v_name.clone())), { move |v_m| v_m.clone() }) }))), &crate::m4_orm::f_methods(v_use.clone(), v_table.clone(), v_id_type.clone(), v_columns.clone()));
         let v_record: crate::m2_macros::r_Syntax = crate::m2_macros::r_Use::f_as_record(v_use.clone(), v_members.clone(), ::ouro_rt::List::<crate::m2_macros::r_Syntax>::from_vec(::std::vec![crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("index", "", ::std::vec![::ouro_rt::macros::Node::new("name", "Model", ::std::vec![], -13086), ::ouro_rt::macros::Node::new("hole", "0", ::std::vec![], -13092)], -13086), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_id_name.clone()))]))]));
-        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("record", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("implements", "", ::std::vec![::ouro_rt::macros::Node::new("t_name", "SqlValue", ::std::vec![], -13164)], -13153), ::ouro_rt::macros::Node::new("t_name", "int", ::std::vec![], -13148), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("members", "", ::std::vec![::ouro_rt::macros::Node::new("def", "unsaved", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("t_hole", "1", ::std::vec![], -13203), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -13237), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("int", "0", ::std::vec![], -13247)], -13247)], -13237)], -13230)], -13230), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -13186)], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -13131), ::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -13259)], -13116), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_id_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_id_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_id_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_record.clone()))]));
+        return crate::__from_node(::ouro_rt::macros::fill(::ouro_rt::macros::Node::new("decls", "", ::std::vec![::ouro_rt::macros::Node::new("record", "{0}", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("implements", "", ::std::vec![::ouro_rt::macros::Node::new("t_name", "SqlValue", ::std::vec![], -13164)], -13153), ::ouro_rt::macros::Node::new("t_name", "int", ::std::vec![], -13148), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("members", "", ::std::vec![::ouro_rt::macros::Node::new("def", "unsaved", ::std::vec![::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("tparams", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("params", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("t_hole", "1", ::std::vec![], -13203), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("block", "", ::std::vec![::ouro_rt::macros::Node::new("return", "", ::std::vec![::ouro_rt::macros::Node::new("call", "", ::std::vec![::ouro_rt::macros::Node::new("hole", "2", ::std::vec![], -13237), ::ouro_rt::macros::Node::new("arg", "", ::std::vec![::ouro_rt::macros::Node::new("int", "0", ::std::vec![], -13247)], -13247)], -13237)], -13230)], -13230), ::ouro_rt::macros::Node::new("members", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -13186)], -1), ::ouro_rt::macros::Node::new("variants", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("args", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1), ::ouro_rt::macros::Node::new("absent", "", ::std::vec![], -1)], -13131), ::ouro_rt::macros::Node::new("hole", "3", ::std::vec![], -13259)], -13116), ::std::vec![::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_id_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_id_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_id_name.clone())), ::ouro_rt::macros::Hole::One(crate::__Quote::node(&v_record.clone()))]));
     }
     
     pub(crate) fn f_add(v_use: crate::m2_macros::r_Use) -> crate::m2_macros::r_Syntax {
@@ -4051,68 +4153,68 @@ pub(crate) mod m5_web {
             if v_problems.clone().is_some() {
                 return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: v_problems.clone().unwrap() }));
             }
-            let __t299 = v_d_items.clone();
-            '__m300: {
-                if ::std::matches!(&*(__t299).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                    let v_v_items: ::ouro_rt::List<t_T> = (match &*(__t299).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
-                    let __t301 = v_d_total.clone();
-                    '__m302: {
-                        if ::std::matches!(&*(__t301).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                            let v_v_total: i64 = (match &*(__t301).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
-                            let __t303 = v_d_limit.clone();
-                            '__m304: {
-                                if ::std::matches!(&*(__t303).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                                    let v_v_limit: i64 = (match &*(__t303).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
-                                    let __t305 = v_d_offset.clone();
-                                    '__m306: {
-                                        if ::std::matches!(&*(__t305).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                                            let v_v_offset: i64 = (match &*(__t305).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
-                                            let __t307 = v_d_has_more.clone();
-                                            '__m308: {
-                                                if ::std::matches!(&*(__t307).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                                                    let v_v_has_more: bool = (match &*(__t307).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+            let __t311 = v_d_items.clone();
+            '__m312: {
+                if ::std::matches!(&*(__t311).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_v_items: ::ouro_rt::List<t_T> = (match &*(__t311).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    let __t313 = v_d_total.clone();
+                    '__m314: {
+                        if ::std::matches!(&*(__t313).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                            let v_v_total: i64 = (match &*(__t313).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                            let __t315 = v_d_limit.clone();
+                            '__m316: {
+                                if ::std::matches!(&*(__t315).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                                    let v_v_limit: i64 = (match &*(__t315).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                                    let __t317 = v_d_offset.clone();
+                                    '__m318: {
+                                        if ::std::matches!(&*(__t317).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                                            let v_v_offset: i64 = (match &*(__t317).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                                            let __t319 = v_d_has_more.clone();
+                                            '__m320: {
+                                                if ::std::matches!(&*(__t319).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                                                    let v_v_has_more: bool = (match &*(__t319).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
                                                     return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Value { v_value: crate::m5_web::r_Page(::std::rc::Rc::new(crate::m5_web::d_Page::<t_T> { v_items: v_v_items.clone(), v_total: v_v_total.clone(), v_limit: v_v_limit.clone(), v_offset: v_v_offset.clone(), v_has_more: v_v_has_more.clone() })) }));
-                                                    break '__m308;
+                                                    break '__m320;
                                                 }
                                                 if true {
                                                     return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
-                                                    break '__m308;
+                                                    break '__m320;
                                                 }
                                                 ::std::unreachable!();
                                             };
                                             ::std::unreachable!();
-                                            break '__m306;
+                                            break '__m318;
                                         }
                                         if true {
                                             return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
-                                            break '__m306;
+                                            break '__m318;
                                         }
                                         ::std::unreachable!();
                                     };
                                     ::std::unreachable!();
-                                    break '__m304;
+                                    break '__m316;
                                 }
                                 if true {
                                     return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
-                                    break '__m304;
+                                    break '__m316;
                                 }
                                 ::std::unreachable!();
                             };
                             ::std::unreachable!();
-                            break '__m302;
+                            break '__m314;
                         }
                         if true {
                             return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
-                            break '__m302;
+                            break '__m314;
                         }
                         ::std::unreachable!();
                     };
                     ::std::unreachable!();
-                    break '__m300;
+                    break '__m312;
                 }
                 if true {
                     return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_Page<t_T>>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
-                    break '__m300;
+                    break '__m312;
                 }
                 ::std::unreachable!();
             };
@@ -4125,17 +4227,17 @@ pub(crate) mod m5_web {
         
         pub(crate) fn f_decode(v_text: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> ::std::result::Result<crate::m5_web::r_Page<t_T>, crate::__Raised> {
             let v_decoded: crate::m1_json::e_Decoded<crate::m5_web::r_Page<t_T>> = crate::m5_web::r_Page::f_from_json(match crate::m1_json::f_parse(v_text.clone()) { ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => return ::std::result::Result::Err(__e) }, ::ouro_rt::Str::from(""), v_names.clone());
-            let __t309 = v_decoded.clone();
-            '__m310: {
-                if ::std::matches!(&*(__t309).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                    let v_value: crate::m5_web::r_Page<t_T> = (match &*(__t309).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+            let __t321 = v_decoded.clone();
+            '__m322: {
+                if ::std::matches!(&*(__t321).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_value: crate::m5_web::r_Page<t_T> = (match &*(__t321).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
                     return ::std::result::Result::Ok(v_value.clone());
-                    break '__m310;
+                    break '__m322;
                 }
-                if ::std::matches!(&*(__t309).0, crate::m1_json::d_Decoded::c_Failed { .. }) {
-                    let v_found: crate::m1_json::r_Problems = (match &*(__t309).0 { crate::m1_json::d_Decoded::c_Failed { v_problems: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                if ::std::matches!(&*(__t321).0, crate::m1_json::d_Decoded::c_Failed { .. }) {
+                    let v_found: crate::m1_json::r_Problems = (match &*(__t321).0 { crate::m1_json::d_Decoded::c_Failed { v_problems: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
                     { let __e = crate::__Raised::E1(crate::m1_json::r_ValidationError(::std::rc::Rc::new(crate::m1_json::d_ValidationError { v_problems: (v_found.clone()).0.v_items.clone(), v_status: (422i64) }))); return ::std::result::Result::Err(__e); }
-                    break '__m310;
+                    break '__m322;
                 }
                 ::std::unreachable!();
             };
@@ -4191,42 +4293,42 @@ pub(crate) mod m5_web {
             if v_problems.clone().is_some() {
                 return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionResult>::c_Failed { v_problems: v_problems.clone().unwrap() }));
             }
-            let __t311 = v_d_message.clone();
-            '__m312: {
-                if ::std::matches!(&*(__t311).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                    let v_v_message: ::std::option::Option<::ouro_rt::Str> = (match &*(__t311).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
-                    let __t313 = v_d_created_id.clone();
-                    '__m314: {
-                        if ::std::matches!(&*(__t313).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                            let v_v_created_id: ::std::option::Option<i64> = (match &*(__t313).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
-                            let __t315 = v_d_invalidate.clone();
-                            '__m316: {
-                                if ::std::matches!(&*(__t315).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                                    let v_v_invalidate: ::ouro_rt::List<::ouro_rt::Str> = (match &*(__t315).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+            let __t323 = v_d_message.clone();
+            '__m324: {
+                if ::std::matches!(&*(__t323).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_v_message: ::std::option::Option<::ouro_rt::Str> = (match &*(__t323).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    let __t325 = v_d_created_id.clone();
+                    '__m326: {
+                        if ::std::matches!(&*(__t325).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                            let v_v_created_id: ::std::option::Option<i64> = (match &*(__t325).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                            let __t327 = v_d_invalidate.clone();
+                            '__m328: {
+                                if ::std::matches!(&*(__t327).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                                    let v_v_invalidate: ::ouro_rt::List<::ouro_rt::Str> = (match &*(__t327).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
                                     return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionResult>::c_Value { v_value: crate::m5_web::r_ActionResult(::std::rc::Rc::new(crate::m5_web::d_ActionResult { v_message: v_v_message.clone(), v_created_id: v_v_created_id.clone(), v_invalidate: v_v_invalidate.clone() })) }));
-                                    break '__m316;
+                                    break '__m328;
                                 }
                                 if true {
                                     return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionResult>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
-                                    break '__m316;
+                                    break '__m328;
                                 }
                                 ::std::unreachable!();
                             };
                             ::std::unreachable!();
-                            break '__m314;
+                            break '__m326;
                         }
                         if true {
                             return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionResult>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
-                            break '__m314;
+                            break '__m326;
                         }
                         ::std::unreachable!();
                     };
                     ::std::unreachable!();
-                    break '__m312;
+                    break '__m324;
                 }
                 if true {
                     return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionResult>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
-                    break '__m312;
+                    break '__m324;
                 }
                 ::std::unreachable!();
             };
@@ -4239,17 +4341,17 @@ pub(crate) mod m5_web {
         
         pub(crate) fn f_decode(v_text: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> ::std::result::Result<crate::m5_web::r_ActionResult, crate::__Raised> {
             let v_decoded: crate::m1_json::e_Decoded<crate::m5_web::r_ActionResult> = crate::m5_web::r_ActionResult::f_from_json(match crate::m1_json::f_parse(v_text.clone()) { ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => return ::std::result::Result::Err(__e) }, ::ouro_rt::Str::from(""), v_names.clone());
-            let __t317 = v_decoded.clone();
-            '__m318: {
-                if ::std::matches!(&*(__t317).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                    let v_value: crate::m5_web::r_ActionResult = (match &*(__t317).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+            let __t329 = v_decoded.clone();
+            '__m330: {
+                if ::std::matches!(&*(__t329).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_value: crate::m5_web::r_ActionResult = (match &*(__t329).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
                     return ::std::result::Result::Ok(v_value.clone());
-                    break '__m318;
+                    break '__m330;
                 }
-                if ::std::matches!(&*(__t317).0, crate::m1_json::d_Decoded::c_Failed { .. }) {
-                    let v_found: crate::m1_json::r_Problems = (match &*(__t317).0 { crate::m1_json::d_Decoded::c_Failed { v_problems: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                if ::std::matches!(&*(__t329).0, crate::m1_json::d_Decoded::c_Failed { .. }) {
+                    let v_found: crate::m1_json::r_Problems = (match &*(__t329).0 { crate::m1_json::d_Decoded::c_Failed { v_problems: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
                     { let __e = crate::__Raised::E1(crate::m1_json::r_ValidationError(::std::rc::Rc::new(crate::m1_json::d_ValidationError { v_problems: (v_found.clone()).0.v_items.clone(), v_status: (422i64) }))); return ::std::result::Result::Err(__e); }
-                    break '__m318;
+                    break '__m330;
                 }
                 ::std::unreachable!();
             };
@@ -4285,16 +4387,16 @@ pub(crate) mod m5_web {
             if v_problems.clone().is_some() {
                 return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionUnavailable>::c_Failed { v_problems: v_problems.clone().unwrap() }));
             }
-            let __t319 = v_d_status.clone();
-            '__m320: {
-                if ::std::matches!(&*(__t319).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                    let v_v_status: i64 = (match &*(__t319).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+            let __t331 = v_d_status.clone();
+            '__m332: {
+                if ::std::matches!(&*(__t331).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_v_status: i64 = (match &*(__t331).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
                     return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionUnavailable>::c_Value { v_value: crate::m5_web::r_ActionUnavailable(::std::rc::Rc::new(crate::m5_web::d_ActionUnavailable { v_status: v_v_status.clone() })) }));
-                    break '__m320;
+                    break '__m332;
                 }
                 if true {
                     return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionUnavailable>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
-                    break '__m320;
+                    break '__m332;
                 }
                 ::std::unreachable!();
             };
@@ -4307,17 +4409,17 @@ pub(crate) mod m5_web {
         
         pub(crate) fn f_decode(v_text: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> ::std::result::Result<crate::m5_web::r_ActionUnavailable, crate::__Raised> {
             let v_decoded: crate::m1_json::e_Decoded<crate::m5_web::r_ActionUnavailable> = crate::m5_web::r_ActionUnavailable::f_from_json(match crate::m1_json::f_parse(v_text.clone()) { ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => return ::std::result::Result::Err(__e) }, ::ouro_rt::Str::from(""), v_names.clone());
-            let __t321 = v_decoded.clone();
-            '__m322: {
-                if ::std::matches!(&*(__t321).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                    let v_value: crate::m5_web::r_ActionUnavailable = (match &*(__t321).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+            let __t333 = v_decoded.clone();
+            '__m334: {
+                if ::std::matches!(&*(__t333).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_value: crate::m5_web::r_ActionUnavailable = (match &*(__t333).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
                     return ::std::result::Result::Ok(v_value.clone());
-                    break '__m322;
+                    break '__m334;
                 }
-                if ::std::matches!(&*(__t321).0, crate::m1_json::d_Decoded::c_Failed { .. }) {
-                    let v_found: crate::m1_json::r_Problems = (match &*(__t321).0 { crate::m1_json::d_Decoded::c_Failed { v_problems: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                if ::std::matches!(&*(__t333).0, crate::m1_json::d_Decoded::c_Failed { .. }) {
+                    let v_found: crate::m1_json::r_Problems = (match &*(__t333).0 { crate::m1_json::d_Decoded::c_Failed { v_problems: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
                     { let __e = crate::__Raised::E1(crate::m1_json::r_ValidationError(::std::rc::Rc::new(crate::m1_json::d_ValidationError { v_problems: (v_found.clone()).0.v_items.clone(), v_status: (422i64) }))); return ::std::result::Result::Err(__e); }
-                    break '__m322;
+                    break '__m334;
                 }
                 ::std::unreachable!();
             };
@@ -4355,29 +4457,29 @@ pub(crate) mod m5_web {
             if v_problems.clone().is_some() {
                 return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionDisabled>::c_Failed { v_problems: v_problems.clone().unwrap() }));
             }
-            let __t323 = v_d_reason.clone();
-            '__m324: {
-                if ::std::matches!(&*(__t323).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                    let v_v_reason: ::ouro_rt::Str = (match &*(__t323).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
-                    let __t325 = v_d_status.clone();
-                    '__m326: {
-                        if ::std::matches!(&*(__t325).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                            let v_v_status: i64 = (match &*(__t325).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+            let __t335 = v_d_reason.clone();
+            '__m336: {
+                if ::std::matches!(&*(__t335).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_v_reason: ::ouro_rt::Str = (match &*(__t335).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                    let __t337 = v_d_status.clone();
+                    '__m338: {
+                        if ::std::matches!(&*(__t337).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                            let v_v_status: i64 = (match &*(__t337).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
                             return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionDisabled>::c_Value { v_value: crate::m5_web::r_ActionDisabled(::std::rc::Rc::new(crate::m5_web::d_ActionDisabled { v_reason: v_v_reason.clone(), v_status: v_v_status.clone() })) }));
-                            break '__m326;
+                            break '__m338;
                         }
                         if true {
                             return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionDisabled>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
-                            break '__m326;
+                            break '__m338;
                         }
                         ::std::unreachable!();
                     };
                     ::std::unreachable!();
-                    break '__m324;
+                    break '__m336;
                 }
                 if true {
                     return crate::m1_json::e_Decoded(::std::rc::Rc::new(crate::m1_json::d_Decoded::<crate::m5_web::r_ActionDisabled>::c_Failed { v_problems: crate::m1_json::f_problems_at(v_path.clone(), ::ouro_rt::Str::from("")) }));
-                    break '__m324;
+                    break '__m336;
                 }
                 ::std::unreachable!();
             };
@@ -4390,17 +4492,17 @@ pub(crate) mod m5_web {
         
         pub(crate) fn f_decode(v_text: ::ouro_rt::Str, v_names: crate::m1_json::e_Names) -> ::std::result::Result<crate::m5_web::r_ActionDisabled, crate::__Raised> {
             let v_decoded: crate::m1_json::e_Decoded<crate::m5_web::r_ActionDisabled> = crate::m5_web::r_ActionDisabled::f_from_json(match crate::m1_json::f_parse(v_text.clone()) { ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(__e) => return ::std::result::Result::Err(__e) }, ::ouro_rt::Str::from(""), v_names.clone());
-            let __t327 = v_decoded.clone();
-            '__m328: {
-                if ::std::matches!(&*(__t327).0, crate::m1_json::d_Decoded::c_Value { .. }) {
-                    let v_value: crate::m5_web::r_ActionDisabled = (match &*(__t327).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+            let __t339 = v_decoded.clone();
+            '__m340: {
+                if ::std::matches!(&*(__t339).0, crate::m1_json::d_Decoded::c_Value { .. }) {
+                    let v_value: crate::m5_web::r_ActionDisabled = (match &*(__t339).0 { crate::m1_json::d_Decoded::c_Value { v_value: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
                     return ::std::result::Result::Ok(v_value.clone());
-                    break '__m328;
+                    break '__m340;
                 }
-                if ::std::matches!(&*(__t327).0, crate::m1_json::d_Decoded::c_Failed { .. }) {
-                    let v_found: crate::m1_json::r_Problems = (match &*(__t327).0 { crate::m1_json::d_Decoded::c_Failed { v_problems: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
+                if ::std::matches!(&*(__t339).0, crate::m1_json::d_Decoded::c_Failed { .. }) {
+                    let v_found: crate::m1_json::r_Problems = (match &*(__t339).0 { crate::m1_json::d_Decoded::c_Failed { v_problems: __x, .. } => __x.clone(), _ => ::std::unreachable!() }).clone();
                     { let __e = crate::__Raised::E1(crate::m1_json::r_ValidationError(::std::rc::Rc::new(crate::m1_json::d_ValidationError { v_problems: (v_found.clone()).0.v_items.clone(), v_status: (422i64) }))); return ::std::result::Result::Err(__e); }
-                    break '__m328;
+                    break '__m340;
                 }
                 ::std::unreachable!();
             };
@@ -4453,7 +4555,7 @@ pub(crate) mod m7__prelude_ {
     }
     impl<t_T: Clone + 'static + ::ouro_rt::Nullable, t_V: Clone + 'static + ::ouro_rt::Nullable> r_Field<t_T, t_V> {
         pub(crate) fn f_get(v_self: crate::m7__prelude_::r_Field<t_T, t_V>, v_row: t_T) -> t_V {
-            return { let __t329 = (v_self.clone()).0.v_read.clone(); let __t330 = v_row.clone(); match (__t329.0)(__t330) { ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(_) => ::std::unreachable!() } };
+            return { let __t341 = (v_self.clone()).0.v_read.clone(); let __t342 = v_row.clone(); match (__t341.0)(__t342) { ::std::result::Result::Ok(__v) => __v, ::std::result::Result::Err(_) => ::std::unreachable!() } };
         }
     }
     
@@ -4518,6 +4620,7 @@ fn __kind_to(k: &crate::m2_macros::e_Kind) -> &'static str {
         crate::m2_macros::d_Kind::c_Arg => "arg",
         crate::m2_macros::d_Kind::c_Field => "field",
         crate::m2_macros::d_Kind::c_Index => "index",
+        crate::m2_macros::d_Kind::c_Slice => "slice",
         crate::m2_macros::d_Kind::c_Paren => "paren",
         crate::m2_macros::d_Kind::c_Unary => "unary",
         crate::m2_macros::d_Kind::c_Binary => "binary",
@@ -4600,7 +4703,12 @@ fn __kind_to(k: &crate::m2_macros::e_Kind) -> &'static str {
         crate::m2_macros::d_Kind::c_Posting => "posting",
         crate::m2_macros::d_Kind::c_Use => "use",
         crate::m2_macros::d_Kind::c_Macro => "macro",
+        crate::m2_macros::d_Kind::c_Impl => "impl",
         crate::m2_macros::d_Kind::c_Args => "args",
+        crate::m2_macros::d_Kind::c_Default => "default",
+        crate::m2_macros::d_Kind::c_Derive => "derive",
+        crate::m2_macros::d_Kind::c_Extern => "extern",
+        crate::m2_macros::d_Kind::c_Stub => "stub",
     }
 }
 fn __kind_from(k: &str) -> crate::m2_macros::e_Kind {
@@ -4623,6 +4731,7 @@ fn __kind_from(k: &str) -> crate::m2_macros::e_Kind {
         "arg" => crate::m2_macros::d_Kind::c_Arg,
         "field" => crate::m2_macros::d_Kind::c_Field,
         "index" => crate::m2_macros::d_Kind::c_Index,
+        "slice" => crate::m2_macros::d_Kind::c_Slice,
         "paren" => crate::m2_macros::d_Kind::c_Paren,
         "unary" => crate::m2_macros::d_Kind::c_Unary,
         "binary" => crate::m2_macros::d_Kind::c_Binary,
@@ -4705,7 +4814,12 @@ fn __kind_from(k: &str) -> crate::m2_macros::e_Kind {
         "posting" => crate::m2_macros::d_Kind::c_Posting,
         "use" => crate::m2_macros::d_Kind::c_Use,
         "macro" => crate::m2_macros::d_Kind::c_Macro,
+        "impl" => crate::m2_macros::d_Kind::c_Impl,
         "args" => crate::m2_macros::d_Kind::c_Args,
+        "default" => crate::m2_macros::d_Kind::c_Default,
+        "derive" => crate::m2_macros::d_Kind::c_Derive,
+        "extern" => crate::m2_macros::d_Kind::c_Extern,
+        "stub" => crate::m2_macros::d_Kind::c_Stub,
         _ => crate::m2_macros::d_Kind::c_Error,
     }))
 }
