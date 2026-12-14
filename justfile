@@ -43,6 +43,11 @@ ci: lint
 snapshots:
     UPDATE_SNAPSHOTS=1 cargo test -p ouro --lib fmt::tests::cases
 
+# Rewrite the section of macros.ouro made from the syntax schema (then run
+# `just builtins`)
+syntax:
+    cargo run -q -p ouro -- write-syntax compiler/src/driver/source/library/macros.ouro
+
 # Build the Neovim parser (editors/tree-sitter-ouro/build/ouro.so)
 parser:
     make -C editors/tree-sitter-ouro

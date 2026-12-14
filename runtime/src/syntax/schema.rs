@@ -51,6 +51,7 @@ macro_rules! syntax {
             $( syntax!(@view $K $wire $text { $($slots)* }); )*
             $( syntax!(@view $D $dwire none $dslots); )*
             $( syntax!(@category $C $desc [$($Sub)*] [$($CK)*]); )*
+            syntax!(@decl_parts $dslots);
 
             /// Any node: a slot that holds whatever the protocol carries.
             #[derive(Clone, Copy, Debug)]
@@ -110,6 +111,36 @@ macro_rules! syntax {
 
             syntax!(@acc before (0usize); $($slots)*);
             syntax!(@build $K $text { $($slots)* });
+        }
+    };
+
+    (@decl_parts { $($slots:tt)* }) => {
+        /// The slots every declaration kind shares, whichever kind it is.
+        #[derive(Clone, Copy, Debug)]
+        pub struct DeclParts<'a>(pub &'a Node);
+
+        impl<'a> DeclParts<'a> {
+            pub fn node(&self) -> &'a Node {
+                self.0
+            }
+
+            pub fn span(&self) -> Span {
+                self.0.span
+            }
+
+            syntax!(@acc before (0usize); $($slots)*);
+        }
+
+        syntax!(@new_decl { $($slots)* });
+    };
+
+    (@new_decl { $($s:ident : $card:ident $T:ident),* $(,)? }) => {
+        /// A declaration of `kind`, which must be a declaration kind.
+        pub fn new_decl(kind: Kind, span: Span, $($s: syntax!(@ptype $card)),*) -> Node {
+            debug_assert!(kind.is_decl());
+            let mut c: Vec<Node> = Vec::new();
+            $( syntax!(@push c span $card $s); )*
+            Node::new(kind, "", c, span)
         }
     };
 

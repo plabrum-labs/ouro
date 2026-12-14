@@ -1,7 +1,7 @@
 use ouro_rt::macros::Node;
-use ouro_rt::syntax::Kind;
 
 use super::encode::Enc;
+use crate::pipeline::ast::lower;
 use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::resolve::{FuncId, Item};
@@ -11,21 +11,21 @@ use crate::pipeline::sema::types::{DefId, Type};
 /// node holding several.
 pub(crate) fn template(q: &Quote) -> Node {
     let mut enc = Enc::template();
-    match &q.body {
-        QuoteBody::Expr(e) => enc.expr(e),
-        QuoteBody::Arg(a) => enc.arg(a),
-        QuoteBody::Arm(a) => enc.arm(a),
-        QuoteBody::Stmts(stmts) if stmts.len() == 1 => enc.stmt(&stmts[0]),
+    let span = q.kw_span;
+    let body = match &q.body {
+        QuoteBody::Expr(e) => lower::expr(e),
+        QuoteBody::Arg(a) => lower::arg(a),
+        QuoteBody::Arm(a) => lower::arm(a),
+        QuoteBody::Stmts(stmts) if stmts.len() == 1 => lower::stmt(&stmts[0]),
         QuoteBody::Stmts(stmts) => {
-            let kids = stmts.iter().map(|s| enc.stmt(s)).collect();
-            Node::new(Kind::Stmts, "", kids, -(q.kw_span.start as i64) - 1)
+            ouro_rt::syntax::view::Stmts::new(span, stmts.iter().map(lower::stmt).collect())
         }
-        QuoteBody::Decls(items) if items.len() == 1 => enc.member(&items[0]),
+        QuoteBody::Decls(items) if items.len() == 1 => lower::member(&items[0]),
         QuoteBody::Decls(items) => {
-            let kids = items.iter().map(|m| enc.member(m)).collect();
-            Node::new(Kind::Decls, "", kids, -(q.kw_span.start as i64) - 1)
+            ouro_rt::syntax::view::Decls::new(span, items.iter().map(lower::member).collect())
         }
-    }
+    };
+    enc.wire(&body)
 }
 
 fn node_rust(n: &Node) -> String {

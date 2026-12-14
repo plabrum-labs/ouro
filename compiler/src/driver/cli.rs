@@ -124,6 +124,11 @@ pub fn dispatch(args: &[String]) -> ExitCode {
             [path] => write_builtins(Path::new(path)),
             _ => usage_error("`ouro write-builtins` takes the file to write"),
         },
+        // Not in the usage: what `just syntax` runs.
+        Some("write-syntax") => match &args[1..] {
+            [path] => write_syntax(Path::new(path)),
+            _ => usage_error("`ouro write-syntax` takes the `macros.ouro` to rewrite"),
+        },
         Some("-h" | "--help" | "help") => {
             print!("{USAGE}");
             ExitCode::SUCCESS
@@ -396,6 +401,21 @@ fn emit(path: &Path) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(code) => code,
+    }
+}
+
+fn write_syntax(path: &Path) -> ExitCode {
+    let written = std::fs::read_to_string(path).and_then(|src| {
+        let new = crate::constructs::macros::kinds::replace(&src)
+            .ok_or_else(|| std::io::Error::other("it has no section made from the schema"))?;
+        std::fs::write(path, new)
+    });
+    match written {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: can't rewrite `{}`: {e}", path.display());
+            ExitCode::from(2)
+        }
     }
 }
 

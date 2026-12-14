@@ -12,6 +12,7 @@ pub(crate) mod encode;
 mod expand;
 mod expr_use;
 mod fmt;
+pub mod kinds;
 pub(crate) mod lsp;
 mod parse;
 pub(crate) mod resolve;

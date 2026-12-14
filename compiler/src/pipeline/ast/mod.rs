@@ -5,6 +5,11 @@
 
 use crate::driver::span::Span;
 
+pub mod lift;
+pub mod lower;
+#[cfg(test)]
+pub(crate) mod tests;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ident {
     pub name: String,

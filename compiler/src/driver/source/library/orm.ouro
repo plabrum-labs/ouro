@@ -1,6 +1,17 @@
 # The ORM: `Database`, `Session`, transactions, and the `model` macro.
 
-from macros import Definition, FieldDef, Kind, Syntax, Use, bare, collect, error
+from macros import (
+    Definition,
+    FieldDef,
+    Kind,
+    Syntax,
+    Use,
+    bare,
+    collect,
+    error,
+    type_args,
+    type_name,
+)
 
 
 record Database(rust.Connection)
@@ -307,9 +318,9 @@ private def column_of(
     table: str,
 ) -> Column:
     t = bare(f.type)
-    if t.kind != Kind.TName or len(t.children) > 0:
+    if t.kind != Kind.TName or len(type_args(t)) > 0:
         return bad(f, i, "a column is an int, float, bool, str, an id type or a model")
-    n = t.text
+    n = type_name(t)
     if n == "int" or n == "bool" or n == "float" or n == "str":
         return plain(f, i, n, None)
     if n == id_type:
@@ -333,7 +344,7 @@ private def column_of(
     k = key[0] except: return nope
     if other is None:
         return nope
-    return related(f, i, k.text, other.text)
+    return related(f, i, type_name(k), other.text)
 
 
 private def sql_type(c: Column) -> str:
@@ -436,15 +447,15 @@ macro model(use: Use) -> Syntax:
         use.syntax,
         "a model needs an `id` field, as in `id: UserId`",
     )
-    id_text = id_field.type.text
+    id_text = type_name(id_field.type)
     if id_field.type.kind != Kind.TName or len(
-        id_field.type.children,
+        type_args(id_field.type),
     ) > 0 or id_text == "int" or id_text == "str" or id_text == "bool" or id_text == "float":
         return error(
             id_field.type,
             "the `id` field's type is a new name for the model's ids, as in `id: UserId`",
         )
-    id_type = id_field.type.text
+    id_type = id_text
     columns = [
         column_of(f, i + 1, use.name, id_type, table)
         for i, f in enumerate([f for f in use.fields if f.name != "id"])

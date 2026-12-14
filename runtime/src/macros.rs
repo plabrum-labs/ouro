@@ -242,77 +242,128 @@ impl Hygiene {
         }
     }
 
+    /// Bind the names of a target (`x`, `_`, `a, b`) with `bind`.
+    fn bind_target(&mut self, t: &mut Node, local: bool) {
+        match t.kind {
+            Kind::Name => {
+                t.text = if local {
+                    self.bind_local(&t.text)
+                } else {
+                    self.bind(&t.text)
+                };
+            }
+            _ => {
+                for c in &mut t.children {
+                    self.bind_target(c, local);
+                }
+            }
+        }
+    }
+
+    fn bind_name(&mut self, n: &mut Node) {
+        if n.kind == Kind::Name {
+            n.text = self.bind(&n.text);
+        }
+    }
+
     fn walk(&mut self, n: &mut Node) {
+        let k = &mut n.children;
         match n.kind {
             Kind::Name => {
                 if let Some(Some(new)) = self.lookup(&n.text) {
                     n.text = new.clone();
                 }
             }
-            Kind::Let | Kind::Yield => {
-                self.walk_all(&mut n.children);
-                n.text = self.bind_local(&n.text);
+            Kind::Let if k.len() == 4 => {
+                self.walk_all(&mut k[1..]);
+                self.bind_target(&mut k[0], true);
             }
-            Kind::With => {
-                let first = 1.min(n.children.len());
-                let (call, rest) = n.children.split_at_mut(first);
-                self.walk_all(call);
+            Kind::Yield if k.len() == 3 => {
+                self.walk(&mut k[2]);
+                self.bind_target(&mut k[1], true);
+            }
+            Kind::With if k.len() == 4 => {
+                self.walk(&mut k[1]);
                 self.open(false);
-                n.text = self.bind(&n.text);
-                self.walk_all(rest);
+                self.bind_target(&mut k[2], false);
+                self.walk(&mut k[3]);
                 self.close();
             }
-            Kind::Except | Kind::Case | Kind::ExceptArm => {
+            Kind::Except if k.len() == 2 => {
                 self.open(false);
-                n.text = self.bind(&n.text);
-                self.walk_all(&mut n.children);
+                self.bind_name(&mut k[0]);
+                self.walk(&mut k[1]);
                 self.close();
             }
-            Kind::PBind | Kind::PAs => {
-                n.text = self.bind(&n.text);
-                self.walk_all(&mut n.children);
-            }
-            Kind::Comp => {
+            Kind::Case | Kind::ExceptArm => {
                 self.open(false);
-                let first = 1.min(n.children.len());
-                let (elem, clauses) = n.children.split_at_mut(first);
+                self.walk_all(k);
+                self.close();
+            }
+            Kind::PBind if k.len() == 1 => self.bind_name(&mut k[0]),
+            Kind::PAs if k.len() == 2 => {
+                self.bind_name(&mut k[1]);
+                self.walk(&mut k[0]);
+            }
+            Kind::Comp | Kind::DictComp if !k.is_empty() => {
+                self.open(false);
+                let (elem, clauses) = k.split_at_mut(1);
                 for c in clauses {
-                    self.walk_all(&mut c.children);
-                    if c.kind == Kind::CompFor {
-                        c.text = self.bind(&c.text);
+                    if c.kind == Kind::CompFor && c.children.len() == 2 {
+                        self.walk(&mut c.children[1]);
+                        self.bind_target(&mut c.children[0], false);
+                    } else {
+                        self.walk(c);
                     }
                 }
                 self.walk_all(elem);
                 self.close();
             }
-            Kind::Lambda => {
+            Kind::Lambda if k.len() == 4 => {
                 self.open(true);
-                if let Some(params) = n.children.first_mut() {
-                    for p in &mut params.children {
-                        self.walk_all(&mut p.children);
-                        p.text = self.bind(&p.text);
+                for p in &mut k[1].children {
+                    if p.kind == Kind::Param && p.children.len() == 3 {
+                        self.walk_all(&mut p.children[1..]);
+                        self.bind_name(&mut p.children[0]);
                     }
                 }
-                let rest = n.children.get_mut(1..).unwrap_or_default();
-                self.walk_all(rest);
+                self.walk_all(&mut k[2..]);
                 self.close();
             }
             Kind::Def => {
                 self.open(true);
                 self.keep("self");
-                if let Some(params) = n.children.get(2) {
-                    let names: Vec<String> =
-                        params.children.iter().map(|p| p.text.clone()).collect();
-                    for name in names {
-                        self.keep(&name);
+                let params = view_slot(n, "params").map(|p| p.children.clone());
+                for p in params.unwrap_or_default() {
+                    if let Some(name) = p.children.first().filter(|_| p.kind == Kind::Param) {
+                        self.keep(&name.text);
                     }
                 }
-                self.walk_all(&mut n.children);
+                self.walk_parts(n);
                 self.close();
             }
-            _ => self.walk_all(&mut n.children),
+            _ => self.walk_parts(n),
         }
     }
+
+    /// Walk a node's parts; a name in a slot that isn't an expression's
+    /// (a field's, an attribute's, a declaration's) is not a use.
+    fn walk_parts(&mut self, n: &mut Node) {
+        let layout = n.kind.info().layout(n.children.len());
+        for (i, c) in n.children.iter_mut().enumerate() {
+            let in_expr = layout.as_ref().is_none_or(|l| (l[i].accepts)(Kind::Call));
+            if c.kind != Kind::Name || in_expr {
+                self.walk(c);
+            }
+        }
+    }
+}
+
+/// The child in slot `name` of `n`, if `n` has that slot.
+fn view_slot<'a>(n: &'a Node, name: &str) -> Option<&'a Node> {
+    let layout = n.kind.info().layout(n.children.len())?;
+    let i = layout.iter().position(|s| s.name == name)?;
+    n.children.get(i)
 }
 
 fn is_hole(text: &str) -> bool {
@@ -337,38 +388,35 @@ fn placed(mut v: Node, at: i64) -> Node {
 /// A value put in a type's place: a `str` names a type, a name is one.
 fn as_type(v: Node) -> Node {
     match v.kind {
-        Kind::Str | Kind::Name => Node::new(Kind::TName, &v.text, Vec::new(), v.at),
+        Kind::Str | Kind::Name => {
+            let name = Node::leaf(Kind::Name, &v.text, v.at);
+            Node::new(Kind::TName, "", vec![name], v.at)
+        }
         _ => v,
     }
 }
 
-/// Kinds whose text is a name, so they can stand in a name's place.
-const NAMED: &[Kind] = &[
-    Kind::Name,
-    Kind::Str,
-    Kind::TName,
-    Kind::Param,
-    Kind::Field,
-    Kind::Def,
-    Kind::Record,
-    Kind::Enum,
-    Kind::Property,
-    Kind::Variant,
-    Kind::Value,
-    Kind::Type,
-    Kind::Contract,
-    Kind::Module,
-];
+/// The name a value stands for in a name's place: a name or a string, or
+/// the name of a declaration, field or parameter.
+fn name_text(v: &Node) -> Option<&str> {
+    match v.kind {
+        Kind::Name | Kind::Str | Kind::PlainStr => Some(&v.text),
+        _ => view_slot(v, "name")
+            .filter(|n| n.kind == Kind::Name)
+            .map(|n| n.text.as_str()),
+    }
+}
 
 /// The `arg` a `param` or a `let` line of a use stands for in a call:
 /// `name=value`.
 fn keyword_arg(v: &Node) -> Option<Node> {
-    let value = match v.kind {
-        Kind::Param => v.children.get(1),
-        Kind::Let => v.children.get(1),
-        _ => None,
-    }?;
-    (value.kind != Kind::Absent).then(|| Node::new(Kind::Arg, &v.text, vec![value.clone()], v.at))
+    let (name, value) = match v.kind {
+        Kind::Param => (view_slot(v, "name")?, view_slot(v, "default")?),
+        Kind::Let => (view_slot(v, "target")?, view_slot(v, "value")?),
+        _ => return None,
+    };
+    (name.kind == Kind::Name && value.kind != Kind::Absent)
+        .then(|| Node::new(Kind::Arg, "", vec![name.clone(), value.clone()], v.at))
 }
 
 struct Filler<'a> {
@@ -412,13 +460,13 @@ impl Filler<'_> {
             };
         }
         if n.kind == Kind::Arg
-            && n.text.is_empty()
-            && n.children.len() == 1
-            && n.children[0].kind == Kind::Hole
+            && n.children.len() == 2
+            && n.children[0].kind == Kind::Absent
+            && n.children[1].kind == Kind::Hole
         {
             let at = n.at;
             let Node { mut children, .. } = n;
-            let filled = self.put(children.remove(0));
+            let filled = self.put(children.remove(1));
             let mut out = Vec::new();
             for v in filled {
                 if v.kind == Kind::Arg {
@@ -430,11 +478,16 @@ impl Filler<'_> {
                         at,
                         format!(
                             "`{}` has no value, so it can't be a keyword argument",
-                            v.text
+                            name_text(&v).unwrap_or("")
                         ),
                     );
                 } else {
-                    out.push(Node::new(Kind::Arg, "", vec![v], at));
+                    out.push(Node::new(
+                        Kind::Arg,
+                        "",
+                        vec![Node::leaf(Kind::Absent, "", at), v],
+                        at,
+                    ));
                 }
             }
             return out;
@@ -460,13 +513,13 @@ impl Filler<'_> {
         if n.kind != Kind::Str && n.kind != Kind::FstrLit {
             if let Some(i) = hole_index(&n.text) {
                 match self.holes.get(i) {
-                    Some(Hole::One(v)) if NAMED.contains(&v.kind) || v.kind == PLAIN_STR => {
-                        n.text = v.text.clone();
-                    }
-                    Some(Hole::One(v)) => self.wrong(
-                        n.at,
-                        format!("a name goes here, and this hole is a `{}` node", v.kind),
-                    ),
+                    Some(Hole::One(v)) => match name_text(v) {
+                        Some(t) => n.text = t.to_string(),
+                        None => self.wrong(
+                            n.at,
+                            format!("a name goes here, and this hole is a `{}` node", v.kind),
+                        ),
+                    },
                     _ => self.wrong(n.at, "a name goes here, and this hole is a list".into()),
                 }
             }

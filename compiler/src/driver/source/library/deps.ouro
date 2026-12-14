@@ -1,6 +1,6 @@
 # Dependencies: `Scope` and the `dependency` macro.
 
-from macros import Kind, Syntax, Use, error
+from macros import ATTR_BASE, ATTR_NAME, Kind, Syntax, Use, error, part
 
 
 enum Scope implements Eq:
@@ -27,9 +27,12 @@ macro dependency(use: Use) -> Syntax:
 
 
 private def scope_name(v: Syntax) -> str | None:
-    base = v.children[0] except: return None
-    if v.kind == Kind.Field and base.text == "Scope" and v.text in ["App", "Request"]:
-        return v.text
+    if v.kind != Kind.Attr:
+        return None
+    base = part(v, ATTR_BASE)
+    name = part(v, ATTR_NAME).text
+    if base.kind == Kind.Name and base.text == "Scope" and name in ["App", "Request"]:
+        return name
     return None
 
 

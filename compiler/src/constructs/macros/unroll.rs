@@ -154,7 +154,6 @@ impl Expander<'_> {
         }
         let mut dec = Dec {
             spans: &spans,
-            saved: &[],
             used: HashSet::new(),
             use_span: at,
             next_mark: &mut self.next_mark,
@@ -191,16 +190,16 @@ impl Subst<'_> {
             n.at = self.at(self.record_span);
             return;
         }
-        if n.kind == Kind::TName && n.text == "Self" && n.children.is_empty() {
+        if n.kind == Kind::TName && n.children.len() == 1 && n.children[0].text == "Self" {
             // The record's name, so that it resolves where the record is.
             let at = self.at(self.record_span);
-            n.text = self.record.to_string();
             n.at = at;
-            n.children = self
-                .tparams
-                .iter()
-                .map(|p| Node::leaf(Kind::TName, p, at))
-                .collect();
+            n.children =
+                std::iter::once(Node::leaf(Kind::Name, self.record, at))
+                    .chain(self.tparams.iter().map(|p| {
+                        Node::new(Kind::TName, "", vec![Node::leaf(Kind::Name, p, at)], at)
+                    }))
+                    .collect();
             return;
         }
         for c in &mut n.children {

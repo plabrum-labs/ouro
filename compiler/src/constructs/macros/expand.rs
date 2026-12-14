@@ -406,7 +406,7 @@ impl Expander<'_> {
         ran: Ran,
         f: impl FnOnce(&mut Dec, &Node) -> T,
     ) -> T {
-        let Origin::User { spans, saved } = &enc.origin else {
+        let Origin::User { spans } = &enc.origin else {
             unreachable!("a use is user code")
         };
         let map = self.map;
@@ -414,7 +414,6 @@ impl Expander<'_> {
         let contributions = &mut self.contributions;
         let mut dec = Dec {
             spans,
-            saved,
             used: HashSet::new(),
             use_span,
             next_mark: &mut self.next_mark,
@@ -577,10 +576,13 @@ impl Expander<'_> {
             None => second.span,
         };
         let mut enc = Enc::user();
-        let cond = enc.expr(&second.cond);
-        let body = enc.block(&second.body);
-        let after_node = after.as_ref().map(|b| enc.block(b));
-        let node = enc.clause_use("elif", second.span, vec![cond], Some(body), after_node);
+        let node = enc.clause_use(
+            "elif",
+            second.span,
+            &[&second.cond],
+            Some(&second.body),
+            after.as_ref(),
+        );
         let Some(ran) = self.builtin("elif", node, use_span) else {
             return;
         };
@@ -618,8 +620,7 @@ impl Expander<'_> {
             let name = op.as_str();
             let op_span = *op_span;
             let mut enc = Enc::user();
-            let args = vec![enc.expr(lhs), enc.expr(rhs)];
-            let node = enc.clause_use(name, e.span, args, None, None);
+            let node = enc.clause_use(name, e.span, &[lhs, rhs], None, None);
             if let Some(ran) = self.builtin(name, node, e.span) {
                 let x = Expansion {
                     macro_name: name.into(),
