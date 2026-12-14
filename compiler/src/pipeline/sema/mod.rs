@@ -49,9 +49,8 @@ fn analyze_here<'a>(
     src: Srcs<'a>,
     syntax_errors: &'a [Span],
 ) -> (Typed, Vec<Diagnostic>) {
-    let module = &program.module;
     let (res, mut diags) = resolve::resolve(program);
-    diags.extend(unused::unused(module, &res, syntax_errors));
+    diags.extend(unused::unused(&program.tree, &res, syntax_errors));
     let (typed, more) = checker::check(&program.tree, src, res, syntax_errors);
     diags.extend(more);
     // The prelude isn't a file anyone can look at: a label that points into

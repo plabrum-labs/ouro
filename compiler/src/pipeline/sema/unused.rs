@@ -20,24 +20,24 @@
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::Module;
 use crate::pipeline::sema::resolve::{FuncId, Item, LocalKind, Res, Resolution};
+use crate::pipeline::tree::{Kind, Node};
 
 const NOTE: &str = "prefix it with `_` if this is intentional";
 
-pub fn unused(module: &Module, res: &Resolution, syntax_errors: &[Span]) -> Vec<Diagnostic> {
+pub fn unused(tree: &[Node], res: &Resolution, syntax_errors: &[Span]) -> Vec<Diagnostic> {
     let mut diags = Vec::new();
     let contains = |outer: Span, inner: Span| {
         outer.file == inner.file && outer.start <= inner.start && inner.start <= outer.end
     };
     let funcs = res.func_locs.len();
     let damaged: Vec<bool> = (0..funcs)
-        .map(|f| res.func_decl(module, FuncId(f as u32)))
+        .map(|f| res.func_parts(tree, FuncId(f as u32)))
         .map(|d| {
             syntax_errors
                 .iter()
                 .chain(&res.unknown)
-                .any(|&e| contains(d.span, e))
+                .any(|&e| contains(d.span(), e))
         })
         .collect();
 
@@ -48,8 +48,8 @@ pub fn unused(module: &Module, res: &Resolution, syntax_errors: &[Span]) -> Vec<
         match r {
             Res::Local(id) => local_used[id.0 as usize] = true,
             Res::Func(FuncId(f)) | Res::Value(FuncId(f)) => {
-                let own = res.func_decl(module, FuncId(f));
-                if !contains(own.span, span) {
+                let own = res.func_parts(tree, FuncId(f));
+                if !contains(own.span(), span) {
                     func_used[f as usize] = true;
                 }
             }
@@ -85,16 +85,15 @@ pub fn unused(module: &Module, res: &Resolution, syntax_errors: &[Span]) -> Vec<
             if !res.is_top_level(id) {
                 continue;
             }
-            let decl = res.func_decl(module, id);
-            let name = &decl.name.name;
+            let decl = res.func_parts(tree, id);
+            let name = decl.name().text();
             // Only the first of duplicate definitions is resolvable.
             let m = res.func_module(id);
             let is_first = res.scopes[m].own.get(name) == Some(&Item::Func(id));
             // A public function of another module is for others to use.
-            let library = Some(m) != res.entry && decl.private.is_none();
-            let is_macro =
-                decl.head == crate::pipeline::ast::DeclHead::Macro || decl.name.span.mark != 0;
-            let stub = decl.stub.is_some();
+            let library = Some(m) != res.entry && decl.private().is_none();
+            let is_macro = decl.kind() == Kind::Macro || decl.name().span().mark != 0;
+            let stub = decl.stub().is_some();
             if used
                 || name == "main"
                 || name.starts_with('_')
@@ -106,8 +105,11 @@ pub fn unused(module: &Module, res: &Resolution, syntax_errors: &[Span]) -> Vec<
                 continue;
             }
             diags.push(
-                Diagnostic::warning(decl.name.span, format!("function `{name}` is never called"))
-                    .with_note(NOTE),
+                Diagnostic::warning(
+                    decl.name().span(),
+                    format!("function `{name}` is never called"),
+                )
+                .with_note(NOTE),
             );
         }
     }
