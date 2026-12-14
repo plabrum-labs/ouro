@@ -26,7 +26,9 @@ use std::collections::HashMap;
 use crate::driver::diag::Diagnostic;
 use crate::driver::source::{ModuleInfo, Program};
 use crate::driver::span::{FileId, Span};
-use crate::pipeline::ast::*;
+use ouro_rt::syntax::{view as v, Kind, Node};
+
+use crate::pipeline::ast::{Decl, Ident, Import, ImportKind, Member, Module};
 use crate::pipeline::sema::types::DefId;
 
 /// A function, method or property: an index into [`Resolution::func_locs`].
@@ -447,6 +449,21 @@ impl Resolution {
         }
     }
 
+    /// The node of a function, method or property.
+    pub fn func_node<'m>(&self, tree: &'m [Node], f: FuncId) -> &'m Node {
+        let loc = self.func_locs[f.0 as usize];
+        let decl = &tree[loc.decl];
+        match loc.member {
+            None => decl,
+            Some(i) => &decl.part("members").parts("items")[i],
+        }
+    }
+
+    /// The node of a record, enum or alias.
+    pub fn type_node<'m>(&self, tree: &'m [Node], id: DefId) -> &'m Node {
+        &tree[self.type_decls[id.0 as usize]]
+    }
+
     /// The declaration of a record, enum or alias.
     pub fn type_decl<'m>(&self, module: &'m Module, id: DefId) -> &'m Decl {
         &module.decls[self.type_decls[id.0 as usize]]
@@ -459,9 +476,9 @@ impl Resolution {
 }
 
 pub fn resolve(program: &Program) -> (Resolution, Vec<Diagnostic>) {
-    let module = &program.module;
+    let tree = &program.tree[..];
     let mut r = Resolver {
-        module,
+        tree,
         program,
         cur: 0,
         res: Resolution::default(),
@@ -480,13 +497,13 @@ pub fn resolve(program: &Program) -> (Resolution, Vec<Diagnostic>) {
     for i in 0..r.res.func_locs.len() {
         r.func = FuncId(i as u32);
         r.cur = r.res.func_module(r.func);
-        let decl = r.res.func_decl(module, r.func);
+        let decl = r.res.func_node(tree, r.func);
         r.decl(decl);
     }
     for i in 0..r.res.type_decls.len() {
         let id = DefId(i as u32);
-        let decl = r.res.type_decl(module, id);
-        if decl.head == DeclHead::Record {
+        let decl = r.res.type_node(tree, id);
+        if decl.kind == Kind::Record {
             r.cur = r.res.type_module(id);
             r.field_defaults(decl);
         }
@@ -496,7 +513,7 @@ pub fn resolve(program: &Program) -> (Resolution, Vec<Diagnostic>) {
 }
 
 struct Resolver<'a> {
-    module: &'a Module,
+    tree: &'a [Node],
     program: &'a Program,
     /// The module being resolved.
     cur: usize,

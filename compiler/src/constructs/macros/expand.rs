@@ -87,13 +87,14 @@ pub(crate) fn expand_with(
         x.done.push(out);
     }
     x.collect();
-    let mut all = Vec::new();
+    let mut tree = Vec::new();
     for (m, ds) in x.done.into_iter().enumerate() {
-        let start = all.len();
-        all.extend(ds.iter().map(lift::decl));
-        program.modules[m].decls = start..all.len();
+        let start = tree.len();
+        tree.extend(ds);
+        program.modules[m].decls = start..tree.len();
     }
-    program.module.decls = all;
+    program.module.decls = tree.iter().map(lift::decl).collect();
+    program.tree = tree;
     program.expansions = x.expansions;
     program.macro_uses = x.macro_uses;
     x.diags

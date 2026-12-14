@@ -4,19 +4,19 @@ use super::*;
 
 /// How a type declaration is described in messages: "record", "enum",
 /// "type alias".
-pub fn type_kind(head: DeclHead) -> &'static str {
-    match head {
-        DeclHead::Record => "record",
-        DeclHead::Enum => "enum",
-        DeclHead::Contract => "contract",
-        DeclHead::Module | DeclHead::Posting => "module",
-        DeclHead::Impl => "implementation",
-        DeclHead::Type => "type alias",
-        DeclHead::Def | DeclHead::Property => "function",
-        DeclHead::Value => "value",
-        DeclHead::Form => "form",
-        DeclHead::Macro => "macro",
-        DeclHead::Hole => "hole",
+pub fn type_kind(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Record => "record",
+        Kind::Enum => "enum",
+        Kind::Contract => "contract",
+        Kind::Module | Kind::Posting => "module",
+        Kind::Impl => "implementation",
+        Kind::Type => "type alias",
+        Kind::Def | Kind::Property => "function",
+        Kind::Value => "value",
+        Kind::Use => "form",
+        Kind::Macro => "macro",
+        _ => "hole",
     }
 }
 

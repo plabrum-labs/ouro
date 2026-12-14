@@ -7,21 +7,25 @@ impl<'a> Resolver<'a> {
     /// A comprehension is a scope of its own. As in Python, the first
     /// iterable is evaluated outside it; each later clause and the element
     /// see the names bound before them.
-    pub(super) fn comprehension(&mut self, elem: &Expr, clauses: &[CompClause]) {
+    pub(super) fn comprehension(
+        &mut self,
+        elem: v::Expr<'a>,
+        clauses: impl Iterator<Item = v::Clause<'a>>,
+    ) {
         let mut opened = false;
         for c in clauses {
             match c {
-                CompClause::For { target, iter, .. } => {
-                    self.expr(iter);
+                v::Clause::CompFor(f) => {
+                    self.expr(f.iter());
                     if !opened {
                         self.scopes.push(Vec::new());
                         opened = true;
                     }
-                    for ident in target.idents() {
-                        self.bind(ident, LocalKind::Comp);
+                    for n in f.target().names() {
+                        self.bind_name(n, LocalKind::Comp);
                     }
                 }
-                CompClause::If { cond, .. } => self.expr(cond),
+                v::Clause::CompIf(c) => self.expr(c.cond()),
             }
         }
         self.expr(elem);
@@ -30,136 +34,135 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    pub(super) fn stmt(&mut self, stmt: &Stmt) {
-        match &stmt.kind {
-            StmtKind::Let {
-                target,
-                value,
-                except,
-                ..
-            } => {
-                self.expr(value);
-                if let Some(ex) = except {
+    pub(super) fn stmt(&mut self, stmt: v::Stmt<'a>) {
+        match stmt {
+            v::Stmt::Let(l) => {
+                self.expr(l.value());
+                if let Some(ex) = l.except() {
                     self.scopes.push(Vec::new());
-                    if let Some(b) = ex.binding.as_ref().filter(|b| b.name != "_") {
-                        self.bind(b, LocalKind::Let);
+                    if let Some(b) = ex.binding().filter(|b| b.text() != "_") {
+                        self.bind_name(b, LocalKind::Let);
                     }
-                    self.block(&ex.block);
+                    self.block(ex.block());
                     self.end_scope();
                 }
-                for ident in target.idents() {
-                    self.bind(ident, LocalKind::Let);
+                for n in l.target().names() {
+                    self.bind_name(n, LocalKind::Let);
                 }
             }
-            StmtKind::Yield { target, value, .. } => {
-                self.expr(value);
-                if let Some(BindTarget::Name(ident)) = target {
-                    self.bind(ident, LocalKind::Let);
+            v::Stmt::Yield(y) => {
+                self.expr(y.value());
+                if let Some(v::Target::Name(n)) = y.target() {
+                    self.bind_name(n, LocalKind::Let);
                 }
             }
-            StmtKind::With {
-                call, name, body, ..
-            } => {
-                self.expr(call);
+            v::Stmt::With(w) => {
+                self.expr(w.call());
                 // The name and the block's bindings stay inside the block.
                 self.scopes.push(Vec::new());
-                if let BindTarget::Name(ident) = name {
-                    self.bind(ident, LocalKind::Let);
+                if let v::Target::Name(n) = w.target() {
+                    self.bind_name(n, LocalKind::Let);
                 }
-                self.block(body);
+                self.block(w.body());
                 self.end_scope();
             }
-            StmtKind::Return(value) | StmtKind::Raise(value) => {
-                if let Some(e) = value {
+            v::Stmt::Return(r) => {
+                if let Some(e) = r.value() {
                     self.expr(e);
                 }
             }
-            StmtKind::Try { body, arms, .. } => {
-                self.block(body);
-                for arm in arms {
+            v::Stmt::Raise(r) => {
+                if let Some(e) = r.value() {
+                    self.expr(e);
+                }
+            }
+            v::Stmt::Try(t) => {
+                self.block(t.body());
+                for arm in t.arms() {
                     self.scopes.push(Vec::new());
-                    if let Some(p) = &arm.pattern {
+                    if let Some(p) = arm.pattern() {
                         self.bind_pattern(p, None);
                     }
-                    let damaged = matches!(
-                        arm.pattern.as_ref().map(|p| &p.kind),
-                        Some(PatternKind::Error)
-                    );
+                    let damaged = matches!(arm.pattern(), Some(v::Pattern::PError(_)));
                     self.damaged += u32::from(damaged);
-                    if let Some(g) = &arm.guard {
+                    if let Some(g) = arm.guard() {
                         self.expr(g);
                     }
-                    self.block(&arm.body);
+                    self.block(arm.body());
                     self.damaged -= u32::from(damaged);
                     self.end_scope();
                 }
             }
-            StmtKind::If {
-                branches,
-                else_body,
-            } => {
-                for b in branches {
-                    self.expr(&b.cond);
-                    let damaged = matches!(b.cond.kind, ExprKind::Error);
+            v::Stmt::If(i) => {
+                for b in i.branches() {
+                    self.expr(b.cond());
+                    let damaged = matches!(b.cond(), v::Expr::ErrorExpr(_));
                     self.damaged += u32::from(damaged);
-                    self.block(&b.body);
+                    self.block(b.body());
                     self.damaged -= u32::from(damaged);
                 }
-                if let Some(body) = else_body {
+                if let Some(body) = i.else_body() {
                     self.block(body);
                 }
             }
-            StmtKind::Expr(e) => self.expr(e),
-            StmtKind::Match { scrutinee, arms } => {
-                self.expr(scrutinee);
-                for arm in arms {
+            v::Stmt::ExprStmt(e) => self.expr(e.expr()),
+            v::Stmt::Match(m) => {
+                self.expr(m.scrutinee());
+                for arm in m.arms() {
+                    // A hole arm only stands in a quote, which isn't walked.
+                    let v::Arm::Case(arm) = arm else { continue };
                     self.scopes.push(Vec::new());
-                    self.bind_pattern(&arm.pattern, None);
-                    let damaged = matches!(arm.pattern.kind, PatternKind::Error);
+                    self.bind_pattern(arm.pattern(), None);
+                    let damaged = matches!(arm.pattern(), v::Pattern::PError(_));
                     self.damaged += u32::from(damaged);
-                    if let Some(g) = &arm.guard {
+                    if let Some(g) = arm.guard() {
                         self.expr(g);
                     }
-                    self.block(&arm.body);
+                    self.block(arm.body());
                     self.damaged -= u32::from(damaged);
                     self.end_scope();
                 }
             }
-            StmtKind::Pass | StmtKind::Error => {}
+            v::Stmt::Pass(_) | v::Stmt::StmtError(_) => {}
         }
     }
 
     /// Bind the names in `p`. `reuse`: the names the first alternative of an
     /// enclosing or-pattern bound; a later alternative binds the same
     /// locals instead of new ones.
-    pub(super) fn bind_pattern(&mut self, p: &Pattern, reuse: Option<&HashMap<String, LocalId>>) {
-        match &p.kind {
-            PatternKind::Binding(ident) => self.bind_pattern_name(ident, reuse),
-            PatternKind::As { pat, name } => {
-                self.bind_pattern(pat, reuse);
-                self.bind_pattern_name(name, reuse);
+    pub(super) fn bind_pattern(
+        &mut self,
+        p: v::Pattern<'a>,
+        reuse: Option<&HashMap<String, LocalId>>,
+    ) {
+        match p {
+            v::Pattern::PBind(b) => self.bind_pattern_name(b.name(), reuse),
+            v::Pattern::PAs(a) => {
+                self.bind_pattern(a.pattern(), reuse);
+                self.bind_pattern_name(a.name(), reuse);
             }
-            PatternKind::Paren(inner) => self.bind_pattern(inner, reuse),
-            PatternKind::Ctor { args, .. } => {
-                for a in args.iter().flatten() {
-                    self.bind_pattern(&a.pat, reuse);
+            v::Pattern::PParen(inner) => self.bind_pattern(inner.inner(), reuse),
+            v::Pattern::PCtor(c) => {
+                for a in c.args().into_iter().flat_map(|a| a.items()) {
+                    self.bind_pattern(a.pattern(), reuse);
                 }
             }
-            PatternKind::Tuple(items) => {
-                for item in items {
+            v::Pattern::PTuple(t) => {
+                for item in t.items() {
                     self.bind_pattern(item, reuse);
                 }
             }
-            PatternKind::List { items, rest } => {
-                for item in items {
+            v::Pattern::PList(l) => {
+                for item in l.items().items() {
                     self.bind_pattern(item, reuse);
                 }
-                if let Some(Some(name)) = rest.as_ref().map(|r| r.name.as_ref()) {
+                if let Some(name) = l.rest().and_then(|r| r.name()) {
                     self.bind_pattern_name(name, reuse);
                 }
             }
-            PatternKind::Or(alts) => {
-                let Some((first, rest)) = alts.split_first() else {
+            v::Pattern::POr(o) => {
+                let mut alts = o.alts();
+                let Some(first) = alts.next() else {
                     return;
                 };
                 let mark = self.scopes.last().map_or(0, Vec::len);
@@ -173,124 +176,119 @@ impl<'a> Resolver<'a> {
                 if let Some(r) = reuse {
                     all.extend(r.iter().map(|(k, v)| (k.clone(), *v)));
                 }
-                for alt in rest {
+                for alt in alts {
                     self.bind_pattern(alt, Some(&all));
                 }
             }
-            PatternKind::Wildcard
-            | PatternKind::Literal(_)
-            | PatternKind::None
-            | PatternKind::Error => {}
+            v::Pattern::PWild(_)
+            | v::Pattern::PLit(_)
+            | v::Pattern::PNone(_)
+            | v::Pattern::PError(_) => {}
         }
     }
 
     pub(super) fn bind_pattern_name(
         &mut self,
-        ident: &Ident,
+        name: v::Name,
         reuse: Option<&HashMap<String, LocalId>>,
     ) {
-        if let Some(&id) = reuse.and_then(|r| r.get(&ident.name)) {
-            self.res.bindings.insert(ident.span, id);
+        if let Some(&id) = reuse.and_then(|r| r.get(name.text())) {
+            self.res.bindings.insert(name.span(), id);
             return;
         }
         // A name the first alternative didn't bind is a new binding; the
         // checker reports the mismatch.
-        self.bind(ident, LocalKind::Pattern);
+        self.bind_name(name, LocalKind::Pattern);
     }
 
-    pub(super) fn expr(&mut self, e: &Expr) {
-        match &e.kind {
-            ExprKind::Name(name) => {
+    pub(super) fn expr(&mut self, e: v::Expr<'a>) {
+        match e {
+            v::Expr::Name(n) => {
+                let (name, span) = (n.text(), n.span());
                 let found = match crate::constructs::macros::resolve::home_module(
-                    &self.res, e.span, self.cur,
+                    &self.res, span, self.cur,
                 ) {
-                    Some(m) => self.lookup_from(name, e.span, m),
+                    Some(m) => self.lookup_from(name, span, m),
                     None => self.lookup(name),
                 };
                 match found {
-                    Some(res) => self.record_use(e.span, res),
-                    None if self.tparam_names.contains(name) => {}
-                    None => self.unknown(name, e.span),
+                    Some(res) => self.record_use(span, res),
+                    None if self.tparam_names.iter().any(|t| t == name) => {}
+                    None => self.unknown(name, span),
                 }
             }
-            ExprKind::Quote(q) => {
-                for h in &q.holes {
-                    self.expr(&h.expr);
+            v::Expr::Quote(q) => {
+                for h in q.holes() {
+                    self.expr(h.expr());
                 }
             }
-            ExprKind::Hole(_) => {}
-            ExprKind::Call { func, args } => {
-                self.expr(func);
-                for a in args {
-                    self.expr(&a.value);
+            v::Expr::Hole(_) => {}
+            v::Expr::Call(c) => {
+                self.expr(c.func());
+                for a in c.args() {
+                    self.expr(a.value());
                 }
             }
-            ExprKind::Field { base, .. } => {
+            v::Expr::Attr(a) => {
                 if !self.qualified(e) {
-                    self.expr(base);
+                    self.expr(a.base());
                 }
             }
-            ExprKind::Index { base, index } => {
-                self.expr(base);
-                self.expr(index);
+            v::Expr::Index(x) => {
+                self.expr(x.base());
+                self.expr(x.index());
             }
-            ExprKind::Slice { base, lo, hi } => {
-                self.expr(base);
-                for x in lo.iter().chain(hi) {
-                    self.expr(x);
+            v::Expr::Slice(x) => {
+                self.expr(x.base());
+                for b in x.lo().into_iter().chain(x.hi()) {
+                    self.expr(b);
                 }
             }
-            ExprKind::Paren(inner) => self.expr(inner),
-            ExprKind::Unary { operand, .. } => self.expr(operand),
-            ExprKind::Binary { lhs, rhs, .. } => {
-                self.expr(lhs);
-                self.expr(rhs);
+            v::Expr::Paren(p) => self.expr(p.inner()),
+            v::Expr::Unary(u) => self.expr(u.operand()),
+            v::Expr::Binary(b) => {
+                self.expr(b.lhs());
+                self.expr(b.rhs());
             }
-            ExprKind::Cond {
-                then,
-                cond,
-                otherwise,
-            } => {
-                self.expr(then);
-                self.expr(cond);
-                self.expr(otherwise);
+            v::Expr::Cond(c) => {
+                self.expr(c.then());
+                self.expr(c.cond());
+                self.expr(c.otherwise());
             }
-            ExprKind::FStr(parts) => {
-                for p in parts {
-                    if let FStrPart::Expr(e, _) = p {
-                        self.expr(e);
+            v::Expr::Fstr(f) => {
+                for p in f.parts() {
+                    if let v::FstrPart::FstrExpr(x) = p {
+                        self.expr(x.expr());
                     }
                 }
             }
-            ExprKind::Spread(x) => self.expr(x),
-            ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Dict(items) => {
-                for e in items {
-                    self.expr(e);
-                }
-            }
-            ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
-                self.comprehension(elem, clauses)
-            }
-            ExprKind::Lambda(l) => {
+            v::Expr::Spread(x) => self.expr(x.inner()),
+            v::Expr::List(l) => l.items().for_each(|e| self.expr(e)),
+            v::Expr::Tuple(t) => t.items().for_each(|e| self.expr(e)),
+            v::Expr::Dict(d) => d.items().for_each(|e| self.expr(e)),
+            v::Expr::Comp(c) => self.comprehension(c.elem(), c.clauses()),
+            v::Expr::DictComp(c) => self.comprehension(c.elem(), c.clauses()),
+            v::Expr::Lambda(l) => {
                 self.scopes.push(Vec::new());
                 // A lambda's parameter that repeats an enclosing one is a
                 // rebinding, not a duplicate parameter.
                 self.lambda_params = true;
-                for p in &l.params {
-                    if p.name.name != "_" {
-                        self.bind(&p.name, LocalKind::Param);
+                for p in l.params().items() {
+                    let name = p.name();
+                    if name != "_" {
+                        self.bind(&name, p.name_span(), LocalKind::Param);
                     }
                 }
                 self.lambda_params = false;
-                self.expr(&l.body);
+                self.expr(l.body());
                 self.end_scope();
             }
-            ExprKind::Int(_)
-            | ExprKind::Float(_)
-            | ExprKind::Str(_)
-            | ExprKind::Bool(_)
-            | ExprKind::None
-            | ExprKind::Error => {}
+            v::Expr::Int(_)
+            | v::Expr::Float(_)
+            | v::Expr::Str(_)
+            | v::Expr::Bool(_)
+            | v::Expr::NoneLit(_)
+            | v::Expr::ErrorExpr(_) => {}
         }
     }
 
@@ -304,24 +302,31 @@ impl<'a> Resolver<'a> {
     /// Report each top-level value that depends on itself, directly or
     /// through functions and other values.
     pub(super) fn value_cycles(&mut self) {
-        let d = value_cycle_diagnostics(&self.res, self.module, &self.res.edges, &[]);
+        let tree = self.tree;
+        let value = |f: FuncId| {
+            let d = v::DeclParts(self.res.func_node(tree, f));
+            (d.kind() == Kind::Value).then(|| (d.name_text(), d.name_span()))
+        };
+        let name = |f: FuncId| v::DeclParts(self.res.func_node(tree, f)).name_text();
+        let d = value_cycle_diagnostics(&self.res, value, name, &self.res.edges, &[]);
         self.diags.extend(d);
     }
 
     /// `a.b.name` where `a.b` is an imported module: resolve `name` in it.
     /// Returns whether `e` was handled (so the caller must not resolve its
     /// base as a value).
-    pub(super) fn qualified(&mut self, e: &Expr) -> bool {
+    pub(super) fn qualified(&mut self, e: v::Expr<'a>) -> bool {
+        let span = e.span();
         let mut parts: Vec<(&str, Span)> = Vec::new();
         let mut cur = e;
         loop {
-            match &cur.kind {
-                ExprKind::Field { base, name } => {
-                    parts.push((&name.name, name.span));
-                    cur = base;
+            match cur {
+                v::Expr::Attr(a) => {
+                    parts.push((a.name().text(), a.name().span()));
+                    cur = a.base();
                 }
-                ExprKind::Name(n) => {
-                    parts.push((n, cur.span));
+                v::Expr::Name(n) => {
+                    parts.push((n.text(), n.span()));
                     break;
                 }
                 _ => return false,
@@ -341,9 +346,9 @@ impl<'a> Resolver<'a> {
                 .any(|b| b == module)
             {
                 match Builtin::in_module(module, member) {
-                    Some(b) => self.record_use(e.span, Res::Builtin(b)),
+                    Some(b) => self.record_use(span, Res::Builtin(b)),
                     None => {
-                        self.res.unknown.push(e.span);
+                        self.res.unknown.push(span);
                         let mut d = Diagnostic::error(
                             parts[1].1,
                             format!("module `{module}` has no name `{member}`"),
@@ -367,7 +372,7 @@ impl<'a> Resolver<'a> {
             let module_name = self.res.modules[target].name.clone();
             match self.res.scopes[target].own.get(member).copied() {
                 None => {
-                    self.res.unknown.push(e.span);
+                    self.res.unknown.push(span);
                     let mut d = Diagnostic::error(
                         span,
                         format!("module `{module_name}` has no name `{member}`"),
@@ -380,8 +385,8 @@ impl<'a> Resolver<'a> {
                 }
                 Some(item) => {
                     let decl = self.item_decl(item);
-                    if let Some(private) = decl.private {
-                        self.res.unknown.push(e.span);
+                    if let Some(private) = decl.private().map(|p| p.span()) {
+                        self.res.unknown.push(span);
                         self.diags.push(
                             Diagnostic::error(
                                 span,
@@ -393,7 +398,7 @@ impl<'a> Resolver<'a> {
                             ),
                         );
                     } else {
-                        self.record_use(e.span, item.res());
+                        self.record_use(span, item.res());
                     }
                 }
             }
@@ -404,10 +409,10 @@ impl<'a> Resolver<'a> {
             .iter()
             .any(|(p, _)| p.len() >= names.len() && p.iter().zip(&names).all(|(a, b)| a == b))
         {
-            self.res.unknown.push(e.span);
+            self.res.unknown.push(span);
             self.diags.push(
                 Diagnostic::error(
-                    e.span,
+                    span,
                     format!("`{}` is a module, not a value", names.join(".")),
                 )
                 .with_note(format!(
@@ -453,13 +458,13 @@ impl<'a> Resolver<'a> {
             _ => None,
         };
         let variants: Vec<&str> = self
-            .module
-            .decls
+            .tree
             .iter()
-            .filter(|d| d.head == DeclHead::Enum)
+            .filter(|d| d.kind == Kind::Enum)
             .filter(|d| removed.is_none() || d.span.file != crate::driver::source::PRELUDE_FILE)
-            .filter(|d| d.variants.iter().any(|v| v.name.name == name))
-            .map(|d| d.name.name.as_str())
+            .map(v::DeclParts)
+            .filter(|d| d.variants().items().any(|x| x.name().text() == name))
+            .map(|d| d.name().text())
             .collect();
         if let (Some(module), true) = (math, variants.is_empty()) {
             d = d.with_note(format!(

@@ -587,7 +587,13 @@ impl Checker<'_> {
         }
         let known = res.edges.clone();
         let all: Vec<_> = known.iter().copied().chain(extra).collect();
-        let d = crate::pipeline::sema::resolve::value_cycle_diagnostics(res, module, &all, &known);
+        let value = |f: FuncId| {
+            let d = res.func_decl(module, f);
+            (d.head == DeclHead::Value).then(|| (d.name.name.clone(), d.name.span))
+        };
+        let name = |f: FuncId| res.func_decl(module, f).name.name.clone();
+        let d =
+            crate::pipeline::sema::resolve::value_cycle_diagnostics(res, value, name, &all, &known);
         self.diags.extend(d);
     }
 }

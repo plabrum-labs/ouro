@@ -237,6 +237,71 @@ impl Node {
     }
 }
 
+impl<'a> view::Target<'a> {
+    /// The names this target binds, left to right.
+    pub fn names(&self) -> Vec<view::Name<'a>> {
+        match self {
+            view::Target::Name(n) => vec![*n],
+            view::Target::Discard(_) => Vec::new(),
+            view::Target::Targets(ts) => ts.items().flat_map(|t| t.names()).collect(),
+        }
+    }
+}
+
+impl<'a> view::ParamItem<'a> {
+    /// The parameter's name; `{i}` for a hole.
+    pub fn name(&self) -> String {
+        match self {
+            view::ParamItem::Param(p) => p.name().text().to_string(),
+            view::ParamItem::Hole(h) => format!("{{{}}}", h.text()),
+        }
+    }
+
+    pub fn name_span(&self) -> Span {
+        match self {
+            view::ParamItem::Param(p) => p.name().span(),
+            view::ParamItem::Hole(h) => h.span(),
+        }
+    }
+
+    pub fn default(&self) -> Option<view::Expr<'a>> {
+        match self {
+            view::ParamItem::Param(p) => p.default(),
+            view::ParamItem::Hole(_) => None,
+        }
+    }
+}
+
+impl<'a> view::DeclParts<'a> {
+    pub fn kind(&self) -> Kind {
+        self.0.kind
+    }
+
+    /// The declaration's name; `{i}` for a hole.
+    pub fn name_text(&self) -> String {
+        match self.0.kind {
+            Kind::Hole => format!("{{{}}}", self.0.text),
+            _ => self.name().text().to_string(),
+        }
+    }
+
+    pub fn name_span(&self) -> Span {
+        match self.0.kind {
+            Kind::Hole => self.0.span,
+            _ => self.name().span(),
+        }
+    }
+
+    /// The parameters, none when the declaration has no list.
+    pub fn param_items(&self) -> impl Iterator<Item = view::ParamItem<'a>> + 'a {
+        let ps = match self.0.kind {
+            Kind::Hole => None,
+            _ => self.params(),
+        };
+        ps.into_iter().flat_map(|p| p.items())
+    }
+}
+
 impl std::fmt::Display for Kind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.name())

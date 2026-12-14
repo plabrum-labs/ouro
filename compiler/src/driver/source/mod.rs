@@ -74,6 +74,8 @@ pub struct ModuleInfo {
 pub struct Program {
     /// Every module's declarations, dependencies first.
     pub module: Module,
+    /// The same declarations as syntax nodes, once expanded.
+    pub tree: Vec<ouro_rt::syntax::Node>,
     /// In the same order as the declarations.
     pub modules: Vec<ModuleInfo>,
     /// The module whose `main` starts the program, if there is one.
@@ -108,6 +110,7 @@ impl Program {
             entry: Some(0),
             expansions: HashMap::new(),
             macro_uses: Vec::new(),
+            tree: Vec::new(),
         }
     }
 }
@@ -252,6 +255,7 @@ pub fn link(files: Vec<ParsedFile>, entry: Option<FileId>) -> (Program, Vec<Diag
             entry: entry_idx,
             expansions: HashMap::new(),
             macro_uses: Vec::new(),
+            tree: Vec::new(),
         },
         diags,
     )

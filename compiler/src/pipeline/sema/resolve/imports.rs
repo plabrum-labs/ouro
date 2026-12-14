@@ -84,7 +84,7 @@ impl<'a> Resolver<'a> {
                             continue;
                         };
                         let decl = self.item_decl(item);
-                        if let Some(private) = decl.private {
+                        if let Some(private) = decl.private().map(|p| p.span()) {
                             self.diags.push(
                                 Diagnostic::error(
                                     name.span,
@@ -163,7 +163,7 @@ impl<'a> Resolver<'a> {
     /// one: what the `posting` form checks against.
     pub(super) fn posting_contract(&self, m: usize) -> Option<DefId> {
         match self.res.scopes[m].own.get("PostingRule")? {
-            Item::Type(id) if self.res.type_decl(self.module, *id).head == DeclHead::Contract => {
+            Item::Type(id) if self.res.type_node(self.tree, *id).kind == Kind::Contract => {
                 Some(*id)
             }
             _ => None,
@@ -183,7 +183,7 @@ impl<'a> Resolver<'a> {
             if Some(existing) == item {
                 return false;
             }
-            let first = self.item_decl(existing).name.span;
+            let first = self.item_decl(existing).name_span();
             self.diags.push(
                 Diagnostic::error(name.span, format!("`{}` is already {why}", name.name))
                     .with_label(first, "first defined here")

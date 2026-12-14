@@ -38,10 +38,12 @@ fn find_cycle(n: usize, edges: &[Edge], v: usize) -> Option<(Vec<usize>, Span)> 
 }
 
 /// Each top-level value that depends on itself over `edges`, except those
-/// that already do over `known` (reported before).
+/// that already do over `known` (reported before). `value` gives the name
+/// of a value and where it is declared, and `None` for other functions.
 pub(in crate::pipeline::sema) fn value_cycle_diagnostics(
     res: &Resolution,
-    module: &Module,
+    value: impl Fn(FuncId) -> Option<(String, Span)>,
+    func_name: impl Fn(FuncId) -> String,
     edges: &[Edge],
     known: &[Edge],
 ) -> Vec<Diagnostic> {
@@ -49,10 +51,9 @@ pub(in crate::pipeline::sema) fn value_cycle_diagnostics(
     let mut reported: Vec<Vec<usize>> = Vec::new();
     let mut diags = Vec::new();
     for v in 0..n {
-        let decl = res.func_decl(module, FuncId(v as u32));
-        if decl.head != DeclHead::Value {
+        let Some((name, name_span)) = value(FuncId(v as u32)) else {
             continue;
-        }
+        };
         if !known.is_empty() && find_cycle(n, known, v).is_some() {
             continue;
         }
@@ -65,19 +66,18 @@ pub(in crate::pipeline::sema) fn value_cycle_diagnostics(
             continue;
         }
         reported.push(key);
-        let name = &decl.name.name;
         let d = if path.len() == 1 {
             Diagnostic::error(closing, format!("`{name}` is used in its own definition"))
-                .with_label(decl.name.span, format!("`{name}` is defined here"))
+                .with_label(name_span, format!("`{name}` is defined here"))
                 .with_note("a top-level value can't refer to itself; it is computed once, from other things")
         } else {
             let names: Vec<String> = path
                 .iter()
                 .chain(std::iter::once(&v))
-                .map(|&f| res.func_decl(module, FuncId(f as u32)).name.name.clone())
+                .map(|&f| func_name(FuncId(f as u32)))
                 .collect();
             Diagnostic::error(closing, format!("`{name}` is defined in terms of itself"))
-                .with_label(decl.name.span, format!("`{name}` is defined here"))
+                .with_label(name_span, format!("`{name}` is defined here"))
                 .with_note(format!("the cycle is {}", names.join(" -> ")))
         };
         diags.push(d);
