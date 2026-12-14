@@ -10,5 +10,8 @@ pub(crate) mod codegen;
 pub(crate) mod fmt;
 pub(crate) mod lsp;
 mod parse;
+mod spec;
+
+pub use spec::{Align, FormatSpec};
 #[cfg(test)]
 mod tests;

@@ -11,14 +11,14 @@ Principle 8 decides where code goes: a feature belongs in an Ouro library unless
 
 ## Where things are
 
-- A construct's code is in `compiler/src/constructs/<name>/`: `parse.rs`, `check.rs`, `codegen.rs`, `fmt.rs`, `lsp.rs`, `tests.rs`. Older code that mixes constructs is in `pipeline/`. If the folder doesn't have it, `grep -rn` for the error message or the `ExprKind` variant.
+- A construct's code is in `compiler/src/constructs/<name>/`: `parse.rs`, `check.rs`, `codegen.rs`, `fmt.rs`, `lsp.rs`, `tests.rs`. Older code that mixes constructs is in `pipeline/`. If the folder doesn't have it, `grep -rn` for the error message or the node's `Kind`.
 - What the checker records for later stages is in `pipeline/sema/typed.rs`: `expr_types`, `calls` (a `CallKind` per call span: `Method`, `ListMethod`, `BoundHook`, ...), `coercions`, `loc_fns`. Names are in `typed.res.uses` (a span to a `Res`).
 - Shipped Ouro modules are `driver/source/library/*.ouro`, registered in `driver/source/library.rs` `MODULES`. The `ouro_testlib*` modules are test-only.
 - The runtime crate (`ouro_rt`) is `runtime/src/`. The `orm` feature (SQLite) is switched on when the generated Rust mentions an ORM path (`driver/build/mod.rs` `uses_orm`).
 
 ## A feature is done when
 
-1. the parser parses it (`parse.rs`), and holes work inside `quote:` where it makes sense;
+1. its node kinds and their parts are in the schema (`runtime/src/syntax/schema.rs`, then `just syntax` and `just builtins`), the parser builds them (`parse.rs`), and holes work inside `quote:` where it makes sense. Every stage reads nodes through the schema's views (`v::Expr::of(n)`, `v::DeclParts(n)`); `pipeline/tree.rs` has what is derived from a node's text;
 2. the checker types it, with diagnostics that say what to write instead (`check.rs`);
 3. codegen lowers it (`codegen.rs`; the lowering table is in `compiler/src/CLAUDE.md`);
 4. the formatter prints it (`fmt.rs`; cases in `pipeline/fmt/cases/`, `just snapshots` then review the diff);
@@ -29,7 +29,7 @@ Then update the tables in `.claude/skills/writing-ouro/SKILL.md`.
 
 ## Dicts
 
-`Type::Dict(K, V)` lowers to `ouro_rt::Dict<K, V>` (`runtime/src/dicts.rs`: an `Rc` of entries plus a hash index; `set`/`without`/`merge` copy). It is invariant, unlike `list`. Keys are `Eq`, checked where a dict is built or used (`require_key`), not in annotations. There is no `Hash` contract: the index hashes through `Nullable::dict_hash`, which hashes primitives, tuples, lists and options, and writes nothing for records and enums (one bucket, found by `==`). A literal is `ExprKind::Dict` of `Tuple` pairs and `{k: v for ...}` is `DictComp`; both parse in `constructs/dicts/`. Methods are `DictMethod` (`CallKind::DictMethod`). `JsonValue.Object` holds a `dict[str, JsonValue]`, and `Json` covers `dict[str, T]`.
+`Type::Dict(K, V)` lowers to `ouro_rt::Dict<K, V>` (`runtime/src/dicts.rs`: an `Rc` of entries plus a hash index; `set`/`without`/`merge` copy). It is invariant, unlike `list`. Keys are `Eq`, checked where a dict is built or used (`require_key`), not in annotations. There is no `Hash` contract: the index hashes through `Nullable::dict_hash`, which hashes primitives, tuples, lists and options, and writes nothing for records and enums (one bucket, found by `==`). A literal is a `Dict` node of `Tuple` pairs and `{k: v for ...}` is `DictComp`; both parse in `constructs/dicts/`. Methods are `DictMethod` (`CallKind::DictMethod`). `JsonValue.Object` holds a `dict[str, JsonValue]`, and `Json` covers `dict[str, T]`.
 
 ## Unions
 
@@ -37,7 +37,7 @@ Then update the tables in `.claude/skills/writing-ouro/SKILL.md`.
 
 ## Function values
 
-`Type::Fn` has `keys: Keys` (parameter names and `default` flags). Only the default flags take part in equality, so a lambda fits `fn(x: int) -> int`. A parameter whose key has `default` is an `Option<T>` in the closure (`fn_dyn_keys`); the value of a named `def` is built by `Gen::func_value`, which supplies the default expression for `None`. `value_type_of` (functions/check.rs) types a `def` used as a value from the expected type (`cur_hint`): it picks the default flags and instantiates a generic `def` through `Infer`, recording the instance at the name's span. Calls through a value fill `typed.value_args` (argument per parameter slot). The type syntax is `TypeExprKind::Param` inside `Fn`, kind `t_param` in macros.
+`Type::Fn` has `keys: Keys` (parameter names and `default` flags). Only the default flags take part in equality, so a lambda fits `fn(x: int) -> int`. A parameter whose key has `default` is an `Option<T>` in the closure (`fn_dyn_keys`); the value of a named `def` is built by `Gen::func_value`, which supplies the default expression for `None`. `value_type_of` (functions/check.rs) types a `def` used as a value from the expected type (`cur_hint`): it picks the default flags and instantiates a generic `def` through `Infer`, recording the instance at the name's span. Calls through a value fill `typed.value_args` (argument per parameter slot). The type syntax is a `TParam` node inside a `TFn` (`t_param` in macros).
 
 ## Contracts and operators
 
@@ -46,7 +46,7 @@ Then update the tables in `.claude/skills/writing-ouro/SKILL.md`.
 - A contract for types (it has a hook with `self`) may take type parameters. `Typed::type_impls` has what each record implements with its arguments, `param_contracts` what each generic parameter is bound to (`T: Model[K]`, with its arguments); `Checker::impl_args(t, c)` reads either. `finish_infer` infers `K` from `T`'s implementation. Codegen: the contract is a Rust trait `k_Model<K>`, and bounds and calls spell the arguments.
 - Operators on a left type that implements the prelude contract (`operator_names` in `constructs/operators/check.rs`) are resolved there into `typed.operators` and lowered as a trait call (`operator_call`); everything else is the built-in rules. A new operator contract is a contract in `prelude.ouro` plus a row in `operator_names`.
 - `Record.field` is `field_ref` (`constructs/records/check.rs`): a prelude `Field[Record, T]`, built by codegen. A generic record's field can't be referenced yet.
-- **Implementations outside the declaration**: `[T, V: C] Type[T, V] implements Contract[A]:` is `DeclHead::Impl`, a type declaration (an `ImplInfo` with `target`) whose hooks are functions; the type is in `decl.value`, the contract in `relation`. `Typed::ext_matches(t, c)` binds the impl's parameters against `t` and `Checker::ext_impl` also checks their bounds; `implements_contract` and `impl_args` consult them. `check_coherence` is the orphan and duplicate rule. Codegen (`ext_impl_decl`): each hook a generic function `j_ext<N>_<hook>` and a Rust `impl k_C<args> for <rust type>` forwarding to it. Hooks are reached through bounds and operators, not as methods of a concrete type (`x.sql_value()` on an `int` isn't resolved; call a generic helper `[T: SqlValue]`). A `record R(Base) implements C` that writes none of `C`'s hooks shares `Base`'s implementation (`Typed::delegates`); no Rust impl is emitted for it, as it would clash with the base's.
+- **Implementations outside the declaration**: `[T, V: C] Type[T, V] implements Contract[A]:` is a `Kind::Impl` declaration (an `ImplInfo` with `target`) whose hooks are functions; the type is its `value` part, the contract its `implements` part. `Typed::ext_matches(t, c)` binds the impl's parameters against `t` and `Checker::ext_impl` also checks their bounds; `implements_contract` and `impl_args` consult them. `check_coherence` is the orphan and duplicate rule. Codegen (`ext_impl_decl`): each hook a generic function `j_ext<N>_<hook>` and a Rust `impl k_C<args> for <rust type>` forwarding to it. Hooks are reached through bounds and operators, not as methods of a concrete type (`x.sql_value()` on an `int` isn't resolved; call a generic helper `[T: SqlValue]`). A `record R(Base) implements C` that writes none of `C`'s hooks shares `Base`'s implementation (`Typed::delegates`); no Rust impl is emitted for it, as it would clash with the base's.
 - A record's type parameters may be unused by its fields (the struct holds a `PhantomData`, `marker_params`); the constructor infers them from the expected type (`Infer::seed`, which also accepts a hint that is the parameter itself, for `Condition(...)` inside `Condition[T]`'s methods). Methods on generic records are allowed.
 
 ## Tests
@@ -57,7 +57,7 @@ Useful shapes:
 
 - **Errors of an in-memory project** (needed for imports and shipped modules): build a `ProjectSpec` with one `/proj/main.ouro`, a `read` closure over a `HashMap`, and call `crate::check_project` or `crate::analyze_project`. Copy from `constructs/models/tests.rs`.
 - **Single-file errors** without the module graph: `pipeline::sema::checker::tests::diags(src)`.
-- **Generated Rust**: `analyze_project`, then `crate::pipeline::codegen::generate(&a.program.module, &a.typed, &map)`, and assert on a substring (`constructs/lending/tests.rs`).
+- **Generated Rust**: `analyze_project`, then `crate::pipeline::codegen::generate(&a.program.tree, &a.typed, &map)`, and assert on a substring (`constructs/lending/tests.rs`).
 - **Break-it check**: back up a file, change one line with `sed`, run `just test <name>`, restore it.
 
 `just test [filter]` while working, `just ci` before committing, and after a codegen or runtime change `just run` a small program in the scratchpad that uses it. Run `just fix` if lint fails on formatting.

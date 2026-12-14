@@ -4,7 +4,7 @@
 
 - `main.rs`: CLI entry only. `lib.rs`: crate map and the entry points (`check_file`, `compile_file`, `format_source`, `analyze_project`).
 - `driver/`: runs the pipeline and holds what every stage shares: `cli.rs`, `build/` (the generated Cargo project, rustc, the `Checked` probe), `source/` (files, module graph; `source/library/*.ouro` are the shipped Ouro modules), `diag/`, `span.rs`, `stack.rs`.
-- `pipeline/`: the stages, machinery and dispatch only: `lexer/`, `ast/`, `parser/`, `sema/` (types, resolve, infer, checker, flow, exhaust, unused, `prelude.ouro`), `codegen/`, `fmt/`.
+- `pipeline/`: the stages, machinery and dispatch only: `lexer/`, `parser/`, `tree.rs` (reading the syntax tree), `sema/` (types, resolve, infer, checker, flow, exhaust, unused, `prelude.ouro`), `codegen/`, `fmt/`.
 - `constructs/<name>/`: one folder per language construct, holding its parse, check, codegen, fmt and lsp code.
 - `lsp/`: the language server (`analysis`, `builtins`, `project`, `rpc`, `nav/`).
 
@@ -22,7 +22,7 @@ New construct code goes in its folder, not in `pipeline/`. A new construct gets 
 
 ```
 lex       tokens and spans; INDENT/DEDENT; implicit line joining in brackets
-parse     an AST per file
+parse     a syntax tree per file (`runtime/src/syntax/`)
 modules   the module graph from the directory tree; import cycles rejected
 expand    macro uses run and replaced by what they return
 resolve   every name to a DefId; `private` enforced
@@ -58,7 +58,7 @@ Every stage returns its output and its diagnostics, and keeps going after an err
 `constructs/macros/`. The expand stage runs on the linked program, module by module, until no macro use is left: top-level uses (`word name [on x] [(...)] [-> T] [: block]`, parsed in `macros/use_parse.rs`; a block whose first line is `name: T` is record fields), expression and method-position uses of imported macros, `and`/`or`/`elif` (shipped macros, no import needed), and `contract C(derive=m)`, which runs `m` for each type implementing `C` and splices the `def`s it returns as methods.
 
 - What a macro author sees is in `driver/source/library/macros.ouro`: `Syntax` (`kind`, `text`, `children`, `at`), `Use`, views (`Param`, `Setting`, `Def`, `FieldDef`, `Definition`), `error(node, msg)`, `definition(name)`, `collect(target, item)`. Code is built with `quote:` and `{x}` / `{..xs}` holes (in names, parameter lists, types, members, keyword arguments) and with builders (`Syntax.name`, `Syntax.call`, `use.as_def()`, `use.as_record(...)`), so a macro never touches a declaration's slot positions.
-- One schema, `runtime/src/syntax/schema.rs`, defines every node kind and its parts (views, builders, `validate`); `just syntax` writes `Kind` and the part positions into `macros.ouro`. Expansion works on that tree: the boundary (`decode.rs`) sends a use's nodes to the macro and checks what it returns against the schema. The AST later stages read is lifted from the tree once, after expansion (`pipeline/ast/lift.rs`). Received nodes get fresh span marks; the `expansions` table maps them back to the macro for messages.
+- One schema, `runtime/src/syntax/schema.rs`, defines every node kind and its parts (views, builders, `validate`); `just syntax` writes `Kind` and the part positions into `macros.ouro`. The parser builds that tree, expansion rewrites it, and every later stage reads it through the views. The boundary (`boundary.rs`) sends a use's nodes to the macro and checks what it returns against the schema. Received nodes get fresh span marks; the `expansions` table maps them back to the macro for messages.
 - Shipped macros are compiled into the compiler: `just builtins` writes `builtins/src/generated.rs`, and a unit test fails when it is stale. A user's macro library is built into its own program under `.ouro/macros/`, run as one process per compile talking JSON lines, with a 10 second limit. The language server builds it in the background.
 - Hygiene: locals a quote binds are renamed `name__N`; names it declares at the top level or as members keep their names. Free names in a library's quote resolve in the macro's module, and `Syntax.name(...)` and nodes taken from the use in the user's. The outermost expression an expression macro returns reports at the use.
 - `just builtins` reruns until `builtins/src/generated.rs` is stable: the compiler expands the shipped modules with the macros it was built with.

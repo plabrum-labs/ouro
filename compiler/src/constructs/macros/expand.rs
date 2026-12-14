@@ -1,8 +1,7 @@
 //! The expand stage: after the modules are linked and before names are
 //! resolved, run every macro use and splice in what it returns, until none
 //! are left. Modules go in dependency order, so a macro library and
-//! anything `definition` reads are already expanded. It works on the
-//! syntax tree; the AST later stages read is lifted from it once, at the end.
+//! anything `definition` reads are already expanded.
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -10,12 +9,12 @@ use std::path::PathBuf;
 use ouro_rt::macros::Node as Wire;
 use ouro_rt::syntax::{view as v, Kind, Node};
 
-use super::decode::{Dec, Enc, Expansion, Origin};
+use super::boundary::{Dec, Enc, Expansion, Origin};
 use super::run::{Ran, Runner};
+use crate::constructs::imports::ImportKind;
 use crate::driver::diag::Diagnostic;
 use crate::driver::source::{link, ModuleInfo, ParsedFile, Program, PRELUDE_FILE};
 use crate::driver::span::{FileId, SourceMap, Span};
-use crate::pipeline::ast::{lift, lower, ImportKind, Module};
 
 pub(crate) const MAX_DEPTH: usize = 64;
 
@@ -46,8 +45,7 @@ pub(crate) fn expand_with(
     runner: &mut Runner,
 ) -> Vec<Diagnostic> {
     let infos = program.modules.clone();
-    let mut decls: Vec<Node> = program.module.decls.iter().map(lower::decl).collect();
-    program.module.decls.clear();
+    let mut decls: Vec<Node> = std::mem::take(&mut program.tree);
     let mut originals: Vec<Vec<Node>> = Vec::new();
     for info in infos.iter().rev() {
         originals.push(decls.split_off(info.decls.start));
@@ -93,7 +91,6 @@ pub(crate) fn expand_with(
         tree.extend(ds);
         program.modules[m].decls = start..tree.len();
     }
-    program.module.decls = tree.iter().map(lift::decl).collect();
     program.tree = tree;
     program.expansions = x.expansions;
     program.macro_uses = x.macro_uses;
@@ -378,11 +375,8 @@ impl Expander<'_> {
             files.push(ParsedFile {
                 file: info.file,
                 name: info.name.clone(),
-                ast: Module {
-                    imports: info.imports.iter().map(|li| li.import.clone()).collect(),
-                    decls: self.originals[m].iter().map(lift::decl).collect(),
-                    span: Span::point(info.file, 0),
-                },
+                imports: info.imports.iter().map(|li| li.import.clone()).collect(),
+                tree: self.originals[m].clone(),
                 library: info.library,
             });
         }

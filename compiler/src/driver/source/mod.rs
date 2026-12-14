@@ -1,14 +1,15 @@
 //! The module graph: which files are modules, what each import refers to,
 //! and whether the imports form a cycle. [`link`] also merges every file's
-//! declarations into one [`Module`], so the later stages work on the whole
+//! declarations into one list, so the later stages work on the whole
 //! program at once (each declaration remembers which file it came from).
 
 use std::collections::HashMap;
 use std::ops::Range;
 
+use crate::constructs::imports::{Import, ImportKind};
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
-use crate::pipeline::ast::*;
+use ouro_rt::syntax::Node;
 
 pub(crate) mod library;
 
@@ -26,11 +27,11 @@ pub(crate) const PRELUDE_SRC: &str = include_str!("../../pipeline/sema/prelude.o
 /// Append the prelude as the last module. Its names are visible in every
 /// module; it comes last so the indexes of the user's declarations don't
 /// move.
-fn append_prelude(decls: &mut Vec<Decl>, modules: &mut Vec<ModuleInfo>) {
+fn append_prelude(decls: &mut Vec<Node>, modules: &mut Vec<ModuleInfo>) {
     let parsed = crate::pipeline::parser::parse(PRELUDE_FILE, PRELUDE_SRC);
     debug_assert!(parsed.diagnostics.is_empty(), "the prelude parses");
     let start = decls.len();
-    decls.extend(parsed.module.decls);
+    decls.extend(parsed.tree);
     modules.push(ModuleInfo {
         name: PRELUDE_MODULE.to_string(),
         file: PRELUDE_FILE,
@@ -45,7 +46,8 @@ pub struct ParsedFile {
     pub file: FileId,
     /// The dotted module name: `ledger.rules` for `ledger/rules.ouro`.
     pub name: String,
-    pub ast: Module,
+    pub imports: Vec<Import>,
+    pub tree: Vec<Node>,
     /// Whether the file is an embedded library module.
     pub library: bool,
 }
@@ -63,7 +65,7 @@ pub struct ModuleInfo {
     /// The dotted module name.
     pub name: String,
     pub file: FileId,
-    /// This module's declarations, as indexes into [`Program::module`]'s.
+    /// This module's declarations, as indexes into [`Program::tree`].
     pub decls: Range<usize>,
     pub imports: Vec<LinkedImport>,
     /// Whether this is an embedded library module (it may import `ouro_regex`).
@@ -72,10 +74,9 @@ pub struct ModuleInfo {
 
 /// A whole project, linked.
 pub struct Program {
-    /// Every module's declarations, dependencies first.
-    pub module: Module,
-    /// The same declarations as syntax nodes, once expanded.
-    pub tree: Vec<ouro_rt::syntax::Node>,
+    /// Every module's declarations, dependencies first; after the expand
+    /// stage, with every macro use replaced.
+    pub tree: Vec<Node>,
     /// In the same order as the declarations.
     pub modules: Vec<ModuleInfo>,
     /// The module whose `main` starts the program, if there is one.
@@ -88,10 +89,8 @@ pub struct Program {
 
 impl Program {
     /// A program of one file with no imports.
-    pub fn single(file: FileId, name: &str, ast: Module) -> Program {
-        let span = ast.span;
-        let n = ast.decls.len();
-        let mut decls = ast.decls;
+    pub fn single(file: FileId, name: &str, mut decls: Vec<Node>) -> Program {
+        let n = decls.len();
         let mut modules = vec![ModuleInfo {
             name: name.to_string(),
             file,
@@ -101,16 +100,11 @@ impl Program {
         }];
         append_prelude(&mut decls, &mut modules);
         Program {
-            module: Module {
-                imports: Vec::new(),
-                decls,
-                span,
-            },
+            tree: decls,
             modules,
             entry: Some(0),
             expansions: HashMap::new(),
             macro_uses: Vec::new(),
-            tree: Vec::new(),
         }
     }
 }
@@ -128,7 +122,7 @@ pub fn link(files: Vec<ParsedFile>, entry: Option<FileId>) -> (Program, Vec<Diag
     let mut targets: Vec<Vec<Option<usize>>> = Vec::new();
     for f in &files {
         let mut row = Vec::new();
-        for imp in &f.ast.imports {
+        for imp in &f.imports {
             let path = match &imp.kind {
                 ImportKind::Module(p) | ImportKind::From { path: p, .. } => p,
             };
@@ -221,9 +215,8 @@ pub fn link(files: Vec<ParsedFile>, entry: Option<FileId>) -> (Program, Vec<Diag
             entry_idx = Some(pos);
         }
         let start = decls.len();
-        decls.extend(f.ast.decls);
+        decls.extend(f.tree);
         let imports = f
-            .ast
             .imports
             .into_iter()
             .zip(&targets[old])
@@ -240,22 +233,14 @@ pub fn link(files: Vec<ParsedFile>, entry: Option<FileId>) -> (Program, Vec<Diag
             library: f.library,
         });
     }
-    let span = modules
-        .first()
-        .map_or(Span::new(FileId(0), 0, 0), |m| Span::point(m.file, 0));
     append_prelude(&mut decls, &mut modules);
     (
         Program {
-            module: Module {
-                imports: Vec::new(),
-                decls,
-                span,
-            },
+            tree: decls,
             modules,
             entry: entry_idx,
             expansions: HashMap::new(),
             macro_uses: Vec::new(),
-            tree: Vec::new(),
         },
         diags,
     )
@@ -272,7 +257,7 @@ fn cycle_diagnostic(
             .iter()
             .position(|&t| t == Some(to))
             .expect("a cycle follows imports");
-        match &files[from].ast.imports[i].kind {
+        match &files[from].imports[i].kind {
             ImportKind::Module(p) | ImportKind::From { path: p, .. } => p.span,
         }
     };

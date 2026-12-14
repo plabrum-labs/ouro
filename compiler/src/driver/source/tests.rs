@@ -32,7 +32,7 @@ fn library_modules_parse_and_import_only_internal_and_library_modules() {
         let src = library::source(n).expect("listed module has source");
         let parsed = crate::pipeline::parser::parse(FileId(0), src);
         assert!(parsed.diagnostics.is_empty(), "{n} parses cleanly");
-        for imp in &parsed.module.imports {
+        for imp in &parsed.imports {
             let (ImportKind::Module(p) | ImportKind::From { path: p, .. }) = &imp.kind;
             let d = p.dotted();
             assert!(

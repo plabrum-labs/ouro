@@ -3,10 +3,10 @@
 //! default hooks of contracts for types copied into each record, and
 //! `contract C(derive=m)`, which calls `m` for each type that implements `C`.
 
+pub(crate) mod boundary;
 pub(crate) mod check;
 mod codegen;
 mod collect;
-pub(crate) mod decode;
 mod derive;
 mod expand;
 mod expr_use;
@@ -19,7 +19,7 @@ pub(crate) mod run;
 pub mod unroll;
 mod use_parse;
 
-pub use decode::Expansion;
+pub use boundary::Expansion;
 pub use expand::expand;
 
 /// Drop errors in derived code while the program has an error of its own:
@@ -93,11 +93,11 @@ pub(crate) fn macros_in(
     (0..typed.res.func_locs.len())
         .filter_map(|f| {
             let loc = typed.res.func_locs[f];
-            let d = &program.module.decls[loc.decl];
+            let d = &program.tree[loc.decl];
             let own = range.contains(&loc.decl) && loc.member.is_none();
-            (own && d.head == crate::pipeline::ast::DeclHead::Macro).then(|| {
+            (own && d.kind == ouro_rt::syntax::Kind::Macro).then(|| {
                 (
-                    d.name.name.clone(),
+                    expand::name_of(d).to_string(),
                     crate::pipeline::sema::resolve::FuncId(f as u32),
                 )
             })

@@ -1,7 +1,7 @@
 use ouro_rt::macros::Node;
 use ouro_rt::syntax;
 
-use super::decode::Enc;
+use super::boundary::Enc;
 use crate::pipeline::codegen::{item_path, kw_span, mangle, rust_type, str_lit, v, Gen, Kind};
 use crate::pipeline::sema::resolve::{FuncId, Item};
 use crate::pipeline::sema::types::{DefId, Type};

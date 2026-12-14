@@ -7,7 +7,7 @@ use crate::pipeline::parser::parse;
 pub(crate) fn diags(src: &str) -> Vec<String> {
     let out = parse(FileId(0), src);
     let syntax: Vec<Span> = out.diagnostics.iter().map(|d| d.span).collect();
-    let (_, sema) = crate::pipeline::sema::analyze(&out.module, src, &syntax);
+    let (_, sema) = crate::pipeline::sema::analyze(&out.tree, src, &syntax);
     let mut all = out.diagnostics;
     all.extend(sema.into_iter().filter(Diagnostic::is_error));
     all.sort_by_key(|d| d.span.start);
@@ -22,7 +22,7 @@ pub(crate) fn ok(src: &str) {
 pub(crate) fn typed(src: &str) -> Typed {
     let out = parse(FileId(0), src);
     assert!(out.diagnostics.is_empty());
-    let (typed, mut d) = crate::pipeline::sema::analyze(&out.module, src, &[]);
+    let (typed, mut d) = crate::pipeline::sema::analyze(&out.tree, src, &[]);
     d.retain(Diagnostic::is_error);
     assert!(
         d.is_empty(),

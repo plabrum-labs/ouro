@@ -5,7 +5,10 @@
 //! in `driver/source/`; name resolution stays in `pipeline/sema/resolve/`.
 
 pub(crate) mod fmt;
+mod lines;
 mod parse;
+
+pub use lines::{Ident, Import, ImportKind, ModPath};
 
 #[cfg(test)]
 mod tests;

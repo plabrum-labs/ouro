@@ -3,7 +3,7 @@
 
 use ouro_rt::syntax::{Kind, Node};
 
-use super::decode::{Enc, Expansion};
+use super::boundary::{Enc, Expansion};
 use super::expand::{Expander, MAX_DEPTH};
 use crate::driver::diag::Diagnostic;
 

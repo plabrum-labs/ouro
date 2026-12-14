@@ -1,36 +1,40 @@
-use crate::pipeline::ast::*;
 use crate::pipeline::parser::tests::{messages, parse_ok};
 use crate::pipeline::sema::checker::tests::{errs, errs_ok};
+use crate::pipeline::tree::{params, relation, v, Kind};
 
 #[test]
 fn contracts_modules_and_postings() {
     let src = "contract C[T]:\n    id: str\n    def req(x: T) -> str\n    def dflt(x: T) -> str:\n        return Self.req(x)\n\nmodule M implements C[int]:\n    id = \"m\"\n\n    def req(x: int) -> str:\n        return \"\"\n\nposting P(int):\n    id = \"p\"\n\n    def req(x):\n        return \"\"\n";
     let m = parse_ok(src);
-    assert_eq!(m.decls.len(), 3);
-    let c = &m.decls[0];
-    assert_eq!(c.head, DeclHead::Contract);
-    assert_eq!(c.type_params.len(), 1);
+    assert_eq!(m.len(), 3);
+    let c = v::DeclParts(&m[0]);
+    assert_eq!(c.kind(), Kind::Contract);
+    assert_eq!(c.tparams().items().len(), 1);
     let bodies: Vec<bool> = c
-        .members
-        .iter()
+        .members()
+        .items()
         .filter_map(|m| match m {
-            Member::Decl(d) => Some(d.body.is_some()),
+            v::Member::Decl(d) => Some(d.parts().body().is_some()),
             _ => None,
         })
         .collect();
     assert_eq!(bodies, [false, true]);
-    let imp = &m.decls[1];
-    assert_eq!(imp.head, DeclHead::Module);
-    assert!(imp.relation.is_some());
-    assert!(matches!(imp.members[0], Member::Const(_)));
-    let p = &m.decls[2];
-    assert_eq!(p.head, DeclHead::Posting);
-    assert!(p.value.is_some());
-    let Member::Decl(hook) = &p.members[1] else {
+    let imp = v::DeclParts(&m[1]);
+    assert_eq!(imp.kind(), Kind::Module);
+    assert!(relation(imp).is_some());
+    assert!(matches!(
+        imp.members().items().next(),
+        Some(v::Member::Const(_))
+    ));
+    let p = v::DeclParts(&m[2]);
+    assert_eq!(p.kind(), Kind::Posting);
+    assert!(p.value().is_some());
+    let Some(v::Member::Decl(hook)) = p.members().items().nth(1) else {
         panic!("a hook")
     };
-    assert!(hook.params.as_ref().unwrap()[0].ty.is_none());
-    assert!(hook.ret.is_none());
+    let hook = hook.parts();
+    assert!(params(hook).unwrap()[0].ty().is_none());
+    assert!(hook.ret().is_none());
 }
 
 #[test]
@@ -124,13 +128,14 @@ const DESCRIBE: &str = "contract Describe:\n    def describe(self) -> str\n\n\nr
 #[test]
 fn an_implementation_outside_the_declaration_parses() {
     let m = parse_ok(DESCRIBE);
-    let imp = &m.decls[3];
-    assert_eq!(imp.head, DeclHead::Impl);
-    assert!(imp.type_params.is_empty());
-    let generic = &m.decls[4];
-    assert_eq!(generic.type_params.len(), 1);
-    assert!(generic.type_params[0].bound.is_some());
-    assert_eq!(generic.members.len(), 1);
+    let imp = v::DeclParts(&m[3]);
+    assert_eq!(imp.kind(), Kind::Impl);
+    assert_eq!(imp.tparams().items().len(), 0);
+    let generic = v::DeclParts(&m[4]);
+    let tparams: Vec<v::Tparam> = generic.tparams().items().collect();
+    assert_eq!(tparams.len(), 1);
+    assert!(tparams[0].bound().is_some());
+    assert_eq!(generic.members().items().len(), 1);
 }
 
 #[test]

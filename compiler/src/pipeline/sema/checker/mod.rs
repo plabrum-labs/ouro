@@ -1,7 +1,7 @@
 //! The bidirectional type checker, with narrowing, and the discard rule.
 //!
-//! Output is a set of side tables keyed by AST spans ([`Typed`]). Every
-//! expression node in a v0 AST has a distinct span (a parent's span always
+//! Output is a set of side tables keyed by node spans ([`Typed`]). Every
+//! expression node has a distinct span (a parent's span always
 //! covers more text than any child's), so a span identifies its expression.
 //! Codegen reads every expression's type, the coercion points, and the
 //! narrowed uses from there, and what each field access and call means
@@ -28,9 +28,9 @@ pub(crate) const REPEAT_NOTE: &str = "`*` repeats a `str` by an `int`: `\"-\" * 
 
 use std::collections::{HashMap, HashSet};
 
+use crate::constructs::operators::UnaryOp;
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::UnaryOp;
 use crate::pipeline::sema::infer::*;
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::{

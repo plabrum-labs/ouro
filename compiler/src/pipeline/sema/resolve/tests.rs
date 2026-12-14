@@ -5,7 +5,7 @@ use crate::pipeline::parser::parse;
 fn run(src: &str) -> (Resolution, Vec<String>) {
     let out = parse(FileId(0), src);
     assert!(out.diagnostics.is_empty(), "{:#?}", out.diagnostics);
-    let mut program = Program::single(FileId(0), "main", out.module);
+    let mut program = Program::single(FileId(0), "main", out.tree);
     assert!(crate::constructs::macros::expand(&mut program, None, None).is_empty());
     let (res, diags) = resolve(&program);
     (res, diags.into_iter().map(|d| d.message).collect())

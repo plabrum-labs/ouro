@@ -1,6 +1,6 @@
-use crate::pipeline::ast::ident_hole;
 use crate::pipeline::fmt::doc::{text, Doc};
 use crate::pipeline::fmt::*;
+use crate::pipeline::tree::ident_hole;
 use crate::pipeline::tree::{bool_value, v};
 
 impl Formatter<'_> {

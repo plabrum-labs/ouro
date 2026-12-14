@@ -7,6 +7,9 @@
 mod check;
 mod codegen;
 mod fmt;
+mod ops;
 mod parse;
+
+pub use ops::{BinOp, UnaryOp};
 #[cfg(test)]
 mod tests;

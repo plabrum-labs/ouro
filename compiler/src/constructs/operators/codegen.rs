@@ -1,5 +1,5 @@
+use crate::constructs::operators::BinOp;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::typed::OperatorCall;
 use crate::pipeline::sema::types::*;

@@ -1,4 +1,4 @@
-use crate::pipeline::ast::Align;
+use crate::constructs::strings::Align;
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::typed::StrMethod;
 use crate::pipeline::sema::types::*;

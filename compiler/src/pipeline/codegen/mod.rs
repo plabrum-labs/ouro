@@ -39,9 +39,9 @@
 
 use std::fmt::Write as _;
 
+use crate::constructs::operators::UnaryOp;
 pub(crate) use crate::constructs::strings::codegen::str_lit;
 use crate::driver::span::{SourceFile, SourceMap, Span};
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::exhaust::{TPat, TPatKind};
 use crate::pipeline::sema::resolve::{Builtin, FuncId, LocalId, Res};
 use crate::pipeline::sema::typed::{Access, CallKind, DatePart, ExceptKind};

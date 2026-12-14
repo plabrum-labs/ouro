@@ -1,25 +1,25 @@
 use crate::driver::span::{FileId, Span};
-use crate::pipeline::ast::*;
 use crate::pipeline::parser::parse;
 use crate::pipeline::parser::tests::*;
 use crate::pipeline::sema::checker::tests::*;
 use crate::pipeline::sema::typed::Typed;
+use crate::pipeline::tree::v;
 
 #[test]
 fn parses_except_clauses() {
     let src = "def f(x: int | None) -> int:\n    a = g(x) except:\n        return 0\n    b = g(x) except err:\n        return 1\n    c = g(x) except: return 2\n    return a + b + c\n";
     let m = parse_ok(src);
-    let stmts = &m.decls[0].body.as_ref().unwrap().stmts;
-    let ex = |i: usize| match &stmts[i].kind {
-        StmtKind::Let { except, .. } => except.clone().expect("an except clause"),
+    let stmts = body_of(&m, 0);
+    let ex = |i: usize| match stmts[i] {
+        v::Stmt::Let(l) => l.except().expect("an except clause"),
         _ => panic!("not a binding"),
     };
-    assert!(ex(0).binding.is_none());
-    assert_eq!(ex(1).binding.as_ref().unwrap().name, "err");
-    assert_eq!(ex(2).block.stmts.len(), 1);
+    assert!(ex(0).binding().is_none());
+    assert_eq!(ex(1).binding().unwrap().text(), "err");
+    assert_eq!(ex(2).block().stmts().len(), 1);
     assert!(matches!(
-        ex(2).block.stmts[0].kind,
-        StmtKind::Return(Some(_))
+        ex(2).block().stmts().next().unwrap(),
+        v::Stmt::Return(r) if r.value().is_some()
     ));
     // A `try` is still an error, but `except` after a value is a clause.
     assert_eq!(
@@ -32,22 +32,23 @@ fn parses_except_clauses() {
 fn raises_raise_and_try() {
     let src = "def f(x: int) -> int | None raises A | B:\n    try:\n        raise A(1)\n    except A(v) if v > 0: return 1\n    except:\n        raise\n    return None\n";
     let m = parse_ok(src);
-    let d = &m.decls[0];
-    let r = d.raises.as_ref().expect("a raises clause");
-    assert_eq!(r.types.len(), 2);
-    assert!(matches!(
-        d.ret.as_ref().unwrap().kind,
-        TypeExprKind::Union(_)
-    ));
-    let stmts = &d.body.as_ref().unwrap().stmts;
-    let StmtKind::Try { body, arms, .. } = &stmts[0].kind else {
+    let d = v::DeclParts(&m[0]);
+    let r = d.raises().expect("a raises clause");
+    assert_eq!(r.types().len(), 2);
+    assert!(matches!(d.ret().unwrap(), v::TypeExpr::TUnion(_)));
+    let v::Stmt::Try(t) = body_of(&m, 0)[0] else {
         panic!("not a try");
     };
-    assert!(matches!(body.stmts[0].kind, StmtKind::Raise(Some(_))));
+    let raise = |b: v::Block| match b.stmts().next().unwrap() {
+        v::Stmt::Raise(r) => Some(r.value().is_some()),
+        _ => None,
+    };
+    assert_eq!(raise(t.body()), Some(true));
+    let arms: Vec<v::ExceptArm> = t.arms().collect();
     assert_eq!(arms.len(), 2);
-    assert!(arms[0].guard.is_some() && arms[0].pattern.is_some());
-    assert!(arms[1].pattern.is_none());
-    assert!(matches!(arms[1].body.stmts[0].kind, StmtKind::Raise(None)));
+    assert!(arms[0].guard().is_some() && arms[0].pattern().is_some());
+    assert!(arms[1].pattern().is_none());
+    assert_eq!(raise(arms[1].body()), Some(false));
     assert_eq!(
         messages("def f() -> int:\n    try:\n        pass\n    return 1\n"),
         ["`try` needs at least one `except` clause"]
@@ -271,7 +272,7 @@ const RULES: &str = "record Bad:\n    what: str\n\nrecord Fail:\n    why: str\n\
 fn typed_of(src: &str) -> Typed {
     let out = parse(FileId(0), src);
     let syntax: Vec<Span> = out.diagnostics.iter().map(|d| d.span).collect();
-    crate::pipeline::sema::analyze(&out.module, src, &syntax).0
+    crate::pipeline::sema::analyze(&out.tree, src, &syntax).0
 }
 
 fn raised(src: &str, needle: &str) -> Option<Vec<String>> {

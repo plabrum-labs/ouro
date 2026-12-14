@@ -1,6 +1,6 @@
+use crate::constructs::operators::{BinOp, UnaryOp};
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::typed::OperatorCall;
 use crate::pipeline::sema::types::*;

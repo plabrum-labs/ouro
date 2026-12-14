@@ -28,7 +28,7 @@ use crate::driver::source::{ModuleInfo, Program};
 use crate::driver::span::{FileId, Span};
 use ouro_rt::syntax::{view as v, Kind, Node};
 
-use crate::pipeline::ast::{Ident, Import, ImportKind};
+use crate::constructs::imports::{Ident, Import, ImportKind};
 use crate::pipeline::sema::types::DefId;
 
 /// A function, method or property: an index into [`Resolution::func_locs`].
@@ -292,7 +292,7 @@ pub struct Local {
 
 #[derive(Clone, Debug, Default)]
 pub struct Resolution {
-    /// Each resolved name use, keyed by the span of its `ExprKind::Name`.
+    /// Each resolved name use, keyed by the span of its `Name` node.
     pub uses: HashMap<Span, Res>,
     /// Each binding occurrence (parameter name, `Let` target), keyed by the
     /// span of its identifier.

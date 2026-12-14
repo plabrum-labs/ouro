@@ -1,4 +1,4 @@
-//! The side tables the checker produces, keyed by AST spans, that codegen and
+//! The side tables the checker produces, keyed by node spans, that codegen and
 //! the editor read.
 
 use std::collections::{HashMap, HashSet};
@@ -235,7 +235,7 @@ pub struct Typed {
     pub stubs: HashMap<FuncId, String>,
     /// Direct calls inside library functions: (caller, callee).
     pub lib_calls: Vec<(FuncId, FuncId)>,
-    /// Each field access (`ExprKind::Field`), keyed by its span.
+    /// Each field access (an `Attr` node), keyed by its span.
     pub accesses: HashMap<Span, Access>,
     /// Constructor, wrapping, method and `replace` calls, keyed by the span
     /// of the call.

@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use ouro_rt::macros::Node as Wire;
 use ouro_rt::syntax::{Kind, Node};
 
-use super::decode::{Dec, Enc, Expansion, Origin};
+use super::boundary::{Dec, Enc, Expansion, Origin};
 use super::derive::{has_method, implemented, push_member, type_name};
 use super::expand::{has, name_of, Expander};
 use crate::driver::diag::Diagnostic;

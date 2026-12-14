@@ -1,20 +1,26 @@
-use crate::pipeline::ast::*;
 use crate::pipeline::parser::tests::{messages, parse_ok};
 use crate::pipeline::sema::checker::tests::{diags, ok, shapes, SHAPES};
+use crate::pipeline::tree::{relation, v, Kind};
 
 #[test]
 fn enums() {
     let m = parse_ok(
             "enum Shape implements Eq:\n    Circle(radius: int)\n    Rect(width: int, height: int,)\n    Empty\n",
         );
-    let d = &m.decls[0];
-    assert_eq!(d.head, DeclHead::Enum);
-    assert_eq!(d.name.name, "Shape");
-    assert!(d.relation.is_some());
+    let d = v::DeclParts(&m[0]);
+    assert_eq!(d.kind(), Kind::Enum);
+    assert_eq!(d.name().text(), "Shape");
+    assert!(relation(d).is_some());
     let names: Vec<(&str, usize, bool)> = d
-        .variants
-        .iter()
-        .map(|v| (v.name.name.as_str(), v.fields.len(), v.parens))
+        .variants()
+        .items()
+        .map(|v| {
+            (
+                v.name().text(),
+                v.fields().items().len(),
+                v.parens().is_some(),
+            )
+        })
         .collect();
     assert_eq!(
         names,

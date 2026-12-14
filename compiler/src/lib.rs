@@ -13,15 +13,15 @@ pub mod pipeline;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use constructs::imports::ImportKind;
 use driver::diag::Diagnostic;
 use driver::span::{FileId, SourceMap};
-use pipeline::ast::ImportKind;
 pub use pipeline::fmt::format_source;
 
 /// Run every implemented stage on one file and return its diagnostics,
 /// sorted by position.
 pub fn check_file(map: &SourceMap, file: FileId) -> Vec<Diagnostic> {
-    driver::stack::with_large_stack(|| analyze_file(map, file).2)
+    driver::stack::with_large_stack(|| analyze_file(map, file).1)
 }
 
 /// Everything the front end knows about one file: its syntax tree (as far
@@ -36,7 +36,7 @@ pub struct Analysis {
 /// editor features (hover, go-to-definition).
 pub fn analyze(map: &SourceMap, file: FileId) -> Analysis {
     driver::stack::with_large_stack(|| {
-        let (_, typed, diagnostics, _, tree) = analyze_file(map, file);
+        let (typed, diagnostics, tree) = analyze_file(map, file);
         Analysis {
             tree,
             typed,
@@ -45,23 +45,21 @@ pub fn analyze(map: &SourceMap, file: FileId) -> Analysis {
     })
 }
 
-/// The file's own syntax tree, the checker's tables, the diagnostics, and
-/// the whole program (the file plus the prelude) that code generation needs.
+/// The checker's tables, the diagnostics, and the whole program (the file
+/// plus the prelude) that code generation needs.
 fn analyze_file(
     map: &SourceMap,
     file: FileId,
 ) -> (
-    pipeline::ast::Module,
     pipeline::sema::Typed,
     Vec<Diagnostic>,
-    pipeline::ast::Module,
     Vec<ouro_rt::syntax::Node>,
 ) {
     let src = map.text(file);
     let parsed = pipeline::parser::parse(file, src);
     let mut diagnostics = parsed.diagnostics;
     let syntax_errors: Vec<_> = diagnostics.iter().map(|d| d.span).collect();
-    let mut program = driver::source::Program::single(file, "main", parsed.module.clone());
+    let mut program = driver::source::Program::single(file, "main", parsed.tree);
     let root = Path::new(&map.file(file).path)
         .parent()
         .map(Path::to_path_buf);
@@ -71,13 +69,7 @@ fn analyze_file(
     constructs::macros::drop_derived_cascades(&mut diagnostics, &program.expansions);
     constructs::macros::label_expansions(&mut diagnostics, &program.expansions);
     diagnostics.sort_by_key(|d| (d.span.file, d.span.start));
-    (
-        parsed.module,
-        typed,
-        diagnostics,
-        program.module,
-        program.tree,
-    )
+    (typed, diagnostics, program.tree)
 }
 
 /// Why a program could not be compiled.
@@ -114,7 +106,7 @@ pub fn compile_file(map: &SourceMap, file: FileId) -> Result<Compiled, CompileEr
 }
 
 fn compile_file_here(map: &SourceMap, file: FileId) -> Result<Compiled, CompileError> {
-    let (_, typed, diags, _, tree) = analyze_file(map, file);
+    let (typed, diags, tree) = analyze_file(map, file);
     if diags.iter().any(Diagnostic::is_error) {
         return Err(CompileError::Diagnostics(diags));
     }
@@ -228,7 +220,7 @@ pub fn analyze_project(
         let out = pipeline::parser::parse(id, map.text(id));
         syntax_errors.extend(out.diagnostics.iter().map(|d| d.span));
         diagnostics.extend(out.diagnostics);
-        for imp in &out.module.imports {
+        for imp in &out.imports {
             let (ImportKind::Module(p) | ImportKind::From { path: p, .. }) = &imp.kind;
             let dotted = p.dotted();
             let file = spec.module_file(&dotted);
@@ -255,14 +247,15 @@ pub fn analyze_project(
                     let lib = pipeline::parser::parse(lib_id, map.text(lib_id));
                     syntax_errors.extend(lib.diagnostics.iter().map(|d| d.span));
                     diagnostics.extend(lib.diagnostics);
-                    for imp in &lib.module.imports {
+                    for imp in &lib.imports {
                         let (ImportKind::Module(p) | ImportKind::From { path: p, .. }) = &imp.kind;
                         todo.push(p.dotted());
                     }
                     parsed.push(driver::source::ParsedFile {
                         file: lib_id,
                         name,
-                        ast: lib.module,
+                        imports: lib.imports,
+                        tree: lib.tree,
                         library: true,
                     });
                 }
@@ -271,7 +264,8 @@ pub fn analyze_project(
         parsed.push(driver::source::ParsedFile {
             file: id,
             name: spec.module_name(&path),
-            ast: out.module,
+            imports: out.imports,
+            tree: out.tree,
             library: false,
         });
     }

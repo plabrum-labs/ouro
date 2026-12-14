@@ -4,7 +4,7 @@ use crate::pipeline::parser::parse;
 fn warnings(src: &str) -> Vec<String> {
     let out = parse(FileId(0), src);
     let errors: Vec<_> = out.diagnostics.iter().map(|d| d.span).collect();
-    let (_, diags) = crate::pipeline::sema::analyze(&out.module, src, &errors);
+    let (_, diags) = crate::pipeline::sema::analyze(&out.tree, src, &errors);
     diags
         .into_iter()
         .filter(|d| !d.is_error())

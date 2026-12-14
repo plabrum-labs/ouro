@@ -10,9 +10,9 @@
 //!   the lexer emits a [`TokenKind::Error`] token; the parser treats it as
 //!   "already reported" and never adds a second diagnostic for it.
 
+use crate::constructs::strings::{Align, FormatSpec};
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
-use crate::pipeline::ast::{Align, FormatSpec};
 
 mod indent;
 mod numbers;

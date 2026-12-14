@@ -37,10 +37,11 @@
 
 pub(crate) mod doc;
 
+use crate::constructs::imports::Import;
+use crate::constructs::operators::{BinOp, UnaryOp};
 pub(crate) use crate::constructs::strings::fmt::string;
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
-use crate::pipeline::ast::{BinOp, Import, UnaryOp};
 use crate::pipeline::parser;
 use crate::pipeline::tree::{bool_value, head_word, unary_op, v, Kind, Node, View};
 use doc::{group, text, Doc};
@@ -84,7 +85,7 @@ fn format_here(src: &str) -> Result<String, Diagnostics> {
         last_end: 0,
         quote_holes: Vec::new(),
     };
-    let doc = f.module(&parsed.module.imports, &parsed.tree);
+    let doc = f.module(&parsed.imports, &parsed.tree);
     debug_assert_eq!(f.next, f.comments.len(), "a comment was dropped");
     Ok(doc::print(&doc, LINE_WIDTH))
 }

@@ -1,4 +1,4 @@
-use crate::pipeline::ast::BinOp;
+use crate::constructs::operators::BinOp;
 use crate::pipeline::fmt::doc::{group, text, Doc};
 use crate::pipeline::fmt::*;
 use crate::pipeline::tree::{bin_op, v};

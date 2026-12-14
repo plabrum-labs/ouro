@@ -6,11 +6,11 @@ use std::collections::HashMap;
 use ouro_rt::macros::Node as Wire;
 use ouro_rt::syntax::{view as v, Kind, Node};
 
-use super::decode::Enc;
+use super::boundary::Enc;
 use super::expand::{name_of, Expander};
+use crate::constructs::imports::ImportKind;
 use crate::driver::diag::Diagnostic;
 use crate::driver::source::ModuleInfo;
-use crate::pipeline::ast::ImportKind;
 
 fn imported(infos: &[ModuleInfo], m: usize, name: &str) -> Option<usize> {
     infos[m]

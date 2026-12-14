@@ -1,4 +1,4 @@
-use crate::pipeline::ast::*;
+use crate::constructs::imports::{Import, ImportKind};
 use crate::pipeline::fmt::doc::{group, text, Doc};
 use crate::pipeline::fmt::*;
 

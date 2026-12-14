@@ -25,10 +25,10 @@ fn empty_file() {
     assert_eq!(fmt("# only\n\n\n\n# comments"), "# only\n\n\n# comments\n");
 }
 
-fn ast_shape(src: &str) -> String {
+fn tree_shape(src: &str) -> String {
     let debug = format!(
         "{:#?}",
-        crate::pipeline::parser::parse(crate::driver::span::FileId(0), src).module
+        crate::pipeline::parser::parse(crate::driver::span::FileId(0), src).tree
     );
     let mut out = String::new();
     let mut rest = debug.as_str();
@@ -40,7 +40,7 @@ fn ast_shape(src: &str) -> String {
 }
 
 /// `cases/NAME.in.ouro` formats to `NAME.out.ouro`, idempotently and without
-/// changing the AST. `UPDATE_SNAPSHOTS=1` rewrites the `.out.ouro` files.
+/// changing the syntax tree. `UPDATE_SNAPSHOTS=1` rewrites the `.out.ouro` files.
 #[test]
 fn cases() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/pipeline/fmt/cases");
@@ -57,8 +57,8 @@ fn cases() {
         if fmt(&once) != once {
             failures.push(format!("{name}: not idempotent"));
         }
-        if ast_shape(&src) != ast_shape(&once) {
-            failures.push(format!("{name}: formatting changed the AST"));
+        if tree_shape(&src) != tree_shape(&once) {
+            failures.push(format!("{name}: formatting changed the syntax tree"));
         }
         if update {
             std::fs::write(&out_path, &once).unwrap();

@@ -26,7 +26,9 @@ impl Parser<'_> {
                     };
                     self.diags.extend(sub.diags);
                     self.too_deep |= sub.too_deep;
-                    let spec = spec.as_ref().map(crate::pipeline::ast::lower::format_spec);
+                    let spec = spec
+                        .as_ref()
+                        .map(crate::constructs::strings::FormatSpec::node);
                     parts.push(v::FstrExpr::new(expr.span, expr, spec));
                 }
             }

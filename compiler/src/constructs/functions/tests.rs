@@ -1,55 +1,41 @@
 use crate::driver::span::FileId;
-use crate::pipeline::ast::*;
 use crate::pipeline::fmt::tests::fmt;
 use crate::pipeline::parser::parse;
 use crate::pipeline::parser::tests::{expr_of, messages, parse_ok};
 use crate::pipeline::sema::checker::tests::{diags, fns, fns_ok, ok};
+use crate::pipeline::tree::{params, relation, v, Kind};
 
 #[test]
 fn function_types() {
-    let ret = |src: &str| {
-        let m = parse_ok(src);
-        m.decls[0].ret.clone().unwrap()
-    };
     // The result is a full type: `| None` belongs to it.
-    let t = ret("def f() -> fn(int) -> int | None:\n    pass\n");
-    let TypeExprKind::Fn {
-        params,
-        ret: result,
-        raises,
-        ..
-    } = &t.kind
-    else {
+    let m = parse_ok("def f() -> fn(int) -> int | None:\n    pass\n");
+    let t = v::DeclParts(&m[0]).ret().unwrap();
+    let v::TypeExpr::TFn(f) = t else {
         panic!("{t:?}")
     };
-    assert_eq!(params.len(), 1);
-    assert!(matches!(result.kind, TypeExprKind::Union(_)));
-    assert!(raises.is_none());
+    assert_eq!(f.params().items().len(), 1);
+    assert!(matches!(f.ret(), v::TypeExpr::TUnion(_)));
+    assert!(f.raises().is_none());
     // `raises` belongs to the nearest `fn`.
     let m = parse_ok("def f() -> fn() -> int raises E:\n    pass\n");
-    let d = &m.decls[0];
-    assert!(d.raises.is_none());
-    assert!(matches!(
-        &d.ret.as_ref().unwrap().kind,
-        TypeExprKind::Fn {
-            raises: Some(_),
-            ..
-        }
-    ));
+    let d = v::DeclParts(&m[0]);
+    assert!(d.raises().is_none());
+    assert!(matches!(d.ret().unwrap(), v::TypeExpr::TFn(f) if f.raises().is_some()));
     // Parentheses make it the def's own.
     let m = parse_ok("def f() -> (fn() -> int) raises E:\n    pass\n");
-    let d = &m.decls[0];
-    assert!(d.raises.is_some());
-    assert!(matches!(
-        &d.ret.as_ref().unwrap().kind,
-        TypeExprKind::Paren(_)
-    ));
+    let d = v::DeclParts(&m[0]);
+    assert!(d.raises().is_some());
+    assert!(matches!(d.ret().unwrap(), v::TypeExpr::TParen(_)));
     // An optional function.
-    let t = ret("def f() -> (fn(int) -> int) | None:\n    pass\n");
-    let TypeExprKind::Union(parts) = &t.kind else {
+    let m = parse_ok("def f() -> (fn(int) -> int) | None:\n    pass\n");
+    let t = v::DeclParts(&m[0]).ret().unwrap();
+    let v::TypeExpr::TUnion(u) = t else {
         panic!("{t:?}")
     };
-    assert!(matches!(parts[0].kind, TypeExprKind::Paren(_)));
+    assert!(matches!(
+        u.members().next().unwrap(),
+        v::TypeExpr::TParen(_)
+    ));
     assert!(messages("def f(g: fn(int)) -> None:\n    pass\n")[0]
         .starts_with("expected `->` and a result type after `fn(...)`"));
 }
@@ -69,22 +55,18 @@ fn decl_shape() {
     let m = parse_ok(
         "def add(a: int, b: int | None) -> int:\n    return a\n\ndef main() -> None:\n    pass\n",
     );
-    assert_eq!(m.decls.len(), 2);
-    let d = &m.decls[0];
-    assert_eq!(d.head, DeclHead::Def);
-    assert_eq!(d.name.name, "add");
-    let params = d.params.as_ref().unwrap();
-    assert_eq!(params.len(), 2);
-    assert!(
-        matches!(&params[1].ty.as_ref().unwrap().kind, TypeExprKind::Union(parts) if parts.len() == 2)
-    );
-    assert!(
-        matches!(&d.ret.as_ref().unwrap().kind, TypeExprKind::Name { name, .. } if name.name == "int")
-    );
-    assert!(d.type_params.is_empty() && d.relation.is_none() && !d.header_error);
+    assert_eq!(m.len(), 2);
+    let d = v::DeclParts(&m[0]);
+    assert_eq!(d.kind(), Kind::Def);
+    assert_eq!(d.name().text(), "add");
+    let ps = params(d).unwrap();
+    assert_eq!(ps.len(), 2);
+    assert!(matches!(ps[1].ty().unwrap(), v::TypeExpr::TUnion(u) if u.members().len() == 2));
+    assert!(matches!(d.ret().unwrap(), v::TypeExpr::TName(n) if n.name().text() == "int"));
+    assert!(d.tparams().items().len() == 0 && relation(d).is_none() && d.broken().is_none());
     assert!(matches!(
-        m.decls[1].ret.as_ref().unwrap().kind,
-        TypeExprKind::None
+        v::DeclParts(&m[1]).ret().unwrap(),
+        v::TypeExpr::TNone(_)
     ));
 }
 
@@ -94,14 +76,13 @@ fn recovery_two_functions() {
     let out = parse(FileId(0), src);
     assert_eq!(out.diagnostics.len(), 2, "{:#?}", out.diagnostics);
     let names: Vec<_> = out
-        .module
-        .decls
+        .tree
         .iter()
-        .map(|d| d.name.name.as_str())
+        .map(|d| v::DeclParts(d).name().text())
         .collect();
     assert_eq!(names, vec!["f", "g", "h"]);
-    assert!(out.module.decls[1].header_error);
-    assert!(out.module.decls[2].body.is_some());
+    assert!(v::DeclParts(&out.tree[1]).broken().is_some());
+    assert!(v::DeclParts(&out.tree[2]).body().is_some());
 }
 
 #[test]

@@ -1,70 +1,43 @@
-use crate::pipeline::ast::*;
 use crate::pipeline::parser::tests::*;
-
-fn body_of(src: &str) -> Vec<Stmt> {
-    let m = parse_ok(src);
-    m.decls[0].body.as_ref().unwrap().stmts.clone()
-}
+use crate::pipeline::tree::{params, v};
 
 #[test]
 fn lends_signature() {
     let m = parse_ok("def f() -> int lends raises E:\n    yield 1\n");
-    let d = &m.decls[0];
-    assert!(d.lends.is_some());
-    assert!(d.raises.is_some());
+    let d = v::DeclParts(&m[0]);
+    assert!(d.lends().is_some());
+    assert!(d.raises().is_some());
     let m = parse_ok("def f() -> int:\n    return 1\n");
-    assert!(m.decls[0].lends.is_none());
+    assert!(v::DeclParts(&m[0]).lends().is_none());
 }
 
 #[test]
 fn lends_fn_type() {
     let m = parse_ok("def f(g: fn(int) -> str lends) -> None:\n    pass\n");
-    let p = &m.decls[0].params.as_ref().unwrap()[0];
-    let TypeExprKind::Fn { lends, .. } = &p.ty.as_ref().unwrap().kind else {
+    let p = params(v::DeclParts(&m[0])).unwrap()[0];
+    let v::TypeExpr::TFn(f) = p.ty().unwrap() else {
         panic!()
     };
-    assert!(lends.is_some());
+    assert!(f.lends().is_some());
 }
 
 #[test]
 fn yield_forms() {
-    let s = body_of("def f() -> int lends:\n    yield 1\n    r = yield 2\n    _ = yield 3\n");
-    assert!(matches!(&s[0].kind, StmtKind::Yield { target: None, .. }));
-    assert!(matches!(
-        &s[1].kind,
-        StmtKind::Yield {
-            target: Some(BindTarget::Name(_)),
-            ..
-        }
-    ));
-    assert!(matches!(
-        &s[2].kind,
-        StmtKind::Yield {
-            target: Some(BindTarget::Discard(_)),
-            ..
-        }
-    ));
+    let m = parse_ok("def f() -> int lends:\n    yield 1\n    r = yield 2\n    _ = yield 3\n");
+    let s = body_of(&m, 0);
+    assert!(matches!(s[0], v::Stmt::Yield(y) if y.target().is_none()));
+    assert!(matches!(s[1], v::Stmt::Yield(y) if matches!(y.target(), Some(v::Target::Name(_)))));
+    assert!(matches!(s[2], v::Stmt::Yield(y) if matches!(y.target(), Some(v::Target::Discard(_)))));
 }
 
 #[test]
 fn with_forms() {
-    let s = body_of(
+    let m = parse_ok(
         "def f() -> None:\n    with g(1) as x:\n        pass\n    with g(2) as _:\n        pass\n",
     );
-    assert!(matches!(
-        &s[0].kind,
-        StmtKind::With {
-            name: BindTarget::Name(_),
-            ..
-        }
-    ));
-    assert!(matches!(
-        &s[1].kind,
-        StmtKind::With {
-            name: BindTarget::Discard(_),
-            ..
-        }
-    ));
+    let s = body_of(&m, 0);
+    assert!(matches!(s[0], v::Stmt::With(w) if matches!(w.target(), v::Target::Name(_))));
+    assert!(matches!(s[1], v::Stmt::With(w) if matches!(w.target(), v::Target::Discard(_))));
 }
 
 /// Warnings the checker gives for `src`.
@@ -72,7 +45,7 @@ fn warnings(src: &str) -> Vec<String> {
     use crate::driver::diag::Diagnostic;
     use crate::driver::span::FileId;
     let out = crate::pipeline::parser::parse(FileId(0), src);
-    let (_, sema) = crate::pipeline::sema::analyze(&out.module, src, &[]);
+    let (_, sema) = crate::pipeline::sema::analyze(&out.tree, src, &[]);
     sema.into_iter()
         .filter(|d| !Diagnostic::is_error(d))
         .map(|d| d.message)

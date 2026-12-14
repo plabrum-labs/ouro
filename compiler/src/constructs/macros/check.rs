@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
+use crate::constructs::operators::BinOp;
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::info::ParamSig;
 use crate::pipeline::sema::resolve::{Builtin, FuncId, Item};

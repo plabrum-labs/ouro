@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 
 use ouro_rt::macros::{fill, set_counter, Hole, Node};
 
-use super::decode::{Dec, Enc, Expansion, Origin};
+use super::boundary::{Dec, Enc, Expansion, Origin};
 use crate::driver::span::{FileId, Span};
 use crate::pipeline::parser::parse;
 
@@ -24,7 +24,129 @@ fn builtins_are_current() {
     );
 }
 
-/// `{:#?}` of an AST without where its spans are: decoding keeps the
+/// A source that uses every construct, for tests that walk the whole tree.
+const EVERY_CONSTRUCT: &str = r#"
+record P implements Eq, Show:
+    """A point."""
+    private x: int
+    tags: list[str] = []
+        """Its tags."""
+
+    def f(self, n: int) -> str | None raises ValueError:
+        y = [a * 2 for a in [n, -n, *self.tags] if a > 0]
+        d = {k: v for k, v in pairs}
+        e = {"a": 1, "b": (2, 3)}
+        match n:
+            case 0 | 1 | -2 | 1.5 | "s" | True:
+                return f"{self.x:>5} {y[0]} {z:,.2f} {w:08}"
+            case Some(v=[first, *rest]) as s:
+                pass
+            case Pair(a, (b, _)) | Other() | None | [*_]:
+                pass
+            case _ if n > 2:
+                pass
+        with open_it() as h:
+            raise ValueError(message="no") if n > 3 else None
+        try:
+            q = y[1:] + y[:2] + y[1:2]
+        except Problem[int](code=c) if c > 1:
+            raise
+        except:
+            pass
+        r = lookup(n) except err:
+            return None
+        s, _ = (not ok, ~n)
+        if a is None:
+            pass
+        elif b is not None:
+            pass
+        else:
+            return (fn(q, t: int) -> int => q)("s")
+        return None
+
+    property size(self) -> int: ...
+
+enum Shape[T: Eq] implements Eq:
+    Circle(radius: int)
+    Nothing()
+    Empty
+
+    def next(self) -> Shape[T]:
+        return self
+
+private type Handler = fn(int, name: str = ...) -> (int | None) lends raises E
+
+LIMIT: int = 10
+private RATE = 3
+
+contract Greeter[T](derive=greet_derive):
+    id: str
+
+    def name(subject: T) -> str
+
+    def greeting(subject: T) -> str:
+        return Self.name(subject)
+
+module Friendly implements Greeter[Person]:
+    id = "friendly"
+
+    def name(subject: Person) -> str:
+        return subject.first
+
+posting Rule(Invoice):
+    id = "rule"
+
+    def entries(invoice):
+        return []
+
+[T: Describe] T | None implements Describe:
+    def describe(self) -> str:
+        return "none"
+
+extern def connect_at(path: str) -> Database
+
+def opener(id: int) -> Conn lends:
+    r = yield Conn(id=id)
+    _ = yield r
+
+def later[T](x: T) -> list[T]: ...
+
+field_names point_fields on Point
+screen home(path="home"):
+    label = "Home"
+action posts.delete(id: int) -> None raises E:
+    pass
+
+macro shapes(use: Use) -> Syntax:
+    a = quote: {x} + f({..args}, k={v})
+    b = quote: key={v}
+    c = quote:
+        case Some(v):
+            pass
+    d = quote:
+        x = {y}
+        {..rest}
+        match x:
+            {..arms}
+            case {p}:
+                pass
+    return quote:
+        {"limit"} = 3
+        record {use.name} implements {..cs}:
+            {"id"}: {t} = 0
+
+            property {use.name}(self) -> {t}:
+                return self.id
+
+            {..ms}
+
+            def f(self, {..ps}, {p}: int, k: int = 1) -> None:
+                g({..kw}, {n}={v})
+        record Id({base})
+        {rec}
+"#;
+
+/// `{:#?}` of a node without where its spans are: decoding keeps the
 /// shape exactly, but a node's span can be its parent's.
 fn shape(s: String) -> String {
     s.lines()
@@ -37,44 +159,59 @@ fn shape(s: String) -> String {
         .join("\n")
 }
 
-/// Decoding a node the compiler encoded gives back the declaration it came
-/// from, except for where its spans are: a node's span can be its parent's.
+/// What a macro hands back, received as the expand stage does.
+fn receive<T>(spans: &[Span], use_span: Span, take: impl FnOnce(&mut Dec) -> T) -> T {
+    let mut mark = 0;
+    let mut expansions: HashMap<Span, Expansion> = HashMap::new();
+    let mut dec = Dec {
+        spans,
+        used: HashSet::new(),
+        use_span,
+        next_mark: &mut mark,
+        expansions: &mut expansions,
+        expansion: Expansion {
+            macro_name: "test".into(),
+            code: None,
+            at_use: None,
+            op_span: None,
+            contract: false,
+        },
+        macro_src: None,
+        diags: Vec::new(),
+    };
+    let back = take(&mut dec);
+    assert!(dec.diags.is_empty(), "{:#?}", dec.diags);
+    back
+}
+
+/// A declaration sent to a macro and received back is the same node,
+/// except for where its spans are: a node's span can be its parent's.
 #[test]
-fn declarations_survive_a_trip_through_nodes() {
-    let out = parse(FileId(0), crate::pipeline::ast::tests::EVERY_CONSTRUCT);
+fn declarations_survive_a_trip_through_the_boundary() {
+    let out = parse(FileId(0), EVERY_CONSTRUCT);
     assert!(out.diagnostics.is_empty(), "{:#?}", out.diagnostics);
-    for decl in &out.module.decls {
+    for decl in &out.tree {
         let mut enc = Enc::user();
-        let wire = enc.wire(&crate::pipeline::ast::lower::decl(decl));
+        let wire = enc.wire(decl);
         let node = Node::from_json(&wire.to_json()).expect("valid JSON");
         let Origin::User { spans, .. } = &enc.origin else {
             unreachable!()
         };
-        let mut mark = 0;
-        let mut expansions: HashMap<Span, Expansion> = HashMap::new();
-        let mut dec = Dec {
-            spans,
-            used: HashSet::new(),
-            use_span: decl.span,
-            next_mark: &mut mark,
-            expansions: &mut expansions,
-            expansion: Expansion {
-                macro_name: "test".into(),
-                code: None,
-                at_use: None,
-                op_span: None,
-                contract: false,
-            },
-            macro_src: None,
-            diags: Vec::new(),
-        };
-        let back = dec
-            .decl(&node)
-            .map(|n| crate::pipeline::ast::lift::decl(&n))
-            .unwrap_or_else(|| panic!("{}: {:?}", decl.name.name, dec.diags));
-        assert!(dec.diags.is_empty(), "{:#?}", dec.diags);
+        let back = receive(spans, decl.span, |dec| dec.decl(&node)).expect("a declaration");
         assert_eq!(shape(format!("{back:#?}")), shape(format!("{decl:#?}")));
     }
+}
+
+#[test]
+fn a_stub_a_macro_returns_keeps_its_ellipsis() {
+    use crate::pipeline::tree::v;
+    let t = template_of(
+        "macro m(use: Use) -> Syntax:\n    return quote:\n        def later(x: int) -> int: ...\n",
+    );
+    let filled = fill(t, Vec::new());
+    let back = receive(&[], Span::new(FileId(0), 0, 0), |dec| dec.decls(&filled));
+    let later = v::DeclParts(&back[0]);
+    assert!(later.stub().is_some() && later.body().is_none());
 }
 
 #[test]

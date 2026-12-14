@@ -1,65 +1,68 @@
 use crate::driver::span::FileId;
-use crate::pipeline::ast::*;
 use crate::pipeline::parser::parse;
 use crate::pipeline::parser::tests::*;
 use crate::pipeline::sema::checker::tests::*;
+use crate::pipeline::tree::{bool_value, float_value, int_value, v};
 
 /// A compact rendering of a pattern, for shape tests.
-fn pat(p: &Pattern) -> String {
-    match &p.kind {
-        PatternKind::Wildcard => "_".into(),
-        PatternKind::Binding(i) => format!("bind:{}", i.name),
-        PatternKind::Literal(Literal::Int(v)) => v.to_string(),
-        PatternKind::Literal(Literal::Str(v)) => format!("{v:?}"),
-        PatternKind::Literal(Literal::Bool(v)) => v.to_string(),
-        PatternKind::Literal(Literal::Float(v)) => v.to_string(),
-        PatternKind::None => "None".into(),
-        PatternKind::Ctor {
-            name, args: None, ..
-        } => name.name.clone(),
-        PatternKind::Ctor {
-            name,
-            args: Some(args),
-            ..
-        } => {
-            let args: Vec<String> = args
-                .iter()
-                .map(|a| match &a.name {
-                    Some(n) => format!("{}={}", n.name, pat(&a.pat)),
-                    None => pat(&a.pat),
-                })
-                .collect();
-            format!("{}({})", name.name, args.join(", "))
-        }
-        PatternKind::Or(alts) => {
-            let alts: Vec<String> = alts.iter().map(pat).collect();
-            format!("(or {})", alts.join(" "))
-        }
-        PatternKind::As { pat: p, name } => format!("(as {} {})", pat(p), name.name),
-        PatternKind::Paren(p) => format!("[{}]", pat(p)),
-        PatternKind::Tuple(items) => {
-            let items: Vec<String> = items.iter().map(pat).collect();
-            format!("(tuple {})", items.join(" "))
-        }
-        PatternKind::List { items, rest } => {
-            let mut parts: Vec<String> = items.iter().map(pat).collect();
-            if let Some(r) = rest {
-                parts.push(format!("*{}", r.name.as_ref().map_or("_", |n| &n.name)));
+fn pat(p: v::Pattern) -> String {
+    let all = |ps: &mut dyn Iterator<Item = v::Pattern>| ps.map(pat).collect::<Vec<_>>().join(" ");
+    match p {
+        v::Pattern::PWild(_) => "_".into(),
+        v::Pattern::PBind(b) => format!("bind:{}", b.name().text()),
+        v::Pattern::PLit(l) => match l.value() {
+            v::Literal::Int(i) => int_value(i).to_string(),
+            v::Literal::Str(x) => format!("{:?}", x.text()),
+            v::Literal::Bool(b) => bool_value(b).to_string(),
+            v::Literal::Float(f) => float_value(f).to_string(),
+        },
+        v::Pattern::PNone(_) => "None".into(),
+        v::Pattern::PCtor(c) => match c.args() {
+            None => c.name().text().to_string(),
+            Some(args) => {
+                let args: Vec<String> = args
+                    .items()
+                    .map(|a| match a.name() {
+                        Some(n) => format!("{}={}", n.text(), pat(a.pattern())),
+                        None => pat(a.pattern()),
+                    })
+                    .collect();
+                format!("{}({})", c.name().text(), args.join(", "))
+            }
+        },
+        v::Pattern::POr(o) => format!("(or {})", all(&mut o.alts())),
+        v::Pattern::PAs(a) => format!("(as {} {})", pat(a.pattern()), a.name().text()),
+        v::Pattern::PParen(x) => format!("[{}]", pat(x.inner())),
+        v::Pattern::PTuple(t) => format!("(tuple {})", all(&mut t.items())),
+        v::Pattern::PList(l) => {
+            let mut parts: Vec<String> = l.items().items().map(pat).collect();
+            if let Some(r) = l.rest() {
+                parts.push(format!("*{}", r.name().map_or("_", |n| n.text())));
             }
             format!("list[{}]", parts.join(" "))
         }
-        PatternKind::Error => "<error>".into(),
+        v::Pattern::PError(_) => "<error>".into(),
     }
+}
+
+/// The cases of the `match` that starts the first declaration's body.
+fn cases(tree: &[ouro_rt::syntax::Node]) -> Vec<v::Case<'_>> {
+    let v::Stmt::Match(m) = body_of(tree, 0)[0] else {
+        panic!("not a match");
+    };
+    m.arms()
+        .map(|a| match a {
+            v::Arm::Case(c) => c,
+            v::Arm::Hole(_) => panic!("a hole"),
+        })
+        .collect()
 }
 
 fn arms_of(src: &str) -> Vec<(String, bool)> {
     let m = parse_ok(src);
-    let body = m.decls[0].body.as_ref().unwrap();
-    let StmtKind::Match { arms, .. } = &body.stmts[0].kind else {
-        panic!("not a match");
-    };
-    arms.iter()
-        .map(|a| (pat(&a.pattern), a.guard.is_some()))
+    cases(&m)
+        .iter()
+        .map(|a| (pat(a.pattern()), a.guard().is_some()))
         .collect()
 }
 
@@ -142,11 +145,7 @@ fn match_errors() {
             "def f(x: int) -> int:\n    match x:\n        case 1 |:\n            return 1\n        case _:\n            return 2\n",
         );
     assert_eq!(out.diagnostics.len(), 1);
-    let body = out.module.decls[0].body.as_ref().unwrap();
-    let StmtKind::Match { arms, .. } = &body.stmts[0].kind else {
-        panic!("not a match");
-    };
-    assert_eq!(arms.len(), 2);
+    assert_eq!(cases(&out.tree).len(), 2);
 }
 
 #[test]

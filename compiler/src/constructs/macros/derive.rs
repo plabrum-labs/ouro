@@ -1,6 +1,6 @@
 use ouro_rt::syntax::{view as v, Kind, Node};
 
-use super::decode::{Enc, Expansion};
+use super::boundary::{Enc, Expansion};
 use super::expand::{name_of, Expander, LibMacro};
 use crate::driver::diag::Diagnostic;
 use crate::driver::source::PRELUDE_FILE;

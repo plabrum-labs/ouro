@@ -1,10 +1,10 @@
 use crate::driver::span::FileId;
-use crate::pipeline::ast::*;
 use crate::pipeline::parser::parse;
 use crate::pipeline::parser::tests::parse_ok;
 use crate::pipeline::sema::checker::tests::{diags, ok};
 use crate::pipeline::sema::checker::tests::{rec, REC};
 use crate::pipeline::sema::typed::ConstCheck;
+use crate::pipeline::tree::{member_name, params, relation, v, Kind};
 
 #[test]
 fn records() {
@@ -20,40 +20,35 @@ record Invoice implements Eq:
         return replace(self, note=note)
 ";
     let m = parse_ok(src);
-    let d = &m.decls[0];
-    assert_eq!(
-        (d.head, d.name.name.as_str()),
-        (DeclHead::Record, "Invoice")
-    );
-    assert!(d.body.is_none() && d.params.is_none());
-    let rel = d.relation.as_ref().unwrap();
-    assert!(matches!(&rel.target.kind, TypeExprKind::Name { name, .. } if name.name == "Eq"));
-    assert_eq!(d.members.len(), 4);
-    let Member::Field(note) = &d.members[1] else {
+    let d = v::DeclParts(&m[0]);
+    assert_eq!((d.kind(), d.name().text()), (Kind::Record, "Invoice"));
+    assert!(d.body().is_none() && d.params().is_none());
+    let rel = relation(d).unwrap().targets().next().unwrap();
+    assert!(matches!(rel, v::TypeExpr::TName(n) if n.name().text() == "Eq"));
+    let members: Vec<v::Member> = d.members().items().collect();
+    assert_eq!(members.len(), 4);
+    let v::Member::Field(note) = members[1] else {
         panic!("a field")
     };
-    assert_eq!(note.name.name, "note");
-    assert!(matches!(note.ty.kind, TypeExprKind::Union(_)));
-    assert!(matches!(
-        note.default.as_ref().unwrap().kind,
-        ExprKind::None
-    ));
-    let Member::Decl(total) = &d.members[2] else {
+    assert_eq!(note.name().text(), "note");
+    assert!(matches!(note.ty(), v::TypeExpr::TUnion(_)));
+    assert!(matches!(note.default().unwrap(), v::Expr::NoneLit(_)));
+    let v::Member::Decl(total) = members[2] else {
         panic!("a property")
     };
-    assert_eq!(total.head, DeclHead::Property);
-    let params = total.params.as_ref().unwrap();
-    assert_eq!(params.len(), 1);
+    assert_eq!(total.parts().kind(), Kind::Property);
+    let ps = params(total.parts()).unwrap();
+    assert_eq!(ps.len(), 1);
     assert_eq!(
-        (params[0].name.name.as_str(), &params[0].ty),
-        ("self", &None)
+        (ps[0].name().as_str(), ps[0].ty().is_none()),
+        ("self", true)
     );
-    let Member::Decl(method) = &d.members[3] else {
+    let v::Member::Decl(method) = members[3] else {
         panic!("a method")
     };
-    assert_eq!(method.head, DeclHead::Def);
-    let params = method.params.as_ref().unwrap();
-    assert!(params[0].ty.is_none() && params[1].ty.is_some());
+    assert_eq!(method.parts().kind(), Kind::Def);
+    let ps = params(method.parts()).unwrap();
+    assert!(ps[0].ty().is_none() && ps[1].ty().is_some());
 }
 
 #[test]
@@ -87,15 +82,11 @@ type Bad str
             "expected `=` after the type name, as in `type Name = str`, found `str`",
         ]
     );
-    let good = &out.module.decls[1];
+    let good = v::DeclParts(&out.tree[1]);
     let names: Vec<_> = good
-        .members
-        .iter()
-        .map(|m| match m {
-            Member::Field(f) => f.name.name.as_str(),
-            Member::Decl(d) => d.name.name.as_str(),
-            Member::Const(c) => c.name.name.as_str(),
-        })
+        .members()
+        .items()
+        .map(|m| member_name(m).unwrap().text())
         .collect();
     assert_eq!(names, ["b", "broken", "c"]);
 }
@@ -300,8 +291,8 @@ def f(c: Cents) -> int:
     );
 }
 
-fn doc_text(d: &Option<DocString>) -> Option<&str> {
-    d.as_ref().map(|d| d.text.as_str())
+fn doc_text<'a>(d: Option<v::Doc<'a>>) -> Option<&'a str> {
+    d.map(|d| d.text())
 }
 
 #[test]
@@ -314,13 +305,13 @@ record Signup:
     age: int
 ";
     let m = parse_ok(src);
-    let d = &m.decls[0];
-    assert_eq!(doc_text(&d.doc), Some("Sign-up form."));
+    let d = v::DeclParts(&m[0]);
+    assert_eq!(doc_text(d.doc()), Some("Sign-up form."));
     let docs: Vec<_> = d
-        .members
-        .iter()
+        .members()
+        .items()
         .map(|m| match m {
-            Member::Field(f) => doc_text(&f.doc),
+            v::Member::Field(f) => doc_text(f.doc()),
             _ => panic!("a field"),
         })
         .collect();
@@ -330,8 +321,9 @@ record Signup:
 #[test]
 fn wrapped_record_with_only_a_docstring() {
     let m = parse_ok("record Handle(str):\n    \"\"\"A handle.\"\"\"\n");
-    assert_eq!(doc_text(&m.decls[0].doc), Some("A handle."));
-    assert!(m.decls[0].members.is_empty());
+    let d = v::DeclParts(&m[0]);
+    assert_eq!(doc_text(d.doc()), Some("A handle."));
+    assert_eq!(d.members().items().len(), 0);
 }
 
 fn parse_errors(src: &str) -> Vec<String> {
@@ -358,10 +350,10 @@ fn misplaced_docstring_is_an_error() {
         FileId(0),
         "record R:\n    a: int\n    \"\"\"Late.\"\"\"\n    b: int\n",
     );
-    let Member::Field(b) = &out.module.decls[0].members[1] else {
+    let Some(v::Member::Field(b)) = v::DeclParts(&out.tree[0]).members().items().nth(1) else {
         panic!("a field")
     };
-    assert_eq!(b.name.name, "b");
+    assert_eq!(b.name().text(), "b");
 }
 
 #[test]

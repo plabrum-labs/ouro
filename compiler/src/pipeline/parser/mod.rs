@@ -13,17 +13,17 @@
 //! "expected ..." error that would land on one is suppressed. Together these
 //! keep one mistake to one diagnostic.
 
+use crate::constructs::imports::Import;
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
-use crate::pipeline::ast::*;
 use crate::pipeline::lexer::{self, Comment, Token, TokenKind as T};
 pub(crate) use draft::DeclDraft;
 pub(crate) use ouro_rt::syntax::{view as v, Kind, Node, View};
 
 pub struct ParseOutput {
-    pub module: Module,
-    /// The module's declarations as the parser builds them; `module.decls`
-    /// is lifted from these.
+    /// `import` and `from ... import` lines, in source order.
+    pub imports: Vec<Import>,
+    /// The file's declarations.
     pub tree: Vec<Node>,
     pub comments: Vec<Comment>,
     /// Lexer and parser diagnostics, sorted by position.
@@ -40,19 +40,14 @@ fn parse_here(file: FileId, src: &str) -> ParseOutput {
     let mut p = Parser::new(file, src, lexed.tokens);
     p.unclosed = lexed.unclosed;
     let (imports, tree) = p.module();
-    let module = Module {
-        imports,
-        decls: tree.iter().map(crate::pipeline::ast::lift::decl).collect(),
-        span: p.sp(0, src.len()),
-    };
     let mut diagnostics = lexed.diagnostics;
     diagnostics.extend(p.diags);
     if !p.too_deep {
-        diagnostics.extend(check_nesting(src, &module));
+        diagnostics.extend(check_nesting(src, &tree));
     }
     diagnostics.sort_by_key(|d| (d.span.file, d.span.start));
     ParseOutput {
-        module,
+        imports,
         tree,
         comments: lexed.comments,
         diagnostics,
@@ -88,26 +83,31 @@ fn first_line(src: &str, span: Span) -> Span {
 /// than [`MAX_NESTING`] (as a long chain like `1 + 1 + ... + 1` is, though
 /// parsing it doesn't recurse), at the innermost statement holding the
 /// deepest point. Walks the tree without recursion.
-fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
+fn check_nesting(src: &str, tree: &[Node]) -> Vec<Diagnostic> {
+    use crate::pipeline::tree::subexprs;
     enum Item<'a> {
-        Stmt(&'a Stmt),
-        Expr(&'a Expr),
+        Stmt(v::Stmt<'a>),
+        Expr(v::Expr<'a>),
+    }
+    fn block<'a>(stack: &mut Vec<(Item<'a>, usize, Span)>, b: v::Block<'a>, depth: usize) {
+        stack.extend(b.stmts().map(|s| (Item::Stmt(s), depth, s.span())));
     }
     let mut diags = Vec::new();
-    let members = module.decls.iter().flat_map(|d| {
-        d.members.iter().filter_map(|m| match m {
-            Member::Decl(d) => Some(d),
-            Member::Field(_) | Member::Const(_) => None,
+    let tops = tree
+        .iter()
+        .filter(|d| d.kind != Kind::Hole)
+        .map(v::DeclParts);
+    let members = tops.clone().flat_map(|d| {
+        d.members().items().filter_map(|m| match m {
+            v::Member::Decl(d) => Some(d.parts()),
+            _ => None,
         })
     });
-    for decl in module.decls.iter().chain(members) {
-        let Some(body) = &decl.body else { continue };
+    for decl in tops.chain(members) {
+        let Some(body) = decl.body() else { continue };
         // (node, its depth, the innermost statement around it)
-        let mut stack: Vec<(Item, usize, Span)> = body
-            .stmts
-            .iter()
-            .map(|s| (Item::Stmt(s), 1, s.span))
-            .collect();
+        let mut stack: Vec<(Item, usize, Span)> = Vec::new();
+        block(&mut stack, body, 1);
         while let Some((node, depth, stmt)) = stack.pop() {
             if depth > MAX_NESTING {
                 diags.push(too_deep_diagnostic(first_line(src, stmt)));
@@ -115,103 +115,54 @@ fn check_nesting(src: &str, module: &Module) -> Vec<Diagnostic> {
             }
             let d = depth + 1;
             match node {
-                Item::Stmt(s) => match &s.kind {
-                    StmtKind::Let { value: e, .. }
-                    | StmtKind::Return(Some(e))
-                    | StmtKind::Raise(Some(e))
-                    | StmtKind::Expr(e) => stack.push((Item::Expr(e), d, s.span)),
-                    StmtKind::Yield { value: e, .. } => stack.push((Item::Expr(e), d, s.span)),
-                    StmtKind::With { call, body, .. } => {
-                        stack.push((Item::Expr(call), d, s.span));
-                        stack.extend(body.stmts.iter().map(|s| (Item::Stmt(s), d, s.span)));
-                    }
-                    StmtKind::Try { body, arms, .. } => {
-                        stack.extend(body.stmts.iter().map(|s| (Item::Stmt(s), d, s.span)));
-                        for arm in arms {
-                            if let Some(g) = &arm.guard {
-                                stack.push((Item::Expr(g), d, s.span));
+                Item::Stmt(s) => {
+                    let at = s.span();
+                    match s {
+                        v::Stmt::Let(l) => stack.push((Item::Expr(l.value()), d, at)),
+                        v::Stmt::Return(r) => {
+                            stack.extend(r.value().map(|e| (Item::Expr(e), d, at)))
+                        }
+                        v::Stmt::Raise(r) => {
+                            stack.extend(r.value().map(|e| (Item::Expr(e), d, at)))
+                        }
+                        v::Stmt::ExprStmt(e) => stack.push((Item::Expr(e.expr()), d, at)),
+                        v::Stmt::Yield(y) => stack.push((Item::Expr(y.value()), d, at)),
+                        v::Stmt::With(w) => {
+                            stack.push((Item::Expr(w.call()), d, at));
+                            block(&mut stack, w.body(), d);
+                        }
+                        v::Stmt::Try(t) => {
+                            block(&mut stack, t.body(), d);
+                            for arm in t.arms() {
+                                if let Some(g) = arm.guard() {
+                                    stack.push((Item::Expr(g), d, at));
+                                }
+                                block(&mut stack, arm.body(), d);
                             }
-                            stack.extend(arm.body.stmts.iter().map(|s| (Item::Stmt(s), d, s.span)));
                         }
-                    }
-                    StmtKind::If {
-                        branches,
-                        else_body,
-                    } => {
-                        let blocks = branches.iter().map(|b| &b.body).chain(else_body);
-                        for b in branches {
-                            stack.push((Item::Expr(&b.cond), d, s.span));
-                        }
-                        for b in blocks {
-                            stack.extend(b.stmts.iter().map(|s| (Item::Stmt(s), d, s.span)));
-                        }
-                    }
-                    StmtKind::Match { scrutinee, arms } => {
-                        stack.push((Item::Expr(scrutinee), d, s.span));
-                        for arm in arms {
-                            if let Some(g) = &arm.guard {
-                                stack.push((Item::Expr(g), d, s.span));
+                        v::Stmt::If(i) => {
+                            for b in i.branches() {
+                                stack.push((Item::Expr(b.cond()), d, at));
                             }
-                            stack.extend(arm.body.stmts.iter().map(|s| (Item::Stmt(s), d, s.span)));
+                            for b in i.branches().map(|b| b.body()).chain(i.else_body()) {
+                                block(&mut stack, b, d);
+                            }
                         }
+                        v::Stmt::Match(m) => {
+                            stack.push((Item::Expr(m.scrutinee()), d, at));
+                            for arm in m.arms() {
+                                let v::Arm::Case(arm) = arm else { continue };
+                                if let Some(g) = arm.guard() {
+                                    stack.push((Item::Expr(g), d, at));
+                                }
+                                block(&mut stack, arm.body(), d);
+                            }
+                        }
+                        v::Stmt::Pass(_) | v::Stmt::StmtError(_) => {}
                     }
-                    StmtKind::Return(None)
-                    | StmtKind::Raise(None)
-                    | StmtKind::Pass
-                    | StmtKind::Error => {}
-                },
+                }
                 Item::Expr(e) => {
-                    let kids: Vec<&Expr> = match &e.kind {
-                        ExprKind::Paren(x)
-                        | ExprKind::Spread(x)
-                        | ExprKind::Unary { operand: x, .. }
-                        | ExprKind::Field { base: x, .. } => vec![x],
-                        ExprKind::Binary { lhs, rhs, .. }
-                        | ExprKind::Index {
-                            base: lhs,
-                            index: rhs,
-                        } => vec![lhs, rhs],
-                        ExprKind::Slice { base, lo, hi } => std::iter::once(&**base)
-                            .chain(lo.iter().map(|x| &**x))
-                            .chain(hi.iter().map(|x| &**x))
-                            .collect(),
-                        ExprKind::Cond {
-                            then,
-                            cond,
-                            otherwise,
-                        } => vec![then, cond, otherwise],
-                        ExprKind::Call { func, args } => std::iter::once(&**func)
-                            .chain(args.iter().map(|a| &a.value))
-                            .collect(),
-                        ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Dict(items) => {
-                            items.iter().collect()
-                        }
-                        ExprKind::Lambda(l) => vec![&l.body],
-                        ExprKind::Quote(q) => q.holes.iter().map(|h| &h.expr).collect(),
-                        ExprKind::Hole(_) => Vec::new(),
-                        ExprKind::Comprehension { elem, clauses }
-                        | ExprKind::DictComp { elem, clauses } => std::iter::once(&**elem)
-                            .chain(clauses.iter().map(|c| match c {
-                                CompClause::For { iter, .. } => iter,
-                                CompClause::If { cond, .. } => cond,
-                            }))
-                            .collect(),
-                        ExprKind::FStr(parts) => parts
-                            .iter()
-                            .filter_map(|p| match p {
-                                FStrPart::Expr(x, _) => Some(x),
-                                FStrPart::Lit { .. } => None,
-                            })
-                            .collect(),
-                        ExprKind::Int(_)
-                        | ExprKind::Float(_)
-                        | ExprKind::Str(_)
-                        | ExprKind::Bool(_)
-                        | ExprKind::None
-                        | ExprKind::Name(_)
-                        | ExprKind::Error => Vec::new(),
-                    };
-                    stack.extend(kids.into_iter().map(|x| (Item::Expr(x), d, stmt)));
+                    stack.extend(subexprs(e).into_iter().map(|x| (Item::Expr(x), d, stmt)))
                 }
             }
         }

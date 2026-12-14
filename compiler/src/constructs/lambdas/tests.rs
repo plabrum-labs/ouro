@@ -1,6 +1,6 @@
-use crate::pipeline::ast::*;
 use crate::pipeline::parser::tests::*;
 use crate::pipeline::sema::checker::tests::*;
+use crate::pipeline::tree::v;
 
 #[test]
 fn lambdas() {
@@ -22,16 +22,13 @@ fn lambdas() {
     assert_eq!(expr_of("(fn(x) => x)(1)"), "(call (paren (fn (x) x)) 1)");
     // A return type before `=>`.
     let m = parse_ok("def f() -> None:\n    g = fn(x: int) -> int | None => x\n");
-    let StmtKind::Let { value, .. } = &m.decls[0].body.as_ref().unwrap().stmts[0].kind else {
+    let v::Stmt::Let(g) = body_of(&m, 0)[0] else {
         panic!()
     };
-    let ExprKind::Lambda(l) = &value.kind else {
+    let v::Expr::Lambda(l) = g.value() else {
         panic!()
     };
-    assert!(matches!(
-        l.ret.as_ref().unwrap().kind,
-        TypeExprKind::Union(_)
-    ));
+    assert!(matches!(l.ret().unwrap(), v::TypeExpr::TUnion(_)));
 }
 
 #[test]

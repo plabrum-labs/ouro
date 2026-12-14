@@ -1,21 +1,22 @@
 use crate::driver::span::FileId;
-use crate::pipeline::ast::*;
 use crate::pipeline::parser::parse;
+use crate::pipeline::parser::tests::body_of;
 use crate::pipeline::sema::checker::tests::*;
+use crate::pipeline::tree::v;
 
 #[test]
 fn bad_if_condition_keeps_block() {
     let src = "def f(x: int) -> int:\n    if x < < 1:\n        return 1\n    return 2\n";
     let out = parse(FileId(0), src);
     assert_eq!(out.diagnostics.len(), 1, "{:#?}", out.diagnostics);
-    let stmts = &out.module.decls[0].body.as_ref().unwrap().stmts;
-    let StmtKind::If { branches, .. } = &stmts[0].kind else {
+    let v::Stmt::If(i) = body_of(&out.tree, 0)[0] else {
         panic!()
     };
-    assert!(matches!(branches[0].cond.kind, ExprKind::Error));
+    let first = i.branches().next().unwrap();
+    assert!(matches!(first.cond(), v::Expr::ErrorExpr(_)));
     assert!(matches!(
-        branches[0].body.stmts[0].kind,
-        StmtKind::Return(Some(_))
+        first.body().stmts().next().unwrap(),
+        v::Stmt::Return(r) if r.value().is_some()
     ));
 }
 

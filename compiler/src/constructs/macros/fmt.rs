@@ -1,6 +1,6 @@
-use crate::pipeline::ast::ident_hole;
 use crate::pipeline::fmt::doc::{text, Doc};
 use crate::pipeline::fmt::{blank_lines, column, line_start, Formatter};
+use crate::pipeline::tree::ident_hole;
 use crate::pipeline::tree::{head_word, kw_span, v, View};
 
 impl Formatter<'_> {

@@ -12,8 +12,8 @@
 //! Everything comes from the checker's tables, so it works on files with
 //! errors: whatever parsed and resolved can be navigated.
 
+use crate::constructs::imports::ImportKind;
 use crate::driver::span::{FileId, Span};
-use crate::pipeline::ast::ImportKind;
 use crate::pipeline::sema::info::TypeKind;
 use crate::pipeline::sema::resolve::{FuncId, Item, Res};
 use crate::pipeline::sema::typed::MemberRef;

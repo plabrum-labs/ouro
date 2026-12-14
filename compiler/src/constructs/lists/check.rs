@@ -1,9 +1,9 @@
 //! The methods of `list[T]`: `map`, `filter`, `fold`, `sorted`, `any`, `all`
 //! and `find`.
 
+use crate::constructs::operators::UnaryOp;
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::Builtin;

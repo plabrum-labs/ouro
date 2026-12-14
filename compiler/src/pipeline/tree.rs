@@ -3,11 +3,12 @@
 
 pub use ouro_rt::syntax::{view as v, Kind, Node, View};
 
+use crate::constructs::operators::{BinOp, UnaryOp};
+use crate::constructs::strings::FormatSpec;
 use crate::driver::span::Span;
-use crate::pipeline::ast::{lift, BinOp, FormatSpec, UnaryOp};
 
 pub fn bin_op(b: v::Binary) -> BinOp {
-    lift::binop(b.op().text()).unwrap_or(BinOp::Add)
+    BinOp::of(b.op().text()).unwrap_or(BinOp::Add)
 }
 
 pub fn unary_op(u: v::Unary) -> UnaryOp {
@@ -31,7 +32,7 @@ pub fn bool_value(b: v::Bool) -> bool {
 }
 
 pub fn spec(s: Option<v::Spec>) -> Option<FormatSpec> {
-    s.and_then(lift::format_spec)
+    s.and_then(FormatSpec::of)
 }
 
 pub fn strip_parens(e: v::Expr) -> v::Expr {
@@ -171,4 +172,9 @@ pub fn head_word(k: Kind) -> &'static str {
         Kind::Use => "form",
         _ => "hole",
     }
+}
+
+/// The hole a name in a quote stands for: `{2}` is hole 2.
+pub fn ident_hole(name: &str) -> Option<usize> {
+    name.strip_prefix('{')?.strip_suffix('}')?.parse().ok()
 }

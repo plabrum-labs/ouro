@@ -13,7 +13,7 @@ pub mod unused;
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
-use crate::pipeline::ast::Module;
+use ouro_rt::syntax::Node;
 
 pub use typed::Typed;
 
@@ -23,10 +23,10 @@ pub type Srcs<'a> = &'a (dyn Fn(FileId) -> &'a str + Sync);
 /// Resolve and type-check one parsed file. `src` is its text (used to quote
 /// code in messages); `syntax_errors` are the spans of the parser's
 /// diagnostics for it. Diagnostics are in no particular order.
-pub fn analyze(module: &Module, src: &str, syntax_errors: &[Span]) -> (Typed, Vec<Diagnostic>) {
+pub fn analyze(tree: &[Node], src: &str, syntax_errors: &[Span]) -> (Typed, Vec<Diagnostic>) {
     use crate::driver::source::{PRELUDE_FILE, PRELUDE_SRC};
-    let mut program =
-        crate::driver::source::Program::single(module.span.file, "main", module.clone());
+    let file = tree.first().map_or(FileId(0), |d| d.span.file);
+    let mut program = crate::driver::source::Program::single(file, "main", tree.to_vec());
     let mut diags = crate::constructs::macros::expand(&mut program, None, None);
     let text = |f: FileId| if f == PRELUDE_FILE { PRELUDE_SRC } else { src };
     let (typed, sema) = analyze_program(&program, &text, syntax_errors);

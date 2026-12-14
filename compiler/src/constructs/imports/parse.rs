@@ -1,4 +1,4 @@
-use crate::pipeline::ast::*;
+use crate::constructs::imports::{Ident, Import, ImportKind, ModPath};
 use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::*;
 

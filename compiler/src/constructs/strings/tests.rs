@@ -1,10 +1,10 @@
 use crate::constructs::strings::fmt::string;
 use crate::driver::span::FileId;
-use crate::pipeline::ast::*;
 use crate::pipeline::fmt::tests::fmt;
 use crate::pipeline::parser::parse;
 use crate::pipeline::parser::tests::*;
 use crate::pipeline::sema::checker::tests::{diags, typed};
+use crate::pipeline::tree::v;
 
 #[test]
 fn quotes() {
@@ -35,20 +35,20 @@ fn literals_and_fstrings() {
 fn fstring_expression_spans_point_into_the_file() {
     let src = "def f() -> None:\n    x = f\"a{ bb + 1 }\"\n";
     let m = parse_ok(src);
-    let StmtKind::Let { value, .. } = &m.decls[0].body.as_ref().unwrap().stmts[0].kind else {
+    let v::Stmt::Let(x) = body_of(&m, 0)[0] else {
         panic!()
     };
-    let ExprKind::FStr(parts) = &value.kind else {
+    let v::Expr::Fstr(f) = x.value() else {
         panic!()
     };
-    let FStrPart::Expr(e, _) = &parts[1] else {
+    let Some(v::FstrPart::FstrExpr(part)) = f.parts().nth(1) else {
         panic!()
     };
-    let ExprKind::Binary { lhs, .. } = &e.kind else {
-        panic!()
-    };
-    assert_eq!(&src[lhs.span.start..lhs.span.end], "bb");
-    assert_eq!(&src[e.span.start..e.span.end], "bb + 1");
+    let e = part.expr();
+    let v::Expr::Binary(b) = e else { panic!() };
+    let lhs = b.lhs().span();
+    assert_eq!(&src[lhs.start..lhs.end], "bb");
+    assert_eq!(&src[e.span().start..e.span().end], "bb + 1");
 }
 
 #[test]
@@ -95,7 +95,7 @@ fn str_method_arguments_are_checked() {
 fn the_free_string_functions_name_their_methods() {
     let notes = |src: &str| {
         let out = crate::pipeline::parser::parse(crate::driver::span::FileId(0), src);
-        let (_, d) = crate::pipeline::sema::analyze(&out.module, src, &[]);
+        let (_, d) = crate::pipeline::sema::analyze(&out.tree, src, &[]);
         d.into_iter().flat_map(|d| d.notes).collect::<Vec<_>>()
     };
     assert_eq!(
