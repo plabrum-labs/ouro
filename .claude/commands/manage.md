@@ -1,6 +1,6 @@
 ---
 description: Run a task unattended as a manager that delegates to Sonnet subagents, commits on a feature branch, squash-merges it into main, and never stops to ask
-argument-hint: <what to do, e.g. "carry out compiler/src/constructs/macros/PLAN.md">
+argument-hint: <what to do, e.g. "carry out OURO-41">
 ---
 
 # Task
@@ -17,11 +17,11 @@ You're the **manager** for the task above, in the Ouro repo (a toy language: Pyt
 
 - Delegate all reading and editing of large files to subagents. Don't read source files over about 500 lines yourself.
 - Check work with `git status`, `git diff --stat`, `git diff -M --stat` (moves should show as renames), `wc -l`, `grep`, and test runs. Don't read whole diffs.
-- Read only the `CLAUDE.md` files and code the task needs. If it names a plan (a `PLAN.md`), that plan is the source of truth: follow it, don't redesign it.
+- Read only the `CLAUDE.md` files and code the task needs. If it names a plan (a tt ticket, or a plan in a ticket's comments), that plan is the source of truth: follow it, don't redesign it. Plans live in tt, never in the repo: don't write or commit a plan file.
 
 ## Setup
 
-**Resuming.** If the task says to resume a branch, don't do steps 1–2 or Planning. Switch to that branch. If it has uncommitted changes, they're from the interrupted step: keep them with `git stash push -u -m "interrupted"` and redo that step. Read the branch's `PLAN.md` if it has one, check what's done with `git log --oneline main..<branch>`, and carry on from the step the task names.
+**Resuming.** If the task says to resume a branch, don't do steps 1–2 or Planning. Switch to that branch. If it has uncommitted changes, they're from the interrupted step: keep them with `git stash push -u -m "interrupted"` and redo that step. Read the plan in the ticket's tt comments if it has one, check what's done with `git log --oneline main..<branch>`, and carry on from the step the task names.
 
 1. Be on `main`. If there are uncommitted changes that aren't yours, commit them on `main` first as `wip: uncommitted work before <task>`, so nothing gets lost or mixed into your commits.
 2. Create the feature branch from `main` and switch to it: `git switch -c <prefix>/<short-name>`, for example `layout/constructs`. If that name is taken, add `-2`.
@@ -36,11 +36,11 @@ Only when Setup step 4 sends you here. At most **one planner per run**.
 
 1. Start it with the Agent tool, `subagent_type: "Plan"`, `model: "opus"`, using the planner template below. The Plan agent can read but not edit, and can't start agents of its own.
 2. Check what comes back against the guards below. If it breaks any, send it back once with SendMessage, naming the guard. If the second answer still breaks one, stop (step 4).
-3. If it passes: write it to `PLAN.md` in the folder the work is mostly in (the repo root if none), commit it as the first commit on the feature branch (`<prefix>: plan`), and carry it out like any named plan.
+3. If it passes: add it as a comment on the tt ticket (`tt issue addComment <REF> --body "<plan>"`) and carry it out like any named plan. If the task isn't a tt ticket, keep the plan in this conversation and put it in your final summary. Never write it to a file in the repo or commit it.
 4. If the planner answers **needs a decision**: stop. Don't write code and don't merge anything, and don't create tickets yourself. Put its open questions in your final summary and end with `RESULT: needs-decision` (see "The last lines").
 
 **Guards.** A plan passes only if:
-- Every step is one subagent's work and one commit. A step may repeat the same change over a named list (for example "move each construct: records, enums, …"); then each item is its own commit. There is **no limit on the number of steps**: a big ticket gets a long plan, not a split. If the run runs low on context partway through, it stops and gets resumed from the committed plan (see "You're running low on context").
+- Every step is one subagent's work and one commit. A step may repeat the same change over a named list (for example "move each construct: records, enums, …"); then each item is its own commit. There is **no limit on the number of steps**: a big ticket gets a long plan, not a split. If the run runs low on context partway through, it stops and gets resumed from the plan in tt (see "You're running low on context").
 - **It covers the whole ticket.** Nothing is left for later: no "phase 2", "follow-up", "future work", "optional", "nice to have" or TODOs.
 - **It makes no language design decision.** Syntax and semantics come from the ticket, the `CLAUDE.md` files or the existing code; if one is missing, the answer is **needs a decision**. The planner does decide internal details itself (names of private functions, file splits, test layout).
 - Each step names its files, what changes, and its fast check.
