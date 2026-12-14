@@ -10,7 +10,7 @@
 
 Older code that mixes constructs is still in `pipeline/` (all of dates, for example). If a construct's folder doesn't have it, grep `pipeline/`.
 
-`constructs/{web,orm,deps,guards}` and `library/legacy_*.ouro` are the old compiler-known web framework, being replaced by Ouro libraries. Don't extend them.
+The shipped libraries (`orm`, `web`, `deps`, `regex`, ...) are Ouro in `driver/source/library/`; much of their API is `...` stubs still to be written. `library/next/` holds `core` and `dates`, parsed but not registered until they replace the built-in types.
 
 ## A construct folder
 
@@ -55,7 +55,7 @@ Every stage returns its output and its diagnostics, and keeps going after an err
 
 ## Macros
 
-`constructs/macros/`. The expand stage runs on the linked program, module by module, until no macro use is left: top-level uses (`word name [on x] [(...)] [-> T] [: block]`), expression and method-position uses of imported macros, `and`/`or`/`elif` (shipped macros, no import needed), and `contract C(derive=m)`, which runs `m` for each type implementing `C` and splices the `def`s it returns as methods.
+`constructs/macros/`. The expand stage runs on the linked program, module by module, until no macro use is left: top-level uses (`word name [on x] [(...)] [-> T] [: block]`, parsed in `macros/use_parse.rs`; a block whose first line is `name: T` is record fields), expression and method-position uses of imported macros, `and`/`or`/`elif` (shipped macros, no import needed), and `contract C(derive=m)`, which runs `m` for each type implementing `C` and splices the `def`s it returns as methods.
 
 - What a macro author sees is in `driver/source/library/macros.ouro`: `Syntax` (`kind`, `text`, `children`, `at`), `Use`, views (`Param`, `Setting`, `Def`, `FieldDef`, `Definition`), `error(node, msg)`, `definition(name)`, `collect(target, item)`. Code is built with `quote:` and `{x}` / `{..xs}` holes (in names, parameter lists, types, members, keyword arguments) and with builders (`Syntax.name`, `Syntax.call`, `use.as_def()`, `use.as_record(...)`), so a macro never touches a declaration's slot positions.
 - The compiler encodes the use (`encode.rs`), runs the macro, and decodes the result (`decode.rs`). Decoded nodes get fresh span marks; the `expansions` table maps them back to the macro for messages.
