@@ -1,5 +1,6 @@
 //! What a macro returned: [`Node`] → AST.
 
+use ouro_rt::syntax::Kind;
 use std::collections::{HashMap, HashSet};
 
 use ouro_rt::macros::Node;
@@ -100,11 +101,7 @@ impl Dec<'_> {
 
     fn bad(&mut self, n: &Node, expected: &str) {
         let span = self.span(n.at);
-        let found = if n.kind.is_empty() {
-            "nothing"
-        } else {
-            &n.kind
-        };
+        let found = n.kind.name();
         self.diags.push(Diagnostic::error(
             span,
             format!(
@@ -143,14 +140,14 @@ impl Dec<'_> {
     }
 
     fn opt<T>(&mut self, n: &Node, f: impl FnOnce(&mut Self, &Node) -> R<T>) -> R<Option<T>> {
-        if n.kind == "absent" {
+        if n.kind == Kind::Absent {
             return Ok(None);
         }
         f(self, n).map(Some)
     }
 
     fn flag(&mut self, n: &Node) -> Option<Span> {
-        (n.kind != "absent").then(|| self.span(n.at))
+        (n.kind != Kind::Absent).then(|| self.span(n.at))
     }
 
     // ----- expressions ---------------------------------------------------------
@@ -170,32 +167,32 @@ impl Dec<'_> {
 
     fn expr_kind(&mut self, n: &Node) -> R<ExprKind> {
         let c = &n.children;
-        Ok(match n.kind.as_str() {
-            "int" => match n.text.parse() {
+        Ok(match n.kind {
+            Kind::Int => match n.text.parse() {
                 Ok(v) => ExprKind::Int(v),
                 Err(_) => return self.malformed(n, "an `int`"),
             },
-            "float" => match n.text.parse() {
+            Kind::Float => match n.text.parse() {
                 Ok(v) => ExprKind::Float(v),
                 Err(_) => return self.malformed(n, "a `float`"),
             },
-            "str" => ExprKind::Str(n.text.clone()),
-            "bool" => ExprKind::Bool(n.text == "True"),
-            "none" => ExprKind::None,
-            "name" => ExprKind::Name(n.text.clone()),
-            "fstr" => {
+            Kind::Str => ExprKind::Str(n.text.clone()),
+            Kind::Bool => ExprKind::Bool(n.text == "True"),
+            Kind::NoneLit => ExprKind::None,
+            Kind::Name => ExprKind::Name(n.text.clone()),
+            Kind::Fstr => {
                 let mut parts = Vec::new();
                 for p in c {
-                    match p.kind.as_str() {
-                        "fstr_lit" => parts.push(FStrPart::Lit {
+                    match p.kind {
+                        Kind::FstrLit => parts.push(FStrPart::Lit {
                             value: p.text.clone(),
                             span: self.span(p.at),
                         }),
-                        "fstr_expr" => {
+                        Kind::FstrExpr => {
                             let x = self.kid(p, 0, "an f-string part")?;
                             let x = self.expr(x);
                             let spec = match p.children.get(1) {
-                                Some(s) if s.kind == "spec" => self.spec(s),
+                                Some(s) if s.kind == Kind::Spec => self.spec(s),
                                 _ => None,
                             };
                             parts.push(FStrPart::Expr(x, spec));
@@ -208,12 +205,12 @@ impl Dec<'_> {
                 }
                 ExprKind::FStr(parts)
             }
-            "call" => {
+            Kind::Call => {
                 let func = self.kid(n, 0, "a function")?;
                 let func = Box::new(self.expr(func));
                 let mut args = Vec::new();
                 for a in &c[1..] {
-                    if a.kind != "arg" {
+                    if a.kind != Kind::Arg {
                         self.bad(a, "an argument");
                         return Err(());
                     }
@@ -231,20 +228,20 @@ impl Dec<'_> {
                 }
                 ExprKind::Call { func, args }
             }
-            "field" => {
+            Kind::Field => {
                 let base = self.kid(n, 0, "a value")?;
                 let base = Box::new(self.expr(base));
                 let name = self.ident(&n.text, n.at);
                 ExprKind::Field { base, name }
             }
-            "index" => {
+            Kind::Index => {
                 let (b, i) = (self.kid(n, 0, "a value")?, self.kid(n, 1, "an index")?);
                 ExprKind::Index {
                     base: Box::new(self.expr(b)),
                     index: Box::new(self.expr(i)),
                 }
             }
-            "slice" => {
+            Kind::Slice => {
                 let b = self.kid(n, 0, "a value")?;
                 let (lo, hi) = (
                     self.kid(n, 1, "a lower bound")?,
@@ -256,11 +253,11 @@ impl Dec<'_> {
                     hi: self.opt(hi, |s, x| Ok(Box::new(s.expr(x))))?,
                 }
             }
-            "paren" => ExprKind::Paren(Box::new({
+            Kind::Paren => ExprKind::Paren(Box::new({
                 let k = self.kid(n, 0, "an expression")?;
                 self.expr(k)
             })),
-            "unary" => {
+            Kind::Unary => {
                 let op = match n.text.as_str() {
                     "-" => UnaryOp::Neg,
                     "not" => UnaryOp::Not,
@@ -278,7 +275,7 @@ impl Dec<'_> {
                     operand,
                 }
             }
-            "binary" => {
+            Kind::Binary => {
                 let Some(op) = binop(&n.text) else {
                     return self.malformed(n, "an operator");
                 };
@@ -291,14 +288,14 @@ impl Dec<'_> {
                     rhs: Box::new(self.expr(r)),
                 }
             }
-            "list" => ExprKind::List(self.exprs(c)),
-            "spread" => {
+            Kind::List => ExprKind::List(self.exprs(c)),
+            Kind::Spread => {
                 let k = self.kid(n, 0, "a list")?;
                 ExprKind::Spread(Box::new(self.expr(k)))
             }
-            "tuple" => ExprKind::Tuple(self.exprs(c)),
-            "dict" => ExprKind::Dict(self.exprs(c)),
-            "comp" | "dict_comp" => {
+            Kind::Tuple => ExprKind::Tuple(self.exprs(c)),
+            Kind::Dict => ExprKind::Dict(self.exprs(c)),
+            Kind::Comp | Kind::DictComp => {
                 let elem = Box::new({
                     let k = self.kid(n, 0, "an element")?;
                     self.expr(k)
@@ -308,8 +305,8 @@ impl Dec<'_> {
                     let span = self.span(cl.at);
                     let x = self.kid(cl, 0, "a clause")?;
                     let x = self.expr(x);
-                    clauses.push(match cl.kind.as_str() {
-                        "comp_for" => CompClause::For {
+                    clauses.push(match cl.kind {
+                        Kind::CompFor => CompClause::For {
                             target: self.bind_targets(
                                 &cl.text,
                                 span,
@@ -318,20 +315,20 @@ impl Dec<'_> {
                             iter: x,
                             span,
                         },
-                        "comp_if" => CompClause::If { cond: x, span },
+                        Kind::CompIf => CompClause::If { cond: x, span },
                         _ => {
                             self.bad(cl, "a `for` or `if` clause");
                             return Err(());
                         }
                     });
                 }
-                if n.kind == "dict_comp" {
+                if n.kind == Kind::DictComp {
                     ExprKind::DictComp { elem, clauses }
                 } else {
                     ExprKind::Comprehension { elem, clauses }
                 }
             }
-            "cond" => {
+            Kind::Cond => {
                 let (t, k, o) = (
                     self.kid(n, 0, "a value")?,
                     self.kid(n, 1, "a condition")?,
@@ -343,7 +340,7 @@ impl Dec<'_> {
                     otherwise: Box::new(self.expr(o)),
                 }
             }
-            "lambda" => {
+            Kind::Lambda => {
                 let ps = self.kid(n, 0, "parameters")?;
                 let params = ps
                     .children
@@ -364,11 +361,11 @@ impl Dec<'_> {
                     fn_span,
                 }))
             }
-            "error" => {
+            Kind::Error => {
                 self.error_node(n);
                 return Err(());
             }
-            "error_expr" => return Err(()),
+            Kind::ErrorExpr => return Err(()),
             _ => return self.malformed(n, "an expression"),
         })
     }
@@ -398,11 +395,11 @@ impl Dec<'_> {
     }
 
     pub(crate) fn param(&mut self, n: &Node) -> R<Param> {
-        if n.kind == "error" {
+        if n.kind == Kind::Error {
             self.error_node(n);
             return Err(());
         }
-        if n.kind != "param" {
+        if n.kind != Kind::Param {
             return self.malformed(n, "a parameter");
         }
         let span = self.span(n.at);
@@ -433,19 +430,19 @@ impl Dec<'_> {
     }
 
     fn ty_kind(&mut self, n: &Node) -> R<TypeExprKind> {
-        Ok(match n.kind.as_str() {
-            "t_name" | "name" => TypeExprKind::Name {
+        Ok(match n.kind {
+            Kind::TName | Kind::Name => TypeExprKind::Name {
                 name: self.ident(&n.text, n.at),
                 args: n.children.iter().map(|c| self.ty(c)).collect(),
             },
             // `Model[X]` in an expression quote, where a type goes.
-            "index" => {
+            Kind::Index => {
                 let base = self.kid(n, 0, "a type name")?;
                 let index = self.kid(n, 1, "a type argument")?;
-                if base.kind != "name" || !base.children.is_empty() {
+                if base.kind != Kind::Name || !base.children.is_empty() {
                     return self.malformed(n, "a type");
                 }
-                let args = if index.kind == "tuple" {
+                let args = if index.kind == Kind::Tuple {
                     index.children.iter().map(|c| self.ty(c)).collect()
                 } else {
                     vec![self.ty(index)]
@@ -455,9 +452,9 @@ impl Dec<'_> {
                     args,
                 }
             }
-            "t_none" => TypeExprKind::None,
-            "t_union" => TypeExprKind::Union(n.children.iter().map(|c| self.ty(c)).collect()),
-            "t_fn" => {
+            Kind::TNone => TypeExprKind::None,
+            Kind::TUnion => TypeExprKind::Union(n.children.iter().map(|c| self.ty(c)).collect()),
+            Kind::TFn => {
                 let ps = self.kid(n, 0, "parameter types")?;
                 let params = ps.children.iter().map(|c| self.ty(c)).collect();
                 let ret = Box::new({
@@ -475,7 +472,7 @@ impl Dec<'_> {
                     raises,
                 }
             }
-            "t_param" => {
+            Kind::TParam => {
                 let ty = Box::new({
                     let k = self.kid(n, 0, "a type")?;
                     self.ty(k)
@@ -488,12 +485,12 @@ impl Dec<'_> {
                     default,
                 }
             }
-            "t_paren" => TypeExprKind::Paren(Box::new({
+            Kind::TParen => TypeExprKind::Paren(Box::new({
                 let k = self.kid(n, 0, "a type")?;
                 self.ty(k)
             })),
-            "t_error" => TypeExprKind::Error,
-            "error" => {
+            Kind::TError => TypeExprKind::Error,
+            Kind::Error => {
                 self.error_node(n);
                 return Err(());
             }
@@ -502,7 +499,7 @@ impl Dec<'_> {
     }
 
     fn raises(&mut self, n: &Node) -> R<Raises> {
-        if n.kind != "raises" {
+        if n.kind != Kind::Raises {
             return self.malformed(n, "`raises`");
         }
         Ok(Raises {
@@ -515,7 +512,7 @@ impl Dec<'_> {
 
     pub(crate) fn block(&mut self, n: &Node) -> Block {
         let span = self.span(n.at);
-        if n.kind != "block" {
+        if n.kind != Kind::Block {
             self.bad(n, "a block");
             return Block {
                 stmts: Vec::new(),
@@ -532,7 +529,7 @@ impl Dec<'_> {
     pub(crate) fn stmts(&mut self, ns: &[Node]) -> Vec<Stmt> {
         let mut out = Vec::new();
         for c in ns {
-            if c.kind == "stmts" {
+            if c.kind == Kind::Stmts {
                 out.extend(self.stmts(&c.children));
             } else {
                 out.push(self.stmt(c));
@@ -578,8 +575,8 @@ impl Dec<'_> {
 
     fn stmt_kind(&mut self, n: &Node, span: Span) -> R<StmtKind> {
         let c = &n.children;
-        Ok(match n.kind.as_str() {
-            "let" => {
+        Ok(match n.kind {
+            Kind::Let => {
                 let t = self.kid(n, 0, "a type")?;
                 let ty = self.opt(t, |s, t| Ok(s.ty(t)))?;
                 let value = {
@@ -606,11 +603,11 @@ impl Dec<'_> {
                     except,
                 }
             }
-            "return" => {
+            Kind::Return => {
                 let e = self.kid(n, 0, "a value")?;
                 StmtKind::Return(self.opt(e, |s, e| Ok(s.expr(e)))?)
             }
-            "if" => {
+            Kind::If => {
                 let Some((last, branches)) = c.split_last() else {
                     return self.malformed(n, "an `if`");
                 };
@@ -638,16 +635,16 @@ impl Dec<'_> {
                     else_body: self.opt(last, |s, b| Ok(s.block(b)))?,
                 }
             }
-            "pass" => StmtKind::Pass,
-            "expr_stmt" => StmtKind::Expr({
+            Kind::Pass => StmtKind::Pass,
+            Kind::ExprStmt => StmtKind::Expr({
                 let k = self.kid(n, 0, "an expression")?;
                 self.expr(k)
             }),
-            "raise" => {
+            Kind::Raise => {
                 let e = self.kid(n, 0, "a value")?;
                 StmtKind::Raise(self.opt(e, |s, e| Ok(s.expr(e)))?)
             }
-            "try" => {
+            Kind::Try => {
                 let body = {
                     let k = self.kid(n, 0, "a block")?;
                     self.block(k)
@@ -675,7 +672,7 @@ impl Dec<'_> {
                     try_span: span,
                 }
             }
-            "match" => {
+            Kind::Match => {
                 let scrutinee = {
                     let k = self.kid(n, 0, "a value")?;
                     self.expr(k)
@@ -701,7 +698,7 @@ impl Dec<'_> {
                 }
                 StmtKind::Match { scrutinee, arms }
             }
-            "yield" => StmtKind::Yield {
+            Kind::Yield => StmtKind::Yield {
                 target: (!n.text.is_empty()).then(|| self.bind_target(&n.text, span)),
                 value: {
                     let k = self.kid(n, 0, "a value")?;
@@ -709,7 +706,7 @@ impl Dec<'_> {
                 },
                 yield_span: span,
             },
-            "with" => StmtKind::With {
+            Kind::With => StmtKind::With {
                 call: {
                     let k = self.kid(n, 0, "a call")?;
                     self.expr(k)
@@ -721,12 +718,12 @@ impl Dec<'_> {
                 },
                 with_span: span,
             },
-            "stmt_error" => StmtKind::Error,
-            "error" => {
+            Kind::StmtError => StmtKind::Error,
+            Kind::Error => {
                 self.error_node(n);
                 return Err(());
             }
-            _ if super::is_expr_kind(&n.kind) => StmtKind::Expr(self.expr(n)),
+            _ if super::is_expr_kind(n.kind) => StmtKind::Expr(self.expr(n)),
             _ => return self.malformed(n, "a statement"),
         })
     }
@@ -747,21 +744,21 @@ impl Dec<'_> {
     }
 
     fn pattern_kind(&mut self, n: &Node) -> R<PatternKind> {
-        Ok(match n.kind.as_str() {
-            "p_wild" => PatternKind::Wildcard,
-            "p_bind" => PatternKind::Binding(self.ident(&n.text, n.at)),
-            "p_lit" => {
+        Ok(match n.kind {
+            Kind::PWild => PatternKind::Wildcard,
+            Kind::PBind => PatternKind::Binding(self.ident(&n.text, n.at)),
+            Kind::PLit => {
                 let l = self.kid(n, 0, "a literal")?;
-                PatternKind::Literal(match l.kind.as_str() {
-                    "int" => Literal::Int(l.text.parse().map_err(|_| ())?),
-                    "float" => Literal::Float(l.text.parse().map_err(|_| ())?),
-                    "str" => Literal::Str(l.text.clone()),
-                    "bool" => Literal::Bool(l.text == "True"),
+                PatternKind::Literal(match l.kind {
+                    Kind::Int => Literal::Int(l.text.parse().map_err(|_| ())?),
+                    Kind::Float => Literal::Float(l.text.parse().map_err(|_| ())?),
+                    Kind::Str => Literal::Str(l.text.clone()),
+                    Kind::Bool => Literal::Bool(l.text == "True"),
                     _ => return self.malformed(l, "a literal"),
                 })
             }
-            "p_none" => PatternKind::None,
-            "p_ctor" => {
+            Kind::PNone => PatternKind::None,
+            Kind::PCtor => {
                 let ts = self.kid(n, 0, "type arguments")?;
                 let targs = self.opt(ts, |s, ts| {
                     Ok(ts.children.iter().map(|t| s.ty(t)).collect())
@@ -793,20 +790,20 @@ impl Dec<'_> {
                     args,
                 }
             }
-            "p_or" => PatternKind::Or(self.patterns(&n.children)),
-            "p_as" => PatternKind::As {
+            Kind::POr => PatternKind::Or(self.patterns(&n.children)),
+            Kind::PAs => PatternKind::As {
                 pat: Box::new({
                     let k = self.kid(n, 0, "a pattern")?;
                     self.pattern(k)
                 }),
                 name: self.ident(&n.text, n.at),
             },
-            "p_paren" => PatternKind::Paren(Box::new({
+            Kind::PParen => PatternKind::Paren(Box::new({
                 let k = self.kid(n, 0, "a pattern")?;
                 self.pattern(k)
             })),
-            "p_tuple" => PatternKind::Tuple(self.patterns(&n.children)),
-            "p_list" => {
+            Kind::PTuple => PatternKind::Tuple(self.patterns(&n.children)),
+            Kind::PList => {
                 let items = self.kid(n, 0, "patterns")?;
                 let items = self.patterns(&items.children);
                 let r = self.kid(n, 1, "a rest")?;
@@ -822,8 +819,8 @@ impl Dec<'_> {
                 })?;
                 PatternKind::List { items, rest }
             }
-            "p_error" => PatternKind::Error,
-            "error" => {
+            Kind::PError => PatternKind::Error,
+            Kind::Error => {
                 self.error_node(n);
                 return Err(());
             }
@@ -834,14 +831,14 @@ impl Dec<'_> {
     // ----- declarations ------------------------------------------------------------
 
     fn doc(&mut self, n: &Node) -> Option<DocString> {
-        (n.kind == "doc").then(|| DocString {
+        (n.kind == Kind::Doc).then(|| DocString {
             text: n.text.clone(),
             span: self.span(n.at),
         })
     }
 
     fn field(&mut self, n: &Node) -> R<Field> {
-        if n.kind != "field" {
+        if n.kind != Kind::Field {
             return self.malformed(n, "a field");
         }
         let span = self.span(n.at);
@@ -868,13 +865,13 @@ impl Dec<'_> {
 
     /// Declarations: one, or the declarations of a `decls` node.
     pub(crate) fn decls(&mut self, n: &Node) -> Vec<Decl> {
-        match n.kind.as_str() {
-            "decls" => n.children.iter().flat_map(|c| self.decls(c)).collect(),
-            "error" => {
+        match n.kind {
+            Kind::Decls => n.children.iter().flat_map(|c| self.decls(c)).collect(),
+            Kind::Error => {
                 self.error_node(n);
                 Vec::new()
             }
-            "absent" => Vec::new(),
+            Kind::Absent => Vec::new(),
             _ => self.decl(n).into_iter().collect(),
         }
     }
@@ -883,20 +880,20 @@ impl Dec<'_> {
         if let Some(Ast::Decl(d)) = self.restore(n) {
             return Some(*d);
         }
-        let head = match n.kind.as_str() {
-            "def" => DeclHead::Def,
-            "record" => DeclHead::Record,
-            "property" => DeclHead::Property,
-            "type" => DeclHead::Type,
-            "value" => DeclHead::Value,
-            "enum" => DeclHead::Enum,
-            "contract" => DeclHead::Contract,
-            "module" => DeclHead::Module,
-            "posting" => DeclHead::Posting,
-            "use" => DeclHead::Form,
-            "macro" => DeclHead::Macro,
-            "impl" => DeclHead::Impl,
-            "error" => {
+        let head = match n.kind {
+            Kind::Def => DeclHead::Def,
+            Kind::Record => DeclHead::Record,
+            Kind::Property => DeclHead::Property,
+            Kind::Type => DeclHead::Type,
+            Kind::Value => DeclHead::Value,
+            Kind::Enum => DeclHead::Enum,
+            Kind::Contract => DeclHead::Contract,
+            Kind::Module => DeclHead::Module,
+            Kind::Posting => DeclHead::Posting,
+            Kind::Use => DeclHead::Form,
+            Kind::Macro => DeclHead::Macro,
+            Kind::Impl => DeclHead::Impl,
+            Kind::Error => {
                 self.error_node(n);
                 return None;
             }
@@ -979,13 +976,13 @@ impl Dec<'_> {
             .ok()
             .flatten();
         for m in &k[slot::MEMBERS].children {
-            match m.kind.as_str() {
-                "field" => {
+            match m.kind {
+                Kind::Field => {
                     if let Ok(f) = self.field(m) {
                         d.members.push(Member::Field(f));
                     }
                 }
-                "const" => {
+                Kind::Const => {
                     let cspan = self.span(m.at);
                     if let Some(v) = m.children.first() {
                         let value = self.expr(v);
@@ -1024,13 +1021,13 @@ impl Dec<'_> {
                     span: vspan,
                 },
                 fields,
-                parens: v.children.get(1).is_some_and(|p| p.kind == "parens"),
+                parens: v.children.get(1).is_some_and(|p| p.kind == Kind::Parens),
                 broken: false,
                 span: vspan,
             });
         }
         let form = &k[slot::FORM];
-        if form.kind == "form_head" {
+        if form.kind == Kind::FormHead {
             let wspan = self.span(form.at);
             let parts = n
                 .text
@@ -1050,7 +1047,7 @@ impl Dec<'_> {
         }
         d.on = self.opt(&k[slot::ON], |s, e| Ok(s.expr(e))).ok().flatten();
         let derive = &k[slot::DERIVE];
-        if derive.kind == "derive" {
+        if derive.kind == Kind::Name {
             d.derive = Some(self.ident(&derive.text, derive.at));
         }
         d.external = self.flag(&k[slot::EXTERNAL]);

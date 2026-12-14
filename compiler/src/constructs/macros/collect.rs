@@ -1,6 +1,7 @@
 //! `definition(name)` and compile-time lists: `collect(target, item)` adds
 //! to the `collected()` field of the record a top-level value builds.
 
+use ouro_rt::syntax::Kind;
 use std::collections::HashMap;
 
 use ouro_rt::macros::Node;
@@ -48,18 +49,18 @@ fn locate(
     m: usize,
     asked: &Node,
 ) -> Result<(usize, String), String> {
-    let found = match asked.kind.as_str() {
-        "name" => imported(infos, m, &asked.text)
+    let found = match asked.kind {
+        Kind::Name => imported(infos, m, &asked.text)
             .or_else(|| {
                 done.get(m)
                     .filter(|ds| ds.iter().any(|d| d.name.name == asked.text))
                     .map(|_| m)
             })
             .map(|t| (t, asked.text.clone())),
-        "field" => asked
+        Kind::Field => asked
             .children
             .first()
-            .filter(|b| b.kind == "name")
+            .filter(|b| b.kind == Kind::Name)
             .and_then(|b| module_imported(infos, m, &b.text))
             .map(|t| (t, asked.text.clone())),
         _ => return Err("`definition` needs a name, as in `definition(use.on)`".into()),
@@ -143,8 +144,8 @@ pub(crate) fn definition(
     asked: &Node,
     reading: &mut Reading,
 ) -> Node {
-    let error = |msg: String| Node::new("error", &msg, vec![asked.clone()], asked.at);
-    if asked.kind == "name" && reading.unexpanded.contains(&asked.text) {
+    let error = |msg: String| Node::new(Kind::Error, &msg, vec![asked.clone()], asked.at);
+    if asked.kind == Kind::Name && reading.unexpanded.contains(&asked.text) {
         reading.deferred = true;
         return error(format!("`{}` isn't expanded yet", asked.text));
     }

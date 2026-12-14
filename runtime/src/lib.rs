@@ -28,6 +28,7 @@ pub mod scope;
 pub mod server;
 mod show;
 mod strings;
+pub mod syntax;
 mod unions;
 
 pub use arith::*;

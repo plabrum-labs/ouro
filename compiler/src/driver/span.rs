@@ -3,68 +3,7 @@
 //! Spans are byte offsets into one file. Line and column numbers are computed
 //! only when a diagnostic is rendered (see [`SourceMap::line_col`]).
 
-/// Identifies a file in a [`SourceMap`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct FileId(pub u32);
-
-/// A half-open byte range `start..end` in one file.
-///
-/// `mark` is 0 for code as written. A node a macro made (from a `quote:`)
-/// or the compiler copied (a contract's default hook) gets a fresh nonzero
-/// mark: it points at the text it came from, but is a different key in the
-/// checker's span-keyed tables.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Span {
-    pub file: FileId,
-    pub start: usize,
-    pub end: usize,
-    pub mark: u32,
-}
-
-impl Span {
-    pub fn new(file: FileId, start: usize, end: usize) -> Span {
-        debug_assert!(start <= end);
-        Span {
-            file,
-            start,
-            end,
-            mark: 0,
-        }
-    }
-
-    pub fn marked(self, mark: u32) -> Span {
-        Span { mark, ..self }
-    }
-
-    /// A zero-width span at `pos`.
-    pub fn point(file: FileId, pos: usize) -> Span {
-        Span::new(file, pos, pos)
-    }
-
-    /// The smallest span covering both `self` and `other`.
-    pub fn to(self, other: Span) -> Span {
-        debug_assert_eq!(self.file, other.file);
-        Span::new(
-            self.file,
-            self.start.min(other.start),
-            self.end.max(other.end),
-        )
-        .marked(self.mark)
-    }
-
-    /// A zero-width span at the end of `self`.
-    pub fn end_point(self) -> Span {
-        Span::point(self.file, self.end).marked(self.mark)
-    }
-
-    pub fn len(self) -> usize {
-        self.end - self.start
-    }
-
-    pub fn is_empty(self) -> bool {
-        self.start == self.end
-    }
-}
+pub use ouro_rt::syntax::{FileId, Span};
 
 /// One source file: its display path, text, and the byte offset of each line.
 #[derive(Debug)]

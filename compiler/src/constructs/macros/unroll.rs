@@ -1,6 +1,7 @@
 //! Contracts for types: a record that implements one gets a copy of each
 //! default hook it doesn't write itself, with `Self` made the record.
 
+use ouro_rt::syntax::Kind;
 use std::collections::{HashMap, HashSet};
 
 use ouro_rt::macros::Node;
@@ -185,12 +186,12 @@ struct Subst<'a> {
 
 impl Subst<'_> {
     fn node(&mut self, n: &mut Node) {
-        if n.kind == "name" && n.text == "Self" && n.children.is_empty() {
+        if n.kind == Kind::Name && n.text == "Self" && n.children.is_empty() {
             n.text = self.record.to_string();
             n.at = self.at(self.record_span);
             return;
         }
-        if n.kind == "t_name" && n.text == "Self" && n.children.is_empty() {
+        if n.kind == Kind::TName && n.text == "Self" && n.children.is_empty() {
             // The record's name, so that it resolves where the record is.
             let at = self.at(self.record_span);
             n.text = self.record.to_string();
@@ -198,7 +199,7 @@ impl Subst<'_> {
             n.children = self
                 .tparams
                 .iter()
-                .map(|p| Node::leaf("t_name", p, at))
+                .map(|p| Node::leaf(Kind::TName, p, at))
                 .collect();
             return;
         }

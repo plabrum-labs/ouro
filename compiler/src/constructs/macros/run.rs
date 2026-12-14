@@ -2,6 +2,7 @@
 //! library as a program of its own (built once per change, then cached by
 //! the hash of its Rust), one process per library per compile.
 
+use ouro_rt::syntax::Kind;
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -322,7 +323,7 @@ fn talk(
             .and_then(|()| p.stdin.flush())
             .map_err(|_| format!("macro `{name}` stopped"))
     };
-    send(p, &Node::new("expand", name, vec![node], counter))?;
+    send(p, &Node::new(Kind::Expand, name, vec![node], counter))?;
     let start = Instant::now();
     loop {
         let left = MACRO_LIMIT.saturating_sub(start.elapsed());
@@ -335,20 +336,22 @@ fn talk(
         };
         let msg = Node::from_json(&line)
             .map_err(|e| format!("macro `{name}` said something odd: {e}"))?;
-        match msg.kind.as_str() {
-            "definition" => {
+        match msg.kind {
+            Kind::Definition => {
                 let asked = msg
                     .children
                     .into_iter()
                     .next()
-                    .unwrap_or_else(|| Node::leaf("absent", "", -1));
+                    .unwrap_or_else(|| Node::leaf(Kind::Absent, "", -1));
                 let answer = definition(asked);
                 send(p, &answer)?;
             }
-            "result" => {
+            Kind::Reply => {
                 let next = msg.at;
                 let mut kids = msg.children.into_iter();
-                let node = kids.next().unwrap_or_else(|| Node::leaf("absent", "", -1));
+                let node = kids
+                    .next()
+                    .unwrap_or_else(|| Node::leaf(Kind::Absent, "", -1));
                 let collected = kids
                     .next()
                     .map(|c| {

@@ -21,31 +21,33 @@ mod use_parse;
 
 pub use decode::Expansion;
 pub use expand::expand;
+use ouro_rt::syntax::Kind;
 
-pub(crate) fn is_expr_kind(kind: &str) -> bool {
+pub(crate) fn is_expr_kind(kind: Kind) -> bool {
     matches!(
         kind,
-        "int"
-            | "float"
-            | "str"
-            | "bool"
-            | "none"
-            | "name"
-            | "fstr"
-            | "call"
-            | "field"
-            | "index"
-            | "paren"
-            | "unary"
-            | "binary"
-            | "list"
-            | "spread"
-            | "tuple"
-            | "comp"
-            | "dict"
-            | "dict_comp"
-            | "cond"
-            | "lambda"
+        Kind::Int
+            | Kind::Float
+            | Kind::Str
+            | Kind::Bool
+            | Kind::NoneLit
+            | Kind::Name
+            | Kind::Fstr
+            | Kind::Call
+            | Kind::Field
+            | Kind::Index
+            | Kind::Paren
+            | Kind::Unary
+            | Kind::Binary
+            | Kind::List
+            | Kind::Spread
+            | Kind::Tuple
+            | Kind::Comp
+            | Kind::Dict
+            | Kind::DictComp
+            | Kind::Cond
+            | Kind::Lambda
+            | Kind::Slice
     )
 }
 

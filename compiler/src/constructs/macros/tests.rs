@@ -1,3 +1,4 @@
+use ouro_rt::syntax::Kind;
 use std::collections::{HashMap, HashSet};
 
 use ouro_rt::macros::{fill, set_counter, Hole, Node};
@@ -136,7 +137,7 @@ fn every_node_kind_is_a_case_of_kind() {
 }
 
 fn kinds_in(n: &Node, out: &mut Vec<String>) {
-    out.push(n.kind.clone());
+    out.push(n.kind.name().to_string());
     for c in &n.children {
         kinds_in(c, out);
     }
@@ -307,18 +308,21 @@ fn declarations_survive_a_trip_through_nodes() {
 #[test]
 fn quotes_rename_what_they_bind() {
     set_counter(7);
-    let x = |at: i64| Node::leaf("name", "x", at);
+    let x = |at: i64| Node::leaf(Kind::Name, "x", at);
     let template = Node::new(
-        "block",
+        Kind::Block,
         "",
         vec![
             Node::new(
-                "let",
+                Kind::Let,
                 "x",
-                vec![Node::leaf("absent", "", -1), Node::leaf("hole", "0", -1)],
+                vec![
+                    Node::leaf(Kind::Absent, "", -1),
+                    Node::leaf(Kind::Hole, "0", -1),
+                ],
                 -1,
             ),
-            Node::new("return", "", vec![x(-1)], -1),
+            Node::new(Kind::Return, "", vec![x(-1)], -1),
         ],
         -1,
     );
@@ -382,20 +386,20 @@ fn library_builds_are_named_apart_and_cleanup_skips_ones_in_use() {
 #[test]
 fn quotes_rename_each_name_only_in_its_scope() {
     set_counter(1);
-    let name = |t: &str| Node::leaf("name", t, -1);
-    let absent = || Node::leaf("absent", "", -1);
+    let name = |t: &str| Node::leaf(Kind::Name, t, -1);
+    let absent = || Node::leaf(Kind::Absent, "", -1);
     // total = limit + 1
     // ys = [limit for limit in items]
     // return total
     let total = Node::new(
-        "let",
+        Kind::Let,
         "total",
         vec![
             absent(),
             Node::new(
-                "binary",
+                Kind::Binary,
                 "+",
-                vec![name("limit"), Node::leaf("int", "1", -1)],
+                vec![name("limit"), Node::leaf(Kind::Int, "1", -1)],
                 -1,
             ),
             absent(),
@@ -403,17 +407,20 @@ fn quotes_rename_each_name_only_in_its_scope() {
         -1,
     );
     let comp = Node::new(
-        "comp",
+        Kind::Comp,
         "",
         vec![
             name("limit"),
-            Node::new("comp_for", "limit", vec![name("items")], -1),
+            Node::new(Kind::CompFor, "limit", vec![name("items")], -1),
         ],
         -1,
     );
-    let ys = Node::new("let", "ys", vec![absent(), comp, absent()], -1);
-    let ret = Node::new("return", "", vec![name("total")], -1);
-    let filled = fill(Node::new("block", "", vec![total, ys, ret], -1), Vec::new());
+    let ys = Node::new(Kind::Let, "ys", vec![absent(), comp, absent()], -1);
+    let ret = Node::new(Kind::Return, "", vec![name("total")], -1);
+    let filled = fill(
+        Node::new(Kind::Block, "", vec![total, ys, ret], -1),
+        Vec::new(),
+    );
     let [total, ys, ret] = &filled.children[..] else {
         panic!("three statements");
     };
@@ -473,7 +480,7 @@ fn a_quote_can_hold_fields_and_properties_named_by_holes() {
     let kinds: Vec<(&str, &str)> = t
         .children
         .iter()
-        .map(|c| (c.kind.as_str(), c.text.as_str()))
+        .map(|c| (c.kind.name(), c.text.as_str()))
         .collect();
     assert_eq!(kinds, [("field", "{0}"), ("property", "{1}")]);
 }
@@ -487,21 +494,21 @@ fn a_hole_names_a_keyword_argument() {
 #[test]
 fn a_quote_keeps_the_names_it_declares_and_renames_its_locals() {
     set_counter(5);
-    let name = |t: &str| Node::leaf("name", t, -1);
-    let absent = || Node::leaf("absent", "", -1);
+    let name = |t: &str| Node::leaf(Kind::Name, t, -1);
+    let absent = || Node::leaf(Kind::Absent, "", -1);
     let local = Node::new(
-        "let",
+        Kind::Let,
         "x",
-        vec![absent(), Node::leaf("int", "1", -1), absent()],
+        vec![absent(), Node::leaf(Kind::Int, "1", -1), absent()],
         -1,
     );
-    let ret = Node::new("return", "", vec![name("x")], -1);
-    let body = Node::new("block", "", vec![local, ret], -1);
+    let ret = Node::new(Kind::Return, "", vec![name("x")], -1);
+    let body = Node::new(Kind::Block, "", vec![local, ret], -1);
     let mut kids = vec![absent(); 18];
     kids[10] = body;
-    let def = Node::new("def", "table", kids.clone(), -1);
-    let value = Node::new("value", "limit", vec![absent(); 18], -1);
-    let filled = fill(Node::new("decls", "", vec![def, value], -1), Vec::new());
+    let def = Node::new(Kind::Def, "table", kids.clone(), -1);
+    let value = Node::new(Kind::Value, "limit", vec![absent(); 18], -1);
+    let filled = fill(Node::new(Kind::Decls, "", vec![def, value], -1), Vec::new());
     assert_eq!(filled.children[0].text, "table");
     assert_eq!(filled.children[1].text, "limit");
     let block = &filled.children[0].children[10];
@@ -510,17 +517,17 @@ fn a_quote_keeps_the_names_it_declares_and_renames_its_locals() {
 
 #[test]
 fn parameter_holes_splice_parameters_and_declaration_holes_splice_members() {
-    let param = |n: &str| Node::new("param", n, vec![Node::leaf("absent", "", -1); 2], 4);
-    let params = Node::new("params", "", vec![Node::leaf("hole", "0", -1)], -1);
-    let members = Node::new("members", "", vec![Node::leaf("hole", "1", -1)], -1);
+    let param = |n: &str| Node::new(Kind::Param, n, vec![Node::leaf(Kind::Absent, "", -1); 2], 4);
+    let params = Node::new(Kind::Params, "", vec![Node::leaf(Kind::Hole, "0", -1)], -1);
+    let members = Node::new(Kind::Members, "", vec![Node::leaf(Kind::Hole, "1", -1)], -1);
     let out = fill(
-        Node::new("tuple", "", vec![params, members], -1),
+        Node::new(Kind::Tuple, "", vec![params, members], -1),
         vec![
             Hole::Many(vec![param("a"), param("b")]),
             Hole::One(Node::new(
-                "decls",
+                Kind::Decls,
                 "",
-                vec![Node::leaf("def", "f", 5), Node::leaf("def", "g", 6)],
+                vec![Node::leaf(Kind::Def, "f", 5), Node::leaf(Kind::Def, "g", 6)],
                 -1,
             )),
         ],
@@ -536,23 +543,31 @@ fn parameter_holes_splice_parameters_and_declaration_holes_splice_members() {
 #[test]
 fn settings_splice_into_a_call_as_keyword_arguments() {
     let setting = Node::new(
-        "param",
+        Kind::Param,
         "name",
-        vec![Node::leaf("absent", "", -1), Node::leaf("str", "Ann", 4)],
+        vec![
+            Node::leaf(Kind::Absent, "", -1),
+            Node::leaf(Kind::Str, "Ann", 4),
+        ],
         4,
     );
     let line = Node::new(
-        "let",
+        Kind::Let,
         "bio",
         vec![
-            Node::leaf("absent", "", -1),
-            Node::leaf("str", "x", 5),
-            Node::leaf("absent", "", -1),
+            Node::leaf(Kind::Absent, "", -1),
+            Node::leaf(Kind::Str, "x", 5),
+            Node::leaf(Kind::Absent, "", -1),
         ],
         5,
     );
-    let arg = Node::new("arg", "", vec![Node::leaf("hole", "0", -1)], -1);
-    let call = Node::new("call", "", vec![Node::leaf("name", "f", -1), arg], -1);
+    let arg = Node::new(Kind::Arg, "", vec![Node::leaf(Kind::Hole, "0", -1)], -1);
+    let call = Node::new(
+        Kind::Call,
+        "",
+        vec![Node::leaf(Kind::Name, "f", -1), arg],
+        -1,
+    );
     let out = fill(call, vec![Hole::Many(vec![setting, line])]);
     assert_eq!(
         shape_of(&out),
@@ -562,10 +577,15 @@ fn settings_splice_into_a_call_as_keyword_arguments() {
 
 #[test]
 fn a_hole_of_the_wrong_kind_in_a_name_is_an_error_at_the_hole() {
-    let def = Node::new("def", "{0}", vec![Node::leaf("absent", "", -1); 18], -1);
-    let call = Node::new("call", "", vec![Node::leaf("name", "f", -1)], 9);
+    let def = Node::new(
+        Kind::Def,
+        "{0}",
+        vec![Node::leaf(Kind::Absent, "", -1); 18],
+        -1,
+    );
+    let call = Node::new(Kind::Call, "", vec![Node::leaf(Kind::Name, "f", -1)], 9);
     let out = fill(def, vec![Hole::One(call)]);
-    assert_eq!(out.kind, "error");
+    assert_eq!(out.kind, Kind::Error);
     assert_eq!(out.text, "a name goes here, and this hole is a `call` node");
 }
 

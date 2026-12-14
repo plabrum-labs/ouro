@@ -6,28 +6,29 @@ use std::collections::HashMap;
 use std::io::{BufRead, Write};
 
 use crate::json::{self, Value};
+use crate::syntax::Kind;
 
 /// `at >= 0`: the compiler's span number; `at < 0`: written in a macro's
 /// `quote:` at byte offset `-at - 1` of the macro's file.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node {
-    pub kind: String,
+    pub kind: Kind,
     pub text: String,
     pub children: Vec<Node>,
     pub at: i64,
 }
 
 impl Node {
-    pub fn new(kind: &str, text: &str, children: Vec<Node>, at: i64) -> Node {
+    pub fn new(kind: Kind, text: &str, children: Vec<Node>, at: i64) -> Node {
         Node {
-            kind: kind.to_string(),
+            kind,
             text: text.to_string(),
             children,
             at,
         }
     }
 
-    pub fn leaf(kind: &str, text: &str, at: i64) -> Node {
+    pub fn leaf(kind: Kind, text: &str, at: i64) -> Node {
         Node::new(kind, text, Vec::new(), at)
     }
 
@@ -40,7 +41,7 @@ impl Node {
 
     fn write(&self, out: &mut String) {
         out.push_str("{\"k\":");
-        json::write_str(out, &self.kind);
+        json::write_str(out, self.kind.name());
         out.push_str(",\"t\":");
         json::write_str(out, &self.text);
         out.push_str(",\"c\":[");
@@ -64,10 +65,12 @@ impl Node {
         let Value::Object(fields) = v else {
             return Err("a syntax node must be an object".into());
         };
-        let mut node = Node::leaf("", "", 0);
+        let mut node = Node::leaf(Kind::Absent, "", 0);
         for (k, v) in fields {
             match (k.as_str(), v) {
-                ("k", Value::String(s)) => node.kind = s.clone(),
+                ("k", Value::String(s)) => {
+                    node.kind = Kind::from_name(s).ok_or_else(|| format!("no node kind `{s}`"))?;
+                }
                 ("t", Value::String(s)) => node.text = s.clone(),
                 ("a", Value::Number(n)) => {
                     node.at = n.parse().map_err(|_| format!("bad position `{n}`"))?;
@@ -105,7 +108,7 @@ pub const USER: i64 = i64::MIN + 1;
 
 /// The kind of a `str` put in a hole: a name where a name goes, else a
 /// string literal.
-pub const PLAIN_STR: &str = "$str";
+pub const PLAIN_STR: Kind = Kind::PlainStr;
 
 static SERVING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -132,18 +135,18 @@ pub fn counter() -> i64 {
 
 /// Statements: a hole in a statement's place takes them as they are, and
 /// wraps anything else as an expression statement.
-pub const STATEMENT_KINDS: &[&str] = &[
-    "let",
-    "return",
-    "if",
-    "pass",
-    "expr_stmt",
-    "raise",
-    "try",
-    "match",
-    "yield",
-    "with",
-    "stmt_error",
+pub const STATEMENT_KINDS: &[Kind] = &[
+    Kind::Let,
+    Kind::Return,
+    Kind::If,
+    Kind::Pass,
+    Kind::ExprStmt,
+    Kind::Raise,
+    Kind::Try,
+    Kind::Match,
+    Kind::Yield,
+    Kind::With,
+    Kind::StmtError,
 ];
 
 /// Fill a quote's template: rename the locals it binds, then put the holes
@@ -162,7 +165,7 @@ pub fn fill(template: Node, holes: Vec<Hole>) -> Node {
     filler
         .problem
         .or(filled)
-        .unwrap_or_else(|| Node::leaf("absent", "", -1))
+        .unwrap_or_else(|| Node::leaf(Kind::Absent, "", -1))
 }
 
 /// Renames what a quote binds, each within its scope, so a quote can't
@@ -240,17 +243,17 @@ impl Hygiene {
     }
 
     fn walk(&mut self, n: &mut Node) {
-        match n.kind.as_str() {
-            "name" => {
+        match n.kind {
+            Kind::Name => {
                 if let Some(Some(new)) = self.lookup(&n.text) {
                     n.text = new.clone();
                 }
             }
-            "let" | "yield" => {
+            Kind::Let | Kind::Yield => {
                 self.walk_all(&mut n.children);
                 n.text = self.bind_local(&n.text);
             }
-            "with" => {
+            Kind::With => {
                 let first = 1.min(n.children.len());
                 let (call, rest) = n.children.split_at_mut(first);
                 self.walk_all(call);
@@ -259,30 +262,30 @@ impl Hygiene {
                 self.walk_all(rest);
                 self.close();
             }
-            "except" | "case" | "except_arm" => {
+            Kind::Except | Kind::Case | Kind::ExceptArm => {
                 self.open(false);
                 n.text = self.bind(&n.text);
                 self.walk_all(&mut n.children);
                 self.close();
             }
-            "p_bind" | "p_as" => {
+            Kind::PBind | Kind::PAs => {
                 n.text = self.bind(&n.text);
                 self.walk_all(&mut n.children);
             }
-            "comp" => {
+            Kind::Comp => {
                 self.open(false);
                 let first = 1.min(n.children.len());
                 let (elem, clauses) = n.children.split_at_mut(first);
                 for c in clauses {
                     self.walk_all(&mut c.children);
-                    if c.kind == "comp_for" {
+                    if c.kind == Kind::CompFor {
                         c.text = self.bind(&c.text);
                     }
                 }
                 self.walk_all(elem);
                 self.close();
             }
-            "lambda" => {
+            Kind::Lambda => {
                 self.open(true);
                 if let Some(params) = n.children.first_mut() {
                     for p in &mut params.children {
@@ -294,7 +297,7 @@ impl Hygiene {
                 self.walk_all(rest);
                 self.close();
             }
-            "def" => {
+            Kind::Def => {
                 self.open(true);
                 self.keep("self");
                 if let Some(params) = n.children.get(2) {
@@ -323,7 +326,7 @@ fn hole_index(text: &str) -> Option<usize> {
 /// A plain value as code where the hole at `at` was.
 fn placed(mut v: Node, at: i64) -> Node {
     if v.kind == PLAIN_STR {
-        v.kind = "str".into();
+        v.kind = Kind::Str;
     }
     if v.at == PLAIN {
         v.at = at;
@@ -333,27 +336,39 @@ fn placed(mut v: Node, at: i64) -> Node {
 
 /// A value put in a type's place: a `str` names a type, a name is one.
 fn as_type(v: Node) -> Node {
-    match v.kind.as_str() {
-        "str" | "name" => Node::new("t_name", &v.text, Vec::new(), v.at),
+    match v.kind {
+        Kind::Str | Kind::Name => Node::new(Kind::TName, &v.text, Vec::new(), v.at),
         _ => v,
     }
 }
 
 /// Kinds whose text is a name, so they can stand in a name's place.
-const NAMED: &[&str] = &[
-    "name", "str", "t_name", "param", "field", "def", "record", "enum", "property", "variant",
-    "value", "type", "contract", "module",
+const NAMED: &[Kind] = &[
+    Kind::Name,
+    Kind::Str,
+    Kind::TName,
+    Kind::Param,
+    Kind::Field,
+    Kind::Def,
+    Kind::Record,
+    Kind::Enum,
+    Kind::Property,
+    Kind::Variant,
+    Kind::Value,
+    Kind::Type,
+    Kind::Contract,
+    Kind::Module,
 ];
 
 /// The `arg` a `param` or a `let` line of a use stands for in a call:
 /// `name=value`.
 fn keyword_arg(v: &Node) -> Option<Node> {
-    let value = match v.kind.as_str() {
-        "param" => v.children.get(1),
-        "let" => v.children.get(1),
+    let value = match v.kind {
+        Kind::Param => v.children.get(1),
+        Kind::Let => v.children.get(1),
         _ => None,
     }?;
-    (value.kind != "absent").then(|| Node::new("arg", &v.text, vec![value.clone()], v.at))
+    (value.kind != Kind::Absent).then(|| Node::new(Kind::Arg, &v.text, vec![value.clone()], v.at))
 }
 
 struct Filler<'a> {
@@ -370,9 +385,9 @@ impl Filler<'_> {
     fn wrong(&mut self, at: i64, message: String) {
         if self.problem.is_none() {
             self.problem = Some(Node::new(
-                "error",
+                Kind::Error,
                 &message,
-                vec![Node::leaf("absent", "", at)],
+                vec![Node::leaf(Kind::Absent, "", at)],
                 at,
             ));
         }
@@ -380,11 +395,11 @@ impl Filler<'_> {
 
     /// `n` with its holes filled: one node, or (for a spliced hole) several.
     fn put(&mut self, n: Node) -> Vec<Node> {
-        if n.kind == "hole" || n.kind == "t_hole" {
+        if n.kind == Kind::Hole || n.kind == Kind::THole {
             let at = n.at;
             let as_one = |v: &Node| {
                 let v = placed(v.clone(), at);
-                if n.kind == "t_hole" {
+                if n.kind == Kind::THole {
                     as_type(v)
                 } else {
                     v
@@ -396,21 +411,21 @@ impl Filler<'_> {
                 None => Vec::new(),
             };
         }
-        if n.kind == "arg"
+        if n.kind == Kind::Arg
             && n.text.is_empty()
             && n.children.len() == 1
-            && n.children[0].kind == "hole"
+            && n.children[0].kind == Kind::Hole
         {
             let at = n.at;
             let Node { mut children, .. } = n;
             let filled = self.put(children.remove(0));
             let mut out = Vec::new();
             for v in filled {
-                if v.kind == "arg" {
+                if v.kind == Kind::Arg {
                     out.push(v);
                 } else if let Some(arg) = keyword_arg(&v) {
                     out.push(arg);
-                } else if v.kind == "param" || v.kind == "let" {
+                } else if v.kind == Kind::Param || v.kind == Kind::Let {
                     self.wrong(
                         at,
                         format!(
@@ -419,35 +434,33 @@ impl Filler<'_> {
                         ),
                     );
                 } else {
-                    out.push(Node::new("arg", "", vec![v], at));
+                    out.push(Node::new(Kind::Arg, "", vec![v], at));
                 }
             }
             return out;
         }
         // A hole on its own line is in a statement's place.
-        if n.kind == "expr_stmt" && n.children.len() == 1 && n.children[0].kind == "hole" {
+        if n.kind == Kind::ExprStmt && n.children.len() == 1 && n.children[0].kind == Kind::Hole {
             let at = n.at;
             let Node { mut children, .. } = n;
             let filled = self.put(children.remove(0));
             let mut out = Vec::new();
             for v in filled {
-                if v.kind == "stmts" {
+                if v.kind == Kind::Stmts {
                     out.extend(v.children);
-                } else if STATEMENT_KINDS.contains(&v.kind.as_str()) {
+                } else if STATEMENT_KINDS.contains(&v.kind) {
                     out.push(v);
                 } else {
-                    out.push(Node::new("expr_stmt", "", vec![v], at));
+                    out.push(Node::new(Kind::ExprStmt, "", vec![v], at));
                 }
             }
             return out;
         }
         let mut n = n;
-        if n.kind != "str" && n.kind != "fstr_lit" {
+        if n.kind != Kind::Str && n.kind != Kind::FstrLit {
             if let Some(i) = hole_index(&n.text) {
                 match self.holes.get(i) {
-                    Some(Hole::One(v))
-                        if NAMED.contains(&v.kind.as_str()) || v.kind == PLAIN_STR =>
-                    {
+                    Some(Hole::One(v)) if NAMED.contains(&v.kind) || v.kind == PLAIN_STR => {
                         n.text = v.text.clone();
                     }
                     Some(Hole::One(v)) => self.wrong(
@@ -462,7 +475,7 @@ impl Filler<'_> {
         for c in children {
             for v in self.put(c) {
                 // A spliced list of declarations goes into the list it is in.
-                if v.kind == "decls" && (n.kind == "decls" || n.kind == "members") {
+                if v.kind == Kind::Decls && (n.kind == Kind::Decls || n.kind == Kind::Members) {
                     n.children.extend(v.children);
                 } else {
                     n.children.push(v);
@@ -488,7 +501,7 @@ pub fn definition(name: Node) -> Node {
         None => {
             let at = name.at;
             Node::new(
-                "error",
+                Kind::Error,
                 "`definition` isn't available to the built-in macros",
                 vec![name],
                 at,
@@ -526,7 +539,7 @@ pub fn serve(expand: fn(&str, Node) -> Option<Node>) {
     SERVING.store(true, std::sync::atomic::Ordering::Relaxed);
     HOST.with(|h| {
         *h.borrow_mut() = Some(Box::new(|name: Node| {
-            send(&Node::new("definition", "", vec![name], 0));
+            send(&Node::new(Kind::Definition, "", vec![name], 0));
             match read_line() {
                 Some(n) => n,
                 None => std::process::exit(crate::TRAP_EXIT_CODE),
@@ -534,21 +547,22 @@ pub fn serve(expand: fn(&str, Node) -> Option<Node>) {
         }))
     });
     while let Some(req) = read_line() {
-        if req.kind != "expand" || req.children.len() != 1 {
+        if req.kind != Kind::Expand || req.children.len() != 1 {
             continue;
         }
         set_counter(req.at);
         let use_node = req.children.into_iter().next().expect("one child");
-        let out = expand(&req.text, use_node)
-            .unwrap_or_else(|| Node::leaf("error", &format!("no macro named `{}`", req.text), 0));
+        let out = expand(&req.text, use_node).unwrap_or_else(|| {
+            Node::leaf(Kind::Error, &format!("no macro named `{}`", req.text), 0)
+        });
         let collected = take_collected()
             .into_iter()
-            .map(|(t, i)| Node::new("pair", "", vec![t, i], 0))
+            .map(|(t, i)| Node::new(Kind::Pair, "", vec![t, i], 0))
             .collect();
         send(&Node::new(
-            "result",
+            Kind::Reply,
             "",
-            vec![out, Node::new("collected", "", collected, 0)],
+            vec![out, Node::new(Kind::Collected, "", collected, 0)],
             counter(),
         ));
     }

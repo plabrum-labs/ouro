@@ -1,4 +1,5 @@
 use ouro_rt::macros::Node;
+use ouro_rt::syntax::Kind;
 
 use super::encode::Enc;
 use crate::pipeline::ast::*;
@@ -17,12 +18,12 @@ pub(crate) fn template(q: &Quote) -> Node {
         QuoteBody::Stmts(stmts) if stmts.len() == 1 => enc.stmt(&stmts[0]),
         QuoteBody::Stmts(stmts) => {
             let kids = stmts.iter().map(|s| enc.stmt(s)).collect();
-            Node::new("stmts", "", kids, -(q.kw_span.start as i64) - 1)
+            Node::new(Kind::Stmts, "", kids, -(q.kw_span.start as i64) - 1)
         }
         QuoteBody::Decls(items) if items.len() == 1 => enc.member(&items[0]),
         QuoteBody::Decls(items) => {
             let kids = items.iter().map(|m| enc.member(m)).collect();
-            Node::new("decls", "", kids, -(q.kw_span.start as i64) - 1)
+            Node::new(Kind::Decls, "", kids, -(q.kw_span.start as i64) - 1)
         }
     }
 }
@@ -30,8 +31,8 @@ pub(crate) fn template(q: &Quote) -> Node {
 fn node_rust(n: &Node) -> String {
     let kids: Vec<String> = n.children.iter().map(node_rust).collect();
     format!(
-        "::ouro_rt::macros::Node::new({}, {}, ::std::vec![{}], {})",
-        str_lit(&n.kind),
+        "::ouro_rt::macros::Node::new(::ouro_rt::syntax::Kind::{:?}, {}, ::std::vec![{}], {})",
+        n.kind,
         str_lit(&n.text),
         kids.join(", "),
         n.at
@@ -127,7 +128,7 @@ impl Gen<'_> {
             "pub(crate) fn __to_node(s: &{r}) -> ::ouro_rt::macros::Node {{"
         ));
         self.line(&format!(
-            "    ::ouro_rt::macros::Node {{ kind: __kind_to(&s.0.{}).to_string(), text: s.0.{}.to_string(), children: s.0.{}.as_slice().iter().map(__to_node).collect(), at: s.0.{} }}",
+            "    ::ouro_rt::macros::Node {{ kind: ::ouro_rt::syntax::Kind::from_name(__kind_to(&s.0.{})).unwrap_or(::ouro_rt::syntax::Kind::Error), text: s.0.{}.to_string(), children: s.0.{}.as_slice().iter().map(__to_node).collect(), at: s.0.{} }}",
             v("kind"),
             v("text"),
             v("children"),
@@ -135,7 +136,7 @@ impl Gen<'_> {
         ));
         self.line("}");
         let fields = [
-            format!("{}: __kind_from(&n.kind)", v("kind")),
+            format!("{}: __kind_from(n.kind.name())", v("kind")),
             format!("{}: ::ouro_rt::Str::from(n.text)", v("text")),
             format!(
                 "{}: ::ouro_rt::List::from_vec(n.children.into_iter().map(__from_node).collect())",
@@ -160,15 +161,21 @@ impl Gen<'_> {
             "::ouro_rt::Str",
             leaf("::ouro_rt::macros::PLAIN_STR", "self"),
         ));
-        self.line(&quote_impl("i64", leaf("\"int\"", "&self.to_string()")));
+        self.line(&quote_impl(
+            "i64",
+            leaf("::ouro_rt::syntax::Kind::Int", "&self.to_string()"),
+        ));
         self.line(&quote_impl(
             "bool",
-            leaf("\"bool\"", "if *self { \"True\" } else { \"False\" }"),
+            leaf(
+                "::ouro_rt::syntax::Kind::Bool",
+                "if *self { \"True\" } else { \"False\" }",
+            ),
         ));
         self.line(&quote_impl(&r, "__to_node(self)".into()));
         self.line(&format!(
             "impl<T: __Quote> __Quote for ::std::option::Option<T> {{ fn node(&self) -> ::ouro_rt::macros::Node {{ match self {{ Some(x) => x.node(), None => {} }} }} }}",
-            leaf("\"absent\"", "\"\"")
+            leaf("::ouro_rt::syntax::Kind::Absent", "\"\"")
         ));
         let Some(m) = typed.res.macros_module() else {
             return;
@@ -208,7 +215,7 @@ impl Gen<'_> {
         let use_of = item_path(typed, m, &mangle("f", "use_of"));
         self.line("");
         self.line("pub fn expand(name: &str, node: ::ouro_rt::macros::Node) -> ::std::option::Option<::ouro_rt::macros::Node> {");
-        self.line("    let nothing = || ::ouro_rt::macros::Node::new(\"decls\", \"\", ::std::vec::Vec::new(), -1);");
+        self.line("    let nothing = || ::ouro_rt::macros::Node::new(::ouro_rt::syntax::Kind::Decls, \"\", ::std::vec::Vec::new(), -1);");
         self.line("    match name {");
         for (name, f) in macros {
             let fm = typed.res.func_module(*f);
