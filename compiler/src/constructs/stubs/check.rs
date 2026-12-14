@@ -1,24 +1,30 @@
 use crate::driver::diag::Diagnostic;
-use crate::pipeline::ast::Decl;
 use crate::pipeline::sema::checker::Checker;
 use crate::pipeline::sema::resolve::{FuncId, Res};
 use crate::pipeline::sema::typed::{Access, CallKind};
+use crate::pipeline::tree::v;
 
 impl Checker<'_> {
-    pub(crate) fn note_stub(&mut self, id: FuncId, decl: &Decl) {
-        let Some(dots) = decl.stub else { return };
+    pub(crate) fn note_stub(&mut self, id: FuncId, decl: v::DeclParts) {
+        let Some(dots) = decl.stub().map(|s| s.span()) else {
+            return;
+        };
         let owner = self.typed.res.func_locs[id.0 as usize].owner;
         let name = match owner {
-            Some(o) => format!("{}.{}", self.typed.types[o.0 as usize].name, decl.name.name),
-            None => decl.name.name.clone(),
+            Some(o) => format!(
+                "{}.{}",
+                self.typed.types[o.0 as usize].name,
+                decl.name().text()
+            ),
+            None => decl.name().text().to_string(),
         };
         if let Some(o) = owner {
             let implemented = self.typed.imp(o).is_some()
                 || self.typed.type_impls.get(&o).is_some_and(|cs| {
                     cs.iter().any(|(c, _)| {
-                        self.typed
-                            .contract(*c)
-                            .is_some_and(|info| info.hooks.iter().any(|h| h.name == decl.name.name))
+                        self.typed.contract(*c).is_some_and(|info| {
+                            info.hooks.iter().any(|h| h.name == decl.name().text())
+                        })
                     })
                 });
             if implemented {

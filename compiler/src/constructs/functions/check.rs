@@ -2,7 +2,6 @@ use std::collections::HashSet;
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::is_empty_list;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::flow;
@@ -10,12 +9,12 @@ use crate::pipeline::sema::infer::{Infer, Pending, PendingCtx};
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::Res;
 use crate::pipeline::sema::resolve::{did_you_mean, FuncId};
-use crate::pipeline::sema::typed::{Access, CallKind, MemberRef};
-use crate::pipeline::sema::types::{DefId, Key, Keys, Type, TypeParamId};
+use crate::pipeline::sema::types::{DefId, Type};
+use crate::pipeline::tree::{v, Kind};
 
 impl Checker<'_> {
     pub(crate) fn signatures(&mut self) {
-        let module = self.module;
+        let module = self.tree;
         let n = self.typed.res.func_locs.len();
         self.typed.sigs = vec![None; n];
         // Hooks of implementations are checked against their contract's
@@ -32,7 +31,7 @@ impl Checker<'_> {
         for i in order {
             let f = FuncId(i as u32);
             let owner = self.typed.res.func_locs[i].owner;
-            let decl = self.typed.res.func_decl(module, f);
+            let decl = self.typed.res.func_parts(module, f);
             if let Some(o) = owner {
                 if self.typed.contract(o).is_some() || self.typed.imp(o).is_some() {
                     let mark = self.tparams.len();
@@ -46,9 +45,9 @@ impl Checker<'_> {
                     continue;
                 }
             }
-            if decl.head == DeclHead::Value {
+            if decl.kind() == Kind::Value {
                 // No annotation: the type is inferred from the initializer.
-                let sig = decl.ret.as_ref().map(|t| FuncSig {
+                let sig = decl.ret().map(|t| FuncSig {
                     params: Vec::new(),
                     ret: self.lower(t, false),
                     tparams: Vec::new(),
@@ -57,22 +56,26 @@ impl Checker<'_> {
                 self.typed.sigs[i] = sig;
                 continue;
             }
-            let quiet = decl.header_error;
-            let mut ok = !decl.header_error;
+            let quiet = decl.broken().is_some();
+            let mut ok = decl.broken().is_none();
             let tparams = self.declare_tparams(decl, false);
             let tmark = self.tparams.len();
             self.push_owner_tparams(f);
             self.push_tparams(&tparams);
             let mut params: Vec<ParamSig> = Vec::new();
-            for (j, p) in decl.params.iter().flatten().enumerate() {
-                let is_self = owner.is_some() && j == 0 && p.name.name == "self";
-                let ty = match (&p.ty, owner) {
+            for (j, p) in crate::pipeline::tree::params(decl)
+                .unwrap_or_default()
+                .into_iter()
+                .enumerate()
+            {
+                let is_self = owner.is_some() && j == 0 && p.name() == "self";
+                let ty = match (p.ty(), owner) {
                     (None, Some(r)) => self.self_type(r),
                     (Some(t), Some(r)) if is_self => {
                         let ty = self.self_type(r);
                         let record = &self.typed.types[r.0 as usize].name;
                         self.err(
-                            Diagnostic::error(t.span, "`self` is written without a type")
+                            Diagnostic::error(t.span(), "`self` is written without a type")
                                 .with_note(format!(
                                     "in a method of `{record}`, `self` is always {}",
                                     article(&ty)
@@ -84,28 +87,28 @@ impl Checker<'_> {
                     (None, None) => Type::Error,
                 };
                 params.push(ParamSig {
-                    name: p.name.name.clone(),
-                    span: Some(p.name.span),
+                    name: p.name(),
+                    span: Some(p.name_span()),
                     ty,
                 });
             }
             if owner.is_some() && !quiet {
-                let property = decl.head == DeclHead::Property;
-                let name = &decl.name.name;
+                let property = decl.kind() == Kind::Property;
+                let name = decl.name().text();
                 let has_self = params.first().is_some_and(|p| p.name == "self");
                 if !has_self && property {
                     ok = false;
                     self.err(
                         Diagnostic::error(
-                            decl.name.span,
+                            decl.name().span(),
                             "a property's first parameter must be `self`",
                         )
                         .with_note(format!("write `property {name}(self) -> ...:`")),
                     );
                 } else if property && params.len() > 1 {
                     ok = false;
-                    let ps = decl.params.as_deref().unwrap_or(&[]);
-                    let extra = ps[1].span.to(ps[ps.len() - 1].span);
+                    let ps = crate::pipeline::tree::params(decl).unwrap_or_default();
+                    let extra = ps[1].span().to(ps[ps.len() - 1].span());
                     self.err(
                         Diagnostic::error(extra, "a property takes only `self`")
                             .with_note(format!("a property is read like a field, as in `x.{name}`; use a method (`def`) to take arguments")),
@@ -113,12 +116,16 @@ impl Checker<'_> {
                 }
             }
             self.param_defaults(decl, &params, owner);
-            for (p, sig) in decl.params.iter().flatten().zip(&params) {
-                if let Some(&id) = self.typed.res.bindings.get(&p.name.span) {
+            for (p, sig) in crate::pipeline::tree::params(decl)
+                .unwrap_or_default()
+                .into_iter()
+                .zip(&params)
+            {
+                if let Some(&id) = self.typed.res.bindings.get(&p.name_span()) {
                     self.typed.local_types[id.0 as usize] = sig.ty.clone();
                 }
             }
-            let ret = match &decl.ret {
+            let ret = match decl.ret() {
                 Some(t) => self.lower(t, quiet),
                 None => Type::Error,
             };
@@ -127,7 +134,7 @@ impl Checker<'_> {
             self.typed.sigs[i] = ok.then_some(FuncSig {
                 params,
                 ret,
-                lends: decl.lends.is_some() && self.lends_misplaced(f, decl).is_none(),
+                lends: decl.lends().is_some() && self.lends_misplaced(f, decl).is_none(),
                 tparams,
                 raises,
                 raises_spans,
@@ -137,7 +144,7 @@ impl Checker<'_> {
         }
         // `main`, if present, must be `def main() -> None`.
         if let Some(id) = self.typed.res.main_func() {
-            let decl = self.typed.res.func_decl(module, id);
+            let decl = self.typed.res.func_parts(module, id);
             if let Some(sig) = &self.typed.sigs[id.0 as usize] {
                 let has_params = !sig.params.is_empty();
                 let bad_ret = !sig.ret.is_error() && sig.ret != Type::None;
@@ -151,9 +158,8 @@ impl Checker<'_> {
                     (false, false) => None,
                 };
                 if let Some(problem) = problem {
-                    let header = decl
-                        .head_span
-                        .to(decl.ret.as_ref().map_or(decl.name.span, |t| t.span));
+                    let header =
+                        head_span(decl).to(decl.ret().map_or(decl.name().span(), |t| t.span()));
                     self.err(
                         Diagnostic::error(header, "`main` must be declared as `def main() -> None`")
                             .with_primary_label(problem)
@@ -167,18 +173,22 @@ impl Checker<'_> {
     /// Record the defaults of `decl`'s parameters and report the ones that
     /// can't work: after a parameter without one, or in a type with a
     /// generic parameter, whose representation the caller doesn't know.
-    fn param_defaults(&mut self, decl: &Decl, params: &[ParamSig], owner: Option<DefId>) {
+    fn param_defaults(&mut self, decl: v::DeclParts, params: &[ParamSig], owner: Option<DefId>) {
         let in_contract = owner.is_some_and(|o| self.typed.contract(o).is_some());
         let mut seen: Option<Span> = None;
-        for (p, sig) in decl.params.iter().flatten().zip(params) {
-            let Some(default) = &p.default else {
-                if let Some(first) = seen.filter(|_| p.ty.is_some()) {
+        for (p, sig) in crate::pipeline::tree::params(decl)
+            .unwrap_or_default()
+            .into_iter()
+            .zip(params)
+        {
+            let Some(default) = p.default() else {
+                if let Some(first) = seen.filter(|_| p.ty().is_some()) {
                     self.err(
                         Diagnostic::error(
-                            p.name.span,
+                            p.name_span(),
                             format!(
                                 "parameter `{}` has no default but follows one that has",
-                                p.name.name
+                                p.name()
                             ),
                         )
                         .with_label(first, "this parameter has a default")
@@ -187,43 +197,42 @@ impl Checker<'_> {
                 }
                 continue;
             };
-            seen.get_or_insert(p.name.span);
-            if decl.head == DeclHead::Property || in_contract {
+            seen.get_or_insert(p.name_span());
+            if decl.kind() == Kind::Property || in_contract {
                 self.err(Diagnostic::error(
-                    p.span,
+                    p.span(),
                     "a property or a contract hook can't have parameter defaults",
                 ));
             } else if sig.ty.has_params() {
                 self.err(
                     Diagnostic::error(
-                        default.span,
-                        format!("`{}` has a default, but its type `{}` mentions a type parameter", p.name.name, sig.ty),
+                        default.span(),
+                        format!("`{}` has a default, but its type `{}` mentions a type parameter", p.name(), sig.ty),
                     )
                     .with_note("give the default to a parameter whose type is known, or pass it at each call"),
                 );
             } else {
                 self.typed
                     .param_defaults
-                    .insert(p.name.span, default.clone());
+                    .insert(p.name_span(), default.node().clone());
             }
         }
     }
 
     /// Check the defaults of `decl`'s parameters against their types. A
     /// default runs at the call, so it can't see the parameters or raise.
-    fn check_param_defaults(&mut self, decl: &Decl) {
-        for (p, ty) in decl
-            .params
-            .iter()
-            .flatten()
-            .filter_map(|p| Some((p, p.ty.as_ref()?)))
+    fn check_param_defaults(&mut self, decl: v::DeclParts) {
+        for (p, ty) in crate::pipeline::tree::params(decl)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|p| Some((p, p.ty()?)))
         {
-            let Some(default) = &p.default else { continue };
-            if !self.typed.param_defaults.contains_key(&p.name.span) {
+            let Some(default) = p.default() else { continue };
+            if !self.typed.param_defaults.contains_key(&p.name_span()) {
                 continue;
             }
             let expected = self.lower(ty, true);
-            self.check_detached(default, &expected, ty.span, "a default");
+            self.check_detached(default, &expected, ty.span(), "a default");
         }
     }
 
@@ -231,7 +240,7 @@ impl Checker<'_> {
     /// raise. `what` names it in messages.
     pub(crate) fn check_detached(
         &mut self,
-        e: &Expr,
+        e: v::Expr,
         expected: &Type,
         ty_span: Span,
         what: &'static str,
@@ -270,7 +279,7 @@ impl Checker<'_> {
         }
     }
 
-    pub(crate) fn decl(&mut self, id: FuncId, decl: &Decl) {
+    pub(crate) fn decl(&mut self, id: FuncId, decl: v::DeclParts) {
         self.check_lends_placement(id, decl);
         let mark = self.tparams.len();
         self.push_owner_tparams(id);
@@ -285,15 +294,15 @@ impl Checker<'_> {
         self.tparams.truncate(mark);
     }
 
-    pub(crate) fn decl_inner(&mut self, id: FuncId, decl: &Decl) {
-        if decl.head == DeclHead::Value {
+    pub(crate) fn decl_inner(&mut self, id: FuncId, decl: v::DeclParts) {
+        if decl.kind() == Kind::Value {
             self.value_decl(id, decl);
             return;
         }
-        let Some(body) = &decl.body else { return };
+        let Some(body) = decl.body() else { return };
         let ret = match &self.typed.sigs[id.0 as usize] {
             Some(sig) => sig.ret.clone(),
-            None => match &decl.ret {
+            None => match decl.ret() {
                 Some(t) => self.lower(t, true),
                 None => Type::Error,
             },
@@ -307,10 +316,10 @@ impl Checker<'_> {
             self.note_sig_errors(sig);
         }
         self.func = Some(FuncCtx {
-            name: decl.name.name.clone(),
-            name_span: decl.name.span,
+            name: decl.name().text().to_string(),
+            name_span: decl.name().span(),
             ret: ret.clone(),
-            ret_span: decl.ret.as_ref().map(|t| t.span),
+            ret_span: decl.ret().as_ref().map(|t| t.span()),
             raises: sig.as_ref().map(|s| s.raises.clone()).unwrap_or_default(),
             raises_spans: sig
                 .as_ref()
@@ -320,13 +329,13 @@ impl Checker<'_> {
             is_main: self.typed.res.main_func() == Some(id),
             unsure: false,
             exempt: in_contract || sig.as_ref().is_some_and(|s| s.raises_inherited),
-            lends: decl.lends.map(|_| sig.as_ref().is_some_and(|s| s.lends)),
+            lends: decl.lends().map(|_| sig.as_ref().is_some_and(|s| s.lends)),
         });
         self.frames.clear();
         self.handlers.clear();
         let diags_before = self.diags.len();
         self.narrow.clear();
-        let span = decl.span;
+        let span = decl.span();
         self.damaged = self
             .syntax_errors
             .iter()
@@ -342,20 +351,20 @@ impl Checker<'_> {
             return;
         }
         if self.diags.len() == diags_before {
-            self.unused_raises(body.span);
+            self.unused_raises(body.span());
         }
         flow::unreachable(
-            (self.srcs)(body.span.file),
+            (self.srcs)(body.span().file),
             body,
             &self.unknown_stmts,
             &mut self.diags,
         );
-        let lending = decl.lends.is_some();
+        let lending = decl.lends().is_some();
         if !lending && !ret.is_error() && ret != Type::None {
-            let ret_span = decl.ret.as_ref().map_or(decl.name.span, |t| t.span);
+            let ret_span = decl.ret().map_or(decl.name().span(), |t| t.span());
             let expansions = &self.typed.res.expansions;
             let missing = flow::missing_return(
-                (self.srcs)(body.span.file),
+                (self.srcs)(body.span().file),
                 decl,
                 body,
                 &ret.to_string(),
@@ -368,28 +377,28 @@ impl Checker<'_> {
         self.func = None;
     }
 
-    pub(crate) fn synth_args(&mut self, args: &[Arg]) {
+    pub(crate) fn synth_args(&mut self, args: &[v::Arg]) {
         for a in args {
             // The callee isn't known, so nothing is expected of the argument.
-            self.synth_with(&a.value, Type::Error);
+            self.synth_with(a.value(), Type::Error);
         }
     }
 
     /// Match `args` to `params` by Python's rules and check each one.
     pub(crate) fn args<'e>(
         &mut self,
-        call: &Expr,
+        call: v::Expr,
         fname: &str,
         def: Option<Span>,
         params: &[ParamSig],
-        args: &'e [Arg],
+        args: &'e [v::Arg<'e>],
         infer: &mut Option<&mut Infer<'e>>,
     ) {
         // A positional argument after a keyword one is a syntax error that
         // has been reported; don't guess how the arguments were meant.
         let mut seen_kw = false;
         for a in args {
-            if a.name.is_some() {
+            if a.name().is_some() {
                 seen_kw = true;
             } else if seen_kw {
                 self.synth_args(args);
@@ -404,26 +413,26 @@ impl Checker<'_> {
         // An unknown or repeated keyword is usually a misspelled parameter,
         // so don't also report that parameter as missing.
         let mut suppress_missing = false;
-        let positional: Vec<&Arg> = args.iter().filter(|a| a.name.is_none()).collect();
+        let positional: Vec<&v::Arg> = args.iter().filter(|a| a.name().is_none()).collect();
         for (i, a) in positional.iter().enumerate() {
             match params.get(i) {
                 Some(p) => {
                     if i + 1 == params.len() && self.takes_names(fname, params) {
                         self.err(
-                            Diagnostic::error(a.span, "`names` is passed by keyword")
+                            Diagnostic::error(a.span(), "`names` is passed by keyword")
                                 .with_note("write `names=...`"),
                         );
-                        self.synth(&a.value);
+                        self.synth(a.value());
                     } else {
-                        self.arg(&a.value, p, fname, infer);
+                        self.arg(a.value(), p, fname, infer);
                     }
-                    filled[i] = Some(a.span);
+                    filled[i] = Some(a.span());
                 }
                 None => {
                     if i == params.len() {
                         let n = params.len();
                         let d = Diagnostic::error(
-                            a.span,
+                            a.span(),
                             format!(
                                 "`{fname}` takes {n} argument{}, but {} were given",
                                 if n == 1 { "" } else { "s" },
@@ -433,48 +442,48 @@ impl Checker<'_> {
                         .with_primary_label("unexpected argument");
                         self.err(with_def(d));
                     }
-                    self.synth(&a.value);
+                    self.synth(a.value());
                 }
             }
         }
         for a in args {
-            let Some(kw) = &a.name else { continue };
-            match params.iter().position(|p| p.name == kw.name) {
+            let Some(kw) = a.name() else { continue };
+            match params.iter().position(|p| p.name == kw.text()) {
                 None => {
                     suppress_missing = true;
                     let mut d = Diagnostic::error(
-                        kw.span,
-                        format!("`{fname}` has no parameter named `{}`", kw.name),
+                        kw.span(),
+                        format!("`{fname}` has no parameter named `{}`", kw.text()),
                     );
-                    if let Some(s) = did_you_mean(&kw.name, params.iter().map(|p| p.name.as_str()))
+                    if let Some(s) = did_you_mean(kw.text(), params.iter().map(|p| p.name.as_str()))
                     {
                         d = d.with_note(format!("did you mean `{s}`?"));
                     }
                     self.err(with_def(d));
-                    self.synth(&a.value);
+                    self.synth(a.value());
                 }
                 Some(i) => {
                     if let Some(first) = filled[i] {
                         suppress_missing = true;
                         self.err(
                             Diagnostic::error(
-                                kw.span,
-                                format!("argument `{}` is given twice", kw.name),
+                                kw.span(),
+                                format!("argument `{}` is given twice", kw.text()),
                             )
                             .with_label(first, "first given here"),
                         );
-                        self.synth(&a.value);
+                        self.synth(a.value());
                     } else {
                         let p = &params[i];
-                        self.arg(&a.value, p, fname, infer);
-                        filled[i] = Some(a.span);
+                        self.arg(a.value(), p, fname, infer);
+                        filled[i] = Some(a.span());
                     }
                 }
             }
         }
         let names_default = self.leaves_out_names(fname, params, &filled);
         if names_default {
-            self.typed.default_names.insert(call.span);
+            self.typed.default_names.insert(call.span());
         }
         let mut omitted = Vec::new();
         let missing: Vec<String> = params
@@ -495,7 +504,7 @@ impl Checker<'_> {
             .map(|(p, _)| format!("`{}`", p.name))
             .collect();
         if !omitted.is_empty() {
-            self.typed.omitted.insert(call.span, omitted);
+            self.typed.omitted.insert(call.span(), omitted);
         }
         if !missing.is_empty() && !suppress_missing {
             let list = match missing.as_slice() {
@@ -508,7 +517,7 @@ impl Checker<'_> {
                 .map(|p| format!("{}: {}", p.name, p.ty))
                 .collect::<Vec<_>>()
                 .join(", ");
-            let d = Diagnostic::error(call.span, format!("missing {list} in call to `{fname}`"))
+            let d = Diagnostic::error(call.span(), format!("missing {list} in call to `{fname}`"))
                 .with_note(format!("`{fname}` takes `({sig})`"));
             self.err(with_def(d));
         }
@@ -537,7 +546,7 @@ impl Checker<'_> {
     /// parameter type in [`Checker::finish_infer`].
     pub(crate) fn arg<'e>(
         &mut self,
-        value: &'e Expr,
+        value: v::Expr<'e>,
         p: &ParamSig,
         fname: &str,
         infer: &mut Option<&mut Infer<'e>>,
@@ -581,14 +590,14 @@ impl Checker<'_> {
     /// empty list, or a case of a generic enum without a payload
     /// (`Tree.Leaf`). Such an argument waits until the other arguments have
     /// determined the type parameters, whatever order they are written in.
-    pub(crate) fn needs_expected(&self, e: &Expr) -> bool {
+    pub(crate) fn needs_expected(&self, e: v::Expr) -> bool {
         if is_empty_list(e) {
             return true;
         }
-        let ExprKind::Field { base, .. } = &strip_parens(e).kind else {
+        let v::Expr::Attr(a) = strip_parens(e) else {
             return false;
         };
-        match self.typed.res.uses.get(&strip_parens(base).span) {
+        match self.typed.res.uses.get(&strip_parens(a.base()).span()) {
             Some(Res::Type(id)) => {
                 self.typed.enum_info(*id).is_some()
                     && !self.typed.types[id.0 as usize].params.is_empty()
@@ -604,11 +613,11 @@ impl Checker<'_> {
         inf: &mut Infer,
         pat: &Type,
         found: &Type,
-        value: &Expr,
+        value: v::Expr,
     ) -> bool {
-        if let Err(c) = inf.unify(pat, found, value.span) {
+        if let Err(c) = inf.unify(pat, found, value.span()) {
             let mut d = Diagnostic::error(
-                value.span,
+                value.span(),
                 format!("expected `{}`, found `{}`", c.first, c.second),
             )
             .with_primary_label(format!(
@@ -638,7 +647,7 @@ impl Checker<'_> {
     pub(crate) fn finish_infer(
         &mut self,
         mut inf: Infer,
-        call: &Expr,
+        call: v::Expr,
         what: &str,
     ) -> Option<Vec<Type>> {
         // Lambdas wait for the other arguments to determine their parameter
@@ -667,7 +676,7 @@ impl Checker<'_> {
                 };
                 if let Some(have) = self.impl_args(&t, c) {
                     for (pat, found) in cargs.iter().zip(&have) {
-                        let _ = inf.unify(pat, found, call.span);
+                        let _ = inf.unify(pat, found, call.span());
                     }
                 }
             }
@@ -689,7 +698,7 @@ impl Checker<'_> {
                 return None;
             }
             let mut d = Diagnostic::error(
-                call.span,
+                call.span(),
                 format!("can't tell what type `{name}` is in this use of `{what}`"),
             )
             .with_primary_label(format!("nothing here determines `{name}`"));
@@ -723,7 +732,7 @@ impl Checker<'_> {
                     .iter()
                     .find(|b| b.id == p.id)
                     .and_then(|b| b.at)
-                    .unwrap_or(call.span);
+                    .unwrap_or(call.span());
                 let mut d = Diagnostic::error(
                     at,
                     format!("`{t}` can't be used for `{}`, which must be `Eq`", p.name),
@@ -773,7 +782,7 @@ impl Checker<'_> {
                     .iter()
                     .find(|b| b.id == p.id)
                     .and_then(|b| b.at)
-                    .unwrap_or(call.span);
+                    .unwrap_or(call.span());
                 let mut d = Diagnostic::error(
                     at,
                     format!("`{t}` can't be used for `{}`, which must be `Ord`", p.name),
@@ -798,314 +807,5 @@ impl Checker<'_> {
         }
         ok &= self.contract_bounds_hold(&inf, &map, call, what);
         ok.then_some(args)
-    }
-}
-
-impl Checker<'_> {
-    /// Each parameter bound to a contract (`T: Model[K]`) got a type that
-    /// implements it with those arguments; reports the ones that didn't.
-    fn contract_bounds_hold(
-        &mut self,
-        inf: &Infer,
-        map: &[(TypeParamId, Type)],
-        call: &Expr,
-        what: &str,
-    ) -> bool {
-        let mut ok = true;
-        for p in &inf.params {
-            let Some((_, t)) = map.iter().find(|(id, _)| *id == p.id) else {
-                continue;
-            };
-            let cs = self.typed.param_contracts.get(&p.id).cloned();
-            for (c, cargs) in cs.into_iter().flatten() {
-                let want: Vec<Type> = cargs.iter().map(|a| a.subst(map)).collect();
-                let args_fit = self.impl_args(t, c).is_none_or(|have| {
-                    have.iter()
-                        .zip(&want)
-                        .all(|(h, w)| h == w || h.is_error() || w.is_error())
-                });
-                if !self.implements_contract(t, c) || !args_fit {
-                    let at = inf
-                        .bound
-                        .iter()
-                        .find(|b| b.id == p.id)
-                        .and_then(|b| b.at)
-                        .unwrap_or(call.span);
-                    self.contract_bound_error(at, t, &p.name, what, c, &want);
-                    ok = false;
-                }
-            }
-        }
-        ok
-    }
-
-    /// A top-level `def` used as a value.
-    pub(crate) fn func_value(&mut self, span: Span, f: FuncId, name: &str) -> Type {
-        let Some(sig) = self.typed.sigs[f.0 as usize].clone() else {
-            return Type::Error;
-        };
-        self.value_type_of(span, &sig, name)
-    }
-
-    /// The function type of `sig` used as a value at `span`. The type the
-    /// context expects fixes a generic function's type arguments and picks
-    /// which defaults the value takes as `Option` parameters.
-    fn value_type_of(&mut self, span: Span, sig: &FuncSig, name: &str) -> Type {
-        let want = match self.cur_hint.clone() {
-            Some(h) => match h.without_none() {
-                t @ Type::Fn { .. } => Some(t.clone()),
-                _ => None,
-            },
-            None => None,
-        };
-        let want = want
-            .filter(|w| matches!(w, Type::Fn { params, .. } if params.len() == sig.params.len()));
-        let mut sig = sig.clone();
-        if !sig.tparams.is_empty() {
-            let mut inf = Infer::new(sig.tparams.clone());
-            if let Some(Type::Fn { params, ret, .. }) = &want {
-                for (p, h) in sig.params.iter().zip(params) {
-                    let _ = inf.unify(&p.ty, h, span);
-                }
-                let _ = inf.unify(&sig.ret, ret, span);
-            }
-            let at = Expr {
-                kind: ExprKind::Error,
-                span,
-            };
-            let Some(targs) = self.finish_infer(inf, &at, name) else {
-                return Type::Error;
-            };
-            let map: Vec<(TypeParamId, Type)> = sig
-                .tparams
-                .iter()
-                .zip(&targs)
-                .map(|(p, t)| (p.id, t.clone()))
-                .collect();
-            for p in &mut sig.params {
-                p.ty = p.ty.subst(&map);
-            }
-            sig.ret = sig.ret.subst(&map);
-            sig.raises = sig.raises.iter().map(|t| t.subst(&map)).collect();
-            self.typed.instances.insert(span, targs);
-        }
-        let mut keys = Vec::new();
-        for (i, p) in sig.params.iter().enumerate() {
-            let has = p
-                .span
-                .is_some_and(|s| self.typed.param_defaults.contains_key(&s));
-            let wanted = match &want {
-                Some(Type::Fn { keys, .. }) => keys.default_at(i),
-                _ => has,
-            };
-            if wanted && !has {
-                self.err(Diagnostic::error(
-                    span,
-                    format!("`{name}` has no default for `{}`", p.name),
-                ));
-            }
-            keys.push(Key {
-                name: Some(p.name.clone()),
-                default: wanted && has && !sig.lends,
-            });
-        }
-        let params: Vec<Type> = sig.params.iter().map(|p| p.ty.clone()).collect();
-        Type::func(params, sig.ret.clone(), sig.raises.clone())
-            .with_lends(sig.lends)
-            .with_keys(std::sync::Arc::new(Keys(keys)))
-    }
-
-    /// `Record.method` as a function value: the method with the record as
-    /// its first parameter. Returns `None` when `base` isn't a record type
-    /// naming a method (the caller goes on as for an ordinary field).
-    pub(crate) fn method_value(&mut self, e: &Expr, base: &Expr, name: &Ident) -> Option<Type> {
-        let sb = strip_parens(base);
-        if !matches!(sb.kind, ExprKind::Name(_)) {
-            return None;
-        }
-        let Some(Res::Type(id)) = self.typed.res.uses.get(&sb.span).copied() else {
-            return None;
-        };
-        self.typed.any_record(id)?;
-        let f = self.typed.member_func(id, &name.name)?;
-        let decl = self.typed.res.func_decl(self.module, f);
-        if decl.head == DeclHead::Property {
-            return None;
-        }
-        self.typed.expr_types.insert(base.span, Type::Error);
-        self.typed.member_refs.insert(name.span, MemberRef::Func(f));
-        if decl.private.is_some() && !self.in_file_of(id, name.span) {
-            self.private_member(id, name, "method");
-        }
-        let tname = self.typed.types[id.0 as usize].name.clone();
-        if !self.typed.types[id.0 as usize].params.is_empty() {
-            self.err(
-                Diagnostic::error(
-                    e.span,
-                    format!("methods of the generic record `{tname}` can't be used as values yet"),
-                )
-                .with_note(format!(
-                    "wrap it in a lambda: `fn(x) => x.{}(...)`",
-                    name.name
-                )),
-            );
-            return Some(Type::Error);
-        }
-        let sig = self.typed.sigs[f.0 as usize].clone()?;
-        self.typed.accesses.insert(e.span, Access::Method(f));
-        Some(self.value_type_of(e.span, &sig, &name.name))
-    }
-
-    /// A call through a function value of type `ft` (a `Type::Fn`).
-    pub(crate) fn call_value(&mut self, call: &Expr, func: &Expr, ft: Type, args: &[Arg]) -> Type {
-        let Type::Fn {
-            params,
-            ret,
-            raises,
-            keys,
-            ..
-        } = &ft
-        else {
-            unreachable!("call_value takes a function type")
-        };
-        let callee = self.short(func, "this function");
-        let n = params.len();
-        let mut slots: Vec<Option<usize>> = vec![None; n];
-        let mut ok = true;
-        for (ai, a) in args.iter().enumerate() {
-            let slot = match &a.name {
-                None => (ai < n).then_some(ai),
-                Some(kw) => match (0..n).find(|&i| keys.name_at(i) == Some(kw.name.as_str())) {
-                    Some(i) => Some(i),
-                    None => {
-                        let d = if keys.name_at(0).is_none() && n > 0 {
-                            Diagnostic::error(
-                                kw.span,
-                                "this function type has no parameter names",
-                            )
-                            .with_note(format!(
-                                "`{callee}` is a `{ft}`; name the parameters in its type, as in `fn(x: int) -> int`, to call it with keywords"
-                            ))
-                        } else {
-                            Diagnostic::error(
-                                kw.span,
-                                format!("`{callee}` has no parameter named `{}`", kw.name),
-                            )
-                            .with_note(format!("`{callee}` is a `{ft}`"))
-                        };
-                        self.err(d);
-                        ok = false;
-                        None
-                    }
-                },
-            };
-            match slot {
-                Some(i) if slots[i].is_none() => slots[i] = Some(ai),
-                Some(i) => {
-                    let what = keys.name_at(i).unwrap_or("this parameter");
-                    self.err(Diagnostic::error(
-                        a.span,
-                        format!("`{what}` is given twice"),
-                    ));
-                    ok = false;
-                }
-                None => {}
-            }
-        }
-        let missing: Vec<usize> = (0..n)
-            .filter(|&i| slots[i].is_none() && !keys.default_at(i))
-            .collect();
-        if ok && args.len() > n {
-            let at = args[n].span;
-            self.err(
-                Diagnostic::error(
-                    at,
-                    format!(
-                        "`{callee}` takes {n} argument{}, but {} {} given",
-                        if n == 1 { "" } else { "s" },
-                        args.len(),
-                        if args.len() == 1 { "was" } else { "were" }
-                    ),
-                )
-                .with_note(format!("`{callee}` is a `{ft}`")),
-            );
-            ok = false;
-        } else if ok && !missing.is_empty() {
-            let names: Vec<String> = missing
-                .iter()
-                .map(|&i| {
-                    keys.name_at(i)
-                        .map_or(format!("#{}", i + 1), |k| format!("`{k}`"))
-                })
-                .collect();
-            self.err(
-                Diagnostic::error(
-                    call.span,
-                    format!(
-                        "`{callee}` takes {n} argument{}, but {} {} given",
-                        if n == 1 { "" } else { "s" },
-                        args.len(),
-                        if args.len() == 1 { "was" } else { "were" }
-                    ),
-                )
-                .with_note(format!(
-                    "missing {}; `{callee}` is a `{ft}`",
-                    names.join(", ")
-                )),
-            );
-            ok = false;
-        }
-        for (ai, a) in args.iter().enumerate() {
-            match slots.iter().position(|s| *s == Some(ai)) {
-                Some(i) => self.check(
-                    &a.value,
-                    &params[i],
-                    &Ctx::ValueArg {
-                        callee: &callee,
-                        index: i + 1,
-                    },
-                ),
-                None => {
-                    self.synth_with(&a.value, Type::Error);
-                }
-            }
-        }
-        if !ok {
-            return (**ret).clone();
-        }
-        self.typed.value_args.insert(call.span, slots);
-        self.typed.calls.insert(call.span, CallKind::FnValue);
-        self.call_raises(call, func, raises.clone(), true);
-        (**ret).clone()
-    }
-
-    /// A call whose callee has type `t`: a function value is called, an
-    /// optional one needs a check first, anything else isn't a function.
-    pub(crate) fn call_typed(
-        &mut self,
-        call: &Expr,
-        func: &Expr,
-        t: Type,
-        args: &[Arg],
-        not_fn: impl FnOnce(&Self) -> String,
-    ) -> Type {
-        match &t {
-            Type::Fn { .. } => self.call_value(call, func, t, args),
-            Type::Error => {
-                self.synth_args(args);
-                Type::Error
-            }
-            Type::Optional(inner) if matches!(**inner, Type::Fn { .. }) => {
-                self.might_be_none(func, &t);
-                self.synth_args(args);
-                Type::Error
-            }
-            _ => {
-                let msg = not_fn(self);
-                self.err(Diagnostic::error(func.span, msg));
-                self.synth_args(args);
-                Type::Error
-            }
-        }
     }
 }

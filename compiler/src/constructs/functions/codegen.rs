@@ -134,7 +134,7 @@ impl Gen<'_> {
                     span: *key,
                 }),
                 span: *key,
-                value: self.typed.param_defaults[key].clone(),
+                value: crate::pipeline::ast::lift::expr(&self.typed.param_defaults[key]),
             });
         }
         Cow::Owned(all)
@@ -179,7 +179,7 @@ impl Gen<'_> {
             let key = sig.params[i].span;
             args.push(match key.filter(|_| keys.default_at(i)) {
                 Some(k) => {
-                    let d = self.typed.param_defaults[&k].clone();
+                    let d = crate::pipeline::ast::lift::expr(&self.typed.param_defaults[&k]);
                     let d = self.expr(&d);
                     format!("{n}.unwrap_or_else(|| {d})")
                 }

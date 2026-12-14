@@ -2,7 +2,6 @@
 //! contract and implementation.
 
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::types::{DefId, Type, TypeParamId};
 
@@ -190,7 +189,7 @@ pub struct FieldInfo {
     pub span: Span,
     pub ty: Type,
     /// The default value, if the field declares one.
-    pub default: Option<Expr>,
+    pub default: Option<ouro_rt::syntax::Node>,
     /// Declared `private`: usable only in the declaring file.
     pub private: bool,
 }

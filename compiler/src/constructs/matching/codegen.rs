@@ -44,7 +44,7 @@ impl Gen<'_> {
         let none = std::collections::HashSet::new();
         if arms
             .iter()
-            .all(|a| flow::block_flow(&a.body, &none) == flow::Flow::Exits)
+            .all(|a| flow::ast::block_flow(&a.body, &none) == flow::Flow::Exits)
         {
             self.line("::std::unreachable!();");
         }

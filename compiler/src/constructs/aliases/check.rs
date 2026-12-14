@@ -13,12 +13,12 @@ impl Checker<'_> {
                 _ => Type::Error,
             },
             AliasState::Active => {
-                let decl = self.typed.res.type_decl(self.module, id);
-                if !decl.header_error {
+                let decl = self.typed.res.type_parts(self.tree, id);
+                if decl.broken().is_none() {
                     self.err(
                         Diagnostic::error(
-                            decl.name.span,
-                            format!("the type alias `{}` refers to itself", decl.name.name),
+                            decl.name().span(),
+                            format!("the type alias `{}` refers to itself", decl.name().text()),
                         )
                         .with_note("an alias is just another name for its type, so it can't be part of that type"),
                     );
@@ -27,9 +27,9 @@ impl Checker<'_> {
             }
             AliasState::Todo => {
                 self.alias_state[i] = AliasState::Active;
-                let decl = self.typed.res.type_decl(self.module, id);
-                let target = match &decl.value {
-                    Some(v) => self.lower(v, decl.header_error),
+                let decl = self.typed.res.type_parts(self.tree, id);
+                let target = match decl.value() {
+                    Some(v) => self.lower(v, decl.broken().is_some()),
                     None => Type::Error,
                 };
                 self.alias_state[i] = AliasState::Done;

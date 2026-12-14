@@ -4,6 +4,7 @@ use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::typed::OperatorCall;
 use crate::pipeline::sema::types::*;
+use crate::pipeline::tree::v;
 
 const NO_BITWISE: &str = "Ouro has no bitwise operators: `&`, `|` and `~` are for types that define them with the contracts `BitAnd`, `BitOr` and `Invert`; for `bool`, write `and`, `or` and `not`";
 
@@ -30,29 +31,25 @@ pub(crate) fn operator_names(op: BinOp) -> Option<(&'static str, &'static str)> 
 
 impl Checker<'_> {
     /// The facts that hold when `cond` is true, and when it is false.
-    pub(crate) fn facts(&self, cond: &Expr) -> (Facts, Facts) {
+    pub(crate) fn facts(&self, cond: v::Expr) -> (Facts, Facts) {
         if let Some((op, _, lhs, rhs)) =
             crate::constructs::macros::check::logic_of(cond, &self.typed.res.expansions)
         {
             return self.logic_facts(op, lhs, rhs);
         }
-        match &cond.kind {
-            ExprKind::Paren(inner) => self.facts(inner),
-            ExprKind::Unary {
-                op: UnaryOp::Not,
-                operand,
-                ..
-            } => {
-                let (t, f) = self.facts(operand);
+        match cond {
+            v::Expr::Paren(p) => self.facts(p.inner()),
+            v::Expr::Unary(u) if unary_op(u) == UnaryOp::Not => {
+                let (t, f) = self.facts(u.operand());
                 (f, t)
             }
-            ExprKind::Binary { op, lhs, rhs, .. } => match op {
-                BinOp::And | BinOp::Or => self.logic_facts(*op, lhs, rhs),
-                BinOp::Is | BinOp::IsNot => {
-                    let Some(fact) = self.none_test(lhs, rhs) else {
+            v::Expr::Binary(b) => match bin_op(b) {
+                op @ (BinOp::And | BinOp::Or) => self.logic_facts(op, b.lhs(), b.rhs()),
+                op @ (BinOp::Is | BinOp::IsNot) => {
+                    let Some(fact) = self.none_test(b.lhs(), b.rhs()) else {
                         return (Vec::new(), Vec::new());
                     };
-                    if *op == BinOp::IsNot {
+                    if op == BinOp::IsNot {
                         (vec![fact], Vec::new())
                     } else {
                         (Vec::new(), vec![fact])
@@ -64,7 +61,7 @@ impl Checker<'_> {
         }
     }
 
-    fn logic_facts(&self, op: BinOp, lhs: &Expr, rhs: &Expr) -> (Facts, Facts) {
+    fn logic_facts(&self, op: BinOp, lhs: v::Expr, rhs: v::Expr) -> (Facts, Facts) {
         if op == BinOp::And {
             let (mut t, _) = self.facts(lhs);
             t.extend(self.facts(rhs).0);
@@ -76,7 +73,7 @@ impl Checker<'_> {
         }
     }
 
-    pub(crate) fn logic_pending(&self, e: &Expr) -> bool {
+    pub(crate) fn logic_pending(&self, e: v::Expr) -> bool {
         crate::constructs::macros::check::logic_of(e, &self.typed.res.expansions).is_some()
     }
 
@@ -85,20 +82,20 @@ impl Checker<'_> {
     ///
     /// A right side of unknown type (`x is Noen`) counts as `None`, so the
     /// mistake doesn't also cost the narrowing.
-    pub(crate) fn none_test(&self, lhs: &Expr, rhs: &Expr) -> Option<(Path, Type)> {
+    pub(crate) fn none_test(&self, lhs: v::Expr, rhs: v::Expr) -> Option<(Path, Type)> {
         if !self.is_none_literal(rhs) {
             return None;
         }
         let lhs = strip_parens(lhs);
         let path = self.path_of(lhs)?;
-        match self.typed.expr_types.get(&lhs.span)? {
+        match self.typed.expr_types.get(&lhs.span())? {
             Type::Optional(t) => Some((path, (**t).clone())),
             _ => None,
         }
     }
 
     /// The narrowed type of the path `e` reads, recording the unwrap.
-    pub(crate) fn narrowed(&mut self, e: &Expr) -> Option<Type> {
+    pub(crate) fn narrowed(&mut self, e: v::Expr) -> Option<Type> {
         let path = self.path_of(e)?;
         let t = self
             .narrow
@@ -106,11 +103,11 @@ impl Checker<'_> {
             .rev()
             .find(|(p, _)| *p == path)
             .map(|(_, t)| t.clone())?;
-        self.typed.unwraps.insert(e.span);
+        self.typed.unwraps.insert(e.span());
         Some(t)
     }
 
-    pub(crate) fn unary(&mut self, op: UnaryOp, op_span: Span, operand: &Expr) -> Type {
+    pub(crate) fn unary(&mut self, op: UnaryOp, op_span: Span, operand: v::Expr) -> Type {
         let t = self.synth(operand);
         match (op, &t) {
             (_, Type::Error) => Type::Error,
@@ -141,13 +138,13 @@ impl Checker<'_> {
             (UnaryOp::Neg, _) => {
                 self.err(
                     Diagnostic::error(op_span, format!("can't negate {}", article(&t)))
-                        .with_label(operand.span, format!("this is `{t}`")),
+                        .with_label(operand.span(), format!("this is `{t}`")),
                 );
                 Type::Error
             }
             (UnaryOp::Not, _) => {
                 self.err(
-                    Diagnostic::error(operand.span, format!("`not` needs a `bool`, found `{t}`"))
+                    Diagnostic::error(operand.span(), format!("`not` needs a `bool`, found `{t}`"))
                         .with_note(NO_TRUTHINESS),
                 );
                 Type::Bool
@@ -155,7 +152,7 @@ impl Checker<'_> {
         }
     }
 
-    pub(crate) fn binary(&mut self, op: BinOp, op_span: Span, lhs: &Expr, rhs: &Expr) -> Type {
+    pub(crate) fn binary(&mut self, op: BinOp, op_span: Span, lhs: v::Expr, rhs: v::Expr) -> Type {
         match op {
             BinOp::And | BinOp::Or => {
                 self.bool_operand(op, lhs);
@@ -191,8 +188,8 @@ impl Checker<'_> {
                     } else {
                         format!("{what} is `{lt}`, so it can never be None")
                     };
-                    let mut d = Diagnostic::error(lhs.span, msg);
-                    let narrowed = self.typed.unwraps.contains(&strip_parens(lhs).span);
+                    let mut d = Diagnostic::error(lhs.span(), msg);
+                    let narrowed = self.typed.unwraps.contains(&strip_parens(lhs).span());
                     if narrowed {
                         d = d.with_note(format!(
                             "{what} is declared as `{}`, but an earlier check means it can't be `None` here",
@@ -218,7 +215,7 @@ impl Checker<'_> {
                     }
                     _ => {
                         let mut d = Diagnostic::error(
-                            rhs.span,
+                            rhs.span(),
                             format!(
                                 "`{}` needs a list or a dict on the right, found `{rt}`",
                                 op.as_str()
@@ -241,8 +238,8 @@ impl Checker<'_> {
                             op_span,
                             format!("can't test `{lt}` against `{rt}` using `{}`", op.as_str()),
                         )
-                        .with_label(lhs.span, format!("this is `{lt}`"))
-                        .with_label(rhs.span, format!("this is `{rt}`"))
+                        .with_label(lhs.span(), format!("this is `{lt}`"))
+                        .with_label(rhs.span(), format!("this is `{rt}`"))
                         .with_note(format!("the list holds `{elem}` values")),
                     );
                     return Type::Bool;
@@ -283,7 +280,7 @@ impl Checker<'_> {
                     return Type::Bool;
                 }
                 if lt != elem {
-                    self.typed.coercions.insert(lhs.span, elem);
+                    self.typed.coercions.insert(lhs.span(), elem);
                 }
                 Type::Bool
             }
@@ -294,13 +291,13 @@ impl Checker<'_> {
                 };
                 for (call, other) in [(lhs, rhs), (rhs, lhs)] {
                     let minus_one = matches!(
-                        &strip_parens(other).kind,
-                        ExprKind::Unary { op: UnaryOp::Neg, operand, .. }
-                            if matches!(strip_parens(operand).kind, ExprKind::Int(1))
+                        strip_parens(other),
+                        v::Expr::Unary(u) if unary_op(u) == UnaryOp::Neg
+                            && matches!(strip_parens(u.operand()), v::Expr::Int(i) if int_value(i) == 1)
                     );
                     if minus_one && self.is_find(call) {
                         self.err(
-                            Diagnostic::error(other.span, "`find` never returns -1")
+                            Diagnostic::error(other.span(), "`find` never returns -1")
                                 .with_note("`find` returns `None` when the text is absent; check it with `is None` or `is not None`"),
                         );
                         return Type::Bool;
@@ -312,8 +309,8 @@ impl Checker<'_> {
                             op_span,
                             format!("can't compare `{lt}` with `{rt}` using `{}`", op.as_str()),
                         )
-                        .with_label(lhs.span, format!("this is `{lt}`"))
-                        .with_label(rhs.span, format!("this is `{rt}`")),
+                        .with_label(lhs.span(), format!("this is `{lt}`"))
+                        .with_label(rhs.span(), format!("this is `{rt}`")),
                     );
                     return Type::Bool;
                 };
@@ -361,7 +358,7 @@ impl Checker<'_> {
                 }
                 for (side, t) in [(lhs, &lt), (rhs, &rt)] {
                     if *t != j && !j.is_error() {
-                        self.typed.coercions.insert(side.span, j.clone());
+                        self.typed.coercions.insert(side.span(), j.clone());
                     }
                 }
                 Type::Bool
@@ -409,8 +406,8 @@ impl Checker<'_> {
                             op_span,
                             format!("can't compare `{lt}` with `{rt}` using `{}`", op.as_str()),
                         )
-                        .with_label(lhs.span, format!("this is `{lt}`"))
-                        .with_label(rhs.span, format!("this is `{rt}`")),
+                        .with_label(lhs.span(), format!("this is `{lt}`"))
+                        .with_label(rhs.span(), format!("this is `{rt}`")),
                     ),
                 }
                 Type::Bool
@@ -445,7 +442,13 @@ impl Checker<'_> {
     /// Both operands of a comparison or `&`/`|`: their types when `lhs`'s
     /// type doesn't define the operator (the built-in rules apply), or the
     /// result type of the contract's hook.
-    fn operator_operands(&mut self, op: BinOp, op_span: Span, lhs: &Expr, rhs: &Expr) -> Operands {
+    fn operator_operands(
+        &mut self,
+        op: BinOp,
+        op_span: Span,
+        lhs: v::Expr,
+        rhs: v::Expr,
+    ) -> Operands {
         let (contract, hook) = operator_names(op).expect("an operator with a contract");
         if is_empty_list(lhs) {
             let (lt, rt) = self.synth_pair(lhs, rhs);
@@ -474,7 +477,7 @@ impl Checker<'_> {
         if !rt.is_error() && !operand.is_error() {
             if is_subtype(&rt, operand) {
                 if rt != *operand {
-                    self.typed.coercions.insert(rhs.span, operand.clone());
+                    self.typed.coercions.insert(rhs.span(), operand.clone());
                 }
             } else {
                 self.err(
@@ -482,8 +485,8 @@ impl Checker<'_> {
                         op_span,
                         format!("can't use `{}` on `{lt}` and `{rt}`", op.as_str()),
                     )
-                    .with_label(lhs.span, format!("this is `{lt}`"))
-                    .with_label(rhs.span, format!("this is `{rt}`"))
+                    .with_label(lhs.span(), format!("this is `{lt}`"))
+                    .with_label(rhs.span(), format!("this is `{rt}`"))
                     .with_note(format!(
                         "`{}` on `{lt}` takes `{operand}` on the right",
                         op.as_str()
@@ -504,22 +507,22 @@ impl Checker<'_> {
 
     /// `None`, or an expression of unknown type (already reported) standing
     /// where `None` probably was. Call after `rhs` has been synthesized.
-    pub(crate) fn is_none_literal(&self, rhs: &Expr) -> bool {
+    pub(crate) fn is_none_literal(&self, rhs: v::Expr) -> bool {
         let r = strip_parens(rhs);
-        matches!(r.kind, ExprKind::None)
+        matches!(r, v::Expr::NoneLit(_))
             || self
                 .typed
                 .expr_types
-                .get(&rhs.span)
+                .get(&rhs.span())
                 .is_some_and(Type::is_error)
     }
 
-    pub(crate) fn bool_operand(&mut self, op: BinOp, e: &Expr) {
+    pub(crate) fn bool_operand(&mut self, op: BinOp, e: v::Expr) {
         let t = self.synth(e);
         if !t.is_error() && t != Type::Bool {
             self.err(
                 Diagnostic::error(
-                    e.span,
+                    e.span(),
                     format!("`{}` needs `bool` operands, found `{t}`", op.as_str()),
                 )
                 .with_note(NO_TRUTHINESS),
@@ -528,7 +531,7 @@ impl Checker<'_> {
     }
 
     /// "can't mix `int` and `float`", pointing at the `int` side.
-    pub(crate) fn mixed(&mut self, op: BinOp, lhs: &Expr, lt: &Type, rhs: &Expr) {
+    pub(crate) fn mixed(&mut self, op: BinOp, lhs: v::Expr, lt: &Type, rhs: v::Expr) {
         let (int_side, float_side) = if *lt == Type::Int {
             (lhs, rhs)
         } else {
@@ -537,16 +540,16 @@ impl Checker<'_> {
         let i = self.short(int_side, "...");
         let f = self.short(float_side, "...");
         self.err(
-            Diagnostic::error(int_side.span, format!("can't mix `int` and `float` in `{}`", op.as_str()))
+            Diagnostic::error(int_side.span(), format!("can't mix `int` and `float` in `{}`", op.as_str()))
                 .with_primary_label("this is `int`")
-                .with_label(float_side.span, "this is `float`")
+                .with_label(float_side.span(), "this is `float`")
                 .with_note(format!(
                     "Ouro doesn't convert between them automatically; write `float({i})`, or `int({f})` to truncate"
                 )),
         );
     }
 
-    pub(crate) fn arith(&mut self, op: BinOp, op_span: Span, lhs: &Expr, rhs: &Expr) -> Type {
+    pub(crate) fn arith(&mut self, op: BinOp, op_span: Span, lhs: v::Expr, rhs: v::Expr) -> Type {
         let (lt, rt) = if op == BinOp::Add {
             self.synth_pair(lhs, rhs)
         } else {
@@ -600,7 +603,7 @@ impl Checker<'_> {
                 Some(j) => {
                     for (side, t) in [(lhs, &lt), (rhs, &rt)] {
                         if *t != j {
-                            self.typed.coercions.insert(side.span, j.clone());
+                            self.typed.coercions.insert(side.span(), j.clone());
                         }
                     }
                     j
@@ -608,8 +611,8 @@ impl Checker<'_> {
                 None => {
                     self.err(
                         Diagnostic::error(op_span, format!("can't use `+` on `{lt}` and `{rt}`"))
-                            .with_label(lhs.span, format!("this is `{lt}`"))
-                            .with_label(rhs.span, format!("this is `{rt}`"))
+                            .with_label(lhs.span(), format!("this is `{lt}`"))
+                            .with_label(rhs.span(), format!("this is `{rt}`"))
                             .with_note("`+` joins two lists whose elements have the same type"),
                     );
                     Type::Error
@@ -627,8 +630,8 @@ impl Checker<'_> {
                 let o = self.short(other, "...");
                 self.err(
                     Diagnostic::error(op_span, format!("can't use `+` on `{lt}` and `{rt}`"))
-                        .with_label(lhs.span, format!("this is `{lt}`"))
-                        .with_label(rhs.span, format!("this is `{rt}`"))
+                        .with_label(lhs.span(), format!("this is `{lt}`"))
+                        .with_label(rhs.span(), format!("this is `{rt}`"))
                         .with_note(format!("convert with `str({o})`, or use an f-string")),
                 );
                 Type::Error
@@ -643,8 +646,8 @@ impl Checker<'_> {
             _ => {
                 let mut d =
                     Diagnostic::error(op_span, format!("can't use `{sym}` on `{lt}` and `{rt}`"))
-                        .with_label(lhs.span, format!("this is `{lt}`"))
-                        .with_label(rhs.span, format!("this is `{rt}`"));
+                        .with_label(lhs.span(), format!("this is `{lt}`"))
+                        .with_label(rhs.span(), format!("this is `{rt}`"));
                 if op == BinOp::Mul
                     && matches!(
                         (&lt, &rt),

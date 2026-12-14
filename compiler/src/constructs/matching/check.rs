@@ -1,15 +1,15 @@
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::exhaust::{self, Ctor, TPat, TPatKind, P};
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::*;
 use crate::pipeline::sema::typed::*;
 use crate::pipeline::sema::types::*;
+use crate::pipeline::tree::{bool_value, int_value, v};
 
 impl Checker<'_> {
-    pub(crate) fn match_stmt(&mut self, stmt: &Stmt, scrutinee: &Expr, arms: &[MatchArm]) {
+    pub(crate) fn match_stmt(&mut self, stmt: v::Stmt, scrutinee: v::Expr, arms: &[v::Case]) {
         let ty = self.synth(scrutinee);
         let path = self.path_of(scrutinee);
         let types = self.typed.types.clone();
@@ -29,8 +29,8 @@ impl Checker<'_> {
                     &[P::Ctor(Ctor::None, Vec::new())],
                     std::slice::from_ref(&ty),
                 );
-            let tp = self.pattern(&arm.pattern, &ty, none_covered);
-            if self.diags.len() > errors_before || matches!(arm.pattern.kind, PatternKind::Error) {
+            let tp = self.pattern(arm.pattern(), &ty, none_covered);
+            if self.diags.len() > errors_before || matches!(arm.pattern(), v::Pattern::PError(_)) {
                 checkable = false;
             }
             let skeleton = tp.skeleton();
@@ -40,13 +40,13 @@ impl Checker<'_> {
                     self.narrow.push((path.clone(), (**inner).clone()));
                 }
             }
-            if let Some(g) = &arm.guard {
+            if let Some(g) = arm.guard() {
                 any_guard = true;
                 self.condition(g);
                 let (when_true, _) = self.facts(g);
                 self.narrow.extend(when_true);
             }
-            self.block(&arm.body);
+            self.block(arm.body());
             self.narrow.truncate(mark);
             if checkable
                 && !exhaust::useful(
@@ -56,8 +56,8 @@ impl Checker<'_> {
                     std::slice::from_ref(&ty),
                 )
             {
-                let header = arm.pattern.span.start.min(arm.span.start);
-                let span = Span::new(arm.span.file, header, arm.pattern.span.end);
+                let header = arm.pattern().span().start.min(arm.span().start);
+                let span = Span::new(arm.span().file, header, arm.pattern().span().end);
                 self.err(
                     Diagnostic::error(span, "this case can never match")
                         .with_primary_label(
@@ -68,21 +68,21 @@ impl Checker<'_> {
                         ),
                 );
             }
-            if arm.guard.is_none() {
+            if arm.guard().is_none() {
                 rows.push(vec![skeleton]);
             }
-            self.typed.arms.insert(arm.span, tp);
+            self.typed.arms.insert(arm.span(), tp);
         }
         if !checkable || arms.is_empty() {
             return;
         }
         if let Some(example) = exhaust::missing(&env, &rows, std::slice::from_ref(&ty)) {
             let shown = exhaust::show(&env, &example[0], &ty);
-            let head = scrutinee.span.start.min(stmt.span.start);
+            let head = scrutinee.span().start.min(stmt.span().start);
             let span = Span::new(
-                stmt.span.file,
-                stmt.span.start,
-                scrutinee.span.end.max(head),
+                stmt.span().file,
+                stmt.span().start,
+                scrutinee.span().end.max(head),
             );
             let mut d = Diagnostic::error(span, "this `match` doesn't handle every case")
                 .with_primary_label(if shown == "_" {
@@ -107,17 +107,17 @@ impl Checker<'_> {
     /// Check `p` against a value of type `ty`. `none_covered`: `ty` is
     /// `T | None` and an earlier case already handled `None`, so a binding
     /// here has type `T`.
-    pub(crate) fn pattern(&mut self, p: &Pattern, ty: &Type, none_covered: bool) -> TPat {
+    pub(crate) fn pattern(&mut self, p: v::Pattern, ty: &Type, none_covered: bool) -> TPat {
         let wrap_some = |inner: TPat, ty: &Type| TPat {
             kind: TPatKind::Ctor(Ctor::Some, vec![inner]),
             ty: ty.clone(),
         };
-        match &p.kind {
-            PatternKind::Error => TPat::wild(ty.clone()),
-            PatternKind::Wildcard => TPat::wild(ty.clone()),
-            PatternKind::Paren(inner) => self.pattern(inner, ty, none_covered),
-            PatternKind::Binding(ident) => {
-                let Some(&id) = self.typed.res.bindings.get(&ident.span) else {
+        match p {
+            v::Pattern::PError(_) => TPat::wild(ty.clone()),
+            v::Pattern::PWild(_) => TPat::wild(ty.clone()),
+            v::Pattern::PParen(inner) => self.pattern(inner.inner(), ty, none_covered),
+            v::Pattern::PBind(b) => {
+                let Some(&id) = self.typed.res.bindings.get(&b.name().span()) else {
                     return TPat::wild(ty.clone());
                 };
                 match ty {
@@ -138,21 +138,22 @@ impl Checker<'_> {
                     }
                 }
             }
-            PatternKind::As { pat, name } => {
-                let inner = self.pattern(pat, ty, none_covered);
-                let Some(&id) = self.typed.res.bindings.get(&name.span) else {
+            v::Pattern::PAs(a) => {
+                let inner = self.pattern(a.pattern(), ty, none_covered);
+                let Some(&id) = self.typed.res.bindings.get(&a.name().span()) else {
                     return inner;
                 };
                 self.bind_as(inner, id)
             }
-            PatternKind::Tuple(items) => {
+            v::Pattern::PTuple(t) => {
+                let items: Vec<v::Pattern> = t.items().collect();
                 let inner = ty.without_none().clone();
                 let tp = match &inner {
                     Type::Tuple(ts) if ts.len() == items.len() => {
                         let subs: Vec<TPat> = items
                             .iter()
                             .zip(ts)
-                            .map(|(item, t)| self.pattern(item, t, false))
+                            .map(|(&item, t)| self.pattern(item, t, false))
                             .collect();
                         TPat {
                             kind: TPatKind::Ctor(Ctor::Tuple(items.len()), subs),
@@ -161,7 +162,7 @@ impl Checker<'_> {
                     }
                     Type::Error => return TPat::wild(ty.clone()),
                     _ => {
-                        for item in items {
+                        for &item in &items {
                             self.pattern(item, &Type::Error, false);
                         }
                         let what = format!("a tuple of {}", items.len());
@@ -175,7 +176,8 @@ impl Checker<'_> {
                     tp
                 }
             }
-            PatternKind::List { items, rest } => {
+            v::Pattern::PList(l) => {
+                let items = l.items().items();
                 let inner = ty.without_none().clone();
                 let Type::List(elem) = &inner else {
                     for item in items {
@@ -187,14 +189,12 @@ impl Checker<'_> {
                     return TPat::wild(ty.clone());
                 };
                 // `[a, b, *rest]` is `Cons(a, Cons(b, rest))`.
-                let mut tail = match rest {
+                let mut tail = match l.rest().map(|r| r.name()) {
                     None => TPat {
                         kind: TPatKind::Ctor(Ctor::Nil, Vec::new()),
                         ty: inner.clone(),
                     },
-                    Some(ListRest {
-                        name: Some(name), ..
-                    }) => match self.typed.res.bindings.get(&name.span).copied() {
+                    Some(Some(name)) => match self.typed.res.bindings.get(&name.span()).copied() {
                         Some(id) => {
                             self.typed.local_types[id.0 as usize] = inner.clone();
                             TPat {
@@ -204,12 +204,9 @@ impl Checker<'_> {
                         }
                         None => TPat::wild(inner.clone()),
                     },
-                    Some(_) => TPat::wild(inner.clone()),
+                    Some(None) => TPat::wild(inner.clone()),
                 };
-                let elems: Vec<TPat> = items
-                    .iter()
-                    .map(|item| self.pattern(item, elem, false))
-                    .collect();
+                let elems: Vec<TPat> = items.map(|item| self.pattern(item, elem, false)).collect();
                 for head in elems.into_iter().rev() {
                     tail = TPat {
                         kind: TPatKind::Ctor(Ctor::Cons, vec![head, tail]),
@@ -222,18 +219,19 @@ impl Checker<'_> {
                     tail
                 }
             }
-            PatternKind::Or(alts) => {
+            v::Pattern::POr(o) => {
+                let alts: Vec<v::Pattern> = o.alts().collect();
                 let tps: Vec<TPat> = alts
                     .iter()
-                    .map(|a| self.pattern(a, ty, none_covered))
+                    .map(|&a| self.pattern(a, ty, none_covered))
                     .collect();
-                self.check_or_bindings(alts, &tps);
+                self.check_or_bindings(&alts, &tps);
                 TPat {
                     kind: TPatKind::Or(tps),
                     ty: ty.clone(),
                 }
             }
-            PatternKind::None => {
+            v::Pattern::PNone(_) => {
                 if matches!(ty, Type::Optional(_) | Type::None) {
                     TPat {
                         kind: TPatKind::Ctor(Ctor::None, Vec::new()),
@@ -243,7 +241,7 @@ impl Checker<'_> {
                     if !ty.is_error() {
                         self.err(
                             Diagnostic::error(
-                                p.span,
+                                p.span(),
                                 format!("this value is never `None`: it is `{ty}`"),
                             )
                             .with_note("only a value of type `T | None` can be `None`"),
@@ -252,12 +250,16 @@ impl Checker<'_> {
                     TPat::wild(ty.clone())
                 }
             }
-            PatternKind::Literal(lit) => {
-                let (lt, ctor, what) = match lit {
-                    Literal::Int(v) => (Type::Int, Some(Ctor::Int(*v)), "an `int`"),
-                    Literal::Str(v) => (Type::Str, Some(Ctor::Str(v.clone())), "a `str`"),
-                    Literal::Bool(v) => (Type::Bool, Some(Ctor::Bool(*v)), "a `bool`"),
-                    Literal::Float(_) => (Type::Float, None, "a `float`"),
+            v::Pattern::PLit(lit) => {
+                let (lt, ctor, what) = match lit.value() {
+                    v::Literal::Int(i) => (Type::Int, Some(Ctor::Int(int_value(i))), "an `int`"),
+                    v::Literal::Str(s) => {
+                        (Type::Str, Some(Ctor::Str(s.text().to_string())), "a `str`")
+                    }
+                    v::Literal::Bool(b) => {
+                        (Type::Bool, Some(Ctor::Bool(bool_value(b))), "a `bool`")
+                    }
+                    v::Literal::Float(_) => (Type::Float, None, "a `float`"),
                 };
                 let inner = ty.without_none();
                 if inner.is_error() {
@@ -265,7 +267,7 @@ impl Checker<'_> {
                 }
                 let Some(ctor) = ctor else {
                     self.err(
-                        Diagnostic::error(p.span, "a `float` can't be used as a pattern")
+                        Diagnostic::error(p.span(), "a `float` can't be used as a pattern")
                             .with_note("`float` values can't be compared for equality, because `nan == nan` is false; use a guard such as `case x if x > 0.0:`"),
                     );
                     return TPat::wild(ty.clone());
@@ -284,18 +286,23 @@ impl Checker<'_> {
                     tp
                 }
             }
-            PatternKind::Ctor { name, targs, args } => {
-                if let Some(ts) = targs {
+            v::Pattern::PCtor(c) => {
+                if let Some(ts) = c
+                    .targs()
+                    .map(|t| t.items().collect::<Vec<_>>())
+                    .filter(|ts| !ts.is_empty())
+                {
                     self.err(
                         Diagnostic::error(
-                            ts[0].span.to(ts[ts.len() - 1].span),
+                            ts[0].span().to(ts[ts.len() - 1].span()),
                             "type arguments are written only in an `except` pattern",
                         )
                         .with_note("in a `match`, the subject's type already fixes them"),
                     );
                 }
                 let inner = ty.without_none().clone();
-                let tp = self.ctor_pattern(p, name, args.as_deref(), &inner);
+                let args = c.args().map(|a| a.items().collect::<Vec<_>>());
+                let tp = self.ctor_pattern(p, c.name(), args.as_deref(), &inner);
                 if ty.is_optional() && !matches!(tp.kind, TPatKind::Wild) {
                     wrap_some(tp, ty)
                 } else if ty.is_optional() {
@@ -335,13 +342,13 @@ impl Checker<'_> {
     /// or `Shape` for a whole enum) or a case of a member enum.
     fn union_pattern(
         &mut self,
-        p: &Pattern,
-        name: &Ident,
-        args: Option<&[PatArg]>,
+        p: v::Pattern,
+        name: v::Name,
+        args: Option<&[v::Parg]>,
         ty: &Type,
         members: &[Type],
     ) -> TPat {
-        let n = &name.name;
+        let n = &name.text();
         let named = members
             .iter()
             .position(|m| matches!(m, Type::Named(_, mname, _) if **mname == **n));
@@ -368,7 +375,7 @@ impl Checker<'_> {
                 if args.is_some() {
                     self.err(
                         Diagnostic::error(
-                            p.span,
+                            p.span(),
                             format!("`{n}` is matched by its cases, not by fields"),
                         )
                         .with_note(format!("write `{n} as x`, or a case of `{n}`")),
@@ -381,7 +388,7 @@ impl Checker<'_> {
             let Some(&i) = cases.first() else {
                 self.err(
                     Diagnostic::error(
-                        p.span,
+                        p.span(),
                         format!("`{n}` isn't a member of `{ty}` or a case of one"),
                     )
                     .with_primary_label(format!("can never match a `{ty}`")),
@@ -391,7 +398,7 @@ impl Checker<'_> {
             if cases.len() > 1 {
                 self.err(
                     Diagnostic::error(
-                        name.span,
+                        name.span(),
                         format!("`{n}` is a case of more than one enum in `{ty}`"),
                     )
                     .with_note("match the enum first: `case Shape as s:` and then `match s:`"),
@@ -407,10 +414,10 @@ impl Checker<'_> {
         }
     }
 
-    pub(crate) fn pattern_mismatch(&mut self, p: &Pattern, ty: &Type, what: &str) {
+    pub(crate) fn pattern_mismatch(&mut self, p: v::Pattern, ty: &Type, what: &str) {
         self.err(
             Diagnostic::error(
-                p.span,
+                p.span(),
                 format!("this pattern is {what}, but the value being matched is `{ty}`"),
             )
             .with_primary_label(format!("can never match {}", article(ty))),
@@ -418,7 +425,7 @@ impl Checker<'_> {
     }
 
     /// The names an or-pattern's alternatives bind must agree.
-    pub(crate) fn check_or_bindings(&mut self, alts: &[Pattern], tps: &[TPat]) {
+    pub(crate) fn check_or_bindings(&mut self, alts: &[v::Pattern], tps: &[TPat]) {
         fn binds(tp: &TPat, out: &mut Vec<(LocalId, Type)>) {
             match &tp.kind {
                 TPatKind::Bind(id) => out.push((*id, tp.ty.clone())),
@@ -447,14 +454,14 @@ impl Checker<'_> {
             if ids(set) != ids(first) {
                 self.err(
                     Diagnostic::error(
-                        alt.span,
+                        alt.span(),
                         "every alternative of an or-pattern must bind the same names",
                     )
                     .with_note("bind the name in each alternative, or in none of them"),
                 );
             } else if set != first {
                 self.err(Diagnostic::error(
-                    alt.span,
+                    alt.span(),
                     "a name bound in an or-pattern must have the same type in every alternative",
                 ));
             }
@@ -465,12 +472,12 @@ impl Checker<'_> {
     /// record being matched.
     pub(crate) fn ctor_pattern(
         &mut self,
-        p: &Pattern,
-        name: &Ident,
-        args: Option<&[PatArg]>,
+        p: v::Pattern,
+        name: v::Name,
+        args: Option<&[v::Parg]>,
         ty: &Type,
     ) -> TPat {
-        let n = &name.name;
+        let n = &name.text();
         if let Type::Union(members) = ty {
             return self.union_pattern(p, name, args, ty, members);
         }
@@ -478,7 +485,7 @@ impl Checker<'_> {
             if !ty.is_error() {
                 self.err(
                     Diagnostic::error(
-                        p.span,
+                        p.span(),
                         format!("`{n}` names an enum case or a record, but the value being matched is `{ty}`"),
                     )
                     .with_primary_label(format!("can never match {}", article(ty))),
@@ -506,12 +513,12 @@ impl Checker<'_> {
             variant.fields = inst(&variant.fields);
             self.typed
                 .member_refs
-                .insert(name.span, MemberRef::Variant(id, vi));
+                .insert(name.span(), MemberRef::Variant(id, vi));
             let full = format!("{tname}.{n}");
             let subs = if variant.broken {
                 // Bind the names it mentions, with unknown types.
                 for a in args.into_iter().flatten() {
-                    self.pattern(&a.pat, &Type::Error, false);
+                    self.pattern(a.pattern(), &Type::Error, false);
                 }
                 Vec::new()
             } else {
@@ -526,7 +533,7 @@ impl Checker<'_> {
             if **tname != **n {
                 self.err(
                     Diagnostic::error(
-                        name.span,
+                        name.span(),
                         format!(
                             "`{n}` is not the type being matched, which is the record `{tname}`"
                         ),
@@ -535,12 +542,15 @@ impl Checker<'_> {
                 );
                 return TPat::wild(ty.clone());
             }
-            self.typed.type_refs.insert(name.span, id);
+            self.typed.type_refs.insert(name.span(), id);
             let fields = inst(&record.fields);
             for a in args.unwrap_or(&[]) {
-                if let Some(kw) = &a.name {
-                    let private = record.fields.iter().any(|f| f.name == kw.name && f.private);
-                    if private && !self.in_file_of(id, kw.span) {
+                if let Some(kw) = a.name() {
+                    let private = record
+                        .fields
+                        .iter()
+                        .any(|f| f.name == kw.text() && f.private);
+                    if private && !self.in_file_of(id, kw.span()) {
                         self.private_member(id, kw, "field");
                     }
                 }
@@ -554,7 +564,7 @@ impl Checker<'_> {
         if self.typed.wrapped_base(id).is_some() {
             self.err(
                 Diagnostic::error(
-                    p.span,
+                    p.span(),
                     format!("`{tname}` wraps one value, so it has no pattern"),
                 )
                 .with_note("match on its `.value` instead"),
@@ -563,7 +573,7 @@ impl Checker<'_> {
         }
         self.err(
             Diagnostic::error(
-                p.span,
+                p.span(),
                 format!(
                     "`{n}` names an enum case or a record, but the value being matched is `{ty}`"
                 ),
@@ -578,10 +588,10 @@ impl Checker<'_> {
     /// `named_only`: a record, whose patterns name every field they use.
     pub(crate) fn payload_patterns(
         &mut self,
-        p: &Pattern,
+        p: v::Pattern,
         what: &str,
         fields: &[FieldInfo],
-        args: Option<&[PatArg]>,
+        args: Option<&[v::Parg]>,
         named_only: bool,
     ) -> Vec<TPat> {
         let mut subs: Vec<Option<TPat>> = vec![None; fields.len()];
@@ -592,7 +602,7 @@ impl Checker<'_> {
                 let wilds: Vec<String> = fields.iter().map(|_| "_".to_string()).collect();
                 self.err(
                     Diagnostic::error(
-                        p.span,
+                        p.span(),
                         format!("`{what}` has a payload, so its pattern needs parentheses"),
                     )
                     .with_note(format!(
@@ -607,7 +617,7 @@ impl Checker<'_> {
         if fields.is_empty() && !named_only && !args.is_empty() {
             self.err(
                 Diagnostic::error(
-                    p.span,
+                    p.span(),
                     format!("`{what}` has no payload, so its pattern takes no arguments"),
                 )
                 .with_note(format!(
@@ -620,12 +630,12 @@ impl Checker<'_> {
         let mut positional = 0usize;
         let mut used_named = false;
         for a in args {
-            let (i, field) = match &a.name {
+            let (i, field) = match a.name() {
                 None => {
                     if named_only {
                         self.err(
                             Diagnostic::error(
-                                a.span,
+                                a.span(),
                                 format!("a pattern for the record `{what}` names its fields"),
                             )
                             .with_note("write `field=pattern`, as in `Invoice(state=Draft)`"),
@@ -639,7 +649,7 @@ impl Checker<'_> {
                         None => {
                             if i == fields.len() {
                                 self.err(Diagnostic::error(
-                                    a.span,
+                                    a.span(),
                                     format!(
                                         "`{what}` has {} field{}, but this pattern has more",
                                         fields.len(),
@@ -653,15 +663,15 @@ impl Checker<'_> {
                 }
                 Some(kw) => {
                     used_named = true;
-                    match fields.iter().position(|f| f.name == kw.name) {
+                    match fields.iter().position(|f| f.name == kw.text()) {
                         Some(i) => (i, &fields[i]),
                         None => {
                             let mut d = Diagnostic::error(
-                                kw.span,
-                                format!("`{what}` has no field named `{}`", kw.name),
+                                kw.span(),
+                                format!("`{what}` has no field named `{}`", kw.text()),
                             );
                             if let Some(s) =
-                                did_you_mean(&kw.name, fields.iter().map(|f| f.name.as_str()))
+                                did_you_mean(kw.text(), fields.iter().map(|f| f.name.as_str()))
                             {
                                 d = d.with_note(format!("did you mean `{s}`?"));
                             }
@@ -673,17 +683,17 @@ impl Checker<'_> {
             };
             if subs[i].is_some() {
                 self.err(Diagnostic::error(
-                    a.span,
+                    a.span(),
                     format!("field `{}` is matched twice", field.name),
                 ));
                 continue;
             }
             let ft = field.ty.clone();
-            subs[i] = Some(self.pattern(&a.pat, &ft, false));
+            subs[i] = Some(self.pattern(a.pattern(), &ft, false));
         }
         if !named_only
             && !used_named
-            && args.iter().all(|a| a.name.is_none())
+            && args.iter().all(|a| a.name().is_none())
             && positional < fields.len()
             && !fields.is_empty()
         {
@@ -693,7 +703,7 @@ impl Checker<'_> {
                 .collect();
             self.err(
                 Diagnostic::error(
-                    p.span,
+                    p.span(),
                     format!(
                         "`{what}` has {} field{}, but this pattern has {positional}",
                         fields.len(),

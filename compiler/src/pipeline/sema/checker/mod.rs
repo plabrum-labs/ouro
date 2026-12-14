@@ -30,7 +30,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
+use crate::pipeline::ast::UnaryOp;
 use crate::pipeline::sema::infer::*;
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::{
@@ -39,20 +39,24 @@ use crate::pipeline::sema::resolve::{
 use crate::pipeline::sema::typed::*;
 use crate::pipeline::sema::types::{is_subtype, join, optional, DefId, Type, TypeParamId};
 use crate::pipeline::sema::Srcs;
+pub(crate) use crate::pipeline::tree::{
+    bin_op, cases, head_span, implemented, int_value, is_bare, kw_span, member_name, relation,
+    strip_parens, type_name, unary_op, v, Kind, Node,
+};
 
 /// `syntax_errors` are the positions of the parser's diagnostics: the flow
 /// analyses (unreachable code, missing `return`) skip any function that
 /// contains one, because parser recovery can drop or join statements and
 /// make paths look different from what was written.
 pub fn check<'a>(
-    module: &'a Module,
+    tree: &'a [Node],
     src: Srcs<'a>,
     res: Resolution,
     syntax_errors: &'a [Span],
 ) -> (Typed, Vec<Diagnostic>) {
-    super::types::set_qualified_names(res.qualified_type_names(module));
+    super::types::set_qualified_names(res.qualified_type_names(tree));
     let mut c = Checker {
-        module,
+        tree,
         srcs: src,
         syntax_errors,
         damaged: false,
@@ -100,10 +104,10 @@ pub fn check<'a>(
     c.field_defaults();
     for i in 0..c.typed.res.func_locs.len() {
         let f = FuncId(i as u32);
-        let decl = c.typed.res.func_decl(module, f);
+        let decl = c.typed.res.func_parts(tree, f);
         c.decl(f, decl);
     }
-    c.member_value_cycles(module);
+    c.member_value_cycles();
     c.nested_optionals();
     c.finish_errors();
     c.stub_uses();
@@ -189,7 +193,7 @@ pub(crate) enum Ctx<'a> {
 }
 
 pub(crate) struct Checker<'a> {
-    pub(crate) module: &'a Module,
+    pub(crate) tree: &'a [Node],
     pub(crate) srcs: Srcs<'a>,
     pub(crate) syntax_errors: &'a [Span],
     /// Whether the current function contains a syntax error. Parser
@@ -306,41 +310,30 @@ fn conversion(found: &Type, expected: &Type) -> Option<&'static str> {
 
 /// Whether a field default is a constant: a literal (a number may be
 /// negated) or `None`.
-pub(crate) fn is_constant(e: &Expr) -> bool {
-    match &e.kind {
-        ExprKind::Int(_)
-        | ExprKind::Float(_)
-        | ExprKind::Str(_)
-        | ExprKind::Bool(_)
-        | ExprKind::None => true,
-        ExprKind::Unary {
-            op: UnaryOp::Neg,
-            operand,
-            ..
-        } => matches!(
-            strip_parens(operand).kind,
-            ExprKind::Int(_) | ExprKind::Float(_)
+pub(crate) fn is_constant(e: v::Expr) -> bool {
+    match e {
+        v::Expr::Int(_)
+        | v::Expr::Float(_)
+        | v::Expr::Str(_)
+        | v::Expr::Bool(_)
+        | v::Expr::NoneLit(_) => true,
+        v::Expr::Unary(u) if unary_op(u) == UnaryOp::Neg => matches!(
+            strip_parens(u.operand()),
+            v::Expr::Int(_) | v::Expr::Float(_)
         ),
-        ExprKind::Paren(inner) => is_constant(inner),
+        v::Expr::Paren(p) => is_constant(p.inner()),
         _ => false,
     }
 }
 
 /// A lambda, maybe in parentheses.
-pub(crate) fn is_lambda(e: &Expr) -> bool {
-    matches!(strip_parens(e).kind, ExprKind::Lambda(_))
-}
-
-pub(crate) fn strip_parens(e: &Expr) -> &Expr {
-    match &e.kind {
-        ExprKind::Paren(inner) => strip_parens(inner),
-        _ => e,
-    }
+pub(crate) fn is_lambda(e: v::Expr) -> bool {
+    matches!(strip_parens(e), v::Expr::Lambda(_))
 }
 
 /// `[]`, maybe in parentheses.
-pub(crate) fn is_empty_list(e: &Expr) -> bool {
-    matches!(&strip_parens(e).kind, ExprKind::List(items) if items.is_empty())
+pub(crate) fn is_empty_list(e: v::Expr) -> bool {
+    matches!(strip_parens(e), v::Expr::List(l) if l.items().len() == 0)
 }
 
 /// Whether a function type is inside `t`.

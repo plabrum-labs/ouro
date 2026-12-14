@@ -7,32 +7,25 @@ use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::info::ParamSig;
 use crate::pipeline::sema::resolve::{Builtin, FuncId, Item};
 use crate::pipeline::sema::types::*;
+use crate::pipeline::tree::{bool_value, v, Kind};
 
 use super::Expansion;
 
 /// An `and` or `or` the `macros` module's macros expanded (`b if a else False`,
 /// `True if a else b`): the operator, its span, and the two operands.
 pub(crate) fn logic_of<'e>(
-    e: &'e Expr,
+    e: v::Expr<'e>,
     expansions: &HashMap<Span, Expansion>,
-) -> Option<(BinOp, Span, &'e Expr, &'e Expr)> {
-    let ExprKind::Cond {
-        then,
-        cond,
-        otherwise,
-    } = &e.kind
-    else {
+) -> Option<(BinOp, Span, v::Expr<'e>, v::Expr<'e>)> {
+    let v::Expr::Cond(c) = e else {
         return None;
     };
-    let x = expansions.get(&e.span)?;
-    let op_span = x.op_span.unwrap_or(e.span);
+    let x = expansions.get(&e.span())?;
+    let op_span = x.op_span.unwrap_or(e.span());
+    let is_bool = |e: v::Expr, want: bool| matches!(e, v::Expr::Bool(b) if bool_value(b) == want);
     match x.macro_name.as_str() {
-        "and" if matches!(otherwise.kind, ExprKind::Bool(false)) => {
-            Some((BinOp::And, op_span, cond, then))
-        }
-        "or" if matches!(then.kind, ExprKind::Bool(true)) => {
-            Some((BinOp::Or, op_span, cond, otherwise))
-        }
+        "and" if is_bool(c.otherwise(), false) => Some((BinOp::And, op_span, c.cond(), c.then())),
+        "or" if is_bool(c.then(), true) => Some((BinOp::Or, op_span, c.cond(), c.otherwise())),
         _ => None,
     }
 }
@@ -77,43 +70,46 @@ impl Checker<'_> {
     }
 
     /// `and`/`or` after expansion, checked as the operator it was.
-    pub(crate) fn logic(&mut self, e: &Expr) -> Option<Type> {
+    pub(crate) fn logic(&mut self, e: v::Expr) -> Option<Type> {
         let (op, op_span, lhs, rhs) = logic_of(e, &self.typed.res.expansions)?;
-        let ExprKind::Cond {
-            then, otherwise, ..
-        } = &e.kind
-        else {
+        let v::Expr::Cond(c) = e else {
             return None;
         };
-        let literal = if op == BinOp::And { otherwise } else { then };
-        self.typed.expr_types.insert(literal.span, Type::Bool);
+        let literal = if op == BinOp::And {
+            c.otherwise()
+        } else {
+            c.then()
+        };
+        self.typed.expr_types.insert(literal.span(), Type::Bool);
         Some(self.binary(op, op_span, lhs, rhs))
     }
 
-    pub(crate) fn quote_expr(&mut self, q: &Quote) -> Type {
+    pub(crate) fn quote_expr(&mut self, q: v::Quote) -> Type {
         let Some(syntax) = self.syntax_type() else {
             self.err(
-                Diagnostic::error(q.kw_span, "`quote:` needs the `macros` module").with_note(
-                    "import what the macro uses, as in `from macros import Syntax, Use`",
-                ),
+                Diagnostic::error(
+                    kw_span(q.kw(), q.span()),
+                    "`quote:` needs the `macros` module",
+                )
+                .with_note("import what the macro uses, as in `from macros import Syntax, Use`"),
             );
             return Type::Error;
         };
-        let module = self.module;
+        let module = self.tree;
         let in_macro = self
             .cur_fn
-            .is_some_and(|f| self.typed.res.func_decl(module, f).head == DeclHead::Macro);
+            .is_some_and(|f| self.typed.res.func_parts(module, f).kind() == Kind::Macro);
         if !in_macro {
             self.typed.uses_syntax = true;
         }
-        for h in &q.holes {
-            let t = self.synth(&h.expr);
-            let item = match (&t, h.splice) {
+        for h in q.holes() {
+            let t = self.synth(h.expr());
+            let item = match (&t, h.splice().is_some()) {
                 (Type::List(item), true) => (**item).clone(),
                 (Type::Error, _) => continue,
                 (_, true) => {
                     self.err(Diagnostic::error(
-                        h.expr.span,
+                        h.expr().span(),
                         format!("`{{..x}}` spreads a list, and this is `{t}`"),
                     ));
                     continue;
@@ -121,13 +117,13 @@ impl Checker<'_> {
                 (_, false) => t.clone(),
             };
             if !self.quotable(&item, &syntax) {
-                self.not_quotable(h.expr.span, &t, "a hole");
+                self.not_quotable(h.expr().span(), &t, "a hole");
             }
         }
         syntax
     }
 
-    pub(crate) fn host_call(&mut self, call: &Expr, b: Builtin, args: &[Arg]) -> Type {
+    pub(crate) fn host_call(&mut self, call: v::Expr, b: Builtin, args: &[v::Arg]) -> Type {
         let Some(syntax) = self.syntax_type() else {
             return Type::Error;
         };
@@ -156,12 +152,12 @@ impl Checker<'_> {
         self.args(call, b.name(), None, &params, args, &mut None);
         let item = args
             .iter()
-            .find(|a| a.name.as_ref().is_some_and(|n| n.name == "item"))
-            .or_else(|| args.iter().filter(|a| a.name.is_none()).nth(1));
+            .find(|a| a.name().is_some_and(|n| n.text() == "item"))
+            .or_else(|| args.iter().filter(|a| a.name().is_none()).nth(1));
         if let Some(a) = item {
-            if let Some(t) = self.typed.expr_types.get(&a.value.span).cloned() {
+            if let Some(t) = self.typed.expr_types.get(&a.value().span()).cloned() {
                 if !self.quotable(&t, &syntax) {
-                    self.not_quotable(a.value.span, &t, "`collect`");
+                    self.not_quotable(a.value().span(), &t, "`collect`");
                 }
             }
         }
@@ -169,19 +165,19 @@ impl Checker<'_> {
     }
 
     /// A call to a macro: macros only run while compiling.
-    pub(crate) fn macro_called(&mut self, call: &Expr, decl: &Decl) {
+    pub(crate) fn macro_called(&mut self, call: v::Expr, decl: v::DeclParts) {
         self.err(
             Diagnostic::error(
-                call.span,
+                call.span(),
                 format!(
                     "`{}` is a macro: it runs while compiling, and can't be called",
-                    decl.name.name
+                    decl.name().text()
                 ),
             )
-            .with_label(decl.name.span, "the macro is defined here")
+            .with_label(decl.name().span(), "the macro is defined here")
             .with_note(format!(
                 "use it at the start of a line, as in `{} name:`",
-                decl.name.name
+                decl.name().text()
             )),
         );
     }
@@ -191,11 +187,11 @@ impl Checker<'_> {
         let (Some(syntax), Some(use_ty)) = (self.syntax_type(), self.macros_type("Use")) else {
             return;
         };
-        let module = self.module;
+        let module = self.tree;
         for i in 0..self.typed.res.func_locs.len() {
             let f = FuncId(i as u32);
-            let decl = self.typed.res.func_decl(module, f);
-            if decl.head != DeclHead::Macro {
+            let decl = self.typed.res.func_parts(module, f);
+            if decl.kind() != Kind::Macro {
                 continue;
             }
             let Some(sig) = self.typed.sigs[i].clone() else {
@@ -210,23 +206,23 @@ impl Checker<'_> {
             }
             self.err(
                 Diagnostic::error(
-                    decl.name.span,
+                    decl.name().span(),
                     format!(
                         "the macro `{}` must take one `Use` and return `Syntax` or `None`",
-                        decl.name.name
+                        decl.name().text()
                     ),
                 )
                 .with_note(format!(
                     "write `macro {}(use: Use) -> Syntax:`, after `from macros import Syntax, Use`",
-                    decl.name.name
+                    decl.name().text()
                 )),
             );
         }
     }
 }
 
-pub(crate) fn is_elif_else(block: &Block, expansions: &HashMap<Span, Expansion>) -> bool {
+pub(crate) fn is_elif_else(block: Span, expansions: &HashMap<Span, Expansion>) -> bool {
     expansions
-        .get(&block.span)
+        .get(&block)
         .is_some_and(|x| x.macro_name == "elif")
 }

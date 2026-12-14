@@ -521,7 +521,7 @@ impl Gen<'_> {
                 for (f, given) in info.fields.iter().zip(given) {
                     if !given {
                         let default = f.default.as_ref().expect("a missing field has a default");
-                        let v = self.expr(default);
+                        let v = self.expr(&crate::pipeline::ast::lift::expr(default));
                         parts.push(format!("{}: {v}", mangle("v", &f.name)));
                     }
                 }

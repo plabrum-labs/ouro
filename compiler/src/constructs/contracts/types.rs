@@ -2,7 +2,7 @@
 //! The expand stage copies default hooks into each record
 //! (`constructs/macros/unroll.rs`); this checks what it can't.
 
-use crate::constructs::macros::unroll::is_type_contract;
+use crate::constructs::macros::unroll::is_type_contract_node;
 use crate::driver::diag::Diagnostic;
 use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
@@ -12,6 +12,7 @@ use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::typed::Typed;
 use crate::pipeline::sema::typed::{CallKind, MemberRef};
 use crate::pipeline::sema::types::*;
+use crate::pipeline::tree::{v, Kind, Node};
 
 fn named_types(t: &Type, out: &mut Vec<DefId>) {
     match t {
@@ -125,6 +126,23 @@ impl Typed {
                 .is_some_and(|ci| ci.hooks.iter().any(|h| writes(&h.name)))
     }
 
+    /// [`Typed::delegates`] on the syntax tree.
+    pub(crate) fn delegates_in(&self, tree: &[Node], id: DefId, c: DefId) -> bool {
+        let Some(base) = self.wrapped_base(id) else {
+            return false;
+        };
+        let decl = self.res.type_parts(tree, id);
+        let writes = |name: &str| {
+            decl.members().items().any(
+                |m| matches!(m, v::Member::Decl(d) if d.node().part("name").text.as_ref() == name),
+            )
+        };
+        !self.ext_matches(base, c).is_empty()
+            && !self
+                .contract(c)
+                .is_some_and(|ci| ci.hooks.iter().any(|h| writes(&h.name)))
+    }
+
     /// The implementations outside their type's declaration that apply to
     /// `t` for contract `c`, whatever their parameters' bounds.
     pub(crate) fn ext_matches(&self, t: &Type, c: DefId) -> Vec<ExtMatch> {
@@ -187,8 +205,8 @@ impl Checker<'_> {
     /// module of the type, of the contract, or of a type named in the
     /// contract's arguments, and only one may apply to a type.
     pub(crate) fn check_coherence(&mut self, id: DefId) {
-        let decl = self.typed.res.type_decl(self.module, id);
-        if decl.header_error {
+        let decl = self.typed.res.type_parts(self.tree, id);
+        if decl.broken().is_some() {
             return;
         }
         let imp = self.typed.imp(id).cloned().expect("an implementation");
@@ -200,7 +218,9 @@ impl Checker<'_> {
         }
         if matches!(target, Type::Param(..) | Type::Fn { .. }) {
             self.err(Diagnostic::error(
-                decl.value.as_ref().map_or(decl.name.span, |v| v.span),
+                decl.value()
+                    .as_ref()
+                    .map_or(decl.name().span(), |v| v.span()),
                 format!("`{target}` can't implement a contract"),
             ));
             return;
@@ -219,7 +239,7 @@ impl Checker<'_> {
             let cname = self.typed.types[c.0 as usize].name.clone();
             self.err(
                 Diagnostic::error(
-                    decl.name.span,
+                    decl.name().span(),
                     format!("this module can't implement `{cname}` for `{target}`"),
                 )
                 .with_note(
@@ -259,11 +279,11 @@ impl Checker<'_> {
                 let cname = self.contract_type(c, &imp.args);
                 self.err(
                     Diagnostic::error(
-                        decl.name.span,
+                        decl.name().span(),
                         format!("`{target}` already implements `{cname}`"),
                     )
                     .with_label(
-                        self.typed.res.type_decl(self.module, o).name.span,
+                        self.typed.res.type_parts(self.tree, o).name().span(),
                         "first implemented here",
                     )
                     .with_note("a type implements a contract once in the whole program"),
@@ -280,34 +300,33 @@ impl Checker<'_> {
             if twice {
                 let cname = self.contract_type(c, &imp.args);
                 self.err(Diagnostic::error(
-                    decl.name.span,
+                    decl.name().span(),
                     format!("`{target}` already implements `{cname}` in its declaration"),
                 ));
             }
         }
     }
 
-    pub(crate) fn type_contract_named(&self, t: &TypeExpr) -> Option<DefId> {
-        let TypeExprKind::Name { name, .. } = &t.kind else {
-            return None;
-        };
-        let id = self.typed.res.type_named(t.span.file, &name.name)?;
-        is_type_contract(self.typed.res.type_decl(self.module, id)).then_some(id)
+    pub(crate) fn type_contract_named(&self, t: v::TypeExpr) -> Option<DefId> {
+        let name = type_name(t)?;
+        let id = self.typed.res.type_named(t.span().file, name)?;
+        is_type_contract_node(self.typed.res.type_node(self.tree, id)).then_some(id)
     }
 
     /// The type arguments written after the contract `c` in `t`
     /// (`Model[UserId]`), in the current type parameter scope.
-    pub(crate) fn contract_args(&mut self, t: &TypeExpr, c: DefId) -> Vec<Type> {
-        let TypeExprKind::Name { name, args } = &t.kind else {
+    pub(crate) fn contract_args(&mut self, t: v::TypeExpr, c: DefId) -> Vec<Type> {
+        let v::TypeExpr::TName(tn) = t else {
             return Vec::new();
         };
+        let name = tn.name();
         let want = self.typed.types[c.0 as usize].params.len();
-        let got: Vec<Type> = args.iter().map(|a| self.lower(a, false)).collect();
+        let got: Vec<Type> = tn.args().map(|a| self.lower(a, false)).collect();
         if got.len() == want {
             return got;
         }
         let msg = if want == 0 {
-            format!("`{}` doesn't take type arguments", name.name)
+            format!("`{name}` doesn't take type arguments")
         } else {
             let names: Vec<&str> = self.typed.types[c.0 as usize]
                 .params
@@ -315,32 +334,30 @@ impl Checker<'_> {
                 .map(|p| p.name.as_str())
                 .collect();
             format!(
-                "`{}` takes {want} type argument{}, as in `{}[{}]`",
-                name.name,
+                "`{name}` takes {want} type argument{}, as in `{name}[{}]`",
                 if want == 1 { "" } else { "s" },
-                name.name,
                 names.join(", ")
             )
         };
-        self.err(Diagnostic::error(t.span, msg));
+        self.err(Diagnostic::error(t.span(), msg));
         vec![Type::Error; want]
     }
 
     /// What each record and enum implements, with the contract's type
     /// arguments: `Typed::type_impls`. A type implements a contract once.
     pub(crate) fn record_contracts(&mut self) {
-        let module = self.module;
+        let module = self.tree;
         for i in 0..self.typed.types.len() {
             let id = DefId(i as u32);
-            let decl = self.typed.res.type_decl(module, id);
-            if !matches!(decl.head, DeclHead::Record | DeclHead::Enum) {
+            let decl = self.typed.res.type_parts(module, id);
+            if !matches!(decl.kind(), Kind::Record | Kind::Enum) {
                 continue;
             }
             let mark = self.tparams.len();
             let params = self.typed.types[i].params.clone();
             self.push_tparams(&params);
             let mut found: Vec<(DefId, Vec<Type>)> = Vec::new();
-            for target in decl.relation.iter().flat_map(|r| r.targets()) {
+            for target in implemented(decl) {
                 let Some(c) = self.type_contract_named(target) else {
                     continue;
                 };
@@ -348,8 +365,8 @@ impl Checker<'_> {
                 if found.iter().any(|(x, _)| *x == c) {
                     let name = self.typed.types[c.0 as usize].name.clone();
                     self.err(Diagnostic::error(
-                        target.span,
-                        format!("`{}` implements `{name}` twice", decl.name.name),
+                        target.span(),
+                        format!("`{}` implements `{name}` twice", decl.name().text()),
                     ));
                     continue;
                 }
@@ -363,11 +380,11 @@ impl Checker<'_> {
 
     /// A record over a value skips the expand stage's "needs a method" error
     /// for a required hook: it may share its base's implementation.
-    fn wrapped_hooks_present(&mut self, id: DefId, decl: &Decl, c: DefId, at: &TypeExpr) {
+    fn wrapped_hooks_present(&mut self, id: DefId, decl: v::DeclParts, c: DefId, at: v::TypeExpr) {
         let Some(base) = self.typed.wrapped_base(id).cloned() else {
             return;
         };
-        if decl.value.is_none() || self.typed.delegates(self.module, id, c) {
+        if decl.value().is_none() || self.typed.delegates_in(self.tree, id, c) {
             return;
         }
         let Some(ci) = self.typed.contract(c).cloned() else {
@@ -376,16 +393,17 @@ impl Checker<'_> {
         let cname = self.typed.types[c.0 as usize].name.clone();
         for h in &ci.hooks {
             let written = decl
-                .members
-                .iter()
-                .any(|m| matches!(m, Member::Decl(d) if d.name.name == h.name));
+                .members()
+                .items()
+                .any(|m| matches!(m, v::Member::Decl(d) if d.node().part("name").text.as_ref() == h.name));
             if !written && h.required {
                 self.err(
                     Diagnostic::error(
-                        at.span,
+                        at.span(),
                         format!(
                             "`{}` implements `{cname}`, so it needs a method `{}`",
-                            decl.name.name, h.name
+                            decl.name().text(),
+                            h.name
                         ),
                     )
                     .with_note(format!(
@@ -399,17 +417,17 @@ impl Checker<'_> {
 
     pub(crate) fn bound_hook_call(
         &mut self,
-        call: &Expr,
-        base: &Expr,
-        name: &Ident,
-        args: &[Arg],
+        call: v::Expr,
+        base: v::Expr,
+        name: v::Name,
+        args: &[v::Arg],
         param: &Type,
         receiver: bool,
     ) -> Type {
         let Type::Param(pid, pname) = param else {
             return Type::Error;
         };
-        let n = &name.name;
+        let n = &name.text();
         let found = self
             .typed
             .param_contracts
@@ -426,7 +444,7 @@ impl Checker<'_> {
                 Some((*c, cargs.clone(), h.func))
             });
         let Some((cid, cargs, hook)) = found else {
-            let mut d = Diagnostic::error(name.span, format!("`{pname}` has no hook `{n}`"));
+            let mut d = Diagnostic::error(name.span(), format!("`{pname}` has no hook `{n}`"));
             d = d.with_note(format!(
                 "a generic type only has the hooks of its bound, as in `{pname}: Contract`"
             ));
@@ -458,13 +476,13 @@ impl Checker<'_> {
     /// or `None` when none does.
     pub(crate) fn ext_hook_call(
         &mut self,
-        call: &Expr,
-        base: &Expr,
-        name: &Ident,
-        args: &[Arg],
+        call: v::Expr,
+        base: v::Expr,
+        name: v::Name,
+        args: &[v::Arg],
         t: &Type,
     ) -> Option<Type> {
-        let (cid, cargs, hook) = self.ext_hook(t, &name.name)?;
+        let (cid, cargs, hook) = self.ext_hook(t, name.text())?;
         let kind = CallKind::TypeHook {
             hook,
             contract: cid,
@@ -489,7 +507,7 @@ impl Checker<'_> {
             };
             let c = DefId(i as u32);
             let shared =
-                matches!(t, Type::Named(id, ..) if self.typed.delegates(self.module, *id, c));
+                matches!(t, Type::Named(id, ..) if self.typed.delegates_in(self.tree, *id, c));
             let args = match self.ext_impl(t, c) {
                 Some(m) => m.args,
                 None if shared => self.impl_args(t, c)?,
@@ -503,16 +521,16 @@ impl Checker<'_> {
     #[allow(clippy::too_many_arguments)]
     fn finish_hook_call(
         &mut self,
-        call: &Expr,
-        base: &Expr,
-        name: &Ident,
-        args: &[Arg],
+        call: v::Expr,
+        base: v::Expr,
+        name: v::Name,
+        args: &[v::Arg],
         param: &Type,
         (cid, cargs, hook): (DefId, Vec<Type>, FuncId),
         receiver: bool,
         kind: CallKind,
     ) -> Type {
-        let n = &name.name;
+        let n = &name.text();
         let pname = param.to_string();
         let Some(sig) = self.typed.sigs[hook.0 as usize].clone() else {
             self.synth_args(args);
@@ -520,14 +538,14 @@ impl Checker<'_> {
         };
         self.typed
             .member_refs
-            .insert(name.span, MemberRef::Func(hook));
-        let decl = self.typed.res.func_decl(self.module, hook);
+            .insert(name.span(), MemberRef::Func(hook));
+        let decl = self.typed.res.func_parts(self.tree, hook);
         let selfish = sig.params.first().is_some_and(|p| p.name == "self");
         if receiver && !selfish {
             let b = self.short(base, "x");
             self.err(
                 Diagnostic::error(
-                    name.span,
+                    name.span(),
                     format!("`{n}` takes no `self`, so it can't be called on a value"),
                 )
                 .with_note(format!("call it on the type parameter: `{pname}.{n}(...)`")),
@@ -551,10 +569,17 @@ impl Checker<'_> {
                 },
             })
             .collect();
-        self.typed.calls.insert(call.span, kind);
+        self.typed.calls.insert(call.span(), kind);
         let fname = format!("{pname}.{n}");
         let rest = if receiver { &params[1..] } else { &params[..] };
-        self.args(call, &fname, Some(decl.name.span), rest, args, &mut None);
+        self.args(
+            call,
+            &fname,
+            Some(decl.name().span()),
+            rest,
+            args,
+            &mut None,
+        );
         sig.ret.subst(&cmap).replace_named(cid, param)
     }
 
@@ -571,7 +596,7 @@ impl Checker<'_> {
                 .get(p)
                 .is_some_and(|cs| cs.iter().any(|(x, _)| *x == c)),
             Type::Named(id, _, args) => {
-                let decl = self.typed.res.type_decl(self.module, *id);
+                let decl = self.typed.res.type_parts(self.tree, *id);
                 let wraps_json = self.is_json_contract(c)
                     && self
                         .typed
@@ -579,18 +604,16 @@ impl Checker<'_> {
                         .and_then(|r| r.base.as_ref())
                         .is_some_and(|base| self.implements_contract(base, c));
                 wraps_json
-                    || matches!(decl.head, DeclHead::Record | DeclHead::Enum)
-                        && decl
-                            .relation
-                            .iter()
-                            .flat_map(|r| r.targets())
-                            .any(|t| self.type_contract_named(t) == Some(c))
-                        && (!self
+                    || matches!(decl.kind(), Kind::Record | Kind::Enum)
+                        && implemented(decl).any(|t| self.type_contract_named(t) == Some(c))
+                        && (self
                             .typed
                             .res
-                            .type_decl(self.module, c)
-                            .type_params
-                            .is_empty()
+                            .type_parts(self.tree, c)
+                            .tparams()
+                            .items()
+                            .next()
+                            .is_some()
                             || args.iter().all(|a| self.implements_contract(a, c)))
             }
             Type::Int | Type::Float | Type::Str | Type::Bool | Type::Date | Type::DateTime => {
@@ -691,19 +714,18 @@ impl Checker<'_> {
         self.err(d);
     }
 
-    pub(crate) fn contract_args_hold(&mut self, at: &Ident, record: DefId, args: &[Type]) {
-        let decl = self.typed.res.type_decl(self.module, record);
-        let cs: Vec<DefId> = decl
-            .relation
-            .iter()
-            .flat_map(|r| r.targets())
+    pub(crate) fn contract_args_hold(&mut self, at: v::Name, record: DefId, args: &[Type]) {
+        let decl = self.typed.res.type_parts(self.tree, record);
+        let cs: Vec<DefId> = implemented(decl)
             .filter_map(|t| self.type_contract_named(t))
             .filter(|c| {
                 self.typed
                     .res
-                    .type_decl(self.module, *c)
-                    .type_params
-                    .is_empty()
+                    .type_parts(self.tree, *c)
+                    .tparams()
+                    .items()
+                    .next()
+                    .is_none()
             })
             .collect();
         for c in cs {
@@ -713,7 +735,7 @@ impl Checker<'_> {
                     let cn = self.typed.types[c.0 as usize].name.clone();
                     self.err(
                         Diagnostic::error(
-                            at.span,
+                            at.span(),
                             format!("`{a}` doesn't implement `{cn}`, which `{rn}` needs of its type arguments"),
                         )
                         .with_note(format!("`{rn}` implements `{cn}` only when its type arguments do")),
@@ -725,54 +747,53 @@ impl Checker<'_> {
     }
 
     pub(crate) fn type_contracts(&mut self) {
-        let module = self.module;
+        let module = self.tree;
         for i in 0..self.typed.types.len() {
             let id = DefId(i as u32);
-            let decl = self.typed.res.type_decl(module, id);
-            if is_type_contract(decl) {
+            let decl = self.typed.res.type_parts(module, id);
+            if is_type_contract_node(decl.node()) {
                 self.type_contract_shape(decl);
             }
             if let (Some(imp), Some(rel)) = (
                 self.typed.imp(id).filter(|i| i.target.is_none()),
-                &decl.relation,
+                relation(decl),
             ) {
-                let is_type = imp
-                    .contract
-                    .is_some_and(|c| is_type_contract(self.typed.res.type_decl(module, c)));
+                let is_type = imp.contract.is_some_and(|c| {
+                    is_type_contract_node(self.typed.res.type_parts(module, c).node())
+                });
                 if is_type {
                     self.err(
-                        Diagnostic::error(rel.target.span, "a contract for types is implemented by records, not modules")
+                        Diagnostic::error(rel.targets().next().unwrap().span(), "a contract for types is implemented by records, not modules")
                             .with_note("its hooks take `self`: write `record X implements ...` with the hooks as methods"),
                     );
                 }
             }
-            if matches!(decl.head, DeclHead::Record | DeclHead::Enum) {
+            if matches!(decl.kind(), Kind::Record | Kind::Enum) {
                 self.overrides(id, decl);
             }
         }
         let refs: Vec<(crate::driver::span::Span, DefId)> =
             self.typed.type_refs.iter().map(|(s, d)| (*s, *d)).collect();
         for (span, c) in refs {
-            let cdecl = self.typed.res.type_decl(module, c);
-            if !is_type_contract(cdecl)
-                || (span.file == cdecl.span.file
-                    && cdecl.span.start <= span.start
-                    && span.end <= cdecl.span.end)
+            let cdecl = self.typed.res.type_parts(module, c);
+            if !is_type_contract_node(cdecl.node())
+                || (span.file == cdecl.span().file
+                    && cdecl.span().start <= span.start
+                    && span.end <= cdecl.span().end)
             {
                 continue;
             }
-            let in_relation = module.decls.iter().any(|d| {
-                d.relation
-                    .as_ref()
-                    .is_some_and(|r| r.targets().any(|t| t.span == span))
-            });
+            let in_relation = module
+                .iter()
+                .filter(|d| d.kind.is_decl())
+                .any(|d| implemented(v::DeclParts(d)).any(|t| t.span() == span));
             if !in_relation {
                 self.err(
                     Diagnostic::error(
                         span,
                         format!(
                             "`{}` is a contract for types, and can't be used as a type yet",
-                            cdecl.name.name
+                            cdecl.name().text()
                         ),
                     )
                     .with_note("call its hooks on a value whose record implements it"),
@@ -781,15 +802,16 @@ impl Checker<'_> {
         }
     }
 
-    fn type_contract_shape(&mut self, decl: &Decl) {
-        for m in &decl.members {
-            match m {
-                Member::Field(f) => self.err(
-                    Diagnostic::error(f.span, "a contract for types has only hooks, not constants")
-                        .with_note("a constant would belong to a contract for modules"),
-                ),
-                Member::Decl(_) => {}
-                Member::Const(_) => {}
+    fn type_contract_shape(&mut self, decl: v::DeclParts) {
+        for m in decl.members().items() {
+            if let v::Member::Field(f) = m {
+                self.err(
+                    Diagnostic::error(
+                        f.span(),
+                        "a contract for types has only hooks, not constants",
+                    )
+                    .with_note("a constant would belong to a contract for modules"),
+                );
             }
         }
     }
@@ -798,10 +820,10 @@ impl Checker<'_> {
     /// what `implements` names; contracts for types are checked elsewhere.
     pub(crate) fn builtin_relation<'r>(
         &mut self,
-        rel: &'r Relation,
+        rel: v::Implements<'r>,
         noun: &str,
-    ) -> Option<&'r TypeExpr> {
-        let mut builtin: Option<&TypeExpr> = None;
+    ) -> Option<v::TypeExpr<'r>> {
+        let mut builtin: Option<v::TypeExpr> = None;
         for target in rel.targets() {
             if self.type_contract_named(target).is_some() {
                 continue;
@@ -809,10 +831,10 @@ impl Checker<'_> {
             if let Some(first) = builtin {
                 self.err(
                     Diagnostic::error(
-                        target.span,
+                        target.span(),
                         format!("`Checked` is the only contract the compiler provides, so a {noun} can't implement a second one"),
                     )
-                    .with_label(first.span, "already implemented here"),
+                    .with_label(first.span(), "already implemented here"),
                 );
                 continue;
             }
@@ -822,8 +844,8 @@ impl Checker<'_> {
     }
 
     /// Each method a record writes for a hook has the hook's signature.
-    fn overrides(&mut self, id: DefId, decl: &Decl) {
-        let Some(rel) = &decl.relation else {
+    fn overrides(&mut self, id: DefId, decl: v::DeclParts) {
+        let Some(rel) = relation(decl) else {
             return;
         };
         let funcs = match &self.typed.types[id.0 as usize].kind {
@@ -835,7 +857,7 @@ impl Checker<'_> {
         let params = &self.typed.types[id.0 as usize].params;
         let me = Type::Named(
             id,
-            decl.name.name.as_str().into(),
+            decl.name().text().into(),
             params
                 .iter()
                 .map(|p| Type::Param(p.id, p.name.as_str().into()))
@@ -875,8 +897,8 @@ impl Checker<'_> {
                 if fits {
                     continue;
                 }
-                let method = self.typed.res.func_decl(self.module, f);
-                let hook_decl = self.typed.res.func_decl(self.module, hook.func);
+                let method = self.typed.res.func_parts(self.tree, f);
+                let hook_decl = self.typed.res.func_parts(self.tree, hook.func);
                 let shown = |s: &FuncSig| {
                     let selfs = s.params.first().is_some_and(|p| p.name == "self");
                     let ps: Vec<String> = selfs
@@ -892,14 +914,14 @@ impl Checker<'_> {
                 };
                 self.err(
                     Diagnostic::error(
-                        method.name.span,
+                        method.name().span(),
                         format!(
                             "`{}` must have the signature of the hook in `{}`",
                             hook.name,
                             target_name(target)
                         ),
                     )
-                    .with_label(hook_decl.name.span, "the hook")
+                    .with_label(hook_decl.name().span(), "the hook")
                     .with_note(format!("the hook is `{}`", shown(&want))),
                 );
             }
@@ -907,9 +929,6 @@ impl Checker<'_> {
     }
 }
 
-fn target_name(t: &TypeExpr) -> String {
-    match &t.kind {
-        TypeExprKind::Name { name, .. } => name.name.clone(),
-        _ => String::new(),
-    }
+fn target_name(t: v::TypeExpr) -> String {
+    type_name(t).unwrap_or_default().to_string()
 }

@@ -3,12 +3,12 @@
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::*;
 use crate::pipeline::sema::typed::*;
 use crate::pipeline::sema::types::*;
+use crate::pipeline::tree::{v, Kind};
 use std::collections::{HashMap, HashSet};
 
 /// One error that can leave a site: a failing call or a `raise`.
@@ -106,10 +106,10 @@ impl Checker<'_> {
     }
 
     /// The error types of a `raises` clause, with each type's span.
-    pub(crate) fn lower_raises(&mut self, r: &Raises, quiet: bool) -> (Vec<Type>, Vec<Span>) {
+    pub(crate) fn lower_raises(&mut self, r: v::Raises, quiet: bool) -> (Vec<Type>, Vec<Span>) {
         let mut out: Vec<Type> = Vec::new();
         let mut spans = Vec::new();
-        for te in &r.types {
+        for te in r.types() {
             let t = self.lower(te, quiet);
             if t.is_error() {
                 continue;
@@ -124,18 +124,18 @@ impl Checker<'_> {
                 Ok(id) => {
                     if out.contains(&id) {
                         self.err(Diagnostic::error(
-                            te.span,
+                            te.span(),
                             format!("`{t}` is listed twice in `raises`"),
                         ));
                         continue;
                     }
                     self.note_error(&id);
                     out.push(id);
-                    spans.push(te.span);
+                    spans.push(te.span());
                 }
                 Err(why) => {
                     if !quiet {
-                        self.not_an_error(te.span, &t, why);
+                        self.not_an_error(te.span(), &t, why);
                     }
                 }
             }
@@ -147,41 +147,41 @@ impl Checker<'_> {
     pub(crate) fn def_raises(
         &mut self,
         i: usize,
-        decl: &Decl,
+        decl: v::DeclParts,
         quiet: bool,
     ) -> (Vec<Type>, Vec<Span>, Option<Span>) {
-        let Some(r) = &decl.raises else {
+        let Some(r) = decl.raises() else {
             return (Vec::new(), Vec::new(), None);
         };
-        if decl.head == DeclHead::Property {
+        if decl.kind() == Kind::Property {
             self.err(
-                Diagnostic::error(r.span, "a property can't raise")
+                Diagnostic::error(r.span(), "a property can't raise")
                     .with_note("make it a method: `def name(self) -> T raises E:`"),
             );
             return (Vec::new(), Vec::new(), None);
         }
         if self.typed.res.main_func() == Some(FuncId(i as u32)) {
             self.err(
-                Diagnostic::error(r.span, "`main` can't raise")
+                Diagnostic::error(r.span(), "`main` can't raise")
                     .with_primary_label("remove this")
                     .with_note("there is nothing above `main` to handle an error; catch it inside `main` with `try`/`except`"),
             );
             return (Vec::new(), Vec::new(), None);
         }
         let (t, s) = self.lower_raises(r, quiet);
-        (t, s, Some(r.span))
+        (t, s, Some(r.span()))
     }
 
     /// The `raises` of a hook as written.
     pub(crate) fn hook_raises(
         &mut self,
-        decl: &Decl,
+        decl: v::DeclParts,
         quiet: bool,
     ) -> (Vec<Type>, Vec<Span>, Option<Span>) {
-        match &decl.raises {
+        match decl.raises() {
             Some(r) => {
                 let (t, s) = self.lower_raises(r, quiet);
-                (t, s, Some(r.span))
+                (t, s, Some(r.span()))
             }
             None => (Vec::new(), Vec::new(), None),
         }
@@ -191,7 +191,7 @@ impl Checker<'_> {
     pub(crate) fn check_hook_raises(
         &mut self,
         cty: &Type,
-        decl: &Decl,
+        decl: v::DeclParts,
         hook_func: FuncId,
         map: &[(TypeParamId, Type)],
         raises: &[Type],
@@ -200,13 +200,13 @@ impl Checker<'_> {
         let Some(hsig) = self.typed.sigs[hook_func.0 as usize].clone() else {
             return;
         };
-        let hook_decl = self.typed.res.func_decl(self.module, hook_func);
+        let hook_decl = self.typed.res.func_parts(self.tree, hook_func);
         let x = self.current_impl_name(decl);
         let c = match cty {
             Type::Named(_, n, _) => n.to_string(),
             _ => cty.to_string(),
         };
-        let hook = &decl.name.name;
+        let hook = decl.name().text();
         let want = subst_raises(&hsig.raises, map);
         for (t, sp) in raises.iter().zip(spans) {
             if want.contains(t) {
@@ -218,7 +218,7 @@ impl Checker<'_> {
                 format!("`{x}.{hook}` can raise `{n}`, which `{c}.{hook}` doesn't declare"),
             )
             .with_label(
-                hook_decl.name.span,
+                hook_decl.name().span(),
                 format!("`{c}.{hook}` is declared here"),
             )
             .with_note("an implementation can raise only what its contract's hook declares");
@@ -237,10 +237,10 @@ impl Checker<'_> {
         }
     }
 
-    pub(crate) fn current_impl_name(&self, decl: &Decl) -> String {
+    pub(crate) fn current_impl_name(&self, decl: v::DeclParts) -> String {
         for (i, loc) in self.typed.res.func_locs.iter().enumerate() {
-            let d = self.typed.res.func_decl(self.module, FuncId(i as u32));
-            if std::ptr::eq(d, decl) {
+            let d = self.typed.res.func_parts(self.tree, FuncId(i as u32));
+            if std::ptr::eq(d.node(), decl.node()) {
                 if let Some(o) = loc.owner {
                     return self.decl_name(o);
                 }
@@ -398,8 +398,8 @@ impl Checker<'_> {
         fname: &str,
         sig: &FuncSig,
         targs: &[Type],
-        call: &Expr,
-        args: &[Arg],
+        call: v::Expr,
+        args: &[v::Arg],
     ) {
         for (p, a) in sig.tparams.iter().zip(targs) {
             if !self.typed.error_params.contains(&p.id) {
@@ -413,10 +413,10 @@ impl Checker<'_> {
                 .find(|(_, s)| at(&s.ty))
                 .and_then(|(j, s)| {
                     args.iter()
-                        .find(|x| x.name.as_ref().is_some_and(|n| n.name == s.name))
-                        .or_else(|| args.get(j).filter(|x| x.name.is_none()))
+                        .find(|x| x.name().is_some_and(|n| n.text() == s.name))
+                        .or_else(|| args.get(j).filter(|x| x.name().is_none()))
                 })
-                .map_or(call.span, |x| x.value.span);
+                .map_or(call.span(), |x| x.value().span());
             if self.error_args_seen.insert(span) {
                 self.check_error_arg(fname, &p.name, a, span);
             }
@@ -577,14 +577,14 @@ impl Checker<'_> {
     // ----- where errors go ------------------------------------------------
 
     /// Record that a call can raise.
-    pub(crate) fn note_call_raises(&mut self, call: &Expr, func: &Expr) {
-        let callee = match self.typed.res.uses.get(&func.span) {
+    pub(crate) fn note_call_raises(&mut self, call: v::Expr, func: v::Expr) {
+        let callee = match self.typed.res.uses.get(&func.span()) {
             Some(Res::Func(f)) => Some(*f),
-            _ => match self.typed.calls.get(&call.span) {
+            _ => match self.typed.calls.get(&call.span()) {
                 Some(CallKind::Method { func, .. }) => Some(*func),
                 Some(CallKind::ImplHook(f)) => Some(*f),
-                Some(CallKind::Hook) => match &func.kind {
-                    ExprKind::Field { name, .. } => match self.typed.member_refs.get(&name.span) {
+                Some(CallKind::Hook) => match func {
+                    v::Expr::Attr(a) => match self.typed.member_refs.get(&a.name().span()) {
                         Some(MemberRef::Func(f)) => Some(*f),
                         _ => None,
                     },
@@ -602,9 +602,9 @@ impl Checker<'_> {
             return;
         };
         // The callee's declared set, as this call instantiates it.
-        let map: Vec<(TypeParamId, Type)> = if let Some(m) = self.hook_maps.get(&call.span) {
+        let map: Vec<(TypeParamId, Type)> = if let Some(m) = self.hook_maps.get(&call.span()) {
             m.clone()
-        } else if let Some(targs) = self.typed.instances.get(&call.span) {
+        } else if let Some(targs) = self.typed.instances.get(&call.span()) {
             sig.tparams
                 .iter()
                 .zip(targs)
@@ -639,33 +639,33 @@ impl Checker<'_> {
     /// recorded as raising and its errors go outward.
     pub(crate) fn call_raises(
         &mut self,
-        call: &Expr,
-        func: &Expr,
+        call: v::Expr,
+        func: v::Expr,
         raises: Vec<Type>,
         always: bool,
     ) {
         let raises: Vec<Type> = raises.into_iter().filter(|t| !t.is_error()).collect();
         if raises.is_empty() {
             if always {
-                self.typed.silent_calls.insert(call.span);
+                self.typed.silent_calls.insert(call.span());
             }
             return;
         }
         for t in &raises {
             self.note_error(t);
         }
-        self.typed.raising_calls.insert(call.span, raises.clone());
-        let name_span = match &func.kind {
-            ExprKind::Field { name, .. } => name.span,
-            _ => func.span,
+        self.typed.raising_calls.insert(call.span(), raises.clone());
+        let name_span = match func {
+            v::Expr::Attr(a) => a.name().span(),
+            _ => func.span(),
         };
         self.typed.raising_callees.insert(name_span, raises.clone());
-        let text = self.snippet(func.span).to_string();
+        let text = self.snippet(func.span()).to_string();
         let items = raises
             .into_iter()
             .map(|ty| Raised {
                 ty,
-                site: call.span,
+                site: call.span(),
                 callee: Some(text.clone()),
                 partial: None,
             })

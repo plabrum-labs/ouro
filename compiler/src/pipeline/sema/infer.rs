@@ -1,13 +1,13 @@
 //! Type-argument inference for generic calls.
 
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::types::{is_subtype, Type, TypeParamId};
+use crate::pipeline::tree::v;
 
 /// An argument waiting for its parameter type to be fully known.
 pub(crate) struct Pending<'e> {
-    pub(crate) expr: &'e Expr,
+    pub(crate) expr: v::Expr<'e>,
     /// `None` for an empty list literal, checked against the instantiated
     /// parameter type instead.
     pub(crate) found: Option<Type>,

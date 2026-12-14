@@ -5,7 +5,8 @@ use crate::pipeline::parser::parse;
 fn body_flow(src: &str) -> Flow {
     let out = parse(FileId(0), src);
     assert!(out.diagnostics.is_empty(), "{:#?}", out.diagnostics);
-    block_flow(out.module.decls[0].body.as_ref().unwrap(), &HashSet::new())
+    let decl = crate::pipeline::tree::v::DeclParts(&out.tree[0]);
+    block_flow(decl.body().unwrap(), &HashSet::new())
 }
 
 #[test]

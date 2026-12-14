@@ -5,17 +5,10 @@ impl Checker<'_> {
 
     /// Check `e` against `expected`, recording a coercion where a subtype
     /// is used at a wider type.
-    pub(crate) fn check(&mut self, e: &Expr, expected: &Type, ctx: &Ctx) {
+    pub(crate) fn check(&mut self, e: v::Expr, expected: &Type, ctx: &Ctx) {
         let logic = crate::constructs::macros::check::logic_of(e, &self.typed.res.expansions);
-        if let (
-            None,
-            ExprKind::Cond {
-                then,
-                cond,
-                otherwise,
-            },
-        ) = (logic, &e.kind)
-        {
+        if let (None, v::Expr::Cond(c)) = (logic, e) {
+            let (then, cond, otherwise) = (c.then(), c.cond(), c.otherwise());
             self.condition(cond);
             let (t, f) = self.facts(cond);
             let mark = self.narrow.len();
@@ -25,11 +18,11 @@ impl Checker<'_> {
             self.narrow.extend(f);
             self.check(otherwise, expected, ctx);
             self.narrow.truncate(mark);
-            self.typed.expr_types.insert(e.span, expected.clone());
+            self.typed.expr_types.insert(e.span(), expected.clone());
             return;
         }
         if let Some(t) = self.check_container(e, expected, ctx) {
-            self.typed.expr_types.insert(e.span, t.clone());
+            self.typed.expr_types.insert(e.span(), t.clone());
             self.expect(e, &t, expected, ctx);
             return;
         }
@@ -45,27 +38,33 @@ impl Checker<'_> {
     /// an empty `[]` get their types from the context. Returns the
     /// container's type, or `None` if `e` isn't one or `expected` doesn't
     /// fit its shape (then the caller synthesizes and reports a mismatch).
-    pub(crate) fn check_container(&mut self, e: &Expr, expected: &Type, ctx: &Ctx) -> Option<Type> {
+    pub(crate) fn check_container(
+        &mut self,
+        e: v::Expr,
+        expected: &Type,
+        ctx: &Ctx,
+    ) -> Option<Type> {
         let target = expected.without_none();
-        match (&e.kind, target) {
-            (ExprKind::Paren(inner), _) => {
+        match (e, target) {
+            (v::Expr::Paren(p), _) => {
+                let inner = p.inner();
                 let t = self.check_container(inner, expected, ctx)?;
-                self.typed.expr_types.insert(inner.span, t.clone());
+                self.typed.expr_types.insert(inner.span(), t.clone());
                 Some(t)
             }
-            (ExprKind::List(items), Type::Error) if items.is_empty() => Some(Type::Error),
-            (ExprKind::List(items), t) if items.is_empty() && !matches!(t, Type::List(_)) => {
+            (v::Expr::List(l), Type::Error) if l.items().len() == 0 => Some(Type::Error),
+            (v::Expr::List(l), t) if l.items().len() == 0 && !matches!(t, Type::List(_)) => {
                 self.err(Diagnostic::error(
-                    e.span,
+                    e.span(),
                     format!("expected `{expected}`, found an empty list"),
                 ));
                 Some(Type::Error)
             }
-            (ExprKind::List(items), Type::List(elem)) => {
-                for item in items {
-                    match &item.kind {
-                        ExprKind::Spread(inner) => {
-                            self.check(inner, target, ctx);
+            (v::Expr::List(l), Type::List(elem)) => {
+                for item in l.items() {
+                    match item {
+                        v::Expr::Spread(s) => {
+                            self.check(s.inner(), target, ctx);
                         }
                         _ => {
                             self.check(item, elem, ctx);
@@ -74,38 +73,38 @@ impl Checker<'_> {
                 }
                 Some(target.clone())
             }
-            (ExprKind::Dict(items), Type::Error) if items.is_empty() => Some(Type::Error),
-            (ExprKind::Dict(items), t) if items.is_empty() && !matches!(t, Type::Dict(..)) => {
+            (v::Expr::Dict(d), Type::Error) if d.items().len() == 0 => Some(Type::Error),
+            (v::Expr::Dict(d), t) if d.items().len() == 0 && !matches!(t, Type::Dict(..)) => {
                 self.err(Diagnostic::error(
-                    e.span,
+                    e.span(),
                     format!("expected `{expected}`, found an empty dict"),
                 ));
                 Some(Type::Error)
             }
-            (ExprKind::Dict(items), Type::Dict(k, v)) => {
-                for item in items {
-                    self.check_pair(item, k, v, ctx);
+            (v::Expr::Dict(d), Type::Dict(k, val)) => {
+                for item in d.items() {
+                    self.check_pair(item, k, val, ctx);
                 }
-                if let Some(first) = items.first() {
-                    self.require_key(crate::constructs::dicts::pair_parts(first).0.span, k);
+                if let Some(first) = d.items().next() {
+                    self.require_key(crate::constructs::dicts::pair_parts(first).0.span(), k);
                 }
                 Some(target.clone())
             }
-            (ExprKind::DictComp { elem, clauses }, Type::Dict(k, v)) => {
-                let mark = self.clauses(clauses);
-                self.check_pair(elem, k, v, ctx);
+            (v::Expr::DictComp(c), Type::Dict(k, val)) => {
+                let mark = self.clauses(c.clauses());
+                self.check_pair(c.elem(), k, val, ctx);
                 self.narrow.truncate(mark);
-                self.require_key(elem.span, k);
+                self.require_key(c.elem().span(), k);
                 Some(target.clone())
             }
-            (ExprKind::Comprehension { elem, clauses }, Type::List(t)) => {
-                let mark = self.clauses(clauses);
-                self.check(elem, t, ctx);
+            (v::Expr::Comp(c), Type::List(t)) => {
+                let mark = self.clauses(c.clauses());
+                self.check(c.elem(), t, ctx);
                 self.narrow.truncate(mark);
                 Some(target.clone())
             }
-            (ExprKind::Tuple(items), Type::Tuple(ts)) if items.len() == ts.len() => {
-                for (item, t) in items.iter().zip(ts) {
+            (v::Expr::Tuple(tu), Type::Tuple(ts)) if tu.items().len() == ts.len() => {
+                for (item, t) in tu.items().zip(ts) {
                     self.check(item, t, ctx);
                 }
                 Some(target.clone())
@@ -116,7 +115,7 @@ impl Checker<'_> {
 
     /// Synthesize `e` knowing the type it is expected to have, so a
     /// constructor inside it can infer its type arguments.
-    pub(crate) fn synth_with(&mut self, e: &Expr, hint: Type) -> Type {
+    pub(crate) fn synth_with(&mut self, e: v::Expr, hint: Type) -> Type {
         self.hint = Some(hint);
         self.synth(e)
     }
@@ -124,15 +123,15 @@ impl Checker<'_> {
     /// Synthesize `e`, but give an empty list literal the list type in
     /// `hint` (the other side of `+` or `==`, the other arm of a
     /// conditional expression) instead of asking for an annotation.
-    pub(crate) fn synth_hinted(&mut self, e: &Expr, hint: &Type) -> Type {
+    pub(crate) fn synth_hinted(&mut self, e: v::Expr, hint: &Type) -> Type {
         if is_empty_list(e) {
             if let t @ Type::List(_) = hint.without_none() {
                 let t = t.clone();
                 let mut x = e;
                 loop {
-                    self.typed.expr_types.insert(x.span, t.clone());
-                    match &x.kind {
-                        ExprKind::Paren(inner) => x = inner,
+                    self.typed.expr_types.insert(x.span(), t.clone());
+                    match x {
+                        v::Expr::Paren(p) => x = p.inner(),
                         _ => break,
                     }
                 }
@@ -144,7 +143,7 @@ impl Checker<'_> {
 
     /// Synthesize both sides of a binary operation; an empty list literal on
     /// one side takes its type from the other.
-    pub(crate) fn synth_pair(&mut self, lhs: &Expr, rhs: &Expr) -> (Type, Type) {
+    pub(crate) fn synth_pair(&mut self, lhs: v::Expr, rhs: v::Expr) -> (Type, Type) {
         if is_empty_list(lhs) && !is_empty_list(rhs) {
             let rt = self.synth(rhs);
             let lt = self.synth_hinted(lhs, &rt);
@@ -156,10 +155,10 @@ impl Checker<'_> {
         }
     }
 
-    pub(crate) fn expect(&mut self, e: &Expr, found: &Type, expected: &Type, ctx: &Ctx) {
+    pub(crate) fn expect(&mut self, e: v::Expr, found: &Type, expected: &Type, ctx: &Ctx) {
         if is_subtype(found, expected) {
             if found != expected && !found.is_error() && !expected.is_error() {
-                self.typed.coercions.insert(e.span, expected.clone());
+                self.typed.coercions.insert(e.span(), expected.clone());
             }
             return;
         }
@@ -168,7 +167,7 @@ impl Checker<'_> {
                 return;
             }
         }
-        let mut d = Diagnostic::error(e.span, format!("expected `{expected}`, found `{found}`"));
+        let mut d = Diagnostic::error(e.span(), format!("expected `{expected}`, found `{found}`"));
         match ctx {
             Ctx::Field { record, field } => {
                 d = d
@@ -249,7 +248,7 @@ impl Checker<'_> {
 
     /// Why a record isn't accepted for another type, and how to convert
     /// when there is a way.
-    pub(crate) fn nominal_note(&self, e: &Expr, found: &Type, expected: &Type) -> Option<String> {
+    pub(crate) fn nominal_note(&self, e: v::Expr, found: &Type, expected: &Type) -> Option<String> {
         let expected = expected.without_none();
         let wrapper = |t: &Type| match t {
             Type::Named(id, ..) => self
@@ -287,74 +286,75 @@ impl Checker<'_> {
     }
 
     /// Synthesize the type of `e` and record it.
-    pub(crate) fn synth(&mut self, e: &Expr) -> Type {
+    pub(crate) fn synth(&mut self, e: v::Expr) -> Type {
         self.cur_hint = self.hint.take();
         let t = self.synth_inner(e);
-        self.typed.expr_types.insert(e.span, t.clone());
+        self.typed.expr_types.insert(e.span(), t.clone());
         t
     }
 
-    pub(crate) fn synth_inner(&mut self, e: &Expr) -> Type {
-        match &e.kind {
-            ExprKind::Int(_) => Type::Int,
-            ExprKind::Float(_) => Type::Float,
-            ExprKind::Str(_) => Type::Str,
-            ExprKind::Bool(_) => Type::Bool,
-            ExprKind::None => Type::None,
-            ExprKind::Error => Type::Error,
-            ExprKind::Spread(inner) => {
-                self.synth(inner);
+    pub(crate) fn synth_inner(&mut self, e: v::Expr) -> Type {
+        match e {
+            v::Expr::Int(_) => Type::Int,
+            v::Expr::Float(_) => Type::Float,
+            v::Expr::Str(_) => Type::Str,
+            v::Expr::Bool(_) => Type::Bool,
+            v::Expr::NoneLit(_) => Type::None,
+            v::Expr::ErrorExpr(_) => Type::Error,
+            v::Expr::Spread(s) => {
+                self.synth(s.inner());
                 self.err(Diagnostic::error(
-                    e.span,
+                    e.span(),
                     "`*` spreads a list inside a list literal, as in `[a, *xs]`",
                 ));
                 Type::Error
             }
-            ExprKind::FStr(parts) => {
-                for p in parts {
-                    if let FStrPart::Expr(x, spec) = p {
+            v::Expr::Fstr(f) => {
+                for p in f.parts() {
+                    if let v::FstrPart::FstrExpr(fx) = p {
+                        let (x, spec) = (fx.expr(), crate::pipeline::tree::spec(fx.spec()));
                         let t = self.synth(x);
                         if !self.typed.is_printable(&t) {
                             let d = Diagnostic::error(
-                                x.span,
+                                x.span(),
                                 format!("{} value can't be formatted in an f-string", article(&t)),
                             ).with_note("f-strings can format `int`, `float`, `bool`, `str`, and optionals of those");
                             let d = self.with_value_note(d, x, &t);
                             self.err(d);
-                        } else if let Some(spec) = spec {
+                        } else if let Some(spec) = &spec {
                             self.format_spec(x, &t, spec);
                         }
                     }
                 }
                 Type::Str
             }
-            ExprKind::Name(name) => self.name(e, name),
-            ExprKind::Lambda(l) => self.lambda(e, l),
-            ExprKind::Paren(inner) => self.synth(inner),
-            ExprKind::Call { func, args } => self.call(e, func, args),
-            ExprKind::Field { base, name } => {
-                if self.typed.res.uses.contains_key(&e.span) {
-                    self.name(e, &name.name)
+            v::Expr::Name(n) => self.name(e, n.text()),
+            v::Expr::Lambda(l) => self.lambda(e, l),
+            v::Expr::Paren(p) => self.synth(p.inner()),
+            v::Expr::Call(c) => self.call(e, c.func(), &c.args().collect::<Vec<_>>()),
+            v::Expr::Attr(a) => {
+                if self.typed.res.uses.contains_key(&e.span()) {
+                    self.name(e, a.name().text())
                 } else {
-                    self.field(e, base, name)
+                    self.field(e, a.base(), a.name())
                 }
             }
-            ExprKind::Index { base, index } => self.index(e, base, index),
-            ExprKind::Slice { base, lo, hi } => self.slice(e, base, lo.as_deref(), hi.as_deref()),
-            ExprKind::List(items) => self.list(e, items),
-            ExprKind::Dict(items) => self.dict_literal(e, items),
-            ExprKind::DictComp { elem, clauses } => self.dict_comprehension(elem, clauses),
-            ExprKind::Tuple(items) => {
-                let tys: Vec<Type> = items.iter().map(|i| self.synth(i)).collect();
+            v::Expr::Index(x) => self.index(e, x.base(), x.index()),
+            v::Expr::Slice(x) => self.slice(e, x.base(), x.lo(), x.hi()),
+            v::Expr::List(l) => self.list(e, &l.items().collect::<Vec<_>>()),
+            v::Expr::Dict(d) => self.dict_literal(e, &d.items().collect::<Vec<_>>()),
+            v::Expr::DictComp(c) => self.dict_comprehension(c.elem(), c.clauses()),
+            v::Expr::Tuple(tu) => {
+                let tys: Vec<Type> = tu.items().map(|i| self.synth(i)).collect();
                 if tys.iter().any(Type::is_error) {
                     Type::Error
                 } else {
                     Type::Tuple(tys)
                 }
             }
-            ExprKind::Comprehension { elem, clauses } => {
-                let mark = self.clauses(clauses);
-                let t = self.synth(elem);
+            v::Expr::Comp(c) => {
+                let mark = self.clauses(c.clauses());
+                let t = self.synth(c.elem());
                 self.narrow.truncate(mark);
                 if t.is_error() {
                     Type::Error
@@ -362,25 +362,13 @@ impl Checker<'_> {
                     Type::List(Box::new(t))
                 }
             }
-            ExprKind::Unary {
-                op,
-                op_span,
-                operand,
-            } => self.unary(*op, *op_span, operand),
-            ExprKind::Binary {
-                op,
-                op_span,
-                lhs,
-                rhs,
-            } => self.binary(*op, *op_span, lhs, rhs),
-            ExprKind::Cond { .. } if self.logic_pending(e) => self.logic(e).unwrap_or(Type::Error),
-            ExprKind::Quote(q) => self.quote_expr(q),
-            ExprKind::Hole(_) => Type::Error,
-            ExprKind::Cond {
-                then,
-                cond,
-                otherwise,
-            } => {
+            v::Expr::Unary(u) => self.unary(unary_op(u), u.op().span(), u.operand()),
+            v::Expr::Binary(b) => self.binary(bin_op(b), b.op().span(), b.lhs(), b.rhs()),
+            v::Expr::Cond(_) if self.logic_pending(e) => self.logic(e).unwrap_or(Type::Error),
+            v::Expr::Quote(q) => self.quote_expr(q),
+            v::Expr::Hole(_) => Type::Error,
+            v::Expr::Cond(c) => {
+                let (then, cond, otherwise) = (c.then(), c.cond(), c.otherwise());
                 self.condition(cond);
                 let (t, f) = self.facts(cond);
                 let mark = self.narrow.len();
@@ -406,7 +394,7 @@ impl Checker<'_> {
                     Some(j) => {
                         for (arm, t) in [(then, &a), (otherwise, &b)] {
                             if *t != j && !j.is_error() {
-                                self.typed.coercions.insert(arm.span, j.clone());
+                                self.typed.coercions.insert(arm.span(), j.clone());
                             }
                         }
                         j
@@ -414,11 +402,11 @@ impl Checker<'_> {
                     None => {
                         self.err(
                             Diagnostic::error(
-                                otherwise.span,
+                                otherwise.span(),
                                 format!("the two branches of this conditional expression have different types, `{a}` and `{b}`"),
                             )
                             .with_primary_label(format!("this is `{b}`"))
-                            .with_label(then.span, format!("this is `{a}`")),
+                            .with_label(then.span(), format!("this is `{a}`")),
                         );
                         Type::Error
                     }
@@ -427,8 +415,8 @@ impl Checker<'_> {
         }
     }
 
-    pub(crate) fn name(&mut self, e: &Expr, name: &str) -> Type {
-        let span = e.span;
+    pub(crate) fn name(&mut self, e: v::Expr, name: &str) -> Type {
+        let span = e.span();
         match self.typed.res.uses.get(&span).copied() {
             None => Type::Error,
             Some(Res::Local(id)) => {
@@ -521,12 +509,12 @@ impl Checker<'_> {
     }
 
     /// The `x = <T | None>` binding `e` names, if it is one.
-    pub(crate) fn unhandled_let(&self, e: &Expr) -> Option<LocalId> {
+    pub(crate) fn unhandled_let(&self, e: v::Expr) -> Option<LocalId> {
         let e = strip_parens(e);
-        if !matches!(e.kind, ExprKind::Name(_)) {
+        if !matches!(e, v::Expr::Name(_)) {
             return None;
         }
-        match self.typed.res.uses.get(&e.span)? {
+        match self.typed.res.uses.get(&e.span())? {
             Res::Local(id)
                 if self.typed.res.local(*id).kind == LocalKind::Let
                     && self.typed.local_types[id.0 as usize].is_optional()
@@ -559,7 +547,7 @@ impl Checker<'_> {
             .with_note("handle `None` with `except:` or an `is None` check")
     }
 
-    pub(crate) fn might_be_none(&mut self, e: &Expr, t: &Type) {
+    pub(crate) fn might_be_none(&mut self, e: v::Expr, t: &Type) {
         if self.damaged {
             return;
         }
@@ -568,14 +556,14 @@ impl Checker<'_> {
             if self.none_reported.contains(&id) {
                 return;
             }
-            let d = Diagnostic::error(e.span, format!("{what} might be `None`"))
+            let d = Diagnostic::error(e.span(), format!("{what} might be `None`"))
                 .with_primary_label(format!("this is `{t}`"));
             let d = self.unhandled_binding(d, id, t);
             self.err(d);
             return;
         }
         self.err(
-            Diagnostic::error(e.span, format!("{what} might be `None`"))
+            Diagnostic::error(e.span(), format!("{what} might be `None`"))
                 .with_primary_label(format!("this is `{t}`"))
                 .with_note(self.maybe_none_note(e)),
         );
@@ -585,12 +573,12 @@ impl Checker<'_> {
 
     /// "doesn't take keyword arguments", with a pointer for Python's
     /// `max(xs, key=f)` habit.
-    pub(crate) fn builtin_kwarg_error(name: &str, kw: &Ident) -> Diagnostic {
+    pub(crate) fn builtin_kwarg_error(name: &str, kw: v::Name) -> Diagnostic {
         let d = Diagnostic::error(
-            kw.span,
+            kw.span(),
             format!("`{name}(...)` doesn't take keyword arguments"),
         );
-        if matches!(name, "max" | "min") && kw.name == "key" {
+        if matches!(name, "max" | "min") && kw.text() == "key" {
             d.with_note(format!(
                 "to pick by a field, sort by it with `xs.sorted(key=fn(p) => p.age)`, or compute the field in a comprehension, e.g. `{name}([p.age for p in people])`"
             ))
@@ -603,26 +591,26 @@ impl Checker<'_> {
     /// `None` after reporting the problem (all arguments are synthesized).
     pub(crate) fn one_arg<'e>(
         &mut self,
-        call: &Expr,
+        call: v::Expr,
         name: &str,
-        args: &'e [Arg],
-    ) -> Option<&'e Expr> {
-        if let Some(kw) = args.iter().find_map(|a| a.name.as_ref()) {
+        args: &'e [v::Arg<'e>],
+    ) -> Option<v::Expr<'e>> {
+        if let Some(kw) = args.iter().find_map(|a| a.name()) {
             self.synth_args(args);
             self.err(Self::builtin_kwarg_error(name, kw));
             return None;
         }
         match args {
-            [arg] => Some(&arg.value),
+            [arg] => Some(arg.value()),
             _ => {
                 self.synth_args(args);
                 let mut d = Diagnostic::error(
-                    call.span,
+                    call.span(),
                     format!("`{name}(...)` takes exactly one argument"),
                 );
                 if matches!(name, "max" | "min") && args.len() > 1 {
                     let items: Vec<String> =
-                        args.iter().map(|a| self.short(&a.value, "...")).collect();
+                        args.iter().map(|a| self.short(a.value(), "...")).collect();
                     d = d.with_note(format!(
                         "`{name}` takes one list: write `{name}([{}])`",
                         items.join(", ")
@@ -635,14 +623,14 @@ impl Checker<'_> {
     }
 
     /// `min(a, b)` and `max(a, b)`: two values of the same orderable type.
-    pub(crate) fn min_max_pair(&mut self, b: Builtin, args: &[Arg]) -> Type {
+    pub(crate) fn min_max_pair(&mut self, b: Builtin, args: &[v::Arg]) -> Type {
         let name = b.name();
-        if let Some(kw) = args.iter().find_map(|a| a.name.as_ref()) {
+        if let Some(kw) = args.iter().find_map(|a| a.name()) {
             self.synth_args(args);
             self.err(Self::builtin_kwarg_error(name, kw));
             return Type::Error;
         }
-        let (a, c) = (&args[0].value, &args[1].value);
+        let (a, c) = (args[0].value(), args[1].value());
         let (at, ct) = (self.synth(a), self.synth(c));
         if at.is_error() || ct.is_error() {
             return Type::Error;
@@ -657,7 +645,7 @@ impl Checker<'_> {
             if !matches!(t, Type::Int | Type::Float | Type::Str) {
                 self.err(
                     Diagnostic::error(
-                        side.span,
+                        side.span(),
                         format!("`{name}` works on `int`, `float` and `str`, not `{t}`"),
                     )
                     .with_primary_label(format!("this is `{t}`")),
@@ -675,9 +663,9 @@ impl Checker<'_> {
             let (i, f) = if at == Type::Int { (a, c) } else { (c, a) };
             let (is, fs) = (self.short(i, "..."), self.short(f, "..."));
             self.err(
-                Diagnostic::error(i.span, format!("can't mix `int` and `float` in `{name}`"))
+                Diagnostic::error(i.span(), format!("can't mix `int` and `float` in `{name}`"))
                     .with_primary_label("this is `int`")
-                    .with_label(f.span, "this is `float`")
+                    .with_label(f.span(), "this is `float`")
                     .with_note(format!(
                         "Ouro doesn't convert between them automatically; write `float({is})`, or `int({fs})` to truncate"
                     )),
@@ -685,10 +673,10 @@ impl Checker<'_> {
         } else {
             self.err(
                 Diagnostic::error(
-                    c.span,
+                    c.span(),
                     format!("`{name}` needs two values of the same type, not `{at}` and `{ct}`"),
                 )
-                .with_label(a.span, format!("this is `{at}`"))
+                .with_label(a.span(), format!("this is `{at}`"))
                 .with_primary_label(format!("this is `{ct}`")),
             );
         }

@@ -3,16 +3,16 @@
 use super::raises::*;
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::exhaust::{TPat, TPatKind, P};
 use crate::pipeline::sema::typed::*;
 use crate::pipeline::sema::types::*;
 use crate::pipeline::sema::{exhaust, flow};
+use crate::pipeline::tree::v;
 use std::collections::HashMap;
 
 impl Checker<'_> {
-    pub(crate) fn raise_stmt(&mut self, stmt: &Stmt, value: Option<&Expr>) {
+    pub(crate) fn raise_stmt(&mut self, stmt: v::Stmt, value: Option<v::Expr>) {
         match value {
             Some(e) => {
                 let t = self.synth(e);
@@ -22,15 +22,15 @@ impl Checker<'_> {
                 match self.error_type_of(&t) {
                     Ok(id) => {
                         self.note_error(&id);
-                        self.typed.raises_at.insert(stmt.span, id.clone());
+                        self.typed.raises_at.insert(stmt.span(), id.clone());
                         self.raise_out(vec![Raised {
                             ty: id,
-                            site: stmt.span,
+                            site: stmt.span(),
                             callee: None,
                             partial: None,
                         }]);
                     }
-                    Err(why) => self.not_an_error(e.span, &t, why),
+                    Err(why) => self.not_an_error(e.span(), &t, why),
                 }
             }
             None => match self.handlers.last() {
@@ -39,7 +39,7 @@ impl Checker<'_> {
                         .iter()
                         .map(|ty| Raised {
                             ty: ty.clone(),
-                            site: stmt.span,
+                            site: stmt.span(),
                             callee: None,
                             partial: None,
                         })
@@ -49,7 +49,7 @@ impl Checker<'_> {
                 _ => {
                     self.err(
                         Diagnostic::error(
-                            stmt.span,
+                            stmt.span(),
                             "a bare `raise` only works inside an `except` block",
                         )
                         .with_note("it raises the error being handled again; elsewhere, write `raise <error>`"),
@@ -66,7 +66,7 @@ impl Checker<'_> {
         1 + src[..span.start.min(src.len())].matches('\n').count()
     }
 
-    pub(crate) fn try_stmt(&mut self, stmt: &Stmt, body: &Block, arms: &[ExceptArm]) {
+    pub(crate) fn try_stmt(&mut self, stmt: v::Stmt, body: v::Block, arms: &[v::ExceptArm]) {
         let before = self.diags.len();
         self.frames.push(Vec::new());
         self.block(body);
@@ -80,12 +80,14 @@ impl Checker<'_> {
         if rtypes.is_empty() {
             // An unknown name in the body may be the call that would raise.
             let unknown = self.typed.res.unknown.iter().any(|u| {
-                u.file == body.span.file && body.span.start <= u.start && u.end <= body.span.end
+                u.file == body.span().file
+                    && body.span().start <= u.start
+                    && u.end <= body.span().end
             });
             if !self.damaged && !unknown && self.diags.len() == before {
                 self.err(
                     Diagnostic::error(
-                        Span::new(stmt.span.file, stmt.span.start, stmt.span.start + 3),
+                        Span::new(stmt.span().file, stmt.span().start, stmt.span().start + 3),
                         "nothing in this `try` can raise",
                     )
                     .with_primary_label("no call or `raise` in this block can fail")
@@ -93,10 +95,10 @@ impl Checker<'_> {
                 );
             }
             for arm in arms {
-                if let Some(g) = &arm.guard {
+                if let Some(g) = arm.guard() {
                     self.condition(g);
                 }
-                self.block(&arm.body);
+                self.block(arm.body());
             }
             return;
         }
@@ -116,7 +118,7 @@ impl Checker<'_> {
                 })
                 .cloned()
                 .collect();
-            let alts = match &arm.pattern {
+            let alts = match arm.pattern() {
                 None => rtypes
                     .iter()
                     .map(|t| (t.clone(), TPat::wild(t.clone())))
@@ -134,10 +136,10 @@ impl Checker<'_> {
             }
             if kept.is_empty() && !arm_error && !self.damaged {
                 let end = arm
-                    .pattern
+                    .pattern()
                     .as_ref()
-                    .map_or(arm.span.start + "except".len(), |p| p.span.end);
-                let span = Span::new(arm.span.file, arm.span.start, end);
+                    .map_or(arm.span().start + "except".len(), |p| p.span().end);
+                let span = Span::new(arm.span().file, arm.span().start, end);
                 self.err(
                     Diagnostic::error(span, "this `except` can never run")
                         .with_primary_label(
@@ -156,15 +158,15 @@ impl Checker<'_> {
             }
             self.handlers.push(Some(applic));
             let mark = self.narrow.len();
-            if let Some(g) = &arm.guard {
+            if let Some(g) = arm.guard() {
                 self.condition(g);
                 let (when_true, _) = self.facts(g);
                 self.narrow.extend(when_true);
             }
-            self.block(&arm.body);
+            self.block(arm.body());
             self.narrow.truncate(mark);
             self.handlers.pop();
-            if arm.guard.is_none() {
+            if arm.guard().is_none() {
                 for (t, tp) in &kept {
                     rows.entry(t.clone()).or_default().push(vec![tp.skeleton()]);
                 }
@@ -174,7 +176,7 @@ impl Checker<'_> {
         // What passes up.
         let mut covered: Vec<Type> = Vec::new();
         let mut residual: Vec<Raised> = Vec::new();
-        let line = self.line_of(stmt.span);
+        let line = self.line_of(stmt.span());
         for t in &rtypes {
             let ty = t.clone();
             let r = rows.get(t).cloned().unwrap_or_default();
@@ -198,7 +200,7 @@ impl Checker<'_> {
             }
         }
         self.typed.tries.insert(
-            stmt.span,
+            stmt.span(),
             TryInfo {
                 types: rtypes,
                 arms: arm_alts,
@@ -237,19 +239,20 @@ impl Checker<'_> {
     /// reach it: the alternatives it can catch, per type.
     pub(crate) fn except_pattern(
         &mut self,
-        p: &Pattern,
+        p: v::Pattern,
         rtypes: &[Type],
         uncovered: &[Type],
     ) -> Vec<(Type, TPat)> {
-        match &p.kind {
-            PatternKind::Error => {
+        match p {
+            v::Pattern::PError(_) => {
                 self.pat_broken = true;
                 self.all_wild(rtypes)
             }
-            PatternKind::Wildcard => self.all_wild(rtypes),
-            PatternKind::Paren(inner) => self.except_pattern(inner, rtypes, uncovered),
-            PatternKind::Binding(ident) => {
-                let Some(&id) = self.typed.res.bindings.get(&ident.span) else {
+            v::Pattern::PWild(_) => self.all_wild(rtypes),
+            v::Pattern::PParen(inner) => self.except_pattern(inner.inner(), rtypes, uncovered),
+            v::Pattern::PBind(b) => {
+                let ident = b.name();
+                let Some(&id) = self.typed.res.bindings.get(&ident.span()) else {
                     return self.all_wild(rtypes);
                 };
                 match uncovered {
@@ -266,14 +269,15 @@ impl Checker<'_> {
                     }
                     [] => self.all_wild(rtypes),
                     many => {
-                        self.one_type_error(p.span, &ident.name, many);
+                        self.one_type_error(p.span(), ident.text(), many);
                         self.all_wild(rtypes)
                     }
                 }
             }
-            PatternKind::As { pat, name } => {
+            v::Pattern::PAs(a) => {
+                let (pat, name) = (a.pattern(), a.name());
                 let inner = self.except_pattern(pat, rtypes, uncovered);
-                let Some(&id) = self.typed.res.bindings.get(&name.span) else {
+                let Some(&id) = self.typed.res.bindings.get(&name.span()) else {
                     return inner;
                 };
                 let mut tys: Vec<Type> = Vec::new();
@@ -283,19 +287,15 @@ impl Checker<'_> {
                     }
                 }
                 if tys.len() > 1 {
-                    let bare = match &pat.kind {
-                        PatternKind::Ctor {
-                            name: head,
-                            targs: None,
-                            ..
-                        } => Some(head),
+                    let bare = match pat {
+                        v::Pattern::PCtor(c) if c.targs().is_none() => Some(c.name()),
                         _ => None,
                     };
                     match bare {
                         Some(head) if tys.iter().all(|t| t.def_id() == tys[0].def_id()) => {
-                            self.ambiguous_instances(head.span, &head.name, &tys);
+                            self.ambiguous_instances(head.span(), head.text(), &tys);
                         }
-                        _ => self.one_type_error(name.span, &name.name, &tys),
+                        _ => self.one_type_error(name.span(), name.text(), &tys),
                     }
                     return inner;
                 }
@@ -316,10 +316,11 @@ impl Checker<'_> {
                     })
                     .collect()
             }
-            PatternKind::Or(alts) => {
+            v::Pattern::POr(o) => {
+                let alts: Vec<v::Pattern> = o.alts().collect();
                 let mut out = Vec::new();
                 let mut firsts = Vec::new();
-                for a in alts {
+                for &a in &alts {
                     let r = self.except_pattern(a, rtypes, uncovered);
                     if let Some((_, tp)) = r.first() {
                         firsts.push(tp.clone());
@@ -327,18 +328,20 @@ impl Checker<'_> {
                     out.extend(r);
                 }
                 if firsts.len() == alts.len() {
-                    self.check_or_bindings(alts, &firsts);
+                    self.check_or_bindings(&alts, &firsts);
                 }
                 out
             }
-            PatternKind::Ctor { name, targs, args } => {
-                self.except_ctor(p, name, targs.as_deref(), args.as_deref(), rtypes)
+            v::Pattern::PCtor(c) => {
+                let targs = c.targs().map(|t| t.items().collect::<Vec<_>>());
+                let args = c.args().map(|a| a.items().collect::<Vec<_>>());
+                self.except_ctor(p, c.name(), targs.as_deref(), args.as_deref(), rtypes)
             }
-            PatternKind::Tuple(_) => {
+            v::Pattern::PTuple(_) => {
                 self.bad_except_pattern(p, true);
                 Vec::new()
             }
-            PatternKind::Literal(_) | PatternKind::None | PatternKind::List { .. } => {
+            v::Pattern::PLit(_) | v::Pattern::PNone(_) | v::Pattern::PList(_) => {
                 self.bad_except_pattern(p, false);
                 Vec::new()
             }
@@ -355,9 +358,9 @@ impl Checker<'_> {
         );
     }
 
-    pub(crate) fn bad_except_pattern(&mut self, p: &Pattern, tuple: bool) {
+    pub(crate) fn bad_except_pattern(&mut self, p: v::Pattern, tuple: bool) {
         let mut d = Diagnostic::error(
-            p.span,
+            p.span(),
             "an `except` pattern must match an error: a type, one of its cases, or `_`",
         );
         if tuple {
@@ -368,13 +371,13 @@ impl Checker<'_> {
 
     pub(crate) fn except_ctor(
         &mut self,
-        p: &Pattern,
-        name: &Ident,
-        targs: Option<&[TypeExpr]>,
-        args: Option<&[PatArg]>,
+        p: v::Pattern,
+        name: v::Name,
+        targs: Option<&[v::TypeExpr]>,
+        args: Option<&[v::Parg]>,
         rtypes: &[Type],
     ) -> Vec<(Type, TPat)> {
-        let n = &name.name;
+        let n = name.text();
         if targs.is_none() && args.is_none() {
             let param = self
                 .tparams
@@ -388,14 +391,14 @@ impl Checker<'_> {
                 }
                 let list = self.ticks(rtypes, "and");
                 self.err(
-                    Diagnostic::error(name.span, format!("`{n}` is never raised in this `try`"))
+                    Diagnostic::error(name.span(), format!("`{n}` is never raised in this `try`"))
                         .with_note(format!("this `try` can raise {list}")),
                 );
                 return Vec::new();
             }
         }
-        let tid = self.typed.res.type_named(p.span.file, n);
-        let mut shown = n.clone();
+        let tid = self.typed.res.type_named(p.span().file, n);
+        let mut shown = n.to_string();
         if let Some(t) = tid {
             let cands: Vec<Type> = rtypes
                 .iter()
@@ -404,21 +407,21 @@ impl Checker<'_> {
                 .collect();
             let mut chosen = cands.clone();
             if let Some(ts) = targs {
-                let lowered: Vec<Type> = ts.iter().map(|te| self.lower(te, false)).collect();
-                self.typed.type_refs.insert(name.span, t);
+                let lowered: Vec<Type> = ts.iter().map(|&te| self.lower(te, false)).collect();
+                self.typed.type_refs.insert(name.span(), t);
                 if lowered.iter().any(Type::is_error) {
                     return Vec::new();
                 }
-                let want = Type::Named(t, n.as_str().into(), lowered);
+                let want = Type::Named(t, n.into(), lowered);
                 shown = want.to_string();
                 chosen = cands.iter().filter(|c| **c == want).cloned().collect();
             } else if cands.len() > 1 && args.is_some() {
-                self.typed.type_refs.insert(name.span, t);
-                self.ambiguous_instances(name.span, n, &cands);
+                self.typed.type_refs.insert(name.span(), t);
+                self.ambiguous_instances(name.span(), n, &cands);
                 return Vec::new();
             }
             if !chosen.is_empty() {
-                self.typed.type_refs.insert(name.span, t);
+                self.typed.type_refs.insert(name.span(), t);
                 return chosen
                     .into_iter()
                     .map(|ty| {
@@ -454,9 +457,9 @@ impl Checker<'_> {
                         || !self.typed.types[t.0 as usize].params.is_empty()
                 });
                 if let (Some(t), true) = (tid, is_error_type) {
-                    self.typed.type_refs.insert(name.span, t);
+                    self.typed.type_refs.insert(name.span(), t);
                     let mut d = Diagnostic::error(
-                        name.span,
+                        name.span(),
                         format!("`{shown}` is never raised in this `try`"),
                     )
                     .with_note(format!("this `try` can raise {list}"));
@@ -471,7 +474,7 @@ impl Checker<'_> {
                 } else {
                     self.err(
                         Diagnostic::error(
-                            name.span,
+                            name.span(),
                             format!("no error raised in this `try` has a case `{n}`"),
                         )
                         .with_note(format!("this `try` can raise {list}")),
@@ -484,7 +487,7 @@ impl Checker<'_> {
                 let b = self.tname(&many[1]);
                 self.err(
                     Diagnostic::error(
-                        name.span,
+                        name.span(),
                         format!("`{n}` is a case of both `{a}` and `{b}`"),
                     )
                     .with_note(format!(
@@ -500,10 +503,10 @@ impl Checker<'_> {
     /// block` on an optional.
     pub(crate) fn except_let(
         &mut self,
-        target: &BindTarget,
-        ty: Option<&TypeExpr>,
-        value: &Expr,
-        ex: &Except,
+        target: v::Target,
+        ty: Option<v::TypeExpr>,
+        value: v::Expr,
+        ex: v::Except,
     ) {
         self.frames.push(Vec::new());
         // The annotation is the expected type of the call (`Page.decode`
@@ -524,7 +527,7 @@ impl Checker<'_> {
             _ if !raised_types.is_empty() => {
                 // Every error of the whole right-hand side is handled here.
                 let mut err = Type::Error;
-                if let Some(b) = ex.binding.as_ref().filter(|b| b.name != "_") {
+                if let Some(b) = ex.binding().filter(|b| b.text() != "_") {
                     if raised_types.len() == 1 {
                         err = raised_types[0].clone();
                     } else {
@@ -536,10 +539,10 @@ impl Checker<'_> {
                         };
                         self.err(
                             Diagnostic::error(
-                                b.span,
+                                b.span(),
                                 format!(
                                     "`{}` would be {list}; a name can hold only one type",
-                                    b.name
+                                    b.text()
                                 ),
                             )
                             .with_note("use a `try` with one `except` clause per type"),
@@ -547,7 +550,7 @@ impl Checker<'_> {
                     }
                 }
                 self.typed.excepts.insert(
-                    value.span,
+                    value.span(),
                     ExceptKind::Raised {
                         types: raised_types.clone(),
                     },
@@ -556,19 +559,24 @@ impl Checker<'_> {
             }
             Type::Error => (Type::Error, Type::Error),
             Type::Optional(inner) => {
-                if let Some(b) = &ex.binding {
+                if let Some(b) = ex.binding() {
                     self.err(
-                        Diagnostic::error(b.span, "`except` on a `T | None` has no error to name")
-                            .with_note("write `except:` with no name"),
+                        Diagnostic::error(
+                            b.span(),
+                            "`except` on a `T | None` has no error to name",
+                        )
+                        .with_note("write `except:` with no name"),
                     );
                 }
-                self.typed.excepts.insert(value.span, ExceptKind::Optional);
+                self.typed
+                    .excepts
+                    .insert(value.span(), ExceptKind::Optional);
                 ((**inner).clone(), Type::Error)
             }
             other => {
                 self.err(
                     Diagnostic::error(
-                        value.span,
+                        value.span(),
                         format!("`except` needs a call that can raise or a `T | None`, but this is `{other}`"),
                     )
                     .with_primary_label(format!("this is `{other}`, which can't fail"))
@@ -577,20 +585,20 @@ impl Checker<'_> {
                 (Type::Error, Type::Error)
             }
         };
-        if let Some(b) = &ex.binding {
-            if let Some(&id) = self.typed.res.bindings.get(&b.span) {
+        if let Some(b) = ex.binding() {
+            if let Some(&id) = self.typed.res.bindings.get(&b.span()) {
                 self.typed.local_types[id.0 as usize] = err;
             }
         }
         let mark = self.narrow.len();
         self.handlers
             .push((!raised_types.is_empty()).then(|| raised_types.clone()));
-        self.block(&ex.block);
+        self.block(ex.block());
         self.handlers.pop();
         self.narrow.truncate(mark);
-        if !self.damaged && flow::block_flow(&ex.block, &self.unknown_stmts) == flow::Flow::Falls {
+        if !self.damaged && flow::block_flow(ex.block(), &self.unknown_stmts) == flow::Flow::Falls {
             self.err(
-                Diagnostic::error(ex.span, "the `except` block must leave the function")
+                Diagnostic::error(ex.span(), "the `except` block must leave the function")
                     .with_primary_label("this block can reach its end")
                     .with_note("end it with a `return` or a `raise`; after an `except`, the name holds the success value, so the failure case must not continue"),
             );
@@ -600,11 +608,11 @@ impl Checker<'_> {
                 if !ok.is_error() && !is_subtype(&ok, &declared) {
                     self.err(
                         Diagnostic::error(
-                            value.span,
+                            value.span(),
                             format!("expected `{declared}`, found `{ok}`"),
                         )
                         .with_primary_label(format!("the success value is `{ok}`"))
-                        .with_label(te.span, "expected because of this annotation"),
+                        .with_label(te.span(), "expected because of this annotation"),
                     );
                 }
                 declared

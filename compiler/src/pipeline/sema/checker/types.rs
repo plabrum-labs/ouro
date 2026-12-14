@@ -6,27 +6,21 @@ impl Checker<'_> {
 
     /// Lower a type annotation. `quiet` suppresses diagnostics (for headers
     /// that already have a syntax error).
-    pub(crate) fn lower(&mut self, t: &TypeExpr, quiet: bool) -> Type {
-        match &t.kind {
-            TypeExprKind::Error | TypeExprKind::Hole(_) => Type::Error,
-            TypeExprKind::None => Type::None,
-            TypeExprKind::Paren(inner) | TypeExprKind::Param { ty: inner, .. } => {
-                self.lower(inner, quiet)
-            }
-            TypeExprKind::Fn {
-                params,
-                ret,
-                raises,
-                lends,
-            } => {
-                let ps: Vec<Type> = params.iter().map(|p| self.lower(p, quiet)).collect();
+    pub(crate) fn lower(&mut self, t: v::TypeExpr, quiet: bool) -> Type {
+        match t {
+            v::TypeExpr::TError(_) | v::TypeExpr::THole(_) => Type::Error,
+            v::TypeExpr::TNone(_) => Type::None,
+            v::TypeExpr::TParen(p) => self.lower(p.inner(), quiet),
+            v::TypeExpr::TParam(p) => self.lower(p.ty(), quiet),
+            v::TypeExpr::TFn(f) => {
+                let params = f.params().items();
+                let ps: Vec<Type> = params.clone().map(|p| self.lower(p, quiet)).collect();
                 let keys = std::sync::Arc::new(Keys(
                     params
-                        .iter()
-                        .map(|p| match &p.kind {
-                            TypeExprKind::Param { name, default, .. } => Key {
-                                name: Some(name.name.clone()),
-                                default: default.is_some(),
+                        .map(|p| match p {
+                            v::TypeExpr::TParam(tp) => Key {
+                                name: Some(tp.name().text().to_string()),
+                                default: tp.default().is_some(),
                             },
                             _ => Key {
                                 name: None,
@@ -35,8 +29,8 @@ impl Checker<'_> {
                         })
                         .collect(),
                 ));
-                let r = self.lower(ret, quiet);
-                let rs = match raises {
+                let r = self.lower(f.ret(), quiet);
+                let rs = match f.raises() {
                     Some(r) => self.lower_raises(r, quiet).0,
                     None => Vec::new(),
                 };
@@ -44,31 +38,34 @@ impl Checker<'_> {
                     return Type::Error;
                 }
                 Type::func(ps, r, rs)
-                    .with_lends(lends.is_some())
+                    .with_lends(f.lends().is_some())
                     .with_keys(keys)
             }
-            TypeExprKind::Name { name, args } => {
-                if name.name.starts_with(crate::constructs::rust::PREFIX) {
+            v::TypeExpr::TName(tn) => {
+                let name = tn.name();
+                let args: Vec<v::TypeExpr> = tn.args().collect();
+                let args = &args[..];
+                if name.text().starts_with(crate::constructs::rust::PREFIX) {
                     return self.lower_rust(t, name, args, quiet);
                 }
-                match name.name.as_str() {
+                match name.text() {
                     "list" | "tuple" | "dict" => return self.lower_container(t, name, args, quiet),
                     _ => {}
                 }
-                if let Some((_, t)) = self.tparams.iter().rev().find(|(n, _)| *n == name.name) {
+                if let Some((_, t)) = self.tparams.iter().rev().find(|(n, _)| *n == name.text()) {
                     let t = t.clone();
                     if !args.is_empty() && !quiet {
                         self.err(Diagnostic::error(
-                            args[0].span.to(args[args.len() - 1].span),
+                            args[0].span().to(args[args.len() - 1].span()),
                             format!(
                                 "the type parameter `{}` doesn't take type arguments",
-                                name.name
+                                name.text()
                             ),
                         ));
                     }
                     return t;
                 }
-                let base = match name.name.as_str() {
+                let base = match name.text() {
                     "int" => Some(Type::Int),
                     "float" => Some(Type::Float),
                     "bool" => Some(Type::Bool),
@@ -82,14 +79,23 @@ impl Checker<'_> {
                     Some(_) => {
                         if !quiet {
                             self.err(Diagnostic::error(
-                                t.span,
-                                format!("`{}` doesn't take type arguments", name.name),
+                                t.span(),
+                                format!("`{}` doesn't take type arguments", name.text()),
                             ));
                         }
                         Type::Error
                     }
-                    None if self.typed.res.type_named(t.span.file, &name.name).is_some() => {
-                        let id = self.typed.res.type_named(t.span.file, &name.name).unwrap();
+                    None if self
+                        .typed
+                        .res
+                        .type_named(t.span().file, name.text())
+                        .is_some() =>
+                    {
+                        let id = self
+                            .typed
+                            .res
+                            .type_named(t.span().file, name.text())
+                            .unwrap();
                         if let TypeKind::Impl(i) = &self.typed.types[id.0 as usize].kind {
                             if !quiet {
                                 let hint = i.contract.map(|c| {
@@ -100,26 +106,26 @@ impl Checker<'_> {
                                     )
                                 });
                                 let mut d = Diagnostic::error(
-                                    name.span,
-                                    format!("`{}` is not a type", name.name),
+                                    name.span(),
+                                    format!("`{}` is not a type", name.text()),
                                 );
                                 if let Some(h) = hint {
                                     d = d.with_note(format!(
                                         "`{}` is a value of type `{h}`; use that type",
-                                        name.name
+                                        name.text()
                                     ));
                                 }
                                 self.err(d);
                             }
                             return Type::Error;
                         }
-                        self.typed.type_refs.insert(name.span, id);
+                        self.typed.type_refs.insert(name.span(), id);
                         let nparams = self.typed.types[id.0 as usize].params.len();
-                        let targs: Vec<Type> = args.iter().map(|a| self.lower(a, quiet)).collect();
+                        let targs: Vec<Type> = args.iter().map(|&a| self.lower(a, quiet)).collect();
                         if nparams != targs.len() {
                             if !quiet {
                                 let msg = if nparams == 0 {
-                                    format!("`{}` doesn't take type arguments", name.name)
+                                    format!("`{}` doesn't take type arguments", name.text())
                                 } else {
                                     let names: Vec<&str> = self.typed.types[id.0 as usize]
                                         .params
@@ -128,13 +134,13 @@ impl Checker<'_> {
                                         .collect();
                                     format!(
                                         "`{}` takes {nparams} type argument{}, as in `{}[{}]`",
-                                        name.name,
+                                        name.text(),
                                         if nparams == 1 { "" } else { "s" },
-                                        name.name,
+                                        name.text(),
                                         names.join(", ")
                                     )
                                 };
-                                self.err(Diagnostic::error(t.span, msg));
+                                self.err(Diagnostic::error(t.span(), msg));
                             }
                             return Type::Error;
                         }
@@ -142,7 +148,7 @@ impl Checker<'_> {
                             return Type::Error;
                         }
                         if !quiet {
-                            let spans: Vec<Span> = args.iter().map(|a| a.span).collect();
+                            let spans: Vec<Span> = args.iter().map(|a| a.span()).collect();
                             self.error_args(id, &targs, &spans);
                         }
                         match self.named_type(id) {
@@ -152,16 +158,16 @@ impl Checker<'_> {
                     }
                     None => {
                         if !quiet {
-                            let d = if name.name == "set" {
+                            let d = if name.text() == "set" {
                                 Diagnostic::error(
-                                    name.span,
-                                    format!("`{}` types aren't supported yet", name.name),
+                                    name.span(),
+                                    format!("`{}` types aren't supported yet", name.text()),
                                 )
                             } else {
-                                if name.name == "Result" {
+                                if name.text() == "Result" {
                                     self.err(
                                         Diagnostic::error(
-                                            name.span,
+                                            name.span(),
                                             "`Result` doesn't exist in Ouro",
                                         )
                                         .with_note("declare what a function can raise: `def f(...) -> T raises E:`"),
@@ -169,13 +175,13 @@ impl Checker<'_> {
                                     return Type::Error;
                                 }
                                 let mut d = Diagnostic::error(
-                                    name.span,
-                                    format!("unknown type `{}`", name.name),
+                                    name.span(),
+                                    format!("unknown type `{}`", name.text()),
                                 );
                                 let builtins = [
                                     "int", "float", "bool", "str", "None", "list", "tuple", "dict",
                                 ];
-                                let m = self.typed.res.module_of_file(t.span.file);
+                                let m = self.typed.res.module_of_file(t.span().file);
                                 let scope = &self.typed.res.scopes[m];
                                 let user = scope
                                     .own
@@ -184,7 +190,7 @@ impl Checker<'_> {
                                     .filter(|(_, i)| matches!(i, Item::Type(_)))
                                     .map(|(n, _)| n.as_str());
                                 if let Some(s) =
-                                    did_you_mean(&name.name, builtins.into_iter().chain(user))
+                                    did_you_mean(name.text(), builtins.into_iter().chain(user))
                                 {
                                     d = d.with_note(format!("did you mean `{s}`?"));
                                 }
@@ -196,8 +202,8 @@ impl Checker<'_> {
                     }
                 }
             }
-            TypeExprKind::Union(parts) => {
-                let tys: Vec<Type> = parts.iter().map(|p| self.lower(p, quiet)).collect();
+            v::TypeExpr::TUnion(u) => {
+                let tys: Vec<Type> = u.members().map(|p| self.lower(p, quiet)).collect();
                 if tys.iter().any(Type::is_error) {
                     return Type::Error;
                 }
@@ -218,7 +224,7 @@ impl Checker<'_> {
                         if !quiet {
                             self.err(
                                 Diagnostic::error(
-                                    t.span,
+                                    t.span(),
                                     format!("`{bad}` can't be part of a union"),
                                 )
                                 .with_note("a union combines records and enums, as in `Circle | Square`, and may add `None`; `T | None` works for any `T`"),
@@ -253,13 +259,13 @@ impl Checker<'_> {
     /// `list[T]`, `dict[K, V]` and `tuple[A, B, ...]`.
     pub(crate) fn lower_container(
         &mut self,
-        t: &TypeExpr,
-        name: &Ident,
-        args: &[TypeExpr],
+        t: v::TypeExpr,
+        name: v::Name,
+        args: &[v::TypeExpr],
         quiet: bool,
     ) -> Type {
-        let tys: Vec<Type> = args.iter().map(|a| self.lower(a, quiet)).collect();
-        let problem = match (name.name.as_str(), tys.len()) {
+        let tys: Vec<Type> = args.iter().map(|&a| self.lower(a, quiet)).collect();
+        let problem = match (name.text(), tys.len()) {
             ("list", 1) | ("tuple", 2..) | ("dict", 2) => None,
             ("dict", _) => Some("`dict` takes a key type and a value type, as in `dict[str, int]`"),
             ("list", 0) => Some("`list` needs an element type, as in `list[int]`"),
@@ -269,16 +275,16 @@ impl Checker<'_> {
         };
         if let Some(p) = problem {
             if !quiet {
-                self.err(Diagnostic::error(t.span, p));
+                self.err(Diagnostic::error(t.span(), p));
             }
             return Type::Error;
         }
         if tys.iter().any(Type::is_error) {
             return Type::Error;
         }
-        if name.name == "list" {
+        if name.text() == "list" {
             Type::List(Box::new(tys.into_iter().next().unwrap()))
-        } else if name.name == "dict" {
+        } else if name.text() == "dict" {
             let mut it = tys.into_iter();
             let (k, v) = (it.next().unwrap(), it.next().unwrap());
             Type::Dict(Box::new(k), Box::new(v))

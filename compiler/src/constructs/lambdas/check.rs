@@ -2,9 +2,9 @@
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
+use crate::pipeline::tree::v;
 
 use crate::constructs::errors::raises as errors;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::types::*;
 
@@ -12,7 +12,7 @@ impl Checker<'_> {
     /// `fn(x, y: T) -> R => body`. Parameter types and the result come from
     /// the expected function type when there is one; the errors the body can
     /// raise are inferred, or checked against the expected set.
-    pub(crate) fn lambda(&mut self, e: &Expr, l: &Lambda) -> Type {
+    pub(crate) fn lambda(&mut self, e: v::Expr, l: v::Lambda) -> Type {
         let hint = self.cur_hint.take();
         let hole = matches!(hint, Some(Type::Error));
         let mut exp: Option<(Vec<Type>, Type, Vec<Type>)> = None;
@@ -31,8 +31,9 @@ impl Checker<'_> {
             }
             Some(Type::Error) | None => {}
             Some(other) => {
-                let d = Diagnostic::error(e.span, format!("expected `{other}`, found a function"))
-                    .with_primary_label("this is a lambda");
+                let d =
+                    Diagnostic::error(e.span(), format!("expected `{other}`, found a function"))
+                        .with_primary_label("this is a lambda");
                 self.err(d);
                 self.lambda_body_only(l);
                 return Type::Error;
@@ -44,12 +45,13 @@ impl Checker<'_> {
         let mut arity_bad = false;
         let mut quiet_infer = hole;
         if let Some((ps, ..)) = &exp {
-            if ps.len() != l.params.len() {
-                let span = match l.params.last() {
-                    Some(p) => l.fn_span.to(p.span),
-                    None => l.fn_span,
+            if ps.len() != l.params().items().len() {
+                let fn_span = kw_span(l.kw(), e.span());
+                let span = match l.params().items().last() {
+                    Some(p) => fn_span.to(p.span()),
+                    None => fn_span,
                 };
-                let n = l.params.len();
+                let n = l.params().items().len();
                 let m = ps.len();
                 let s = if n == 1 { "" } else { "s" };
                 let msg = if exp_has_hole {
@@ -66,23 +68,23 @@ impl Checker<'_> {
         // Parameter types.
         let mut params: Vec<Type> = Vec::new();
         let mut reported = false;
-        for (i, p) in l.params.iter().enumerate() {
+        for (i, p) in l.params().items().enumerate() {
             let ep = exp
                 .as_ref()
                 .and_then(|(ps, ..)| ps.get(i))
                 .filter(|t| !t.is_error())
                 .cloned();
-            let t = match (&p.ty, ep) {
+            let t = match (p.ty(), ep) {
                 (Some(ann), ep) => {
                     let a = self.lower(ann, false);
                     match ep {
                         Some(ep) if !a.is_error() && !same(&ep, &a) => {
                             self.err(
                                 Diagnostic::error(
-                                    ann.span,
+                                    ann.span(),
                                     format!(
                                         "`{}` is declared `{a}`, but this function is called with `{ep}`",
-                                        p.name.name
+                                        p.name()
                                     ),
                                 )
                                 .with_note(format!("the expected type is `{expected_text}`")),
@@ -99,31 +101,31 @@ impl Checker<'_> {
                         reported = true;
                         self.err(
                             Diagnostic::error(
-                                p.name.span,
-                                format!("can't tell the type of the lambda parameter `{}`", p.name.name),
+                                p.name_span(),
+                                format!("can't tell the type of the lambda parameter `{}`", p.name()),
                             )
-                            .with_primary_label(format!("nothing here says what `{}` is", p.name.name))
+                            .with_primary_label(format!("nothing here says what `{}` is", p.name()))
                             .with_note("write its type, as in `fn(x: int) => ...`, or pass the lambda where a function type is expected, such as to `map`"),
                         );
                     }
                     Type::Error
                 }
             };
-            if let Some(&id) = self.typed.res.bindings.get(&p.name.span) {
+            if let Some(&id) = self.typed.res.bindings.get(&p.name_span()) {
                 self.typed.local_types[id.0 as usize] = t.clone();
             }
             params.push(t);
         }
         // The result.
-        let declared = l.ret.as_ref().map(|r| self.lower(r, false));
+        let declared = l.ret().map(|r| self.lower(r, false));
         let exp_ret = exp
             .as_ref()
             .map(|(_, r, _)| r.clone())
             .filter(|r| !r.is_error());
-        if let (Some(d), Some(er), Some(ann)) = (&declared, &exp_ret, &l.ret) {
+        if let (Some(d), Some(er), Some(ann)) = (&declared, &exp_ret, l.ret()) {
             if !d.is_error() && !same(d, er) {
                 self.err(Diagnostic::error(
-                    ann.span,
+                    ann.span(),
                     format!("this lambda returns `{d}`, but `{expected_text}` returns `{er}`"),
                 ));
             }
@@ -137,12 +139,12 @@ impl Checker<'_> {
         self.frames.push(Vec::new());
         let ret = match &target {
             Some(t) => {
-                let ret_span = l.ret.as_ref().map(|r| r.span);
-                self.check(&l.body, t, &Ctx::LambdaBody { ret_span });
+                let ret_span = l.ret().as_ref().map(|r| r.span());
+                self.check(l.body(), t, &Ctx::LambdaBody { ret_span });
                 t.clone()
             }
             None => {
-                let t = self.synth(&l.body);
+                let t = self.synth(l.body());
                 match &declared {
                     Some(d) if t.is_error() => d.clone(),
                     _ => t,
@@ -174,25 +176,25 @@ impl Checker<'_> {
 
     /// Resolve a lambda's body for the editor after an error that leaves its
     /// type unknown: parameters get their annotations or `Error`.
-    fn lambda_body_only(&mut self, l: &Lambda) {
-        for p in &l.params {
-            let t = match &p.ty {
+    fn lambda_body_only(&mut self, l: v::Lambda) {
+        for p in l.params().items() {
+            let t = match p.ty() {
                 Some(ann) => self.lower(ann, false),
                 None => Type::Error,
             };
-            if let Some(&id) = self.typed.res.bindings.get(&p.name.span) {
+            if let Some(&id) = self.typed.res.bindings.get(&p.name_span()) {
                 self.typed.local_types[id.0 as usize] = t;
             }
         }
         self.frames.push(Vec::new());
-        self.synth_with(&l.body, Type::Error);
+        self.synth_with(l.body(), Type::Error);
         self.frames.pop();
     }
 
     /// The errors a lambda's body raises must be in the expected set.
     fn lambda_raises(
         &mut self,
-        l: &Lambda,
+        l: v::Lambda,
         expected: &str,
         allowed: &[Type],
         raised: &[errors::Raised],
@@ -223,7 +225,7 @@ impl Checker<'_> {
                 format!("`{callee}` can raise {list}, which `{expected}` doesn't allow"),
             )
             .with_primary_label(format!("this call can raise {list}"))
-            .with_label(l.fn_span, "in this lambda")
+            .with_label(kw_span(l.kw(), l.span()), "in this lambda")
             .with_note(format!(
                 "handle it inside a `def` with `try`/`except` and pass that function instead, or allow it in the function type: `... raises {}`",
                 self.bar(&all)

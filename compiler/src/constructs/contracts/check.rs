@@ -8,12 +8,12 @@
 //! Errors point at the implementation's declaration or at the hook. A
 //! `posting` hook may leave its annotations out; they are the contract's.
 
+use crate::pipeline::tree::{v, Kind};
 use std::collections::HashMap;
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::*;
@@ -33,60 +33,55 @@ impl Checker<'_> {
     /// The constants and hooks of `contract` declaration `decl`.
     pub(crate) fn contract_info(
         &mut self,
-        decl: &Decl,
+        decl: v::DeclParts,
         index: usize,
         members: &HashMap<(usize, usize), FuncId>,
     ) -> ContractInfo {
         let mut info = ContractInfo::default();
         let mut seen: HashMap<&str, Span> = HashMap::new();
-        for (m, member) in decl.members.iter().enumerate() {
-            let name = match member {
-                Member::Field(f) => &f.name,
-                Member::Decl(d) => &d.name,
-                Member::Const(c) => &c.name,
+        for (m, member) in decl.members().items().enumerate() {
+            let Some(name) = member_name(member) else {
+                continue;
             };
-            if let Some(&first) = seen.get(name.name.as_str()) {
+            if let Some(&first) = seen.get(name.text()) {
                 self.err(
                     Diagnostic::error(
-                        name.span,
-                        format!(
-                            "`{}` is already declared in `{}`",
-                            name.name, decl.name.name
-                        ),
+                        name.span(),
+                        format!("`{}` is already declared in `{}`", name, decl.name().text()),
                     )
                     .with_label(first, "first declared here"),
                 );
                 continue;
             }
-            seen.insert(&name.name, name.span);
+            seen.insert(name.text(), name.span());
             match member {
-                Member::Field(f) => {
-                    let ty = self.lower(&f.ty, false);
-                    if let Some(default) = &f.default {
+                v::Member::Field(f) => {
+                    let ty = self.lower(f.ty(), false);
+                    if let Some(default) = f.default() {
                         self.err(
                             Diagnostic::error(
-                                default.span,
+                                default.span(),
                                 "a contract constant has no value of its own",
                             )
                             .with_note("each implementation supplies it, as in `id = \"...\"`"),
                         );
                     }
                     info.consts.push(ConstInfo {
-                        name: f.name.name.clone(),
-                        span: f.name.span,
+                        name: f.name().text().to_string(),
+                        span: f.name().span(),
                         ty,
                     });
                 }
-                Member::Decl(d) => {
+                v::Member::Decl(d) => {
                     if let Some(&f) = members.get(&(index, m)) {
                         info.hooks.push(HookInfo {
-                            name: d.name.name.clone(),
+                            name: d.parts().name().text().to_string(),
                             func: f,
-                            required: d.body.is_none(),
+                            required: d.parts().body().is_none(),
                         });
                     }
                 }
-                Member::Const(_) => {}
+                v::Member::Const(_) | v::Member::Hole(_) => {}
             }
         }
         info
@@ -96,30 +91,30 @@ impl Checker<'_> {
     /// contract it implements, its hooks and its constants.
     pub(crate) fn impl_info(
         &mut self,
-        decl: &Decl,
+        decl: v::DeclParts,
         index: usize,
         members: &HashMap<(usize, usize), FuncId>,
     ) -> ImplInfo {
-        let posting = decl.head == DeclHead::Posting;
+        let posting = decl.kind() == Kind::Posting;
         let mut info = ImplInfo {
             posting,
             ..ImplInfo::default()
         };
-        let quiet = decl.header_error;
-        if decl.head == DeclHead::Impl {
-            info.target = Some(match &decl.value {
+        let quiet = decl.broken().is_some();
+        if decl.kind() == Kind::Impl {
+            info.target = Some(match decl.value() {
                 Some(v) => self.lower(v, quiet),
                 None => Type::Error,
             });
         }
         let ty = if posting {
-            let m = self.typed.res.module_of_file(decl.name.span.file);
+            let m = self.typed.res.module_of_file(decl.name().span().file);
             match self.typed.res.scopes[m].posting {
                 None => {
                     if !quiet {
                         self.err(
                             Diagnostic::error(
-                                decl.head_span,
+                                head_span(decl),
                                 "`posting` isn't available in this file",
                             )
                             .with_note("import it first: `from ledger import posting`"),
@@ -128,7 +123,7 @@ impl Checker<'_> {
                     Type::Error
                 }
                 Some(cid) => {
-                    let source = match &decl.value {
+                    let source = match decl.value() {
                         Some(v) => self.lower(v, quiet),
                         None => Type::Error,
                     };
@@ -143,7 +138,7 @@ impl Checker<'_> {
                         );
                         let span = c.span;
                         self.err(
-                            Diagnostic::error(decl.head_span, msg)
+                            Diagnostic::error(head_span(decl), msg)
                                 .with_label(span, "the contract is declared here"),
                         );
                         Type::Error
@@ -154,25 +149,25 @@ impl Checker<'_> {
                 }
             }
         } else {
-            match &decl.relation {
-                Some(rel) if decl.head == DeclHead::Impl => {
-                    match self.type_contract_named(&rel.target) {
+            match implemented(decl).next() {
+                Some(target) if decl.kind() == Kind::Impl => {
+                    match self.type_contract_named(target) {
                         Some(c) => {
-                            let args = self.contract_args(&rel.target, c);
+                            let args = self.contract_args(target, c);
                             self.contract_type(c, &args)
                         }
-                        None => self.lower(&rel.target, quiet),
+                        None => self.lower(target, quiet),
                     }
                 }
-                Some(rel) => self.lower(&rel.target, quiet),
+                Some(target) => self.lower(target, quiet),
                 None => Type::Error,
             }
         };
         match ty {
             Type::Named(id, _, args)
-                if decl.head == DeclHead::Impl
-                    && !crate::constructs::macros::unroll::is_type_contract(
-                        self.typed.res.type_decl(self.module, id),
+                if decl.kind() == Kind::Impl
+                    && !crate::constructs::macros::unroll::is_type_contract_node(
+                        self.typed.res.type_node(self.tree, id),
                     ) =>
             {
                 let _ = args;
@@ -180,9 +175,9 @@ impl Checker<'_> {
                     let name = self.typed.types[id.0 as usize].name.clone();
                     self.err(
                         Diagnostic::error(
-                            decl.relation
-                                .as_ref()
-                                .map_or(decl.name.span, |r| r.target.span),
+                            implemented(decl)
+                                .next()
+                                .map_or(decl.name().span(), |t| t.span()),
                             format!("`{name}` is not a contract for types"),
                         )
                         .with_note("a contract for types has a hook that takes `self`"),
@@ -196,10 +191,9 @@ impl Checker<'_> {
             Type::Error => {}
             other => {
                 if !quiet {
-                    let span = decl
-                        .relation
-                        .as_ref()
-                        .map_or(decl.name.span, |r| r.target.span);
+                    let span = implemented(decl)
+                        .next()
+                        .map_or(decl.name().span(), |t| t.span());
                     self.err(
                         Diagnostic::error(span, format!("`{other}` is not a contract"))
                             .with_note("`module ... implements` takes a `contract`"),
@@ -208,35 +202,31 @@ impl Checker<'_> {
             }
         }
         let mut seen: HashMap<&str, Span> = HashMap::new();
-        for (m, member) in decl.members.iter().enumerate() {
-            let name = match member {
-                Member::Field(f) => &f.name,
-                Member::Decl(d) => &d.name,
-                Member::Const(c) => &c.name,
+        for (m, member) in decl.members().items().enumerate() {
+            let Some(name) = member_name(member) else {
+                continue;
             };
-            if let Some(&first) = seen.get(name.name.as_str()) {
+            if let Some(&first) = seen.get(name.text()) {
                 self.err(
                     Diagnostic::error(
-                        name.span,
-                        format!(
-                            "`{}` is already declared in `{}`",
-                            name.name, decl.name.name
-                        ),
+                        name.span(),
+                        format!("`{}` is already declared in `{}`", name, decl.name().text()),
                     )
                     .with_label(first, "first declared here"),
                 );
                 continue;
             }
-            seen.insert(&name.name, name.span);
+            seen.insert(name.text(), name.span());
             match member {
-                Member::Decl(_) => {
+                v::Member::Decl(_) => {
                     if let Some(&f) = members.get(&(index, m)) {
-                        info.funcs.push((name.name.clone(), f));
+                        info.funcs.push((name.text().to_string(), f));
                     }
                 }
-                Member::Const(_) => info.consts.push((name.name.clone(), m)),
-                Member::Field(f) => self.err(Diagnostic::error(
-                    f.span,
+                v::Member::Const(_) => info.consts.push((name.text().to_string(), m)),
+                v::Member::Hole(_) => {}
+                v::Member::Field(f) => self.err(Diagnostic::error(
+                    f.span(),
                     "a constant is written `id = \"...\"`, without a type",
                 )),
             }
@@ -249,14 +239,14 @@ impl Checker<'_> {
     /// defined by an implementation (whose annotations, if any, must match
     /// the contract's).
     pub(crate) fn hook_signature(&mut self, i: usize, owner: DefId) -> Option<FuncSig> {
-        let module = self.module;
+        let module = self.tree;
         let f = FuncId(i as u32);
-        let decl = self.typed.res.func_decl(module, f);
-        let quiet = decl.header_error;
+        let decl = self.typed.res.func_parts(module, f);
+        let quiet = decl.broken().is_some();
         let mut ok = !quiet;
-        if !decl.type_params.is_empty() {
+        if decl.tparams().items().next().is_some() {
             self.err(Diagnostic::error(
-                decl.name.span,
+                decl.name().span(),
                 "a hook can't have type parameters of its own",
             ));
             ok = false;
@@ -270,25 +260,25 @@ impl Checker<'_> {
             tparams = self.typed.types[owner.0 as usize].params.clone();
             let mark = self.tparams.len();
             self.push_tparams(&tparams);
-            let for_types = crate::constructs::macros::unroll::is_type_contract(
-                self.typed.res.type_decl(self.module, owner),
+            let for_types = crate::constructs::macros::unroll::is_type_contract_node(
+                self.typed.res.type_node(self.tree, owner),
             );
             if for_types {
                 let me = self.named_type(owner);
                 self.tparams.push(("Self".into(), me));
             }
-            for p in decl.params.iter().flatten() {
-                let ty = match &p.ty {
+            for p in crate::pipeline::tree::params(decl).unwrap_or_default() {
+                let ty = match p.ty() {
                     Some(t) => self.lower(t, quiet),
                     None => Type::Error,
                 };
                 params.push(ParamSig {
-                    name: p.name.name.clone(),
-                    span: Some(p.name.span),
+                    name: p.name(),
+                    span: Some(p.name_span()),
                     ty,
                 });
             }
-            ret = match &decl.ret {
+            ret = match decl.ret() {
                 Some(t) => self.lower(t, quiet),
                 None => Type::Error,
             };
@@ -306,7 +296,7 @@ impl Checker<'_> {
                     .contract(c)?
                     .hooks
                     .iter()
-                    .find(|h| h.name == decl.name.name)?;
+                    .find(|h| h.name == decl.name().text())?;
                 Some((c, h.func))
             });
             let Some((cid, hook_func)) = hook else {
@@ -321,31 +311,31 @@ impl Checker<'_> {
                             .map(|c| c.hooks.iter().map(|h| h.name.as_str()).collect())
                             .unwrap_or_default();
                         let mut d = Diagnostic::error(
-                            decl.name.span,
-                            format!("`{cty}` has no hook `{}`", decl.name.name),
+                            decl.name().span(),
+                            format!("`{cty}` has no hook `{}`", decl.name().text()),
                         )
                         .with_note(
                             "an implementation can only define the hooks its contract declares",
                         );
-                        if let Some(s) = did_you_mean(&decl.name.name, names.iter().copied()) {
+                        if let Some(s) = did_you_mean(decl.name().text(), names.iter().copied()) {
                             d = d.with_note(format!("did you mean `{s}`?"));
                         }
                         self.err(d);
                     }
                     ok = false;
                 }
-                for p in decl.params.iter().flatten() {
-                    let ty = match &p.ty {
+                for p in crate::pipeline::tree::params(decl).unwrap_or_default() {
+                    let ty = match p.ty() {
                         Some(t) => self.lower(t, true),
                         None => Type::Error,
                     };
                     params.push(ParamSig {
-                        name: p.name.name.clone(),
-                        span: Some(p.name.span),
+                        name: p.name(),
+                        span: Some(p.name_span()),
                         ty,
                     });
                 }
-                ret = match &decl.ret {
+                ret = match decl.ret() {
                     Some(t) => self.lower(t, true),
                     None => Type::Error,
                 };
@@ -383,17 +373,17 @@ impl Checker<'_> {
                 .collect();
             let want_ret = me(hsig.ret.subst(&map));
             let cty = self.contract_type(cid, &imp.args);
-            let declared = hook_text(&decl.name.name, &want_params, &want_ret);
-            let given = decl.params.as_deref().unwrap_or(&[]);
+            let declared = hook_text(decl.name().text(), &want_params, &want_ret);
+            let given = crate::pipeline::tree::params(decl).unwrap_or_default();
             if given.len() != want_params.len() {
                 if !quiet {
                     let n = want_params.len();
                     self.err(
                         Diagnostic::error(
-                            decl.name.span,
+                            decl.name().span(),
                             format!(
                                 "`{}` takes {n} parameter{} in `{cty}`, but this one takes {}",
-                                decl.name.name,
+                                decl.name().text(),
                                 if n == 1 { "" } else { "s" },
                                 given.len()
                             ),
@@ -404,12 +394,12 @@ impl Checker<'_> {
                 return None;
             }
             for (p, want) in given.iter().zip(&want_params) {
-                if let Some(t) = &p.ty {
+                if let Some(t) = p.ty() {
                     let found = self.lower(t, quiet);
                     if !found.is_error() && !want.ty.is_error() && found != want.ty {
                         self.err(
                             Diagnostic::error(
-                                t.span,
+                                t.span(),
                                 format!("expected `{}` here, found `{found}`", want.ty),
                             )
                             .with_primary_label(format!("`{cty}` needs `{}`", want.ty))
@@ -419,17 +409,17 @@ impl Checker<'_> {
                     }
                 }
                 params.push(ParamSig {
-                    name: p.name.name.clone(),
-                    span: Some(p.name.span),
+                    name: p.name(),
+                    span: Some(p.name_span()),
                     ty: want.ty.clone(),
                 });
             }
-            if let Some(t) = &decl.ret {
+            if let Some(t) = decl.ret() {
                 let found = self.lower(t, quiet);
                 if !found.is_error() && !want_ret.is_error() && found != want_ret {
                     self.err(
                         Diagnostic::error(
-                            t.span,
+                            t.span(),
                             format!("expected `{want_ret}` here, found `{found}`"),
                         )
                         .with_primary_label(format!("`{cty}` needs `{want_ret}`"))
@@ -439,7 +429,7 @@ impl Checker<'_> {
                 }
             }
             ret = want_ret;
-            raises_out = if decl.ret.is_none() {
+            raises_out = if decl.ret().is_none() {
                 (subst_raises(&hsig.raises, &map), Vec::new(), None, true)
             } else {
                 let (r, sp, whole) = self.hook_raises(decl, quiet);
@@ -463,9 +453,13 @@ impl Checker<'_> {
         })
     }
 
-    pub(crate) fn set_param_types(&mut self, decl: &Decl, params: &[ParamSig]) {
-        for (p, sig) in decl.params.iter().flatten().zip(params) {
-            if let Some(&id) = self.typed.res.bindings.get(&p.name.span) {
+    pub(crate) fn set_param_types(&mut self, decl: v::DeclParts, params: &[ParamSig]) {
+        for (p, sig) in crate::pipeline::tree::params(decl)
+            .unwrap_or_default()
+            .into_iter()
+            .zip(params)
+        {
+            if let Some(&id) = self.typed.res.bindings.get(&p.name_span()) {
                 self.typed.local_types[id.0 as usize] = sig.ty.clone();
             }
         }
@@ -491,18 +485,18 @@ impl Checker<'_> {
     }
 
     pub(crate) fn check_impl(&mut self, id: DefId) {
-        let module = self.module;
-        let decl = self.typed.res.type_decl(module, id);
+        let module = self.tree;
+        let decl = self.typed.res.type_parts(module, id);
         let imp = self.typed.imp(id).cloned().expect("an implementation");
         let Some(cid) = imp.contract else { return };
-        if decl.header_error {
+        if decl.broken().is_some() {
             return;
         }
         let cinfo = self.typed.contract(cid).cloned().expect("a contract");
         let cty = self.contract_type(cid, &imp.args);
         let map = self.typed.types[cid.0 as usize].instance(&imp.args);
         let what = if imp.posting { "posting" } else { "module" };
-        let me = &decl.name.name;
+        let me = decl.name().text();
         let called = if let Some(target) = &imp.target {
             format!("`{target} implements {cty}`")
         } else {
@@ -518,13 +512,13 @@ impl Checker<'_> {
             let Some(&(_, m)) = imp.consts.iter().find(|(n, _)| *n == c.name) else {
                 let d = if imp.posting && c.name == "id" {
                     Diagnostic::error(
-                        decl.name.span,
+                        decl.name().span(),
                         format!("`posting {me}` needs an explicit `id`"),
                     )
                     .with_note("write `id = \"...\"` in the body; the rule's ledger identity stays the same if the name changes")
                 } else {
                     Diagnostic::error(
-                        decl.name.span,
+                        decl.name().span(),
                         format!("`{what} {me}` doesn't define the constant `{}`", c.name),
                     )
                     .with_note(format!(
@@ -535,24 +529,24 @@ impl Checker<'_> {
                 self.err(d);
                 continue;
             };
-            let Member::Const(cn) = &decl.members[m] else {
+            let Some(v::Member::Const(cn)) = decl.members().items().nth(m) else {
                 continue;
             };
             if imp.posting && c.name == "id" {
-                if !matches!(cn.value.kind, ExprKind::Str(_) | ExprKind::Error) {
+                if !matches!(cn.value(), v::Expr::Str(_) | v::Expr::ErrorExpr(_)) {
                     self.err(
                         Diagnostic::error(
-                            cn.value.span,
+                            cn.value().span(),
                             "the `id` of a `posting` must be a string literal",
                         )
                         .with_note("a literal keeps the rule's identity stable and searchable"),
                     );
                     continue;
                 }
-            } else if !is_constant(&cn.value) && !matches!(cn.value.kind, ExprKind::Error) {
+            } else if !is_constant(cn.value()) && !matches!(cn.value(), v::Expr::ErrorExpr(_)) {
                 self.err(
                     Diagnostic::error(
-                        cn.value.span,
+                        cn.value().span(),
                         "a contract constant must be a literal or `None`",
                     )
                     .with_note("compute other values in a hook"),
@@ -561,15 +555,17 @@ impl Checker<'_> {
             }
             self.narrow.clear();
             self.func = None;
-            self.check(&cn.value, &ty, &Ctx::Annotation(c.span));
+            self.check(cn.value(), &ty, &Ctx::Annotation(c.span));
         }
         for (name, m) in &imp.consts {
             if !cinfo.consts.iter().any(|c| c.name == *name) {
-                let Member::Const(cn) = &decl.members[*m] else {
+                let Some(v::Member::Const(cn)) = decl.members().items().nth(*m) else {
                     continue;
                 };
-                let mut d =
-                    Diagnostic::error(cn.name.span, format!("`{cty}` has no constant `{name}`"));
+                let mut d = Diagnostic::error(
+                    cn.name().span(),
+                    format!("`{cty}` has no constant `{name}`"),
+                );
                 if let Some(s) = did_you_mean(name, cinfo.consts.iter().map(|c| c.name.as_str())) {
                     d = d.with_note(format!("did you mean `{s}`?"));
                 }
@@ -601,7 +597,7 @@ impl Checker<'_> {
                 };
                 self.err(
                     Diagnostic::error(
-                        decl.name.span,
+                        decl.name().span(),
                         format!("{called} is missing the hook `{}`", h.name),
                     )
                     .with_note(note),
@@ -660,10 +656,10 @@ impl Checker<'_> {
         if self.descriptor_type(imp_id).is_some() {
             return;
         }
-        let decl = self.typed.res.type_decl(self.module, imp_id);
+        let decl = self.typed.res.type_parts(self.tree, imp_id);
         self.err(
             Diagnostic::error(
-                decl.head_span,
+                head_span(decl),
                 "`posting` needs a `PostingDescriptor` record next to the `PostingRule` contract",
             )
             .with_note("declare `record PostingDescriptor[S]` with the fields `id: str` and `rule: PostingRule[S]`"),
@@ -672,12 +668,12 @@ impl Checker<'_> {
 
     /// The implementation a name or qualified name refers to (`X` in
     /// `X.hook(...)`).
-    pub(crate) fn impl_name(&self, e: &Expr) -> Option<DefId> {
+    pub(crate) fn impl_name(&self, e: v::Expr) -> Option<DefId> {
         let e = strip_parens(e);
-        if !matches!(e.kind, ExprKind::Name(_) | ExprKind::Field { .. }) {
+        if !matches!(e, v::Expr::Name(_) | v::Expr::Attr(_)) {
             return None;
         }
-        match self.typed.res.uses.get(&e.span) {
+        match self.typed.res.uses.get(&e.span()) {
             Some(Res::Type(id)) if self.typed.imp(*id).is_some() => Some(*id),
             _ => None,
         }
@@ -688,25 +684,25 @@ impl Checker<'_> {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn hook_call(
         &mut self,
-        call: &Expr,
-        base: &Expr,
-        name: &Ident,
-        args: &[Arg],
+        call: v::Expr,
+        base: v::Expr,
+        name: v::Name,
+        args: &[v::Arg],
         cid: DefId,
         targs: &[Type],
     ) -> Type {
-        let n = &name.name;
+        let n = &name.text();
         let cinfo = self.typed.contract(cid).cloned().expect("a contract");
         let cty = self.contract_type(cid, targs);
         let Some(hook) = cinfo.hooks.iter().find(|h| h.name == *n) else {
             if cinfo.consts.iter().any(|c| c.name == *n) {
                 let b = self.short(base, "rule");
                 self.err(Diagnostic::error(
-                    name.span,
+                    name.span(),
                     format!("`{n}` is a constant of `{cty}`, not a hook; read it without parentheses: `{b}.{n}`"),
                 ));
             } else {
-                let mut d = Diagnostic::error(name.span, format!("`{cty}` has no hook `{n}`"));
+                let mut d = Diagnostic::error(name.span(), format!("`{cty}` has no hook `{n}`"));
                 let cands = cinfo
                     .hooks
                     .iter()
@@ -722,7 +718,7 @@ impl Checker<'_> {
         };
         self.typed
             .member_refs
-            .insert(name.span, MemberRef::Func(hook.func));
+            .insert(name.span(), MemberRef::Func(hook.func));
         // `X.hook(...)` where `X` defines the hook: a direct call.
         if let Some(imp_id) = self.impl_name(base) {
             let own = self
@@ -735,14 +731,16 @@ impl Checker<'_> {
                     self.synth_args(args);
                     return Type::Error;
                 };
-                self.typed.calls.insert(call.span, CallKind::ImplHook(f));
-                self.typed.member_refs.insert(name.span, MemberRef::Func(f));
-                let decl = self.typed.res.func_decl(self.module, f);
+                self.typed.calls.insert(call.span(), CallKind::ImplHook(f));
+                self.typed
+                    .member_refs
+                    .insert(name.span(), MemberRef::Func(f));
+                let decl = self.typed.res.func_parts(self.tree, f);
                 let fname = format!("{}.{n}", self.typed.types[imp_id.0 as usize].name);
                 self.args(
                     call,
                     &fname,
-                    Some(decl.name.span),
+                    Some(decl.name().span()),
                     &sig.params,
                     args,
                     &mut None,
@@ -764,46 +762,53 @@ impl Checker<'_> {
                 ty: p.ty.subst(&map),
             })
             .collect();
-        self.typed.calls.insert(call.span, CallKind::Hook);
-        self.hook_maps.insert(call.span, map.clone());
-        let decl = self.typed.res.func_decl(self.module, hook.func);
+        self.typed.calls.insert(call.span(), CallKind::Hook);
+        self.hook_maps.insert(call.span(), map.clone());
+        let decl = self.typed.res.func_parts(self.tree, hook.func);
         let b = self.short(base, "rule");
         let fname = format!("{b}.{n}");
-        self.args(call, &fname, Some(decl.name.span), &params, args, &mut None);
+        self.args(
+            call,
+            &fname,
+            Some(decl.name().span()),
+            &params,
+            args,
+            &mut None,
+        );
         sig.ret.subst(&map)
     }
 
     /// `rule.id`, `X.id` or `Self.id`: a constant of a contract.
     pub(crate) fn contract_field(
         &mut self,
-        e: &Expr,
-        base: &Expr,
-        name: &Ident,
+        e: v::Expr,
+        base: v::Expr,
+        name: v::Name,
         cid: DefId,
         targs: &[Type],
     ) -> Type {
-        let n = &name.name;
+        let n = &name.text();
         let cinfo = self.typed.contract(cid).cloned().expect("a contract");
         let cty = self.contract_type(cid, targs);
         if let Some(i) = cinfo.consts.iter().position(|c| c.name == *n) {
             let map = self.typed.types[cid.0 as usize].instance(targs);
             self.typed
                 .accesses
-                .insert(e.span, Access::ContractConst(cid, i));
+                .insert(e.span(), Access::ContractConst(cid, i));
             return cinfo.consts[i].ty.subst(&map);
         }
         if cinfo.hooks.iter().any(|h| h.name == *n) {
             let b = self.short(base, "rule");
             self.err(
                 Diagnostic::error(
-                    name.span,
+                    name.span(),
                     format!("`{n}` is a hook; call it with `{b}.{n}(...)`"),
                 )
                 .with_note("hooks can't be used as values yet"),
             );
             return Type::Error;
         }
-        let mut d = Diagnostic::error(name.span, format!("`{cty}` has no constant `{n}`"));
+        let mut d = Diagnostic::error(name.span(), format!("`{cty}` has no constant `{n}`"));
         let cands = cinfo
             .consts
             .iter()

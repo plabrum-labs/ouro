@@ -165,7 +165,7 @@ impl Gen<'_> {
         self.indent -= 1;
         self.line("}");
         let none = std::collections::HashSet::new();
-        if flow::stmt_flow(stmt, &none) == flow::Flow::Exits {
+        if flow::ast::stmt_flow(stmt, &none) == flow::Flow::Exits {
             self.line("::std::unreachable!();");
         }
     }

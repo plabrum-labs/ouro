@@ -135,7 +135,7 @@ fn expr_of(e: v::Expr) -> Expr {
     Expr { kind, span }
 }
 
-fn format_spec(n: v::Spec) -> Option<FormatSpec> {
+pub fn format_spec(n: v::Spec) -> Option<FormatSpec> {
     let parts: Vec<&str> = n.text().split(';').collect();
     let [align, zero, width, grouping, precision] = parts[..] else {
         return None;

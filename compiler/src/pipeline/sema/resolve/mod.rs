@@ -337,15 +337,15 @@ impl Resolution {
     }
 
     /// `module.Name` for every type whose name another module's type shares.
-    pub fn qualified_type_names(&self, module: &Module) -> HashMap<DefId, std::sync::Arc<str>> {
+    pub fn qualified_type_names(&self, tree: &[Node]) -> HashMap<DefId, std::sync::Arc<str>> {
         let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
         for (i, d) in self.type_decls.iter().enumerate() {
             // A user's type that hides a prelude type isn't ambiguous.
-            if module.decls[*d].span.file == crate::driver::source::PRELUDE_FILE {
+            if tree[*d].span.file == crate::driver::source::PRELUDE_FILE {
                 continue;
             }
-            let n = &module.decls[*d].name;
-            by_name.entry(n.name.as_str()).or_default().push(i);
+            let n = v::DeclParts(&tree[*d]).name().text();
+            by_name.entry(n).or_default().push(i);
         }
         let mut out = HashMap::new();
         for (name, ids) in by_name {
@@ -457,6 +457,16 @@ impl Resolution {
             None => decl,
             Some(i) => &decl.part("members").parts("items")[i],
         }
+    }
+
+    /// The parts of a function, method or property.
+    pub fn func_parts<'m>(&self, tree: &'m [Node], f: FuncId) -> v::DeclParts<'m> {
+        v::DeclParts(self.func_node(tree, f))
+    }
+
+    /// The parts of a record, enum or alias.
+    pub fn type_parts<'m>(&self, tree: &'m [Node], id: DefId) -> v::DeclParts<'m> {
+        v::DeclParts(self.type_node(tree, id))
     }
 
     /// The node of a record, enum or alias.

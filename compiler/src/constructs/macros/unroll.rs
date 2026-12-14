@@ -39,7 +39,7 @@ fn hook_takes_self(h: &Node) -> bool {
 }
 
 /// `is_type_contract` of a declaration node.
-fn is_type_contract_node(d: &Node) -> bool {
+pub(crate) fn is_type_contract_node(d: &Node) -> bool {
     d.kind == Kind::Contract
         && d.part("members")
             .parts("items")

@@ -5,10 +5,11 @@ use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::info::ParamSig;
 use crate::pipeline::sema::typed::{CallKind, StrMethod};
 use crate::pipeline::sema::types::*;
+use crate::pipeline::tree::v;
 
 impl Checker<'_> {
     /// which parts of a format spec apply to the value's type.
-    pub(crate) fn format_spec(&mut self, x: &Expr, t: &Type, spec: &FormatSpec) {
+    pub(crate) fn format_spec(&mut self, x: v::Expr, t: &Type, spec: &FormatSpec) {
         let text = self.snippet(spec.span).to_string();
         let shown = self.short(x, "x");
         if let Some(n) = spec.precision {
@@ -83,15 +84,15 @@ impl Checker<'_> {
     /// (see [`StrMethod`]).
     pub(crate) fn str_method(
         &mut self,
-        call: &Expr,
-        base: &Expr,
-        name: &Ident,
-        args: &[Arg],
+        call: v::Expr,
+        base: v::Expr,
+        name: v::Name,
+        args: &[v::Arg],
     ) -> Type {
-        let n = name.name.as_str();
+        let n = name.text();
         let Some(method) = StrMethod::from_name(n) else {
             let mut d = Diagnostic::error(
-                name.span,
+                name.span(),
                 format!("{} has no method `{n}`", article(&Type::Str)),
             );
             d = d.with_note(builtin_method_note(&Type::Str, n));
@@ -106,13 +107,13 @@ impl Checker<'_> {
             1 => "1 argument".to_string(),
             n => format!("{n} arguments"),
         };
-        let bad = if let Some(a) = args.iter().find(|a| a.name.is_some()) {
+        let bad = if let Some(a) = args.iter().find(|a| a.name().is_some()) {
             Some((
-                a.name.as_ref().unwrap().span,
+                a.name().unwrap().span(),
                 format!("`{n}` doesn't take keyword arguments"),
             ))
         } else if args.len() != want {
-            let at = args.get(want).map_or(call.span, |a| a.span);
+            let at = args.get(want).map_or(call.span(), |a| a.span());
             let were = if args.len() == 1 { "was" } else { "were" };
             Some((
                 at,
@@ -128,22 +129,22 @@ impl Checker<'_> {
         }
         let _ = base;
         if let (StrMethod::Split, Some(sep)) = (method, args.first()) {
-            if matches!(&sep.value.kind, ExprKind::Str(t) if t.is_empty()) {
+            if matches!(sep.value(), v::Expr::Str(t) if t.text().is_empty()) {
                 self.err(
-                    Diagnostic::error(sep.value.span, "`split` needs a non-empty separator")
+                    Diagnostic::error(sep.value().span(), "`split` needs a non-empty separator")
                         .with_primary_label("this is the empty string")
                         .with_note("to get one string per character, use `s.chars()`"),
                 );
             }
         }
         if let (StrMethod::Join, Some(parts)) = (method, args.first()) {
-            if !is_empty_list(&parts.value) {
-                let t = self.synth(&parts.value);
+            if !is_empty_list(parts.value()) {
+                let t = self.synth(parts.value());
                 match &t {
                     Type::List(e) if **e != Type::Str && !e.is_error() => {
                         self.err(
                             Diagnostic::error(
-                                parts.value.span,
+                                parts.value().span(),
                                 format!("`join` needs a `list[str]`, found `{t}`"),
                             )
                             .with_primary_label(format!("this is `{t}`"))
@@ -168,7 +169,7 @@ impl Checker<'_> {
                 ty: ty.clone(),
             };
             self.check(
-                &a.value,
+                a.value(),
                 &ty,
                 &Ctx::Arg {
                     func: n,
@@ -178,7 +179,7 @@ impl Checker<'_> {
         }
         self.typed
             .calls
-            .insert(call.span, CallKind::StrMethod(method));
+            .insert(call.span(), CallKind::StrMethod(method));
         ret
     }
 }

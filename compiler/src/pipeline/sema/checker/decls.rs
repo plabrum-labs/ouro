@@ -6,29 +6,27 @@ impl Checker<'_> {
     /// Build [`Typed::types`]: expand aliases, lower wrapped types and record
     /// fields, then check `implements Eq` and self-containing records.
     pub(crate) fn types(&mut self) {
-        let module = self.module;
+        let module = self.tree;
         let count = self.typed.res.type_decls.len();
         for i in 0..count {
-            let decl = self.typed.res.type_decl(module, DefId(i as u32));
-            let kind = match decl.head {
-                DeclHead::Record => TypeKind::Record(RecordInfo::default()),
-                DeclHead::Enum => TypeKind::Enum(EnumInfo::default()),
-                DeclHead::Contract => TypeKind::Contract(ContractInfo::default()),
-                DeclHead::Module | DeclHead::Posting | DeclHead::Impl => {
-                    TypeKind::Impl(ImplInfo::default())
-                }
+            let decl = self.typed.res.type_parts(module, DefId(i as u32));
+            let kind = match decl.kind() {
+                Kind::Record => TypeKind::Record(RecordInfo::default()),
+                Kind::Enum => TypeKind::Enum(EnumInfo::default()),
+                Kind::Contract => TypeKind::Contract(ContractInfo::default()),
+                Kind::Module | Kind::Posting | Kind::Impl => TypeKind::Impl(ImplInfo::default()),
                 _ => TypeKind::Alias {
                     target: Type::Error,
                 },
             };
             // An implementation's bounds name contracts declared anywhere, so
             // its parameters wait until every type has an entry.
-            let params = if decl.head == DeclHead::Impl {
+            let params = if decl.kind() == Kind::Impl {
                 Vec::new()
             } else {
                 self.declare_tparams(decl, true)
             };
-            let (name, span) = (decl.name.name.clone(), decl.name.span);
+            let (name, span) = (decl.name().text().to_string(), decl.name().span());
             self.typed.types.push(TypeInfo {
                 name,
                 span,
@@ -37,8 +35,8 @@ impl Checker<'_> {
             });
         }
         for i in 0..count {
-            let decl = self.typed.res.type_decl(module, DefId(i as u32));
-            if decl.head == DeclHead::Impl {
+            let decl = self.typed.res.type_parts(module, DefId(i as u32));
+            if decl.kind() == Kind::Impl {
                 self.typed.types[i].params = self.declare_tparams(decl, false);
             }
         }
@@ -50,9 +48,9 @@ impl Checker<'_> {
         }
         for i in 0..count {
             let id = DefId(i as u32);
-            let decl = self.typed.res.type_decl(module, id);
-            if let (DeclHead::Record, Some(v)) = (decl.head, &decl.value) {
-                let base = self.lower(v, decl.header_error);
+            let decl = self.typed.res.type_parts(module, id);
+            if let (Kind::Record, Some(v)) = (decl.kind(), decl.value()) {
+                let base = self.lower(v, decl.broken().is_some());
                 self.typed.types[i].kind = TypeKind::Record(RecordInfo {
                     base: Some(base),
                     ..RecordInfo::default()
@@ -89,44 +87,41 @@ impl Checker<'_> {
         }
         for i in 0..count {
             let id = DefId(i as u32);
-            let decl = self.typed.res.type_decl(module, id);
+            let decl = self.typed.res.type_parts(module, id);
             let tmark = self.tparams.len();
             let params = self.typed.types[i].params.clone();
             self.push_tparams(&params);
-            if decl.head == DeclHead::Record {
+            if decl.kind() == Kind::Record {
                 let base = self.typed.wrapped_base(id).cloned();
                 let mut info = self.record_info(decl, self.typed.res.type_decls[i], &members);
                 info.base = base;
                 self.typed.types[i].kind = TypeKind::Record(info);
-            } else if decl.head == DeclHead::Enum {
+            } else if decl.kind() == Kind::Enum {
                 let info = self.enum_info(decl, self.typed.res.type_decls[i], &members);
                 self.typed.types[i].kind = TypeKind::Enum(info);
-            } else if decl.head == DeclHead::Contract {
+            } else if decl.kind() == Kind::Contract {
                 let info = self.contract_info(decl, self.typed.res.type_decls[i], &members);
                 self.typed.types[i].kind = TypeKind::Contract(info);
-            } else if matches!(
-                decl.head,
-                DeclHead::Module | DeclHead::Posting | DeclHead::Impl
-            ) {
+            } else if matches!(decl.kind(), Kind::Module | Kind::Posting | Kind::Impl) {
                 let info = self.impl_info(decl, self.typed.res.type_decls[i], &members);
                 self.typed.types[i].kind = TypeKind::Impl(info);
             }
             self.tparams.truncate(tmark);
             self.check_params_used(i);
-            if !decl.header_error && decl.head != DeclHead::Impl {
-                self.check_capitalized(&decl.name, "type name");
+            if decl.broken().is_none() && decl.kind() != Kind::Impl {
+                self.check_capitalized(decl.name(), "type name");
             }
         }
         self.record_contracts();
         for i in 0..count {
             let id = DefId(i as u32);
-            let decl = self.typed.res.type_decl(module, id);
-            match decl.head {
-                DeclHead::Record => {
+            let decl = self.typed.res.type_parts(module, id);
+            match decl.kind() {
+                Kind::Record => {
                     self.check_size(id);
                     self.check_json(id);
                 }
-                DeclHead::Enum => self.check_json(id),
+                Kind::Enum => self.check_json(id),
                 _ => {}
             }
         }
@@ -135,16 +130,20 @@ impl Checker<'_> {
     /// Give each generic parameter of `decl` an id and check its bound.
     /// `is_type`: a type declaration, whose parameters are `Eq` when the
     /// type's own `Eq` is conditional on them.
-    pub(crate) fn declare_tparams(&mut self, decl: &Decl, is_type: bool) -> Vec<TypeParamInfo> {
+    pub(crate) fn declare_tparams(
+        &mut self,
+        decl: v::DeclParts,
+        is_type: bool,
+    ) -> Vec<TypeParamInfo> {
         let mut out: Vec<TypeParamInfo> = Vec::new();
         let mut bounds = Vec::new();
-        for p in &decl.type_params {
-            if let Some(first) = out.iter().find(|o| o.name == p.name.name) {
+        for p in decl.tparams().items() {
+            if let Some(first) = out.iter().find(|o| o.name == p.name().text()) {
                 let first = first.span;
                 self.err(
                     Diagnostic::error(
-                        p.name.span,
-                        format!("the type parameter `{}` is declared twice", p.name.name),
+                        p.name().span(),
+                        format!("the type parameter `{}` is declared twice", p.name()),
                     )
                     .with_label(first, "first declared here"),
                 );
@@ -153,30 +152,30 @@ impl Checker<'_> {
             let mut eq = false;
             let mut ord = false;
             let mut contract = None;
-            if let Some(b) = &p.bound {
-                match &b.kind {
-                    TypeExprKind::Name { name, args } if name.name == "Eq" && args.is_empty() => {
+            if let Some(b) = p.bound() {
+                match b {
+                    _ if is_bare(b, "Eq") => {
                         eq = true;
                     }
-                    TypeExprKind::Name { name, args } if name.name == "Ord" && args.is_empty() => {
+                    _ if is_bare(b, "Ord") => {
                         ord = true;
                     }
-                    TypeExprKind::Error => {}
+                    v::TypeExpr::TError(_) => {}
                     _ if self.type_contract_named(b).is_some() => {
                         contract = self.type_contract_named(b);
                     }
                     _ => self.err(
                         Diagnostic::error(
-                            b.span,
+                            b.span(),
                             "the only bounds that exist are `Eq`, `Ord` and contracts for types",
                         )
-                        .with_note(format!("write `{0}: Eq` or `{0}: Ord`", p.name.name)),
+                        .with_note(format!("write `{0}: Eq` or `{0}: Ord`", p.name())),
                     ),
                 }
                 if is_type {
                     self.err(
                         Diagnostic::error(
-                            b.span,
+                            b.span(),
                             "a type parameter of a record or enum can't have a bound",
                         )
                         .with_note(
@@ -196,18 +195,20 @@ impl Checker<'_> {
             if ord {
                 self.typed.param_ord.insert(id);
             }
-            if let (Some(c), Some(b)) = (contract, &p.bound) {
+            if let (Some(c), Some(b)) = (contract, p.bound()) {
                 bounds.push((id, c, b));
             }
-            if is_type && decl.head == DeclHead::Record {
-                for target in decl.relation.iter().flat_map(|r| r.targets()) {
-                    let is_eq = matches!(&target.kind, TypeExprKind::Name { name, .. } if name.name == "Eq");
+            if is_type && decl.kind() == Kind::Record {
+                for target in implemented(decl) {
+                    let is_eq = type_name(target) == Some("Eq");
                     let plain = |c: DefId| {
                         self.typed
                             .res
-                            .type_decl(self.module, c)
-                            .type_params
-                            .is_empty()
+                            .type_parts(self.tree, c)
+                            .tparams()
+                            .items()
+                            .len()
+                            == 0
                     };
                     if let Some(c) = self
                         .type_contract_named(target)
@@ -223,8 +224,8 @@ impl Checker<'_> {
             }
             out.push(TypeParamInfo {
                 id,
-                name: p.name.name.clone(),
-                span: p.name.span,
+                name: p.name().text().to_string(),
+                span: p.name().span(),
                 eq,
                 ord,
             });
@@ -308,12 +309,10 @@ impl Checker<'_> {
     /// reported.
     pub(crate) fn relation(
         &mut self,
-        decl: &Decl,
+        decl: v::DeclParts,
         noun: &str,
     ) -> (bool, Option<DefId>, Option<DefId>) {
-        let eq = decl.relation.iter().flat_map(|r| r.targets()).any(|t| {
-            matches!(&t.kind, TypeExprKind::Name { name, args } if name.name == "Eq" && args.is_empty())
-        });
+        let eq = implemented(decl).any(|t| is_bare(t, "Eq"));
         let (_, invalid, _) = self.relation_other(decl, noun);
         let json = self.json_relation(decl);
         (eq, invalid, json)
@@ -321,42 +320,42 @@ impl Checker<'_> {
 
     /// The `ValidationError` record of the shipped `json` module, if `decl`
     /// names its `Json` contract.
-    fn json_relation(&self, decl: &Decl) -> Option<DefId> {
+    fn json_relation(&self, decl: v::DeclParts) -> Option<DefId> {
         let contract = self.typed.res.library_item("json", "Json")?;
-        decl.relation
-            .iter()
-            .flat_map(|r| r.targets())
+        implemented(decl)
             .any(|t| self.type_contract_named(t) == Some(contract))
             .then(|| self.typed.res.library_item("json", "ValidationError"))
             .flatten()
     }
 
-    fn relation_other(&mut self, decl: &Decl, noun: &str) -> (bool, Option<DefId>, Option<DefId>) {
-        let Some(rel) = &decl.relation else {
+    fn relation_other(
+        &mut self,
+        decl: v::DeclParts,
+        noun: &str,
+    ) -> (bool, Option<DefId>, Option<DefId>) {
+        let Some(rel) = relation(decl) else {
             return (false, None, None);
         };
         let Some(target) = self.builtin_relation(rel, noun) else {
             return (false, None, None);
         };
         let is_record = noun == "record";
-        match &target.kind {
-            TypeExprKind::Name { name, args }
-                if is_record && name.name == "Checked" && args.is_empty() =>
-            {
-                let m = self.typed.res.module_of_file(target.span.file);
+        match target {
+            _ if is_record && is_bare(target, "Checked") => {
+                let m = self.typed.res.module_of_file(target.span().file);
                 let invalid = self.typed.res.scopes[m].checked;
                 if invalid.is_none() {
                     self.err(
-                        Diagnostic::error(target.span, "`Checked` isn't available in this file")
+                        Diagnostic::error(target.span(), "`Checked` isn't available in this file")
                             .with_note("add `from checks import Checked`"),
                     );
                 }
                 (false, invalid, None)
             }
-            TypeExprKind::Error => (false, None, None),
-            TypeExprKind::Name { name, args } if name.name == "Json" && args.is_empty() => {
+            v::TypeExpr::TError(_) => (false, None, None),
+            _ if is_bare(target, "Json") => {
                 self.err(
-                    Diagnostic::error(target.span, "`Json` isn't available in this file")
+                    Diagnostic::error(target.span(), "`Json` isn't available in this file")
                         .with_note("add `from json import Json`"),
                 );
                 (false, None, None)
@@ -369,11 +368,10 @@ impl Checker<'_> {
                     "`Eq`"
                 };
                 let mut d = Diagnostic::error(
-                    target.span,
+                    target.span(),
                     format!("{article} {noun} can only implement {only} for now"),
                 );
-                if matches!(&target.kind, TypeExprKind::Name { name, .. } if name.name == "Ord" || name.name == "Hash")
-                {
+                if matches!(type_name(target), Some("Ord" | "Hash")) {
                     d = d.with_note(format!(
                         "ordering and hashing aren't generated for {noun}s yet"
                     ));
@@ -386,8 +384,8 @@ impl Checker<'_> {
 
     /// Type names and enum cases start with a capital letter: in a pattern,
     /// a capitalized name is a constructor and a lowercase one binds.
-    pub(crate) fn check_capitalized(&mut self, ident: &Ident, what: &str) {
-        let n = &ident.name;
+    pub(crate) fn check_capitalized(&mut self, ident: v::Name, what: &str) {
+        let n = &ident.text();
         if n.starts_with(|c: char| c.is_uppercase()) {
             return;
         }
@@ -403,7 +401,7 @@ impl Checker<'_> {
         };
         self.err(
             Diagnostic::error(
-                ident.span,
+                ident.span(),
                 format!("the {what} `{n}` must start with a capital letter"),
             )
             .with_note(note),
@@ -492,7 +490,7 @@ impl Checker<'_> {
                                 (
                                     p.name.clone(),
                                     p.span.unwrap_or(
-                                        self.typed.res.func_decl(self.module, h.func).name.span,
+                                        self.typed.res.func_parts(self.tree, h.func).name().span(),
                                     ),
                                     p.ty.clone(),
                                 )
@@ -501,7 +499,7 @@ impl Checker<'_> {
                                 sig.ret.collapses(&map).then(|| {
                                     (
                                         h.name.clone(),
-                                        self.typed.res.func_decl(self.module, h.func).name.span,
+                                        self.typed.res.func_parts(self.tree, h.func).name().span(),
                                         sig.ret.clone(),
                                     )
                                 })
@@ -532,19 +530,20 @@ impl Checker<'_> {
     /// were checked by the resolver; the type checker knows what `x.m()`,
     /// `x.p` and `rule.hook()` refer to. A hook called through a contract
     /// value could be any implementation of it, so each counts.
-    pub(crate) fn member_value_cycles(&mut self, module: &Module) {
+    pub(crate) fn member_value_cycles(&mut self) {
         let res = &self.typed.res;
+        let tree = self.tree;
         let n = res.func_locs.len();
         // Innermost declaration containing a span.
         let owner = |span: Span| -> Option<FuncId> {
             (0..n)
                 .map(|i| FuncId(i as u32))
                 .filter(|&f| {
-                    let d = res.func_decl(module, f).span;
+                    let d = res.func_parts(tree, f).span();
                     d.file == span.file && d.start <= span.start && span.end <= d.end
                 })
                 .min_by_key(|&f| {
-                    let d = res.func_decl(module, f).span;
+                    let d = res.func_parts(tree, f).span();
                     d.end - d.start
                 })
         };
@@ -588,10 +587,10 @@ impl Checker<'_> {
         let known = res.edges.clone();
         let all: Vec<_> = known.iter().copied().chain(extra).collect();
         let value = |f: FuncId| {
-            let d = res.func_decl(module, f);
-            (d.head == DeclHead::Value).then(|| (d.name.name.clone(), d.name.span))
+            let d = res.func_parts(tree, f);
+            (d.kind() == Kind::Value).then(|| (d.name().text().to_string(), d.name().span()))
         };
-        let name = |f: FuncId| res.func_decl(module, f).name.name.clone();
+        let name = |f: FuncId| res.func_parts(tree, f).name().text().to_string();
         let d =
             crate::pipeline::sema::resolve::value_cycle_diagnostics(res, value, name, &all, &known);
         self.diags.extend(d);

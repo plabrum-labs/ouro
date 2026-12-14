@@ -12,7 +12,10 @@ impl Gen<'_> {
         let pairs: Vec<String> = items
             .iter()
             .map(|item| {
-                let (key, value) = super::pair_parts(item);
+                let ExprKind::Tuple(kv) = &item.kind else {
+                    unreachable!("a dict's pair is a tuple of two")
+                };
+                let (key, value) = (&kv[0], &kv[1]);
                 format!("({}, {})", self.expr(key), self.expr(value))
             })
             .collect();

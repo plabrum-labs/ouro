@@ -12,3 +12,5 @@ pub mod lexer;
 pub mod parser;
 /// Name resolution, type checking, and the other semantic passes.
 pub mod sema;
+/// Reading the syntax tree through its views.
+pub mod tree;

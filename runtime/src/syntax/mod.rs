@@ -237,6 +237,12 @@ impl Node {
     }
 }
 
+impl std::fmt::Display for view::Name<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.text())
+    }
+}
+
 impl<'a> view::Target<'a> {
     /// The names this target binds, left to right.
     pub fn names(&self) -> Vec<view::Name<'a>> {
@@ -269,6 +275,19 @@ impl<'a> view::ParamItem<'a> {
             view::ParamItem::Param(p) => p.default(),
             view::ParamItem::Hole(_) => None,
         }
+    }
+
+    pub fn ty(&self) -> Option<view::TypeExpr<'a>> {
+        match self {
+            view::ParamItem::Param(p) => p.ty(),
+            view::ParamItem::Hole(_) => None,
+        }
+    }
+}
+
+impl<'a> view::Decl<'a> {
+    pub fn parts(&self) -> view::DeclParts<'a> {
+        view::DeclParts(self.node())
     }
 }
 

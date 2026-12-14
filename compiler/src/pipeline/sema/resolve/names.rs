@@ -94,7 +94,7 @@ impl<'a> Resolver<'a> {
                     self.res.scopes[m].own.insert(name, Item::Type(id));
                 }
                 for (k, member) in decl.members().items().enumerate() {
-                    if let v::Member::Decl(_) | v::Member::Hole(_) = member {
+                    if let v::Member::Decl(_) = member {
                         self.res.func_locs.push(FuncLoc {
                             decl: i,
                             member: Some(k),

@@ -1,38 +1,41 @@
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::{Decl, Ident, TypeExpr};
 use crate::pipeline::sema::checker::Checker;
 use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::types::Type;
+use crate::pipeline::tree::v;
 
 use super::{arity, NAMES, PREFIX};
 
 impl Checker<'_> {
     pub(crate) fn lower_rust(
         &mut self,
-        t: &TypeExpr,
-        name: &Ident,
-        args: &[TypeExpr],
+        t: v::TypeExpr,
+        name: v::Name,
+        args: &[v::TypeExpr],
         quiet: bool,
     ) -> Type {
-        let bare = name.name.strip_prefix(PREFIX).unwrap_or(&name.name);
-        let targs: Vec<Type> = args.iter().map(|a| self.lower(a, quiet)).collect();
+        let bare = name.text().strip_prefix(PREFIX).unwrap_or(name.text());
+        let targs: Vec<Type> = args.iter().map(|&a| self.lower(a, quiet)).collect();
         let Some(n) = arity(bare) else {
             if !quiet {
                 let all: Vec<&str> = NAMES.iter().map(|(n, _)| *n).collect();
                 self.err(
-                    Diagnostic::error(name.span, format!("unknown Rust type `{}`", name.name))
+                    Diagnostic::error(name.span(), format!("unknown Rust type `{}`", name.text()))
                         .with_note(format!("the runtime provides: {}", all.join(", "))),
                 );
             }
             return Type::Error;
         };
-        let m = self.typed.res.module_of_file(t.span.file);
+        let m = self.typed.res.module_of_file(t.span().file);
         if !self.typed.res.modules[m].library {
             if !quiet {
                 self.err(
-                    Diagnostic::error(t.span, "`rust.` types are only for shipped library modules")
-                        .with_note("Rust types are not part of the language for programs"),
+                    Diagnostic::error(
+                        t.span(),
+                        "`rust.` types are only for shipped library modules",
+                    )
+                    .with_note("Rust types are not part of the language for programs"),
                 );
             }
             return Type::Error;
@@ -40,10 +43,10 @@ impl Checker<'_> {
         if n != targs.len() {
             if !quiet {
                 self.err(Diagnostic::error(
-                    t.span,
+                    t.span(),
                     format!(
                         "`{}` takes {n} type argument{}",
-                        name.name,
+                        name.text(),
                         if n == 1 { "" } else { "s" }
                     ),
                 ));
@@ -55,7 +58,7 @@ impl Checker<'_> {
         }
         let ty = Type::Rust(bare.into(), targs);
         if !quiet {
-            self.typed.rust_refs.insert(name.span, ty.clone());
+            self.typed.rust_refs.insert(name.span(), ty.clone());
         }
         ty
     }
@@ -73,11 +76,13 @@ impl Checker<'_> {
     /// `extern def`: shipped modules only, and a plain function: what the
     /// runtime function does when it fails is its own business, so it can't
     /// say `raises` or `lends`.
-    pub(crate) fn check_extern(&mut self, id: FuncId, decl: &Decl) {
-        let Some(kw) = decl.external else { return };
+    pub(crate) fn check_extern(&mut self, id: FuncId, decl: v::DeclParts) {
+        let Some(kw) = decl.external().map(|e| e.span()) else {
+            return;
+        };
         for (span, what) in [
-            (decl.raises.as_ref().map(|r| r.span), "raise"),
-            (decl.lends, "lend"),
+            (decl.raises().map(|r| r.span()), "raise"),
+            (decl.lends().map(|l| l.span()), "lend"),
         ] {
             if let Some(span) = span {
                 self.err(Diagnostic::error(
@@ -93,7 +98,7 @@ impl Checker<'_> {
             );
             return;
         }
-        if takes_loc(&decl.name.name) {
+        if takes_loc(decl.name().text()) {
             self.typed.loc_fns.insert(id);
         }
     }

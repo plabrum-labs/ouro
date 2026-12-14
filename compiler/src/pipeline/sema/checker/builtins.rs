@@ -1,7 +1,7 @@
 use super::*;
 
 impl Checker<'_> {
-    pub(crate) fn builtin_call(&mut self, call: &Expr, b: Builtin, args: &[Arg]) -> Type {
+    pub(crate) fn builtin_call(&mut self, call: v::Expr, b: Builtin, args: &[v::Arg]) -> Type {
         let name = b.name();
         let checked = |n: &str| ParamSig {
             name: n.into(),
@@ -12,7 +12,7 @@ impl Checker<'_> {
             Builtin::Replace => self.replace_call(call, args),
             Builtin::Date => {
                 self.err(
-                    Diagnostic::error(call.span, "`Date` is a type, not a function")
+                    Diagnostic::error(call.span(), "`Date` is a type, not a function")
                         .with_note("make a date with `Date.of(year, month, day)`"),
                 );
                 self.synth_args(args);
@@ -20,7 +20,7 @@ impl Checker<'_> {
             }
             Builtin::DateTime => {
                 self.err(
-                    Diagnostic::error(call.span, "`DateTime` is a type, not a function")
+                    Diagnostic::error(call.span(), "`DateTime` is a type, not a function")
                         .with_note("make a date-time with `DateTime.of(...)`"),
                 );
                 self.synth_args(args);
@@ -93,7 +93,7 @@ impl Checker<'_> {
                     Type::Str | Type::List(_) | Type::Dict(..) => {}
                     _ => self.err(
                         Diagnostic::error(
-                            arg.span,
+                            arg.span(),
                             format!(
                                 "`len(...)` takes a `str`, a list or a dict, not {}",
                                 article(&t)
@@ -110,15 +110,15 @@ impl Checker<'_> {
             },
             Builtin::Max | Builtin::Min if args.len() == 2 => self.min_max_pair(b, args),
             Builtin::Max | Builtin::Min => {
-                if args.len() != 1 && !args.iter().any(|a| a.name.is_some()) {
+                if args.len() != 1 && !args.iter().any(|a| a.name().is_some()) {
                     self.synth_args(args);
                     let mut d = Diagnostic::error(
-                        call.span,
+                        call.span(),
                         format!("`{name}(...)` takes one list or two values"),
                     );
                     if args.len() > 2 {
                         let items: Vec<String> =
-                            args.iter().map(|a| self.short(&a.value, "...")).collect();
+                            args.iter().map(|a| self.short(a.value(), "...")).collect();
                         d = d.with_note(format!(
                             "for more than two, write a list: `{name}([{}])` (it returns `int | None`, since a list can be empty)",
                             items.join(", "),
@@ -133,10 +133,10 @@ impl Checker<'_> {
                 }
             }
             Builtin::Range => {
-                if let Some(kw) = args.iter().find_map(|a| a.name.as_ref()) {
+                if let Some(kw) = args.iter().find_map(|a| a.name()) {
                     self.synth_args(args);
                     self.err(Diagnostic::error(
-                        kw.span,
+                        kw.span(),
                         "`range(...)` doesn't take keyword arguments",
                     ));
                     return Type::List(Box::new(Type::Int));
@@ -147,7 +147,7 @@ impl Checker<'_> {
                     n => {
                         self.synth_args(args);
                         let mut d = Diagnostic::error(
-                            call.span,
+                            call.span(),
                             "`range(...)` takes one or two arguments: `range(stop)` or `range(start, stop)`",
                         );
                         if n == 3 {
@@ -164,7 +164,7 @@ impl Checker<'_> {
                         ty: Type::Int,
                     };
                     self.check(
-                        &a.value,
+                        a.value(),
                         &Type::Int,
                         &Ctx::Arg {
                             func: name,
@@ -176,24 +176,24 @@ impl Checker<'_> {
             }
             Builtin::Print => {
                 for a in args {
-                    if let Some(kw) = &a.name {
+                    if let Some(kw) = a.name() {
                         self.err(Diagnostic::error(
-                            kw.span,
+                            kw.span(),
                             "`print` doesn't take keyword arguments",
                         ));
-                        self.synth(&a.value);
+                        self.synth(a.value());
                         continue;
                     }
-                    let t = self.synth(&a.value);
+                    let t = self.synth(a.value());
                     if !self.typed.is_printable(&t) {
                         let d = Diagnostic::error(
-                            a.value.span,
+                            a.value().span(),
                             format!("{} value can't be printed", article(&t)),
                         )
                         .with_note(
                             "`print` takes `int`, `float`, `bool`, `str`, and optionals of those",
                         );
-                        let d = self.with_value_note(d, &a.value, &t);
+                        let d = self.with_value_note(d, a.value(), &t);
                         self.err(d);
                     }
                 }
@@ -202,7 +202,7 @@ impl Checker<'_> {
             Builtin::Bool => {
                 self.synth_args(args);
                 self.err(
-                    Diagnostic::error(call.span, "`bool(...)` doesn't exist in Ouro").with_note(
+                    Diagnostic::error(call.span(), "`bool(...)` doesn't exist in Ouro").with_note(
                         "Ouro has no truthiness; compare explicitly, as in `n != 0` or `s != \"\"`",
                     ),
                 );
@@ -217,20 +217,20 @@ impl Checker<'_> {
                 let [arg] = args else {
                     self.synth_args(args);
                     self.err(Diagnostic::error(
-                        call.span,
+                        call.span(),
                         format!("`{name}(...)` takes exactly one argument"),
                     ));
                     return result;
                 };
-                if let Some(kw) = &arg.name {
-                    self.synth(&arg.value);
+                if let Some(kw) = arg.name() {
+                    self.synth(arg.value());
                     self.err(Diagnostic::error(
-                        kw.span,
+                        kw.span(),
                         format!("`{name}(...)` doesn't take keyword arguments"),
                     ));
                     return result;
                 }
-                let t = self.synth(&arg.value);
+                let t = self.synth(arg.value());
                 let accepted = match b {
                     Builtin::Int => matches!(t, Type::Float),
                     Builtin::Float => matches!(t, Type::Int),
@@ -240,19 +240,22 @@ impl Checker<'_> {
                 if accepted || t.is_error() {
                     return result;
                 }
-                let what = self.describe(&arg.value);
+                let what = self.describe(arg.value());
                 let d = if t.is_optional() {
-                    Diagnostic::error(arg.value.span, format!("{what} might be `None`"))
+                    Diagnostic::error(arg.value().span(), format!("{what} might be `None`"))
                         .with_primary_label(format!("this is `{t}`"))
-                        .with_note(self.maybe_none_note(&arg.value))
+                        .with_note(self.maybe_none_note(arg.value()))
                 } else if t == result {
-                    Diagnostic::error(arg.value.span, format!("{what} is already {}", article(&t)))
-                        .with_note(format!(
-                            "`{name}(...)` is only needed to convert another type"
-                        ))
+                    Diagnostic::error(
+                        arg.value().span(),
+                        format!("{what} is already {}", article(&t)),
+                    )
+                    .with_note(format!(
+                        "`{name}(...)` is only needed to convert another type"
+                    ))
                 } else if b == Builtin::Int && t == Type::Str {
                     Diagnostic::error(
-                        call.span,
+                        call.span(),
                         "parsing a `str` with `int(...)` isn't supported yet",
                     )
                 } else {
@@ -264,7 +267,7 @@ impl Checker<'_> {
                         }
                     };
                     let mut d = Diagnostic::error(
-                        arg.value.span,
+                        arg.value().span(),
                         format!("`{name}(...)` can't convert {}", article(&t)),
                     )
                     .with_primary_label(format!("this is `{t}`"))
@@ -272,10 +275,10 @@ impl Checker<'_> {
                     if t == Type::Bool && b == Builtin::Int {
                         d = d.with_note(format!(
                             "write `1 if {} else 0`",
-                            self.short(&arg.value, "b")
+                            self.short(arg.value(), "b")
                         ));
                     }
-                    self.with_value_note(d, &arg.value, &t)
+                    self.with_value_note(d, arg.value(), &t)
                 };
                 self.err(d);
                 result

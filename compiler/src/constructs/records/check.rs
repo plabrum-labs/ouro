@@ -2,7 +2,6 @@ use std::collections::HashMap;
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::{article, is_lambda, Ctx};
 use crate::pipeline::sema::checker::{strip_parens, Checker};
 use crate::pipeline::sema::infer::{Infer, Pending, PendingCtx};
@@ -12,6 +11,7 @@ use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::resolve::Res;
 use crate::pipeline::sema::typed::{Access, CallKind, DatePart, MemberRef};
 use crate::pipeline::sema::types::{DefId, Type};
+use crate::pipeline::tree::{member_name, v, Kind, Node, View};
 
 impl Checker<'_> {
     /// Fields (with their defaults checked), methods and properties of a
@@ -20,28 +20,30 @@ impl Checker<'_> {
     /// A default runs wherever the record is built, so it can't see the
     /// other fields or raise.
     pub(crate) fn field_defaults(&mut self) {
-        let module = self.module;
+        let module = self.tree;
         for i in 0..self.typed.types.len() {
             let id = DefId(i as u32);
-            let decl = self.typed.res.type_decl(module, id);
-            if decl.head != DeclHead::Record {
+            let decl = self.typed.res.type_parts(module, id);
+            if decl.kind() != Kind::Record {
                 continue;
             }
             let tmark = self.tparams.len();
             let params = self.typed.types[i].params.clone();
             self.push_tparams(&params);
-            for member in &decl.members {
-                let Member::Field(f) = member else { continue };
-                let Some(default) = &f.default else { continue };
+            for member in decl.members().items() {
+                let v::Member::Field(f) = member else {
+                    continue;
+                };
+                let Some(default) = f.default() else { continue };
                 let Some(ty) = self
                     .typed
                     .any_record(id)
-                    .and_then(|r| r.fields.iter().find(|x| x.name == f.name.name))
+                    .and_then(|r| r.fields.iter().find(|x| x.name == f.name().text()))
                     .map(|x| x.ty.clone())
                 else {
                     continue;
                 };
-                self.check_detached(default, &ty, f.ty.span, "a field default");
+                self.check_detached(default, &ty, f.ty().span(), "a field default");
             }
             self.tparams.truncate(tmark);
         }
@@ -49,39 +51,34 @@ impl Checker<'_> {
 
     pub(crate) fn record_info(
         &mut self,
-        decl: &Decl,
+        decl: v::DeclParts,
         index: usize,
         members: &HashMap<(usize, usize), FuncId>,
     ) -> RecordInfo {
         let mut info = RecordInfo::default();
         let mut seen: HashMap<&str, Span> = HashMap::new();
-        for (m, member) in decl.members.iter().enumerate() {
-            let name = match member {
-                Member::Field(f) => &f.name,
-                Member::Decl(d) => &d.name,
-                Member::Const(c) => &c.name,
+        for (m, member) in decl.members().items().enumerate() {
+            let Some(name) = member_name(member) else {
+                continue;
             };
-            if let Some(&first) = seen.get(name.name.as_str()) {
+            if let Some(&first) = seen.get(name.text()) {
                 self.err(
                     Diagnostic::error(
-                        name.span,
-                        format!(
-                            "`{}` is already declared in `{}`",
-                            name.name, decl.name.name
-                        ),
+                        name.span(),
+                        format!("`{}` is already declared in `{}`", name, decl.name().text()),
                     )
                     .with_label(first, "first declared here"),
                 );
                 continue;
             }
-            seen.insert(&name.name, name.span);
-            if decl.value.is_some() && name.name == "value" {
+            seen.insert(name.text(), name.span());
+            if decl.value().is_some() && name.text() == "value" {
                 self.err(
                     Diagnostic::error(
-                        name.span,
+                        name.span(),
                         format!(
                             "`value` is the value `{}` wraps, so it can't be declared again",
-                            decl.name.name
+                            decl.name().text()
                         ),
                     )
                     .with_note("choose another name"),
@@ -89,20 +86,20 @@ impl Checker<'_> {
                 continue;
             }
             match member {
-                Member::Field(f) => {
-                    let ty = self.lower(&f.ty, false);
+                v::Member::Field(f) => {
+                    let ty = self.lower(f.ty(), false);
                     info.fields.push(FieldInfo {
-                        name: f.name.name.clone(),
-                        span: f.name.span,
+                        name: f.name().text().to_string(),
+                        span: f.name().span(),
                         ty,
-                        default: f.default.clone(),
-                        private: f.private.is_some(),
+                        default: f.default().map(|d| d.node().clone()),
+                        private: f.private().is_some(),
                     });
                 }
-                Member::Const(_) => {}
-                Member::Decl(d) => {
+                v::Member::Const(_) | v::Member::Hole(_) => {}
+                v::Member::Decl(_) => {
                     if let Some(&f) = members.get(&(index, m)) {
-                        info.funcs.push((d.name.name.clone(), f));
+                        info.funcs.push((name.text().to_string(), f));
                     }
                 }
             }
@@ -194,29 +191,31 @@ impl Checker<'_> {
     /// `Record.field`: a `Field[Record, T]`, the field as a value with its
     /// `name` and a `get` that reads it from a row. `None` unless `base` names
     /// a record with that field.
-    pub(crate) fn field_ref(&mut self, e: &Expr, base: &Expr, name: &Ident) -> Option<Type> {
+    pub(crate) fn field_ref(&mut self, e: v::Expr, base: v::Expr, name: v::Name) -> Option<Type> {
         let sb = strip_parens(base);
-        if !matches!(sb.kind, ExprKind::Name(_)) {
+        if !matches!(sb, v::Expr::Name(_)) {
             return None;
         }
-        let Some(Res::Type(id)) = self.typed.res.uses.get(&sb.span).copied() else {
+        let Some(Res::Type(id)) = self.typed.res.uses.get(&sb.span()).copied() else {
             return None;
         };
         let info = self.typed.record(id)?;
-        let i = info.fields.iter().position(|f| f.name == name.name)?;
+        let i = info.fields.iter().position(|f| f.name == name.text())?;
         let (fty, private) = (info.fields[i].ty.clone(), info.fields[i].private);
         let tname = self.typed.types[id.0 as usize].name.clone();
-        self.typed.expr_types.insert(base.span, Type::Error);
+        self.typed.expr_types.insert(base.span(), Type::Error);
         let Some(field) = self.typed.res.prelude_item("Field") else {
             return Some(Type::Error);
         };
-        if private && !self.in_file_of(id, name.span) {
+        if private && !self.in_file_of(id, name.span()) {
             self.private_member(id, name, "field");
         }
         self.typed
             .member_refs
-            .insert(name.span, MemberRef::Field(id, i));
-        self.typed.accesses.insert(e.span, Access::FieldRef(id, i));
+            .insert(name.span(), MemberRef::Field(id, i));
+        self.typed
+            .accesses
+            .insert(e.span(), Access::FieldRef(id, i));
         let tparams = self.typed.types[id.0 as usize].params.clone();
         if tparams.is_empty() {
             let row = self.named_type(id);
@@ -230,13 +229,12 @@ impl Checker<'_> {
         let generic = Type::Named(field, "Field".into(), vec![row, fty]);
         let mut inf = Infer::new(tparams.clone());
         if let Some(h) = self.cur_hint.clone() {
-            let _ = inf.unify(&generic, h.without_none(), e.span);
+            let _ = inf.unify(&generic, h.without_none(), e.span());
         }
-        let at = Expr {
-            kind: ExprKind::Error,
-            span: e.span,
-        };
-        let Some(targs) = self.finish_infer(inf, &at, &format!("{tname}.{}", name.name)) else {
+        let at = Node::leaf(Kind::ErrorExpr, "", e.span());
+        let Some(targs) =
+            self.finish_infer(inf, v::Expr::of(&at), &format!("{tname}.{}", name.text()))
+        else {
             return Some(Type::Error);
         };
         let map: Vec<_> = tparams
@@ -244,21 +242,23 @@ impl Checker<'_> {
             .zip(&targs)
             .map(|(p, t)| (p.id, t.clone()))
             .collect();
-        self.typed.instances.insert(e.span, targs);
+        self.typed.instances.insert(e.span(), targs);
         Some(generic.subst(&map))
     }
 
     /// `base.name`: a field, a property, or a wrapped value's `.value`.
-    pub(crate) fn field(&mut self, e: &Expr, base: &Expr, name: &Ident) -> Type {
+    pub(crate) fn field(&mut self, e: v::Expr, base: v::Expr, name: v::Name) -> Type {
         if let Some(id) = self.enum_type_name(base) {
-            self.typed.expr_types.insert(base.span, Type::Error);
+            self.typed.expr_types.insert(base.span(), Type::Error);
             return self.variant_value(e, id, name);
         }
         // `X.descriptor` of a `posting X`.
         if let Some(imp) = self.impl_name(base) {
-            if name.name == "descriptor" && self.typed.imp(imp).is_some_and(|i| i.posting) {
-                self.typed.expr_types.insert(base.span, Type::Error);
-                self.typed.accesses.insert(e.span, Access::Descriptor(imp));
+            if name.text() == "descriptor" && self.typed.imp(imp).is_some_and(|i| i.posting) {
+                self.typed.expr_types.insert(base.span(), Type::Error);
+                self.typed
+                    .accesses
+                    .insert(e.span(), Access::Descriptor(imp));
                 return match self.descriptor_type(imp) {
                     Some((_, t)) => t,
                     None => Type::Error,
@@ -272,37 +272,39 @@ impl Checker<'_> {
             return t;
         }
         let bt = self.synth(base);
-        let n = &name.name;
+        let n = name.text();
         match &bt {
             Type::Error => Type::Error,
             Type::Named(id, tname, targs) => {
                 let id = *id;
                 let map = self.typed.types[id.0 as usize].instance(targs);
-                if let (Some(base), "value") = (self.typed.wrapped_base(id), n.as_str()) {
+                if let (Some(base), "value") = (self.typed.wrapped_base(id), n) {
                     let base = base.clone();
-                    self.typed.accesses.insert(e.span, Access::Value);
+                    self.typed.accesses.insert(e.span(), Access::Value);
                     return self.narrowed(e).unwrap_or(base);
                 }
                 if let Some(info) = self.typed.any_record(id) {
                     if let Some(i) = info.fields.iter().position(|f| f.name == *n) {
                         let ty = info.fields[i].ty.subst(&map);
-                        if info.fields[i].private && !self.in_file_of(id, name.span) {
+                        if info.fields[i].private && !self.in_file_of(id, name.span()) {
                             self.private_member(id, name, "field");
                         }
-                        self.typed.accesses.insert(e.span, Access::Field(id, i));
+                        self.typed.accesses.insert(e.span(), Access::Field(id, i));
                         self.typed
                             .member_refs
-                            .insert(name.span, MemberRef::Field(id, i));
+                            .insert(name.span(), MemberRef::Field(id, i));
                         return self.narrowed(e).unwrap_or(ty);
                     }
                     if let Some(f) = self.typed.member_func(id, n) {
-                        self.typed.member_refs.insert(name.span, MemberRef::Func(f));
-                        let decl = self.typed.res.func_decl(self.module, f);
-                        if decl.private.is_some() && !self.in_file_of(id, name.span) {
+                        self.typed
+                            .member_refs
+                            .insert(name.span(), MemberRef::Func(f));
+                        let decl = self.typed.res.func_parts(self.tree, f);
+                        if decl.private().is_some() && !self.in_file_of(id, name.span()) {
                             self.private_member(id, name, "property");
                         }
-                        if decl.head == DeclHead::Property {
-                            self.typed.accesses.insert(e.span, Access::Property(f));
+                        if decl.kind() == Kind::Property {
+                            self.typed.accesses.insert(e.span(), Access::Property(f));
                             return match &self.typed.sigs[f.0 as usize] {
                                 Some(sig) => sig.ret.clone(),
                                 None => Type::Error,
@@ -311,7 +313,7 @@ impl Checker<'_> {
                         let b = self.short(base, "x");
                         self.err(
                             Diagnostic::error(
-                                name.span,
+                                name.span(),
                                 format!("`{n}` is a method; call it with `{b}.{n}(...)`"),
                             )
                             .with_note(format!(
@@ -329,20 +331,20 @@ impl Checker<'_> {
                 Type::Error
             }
             Type::Date => {
-                let part = match n.as_str() {
+                let part = match n {
                     "year" => DatePart::Year,
                     "month" => DatePart::Month,
                     "day" => DatePart::Day,
                     "weekday" => DatePart::Weekday,
                     _ => {
                         self.err(
-                            Diagnostic::error(name.span, format!("`Date` has no field `{n}`"))
+                            Diagnostic::error(name.span(), format!("`Date` has no field `{n}`"))
                                 .with_note("a `Date` has `.year`, `.month`, `.day` and `.weekday`"),
                         );
                         return Type::Error;
                     }
                 };
-                self.typed.accesses.insert(e.span, Access::Date(part));
+                self.typed.accesses.insert(e.span(), Access::Date(part));
                 Type::Int
             }
             Type::Optional(inner)
@@ -353,7 +355,7 @@ impl Checker<'_> {
             }
             Type::Union(_) => {
                 self.err(
-                    Diagnostic::error(name.span, format!("{} has no field `{n}`", article(&bt)))
+                    Diagnostic::error(name.span(), format!("{} has no field `{n}`", article(&bt)))
                         .with_note(
                             "match it first: `match x:` with a `case Member as m:` for each member",
                         ),
@@ -362,7 +364,7 @@ impl Checker<'_> {
             }
             _ => {
                 self.err(Diagnostic::error(
-                    name.span,
+                    name.span(),
                     format!("{} has no field `{n}`", article(&bt)),
                 ));
                 Type::Error
@@ -375,16 +377,16 @@ impl Checker<'_> {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn record_args<'e>(
         &mut self,
-        call: &Expr,
+        call: v::Expr,
         id: DefId,
         rname: &str,
         record: &RecordInfo,
-        args: &'e [Arg],
+        args: &'e [v::Arg<'e>],
         construct: bool,
         infer: &mut Option<&mut Infer<'e>>,
     ) {
         let rspan = self.typed.types[id.0 as usize].span;
-        let outside = !self.in_file_of(id, call.span);
+        let outside = !self.in_file_of(id, call.span());
         if construct && outside {
             let private: Vec<String> = record
                 .fields
@@ -400,7 +402,7 @@ impl Checker<'_> {
                 };
                 self.err(
                     Diagnostic::error(
-                        call.span,
+                        call.span(),
                         format!("`{rname}` can't be constructed here: it has private {what} {}", private.join(", ")),
                     )
                     .with_label(rspan, format!("`{rname}` is declared here"))
@@ -410,7 +412,7 @@ impl Checker<'_> {
         }
         let mut filled: Vec<Option<Span>> = vec![None; record.fields.len()];
         let mut suppress_missing = false;
-        let positional: Vec<&Arg> = args.iter().filter(|a| a.name.is_none()).collect();
+        let positional: Vec<&v::Arg> = args.iter().filter(|a| a.name().is_none()).collect();
         if let Some(first) = positional.first() {
             suppress_missing = true;
             let example = record
@@ -433,41 +435,41 @@ impl Checker<'_> {
                 )
             };
             self.err(
-                Diagnostic::error(first.span, message)
+                Diagnostic::error(first.span(), message)
                     .with_primary_label("this argument has no field name")
                     .with_note(note),
             );
         }
         for a in &positional {
-            self.synth(&a.value);
+            self.synth(a.value());
         }
         for a in args {
-            let Some(kw) = &a.name else { continue };
-            match record.fields.iter().position(|f| f.name == kw.name) {
+            let Some(kw) = a.name() else { continue };
+            match record.fields.iter().position(|f| f.name == kw.text()) {
                 None => {
                     suppress_missing = true;
                     let mut d = Diagnostic::error(
-                        kw.span,
-                        format!("`{rname}` has no field named `{}`", kw.name),
+                        kw.span(),
+                        format!("`{rname}` has no field named `{}`", kw.text()),
                     )
                     .with_label(rspan, format!("`{rname}` is declared here"));
                     if let Some(s) =
-                        did_you_mean(&kw.name, record.fields.iter().map(|f| f.name.as_str()))
+                        did_you_mean(kw.text(), record.fields.iter().map(|f| f.name.as_str()))
                     {
                         d = d.with_note(format!("did you mean `{s}`?"));
-                    } else if record.funcs.iter().any(|(n, _)| *n == kw.name) {
+                    } else if record.funcs.iter().any(|(n, _)| *n == kw.text()) {
                         d = d.with_note(format!(
                             "`{}` is computed, not stored, so it can't be given",
-                            kw.name
+                            kw.text()
                         ));
                     }
                     self.err(d);
-                    self.synth(&a.value);
+                    self.synth(a.value());
                 }
                 Some(i) => {
                     self.typed
                         .member_refs
-                        .insert(kw.span, MemberRef::Field(id, i));
+                        .insert(kw.span(), MemberRef::Field(id, i));
                     if !construct && outside && record.fields[i].private {
                         self.private_member(id, kw, "field");
                     }
@@ -475,28 +477,28 @@ impl Checker<'_> {
                         suppress_missing = true;
                         self.err(
                             Diagnostic::error(
-                                kw.span,
-                                format!("field `{}` is given twice", kw.name),
+                                kw.span(),
+                                format!("field `{}` is given twice", kw.text()),
                             )
                             .with_label(first, "first given here"),
                         );
-                        self.synth(&a.value);
+                        self.synth(a.value());
                     } else {
                         let field = &record.fields[i];
                         match infer {
                             Some(inf) if field.ty.has_params() => {
                                 let hint = inf.hint(&field.ty);
-                                let lambda = is_lambda(&a.value);
-                                let found = (!lambda && !self.needs_expected(&a.value))
-                                    .then(|| self.synth_with(&a.value, hint));
+                                let lambda = is_lambda(a.value());
+                                let found = (!lambda && !self.needs_expected(a.value()))
+                                    .then(|| self.synth_with(a.value(), hint));
                                 if let Some(found) = &found {
-                                    if !self.unify_arg(inf, &field.ty, found, &a.value) {
-                                        filled[i] = Some(a.span);
+                                    if !self.unify_arg(inf, &field.ty, found, a.value()) {
+                                        filled[i] = Some(a.span());
                                         continue;
                                     }
                                 }
                                 inf.pending.push(Pending {
-                                    expr: &a.value,
+                                    expr: a.value(),
                                     found,
                                     pat: field.ty.clone(),
                                     ctx: PendingCtx::Field {
@@ -507,7 +509,7 @@ impl Checker<'_> {
                                 });
                             }
                             _ => self.check(
-                                &a.value,
+                                a.value(),
                                 &field.ty,
                                 &Ctx::Field {
                                     record: rname,
@@ -515,7 +517,7 @@ impl Checker<'_> {
                                 },
                             ),
                         }
-                        filled[i] = Some(a.span);
+                        filled[i] = Some(a.span());
                     }
                 }
             }
@@ -539,7 +541,7 @@ impl Checker<'_> {
             [init @ .., last] => format!("fields {} and {last}", init.join(", ")),
             [] => unreachable!(),
         };
-        let mut d = Diagnostic::error(call.span, format!("missing {list} in `{rname}(...)`"));
+        let mut d = Diagnostic::error(call.span(), format!("missing {list} in `{rname}(...)`"));
         for f in &missing {
             d = d.with_label(f.span, format!("`{}` has no default", f.name));
         }
@@ -555,15 +557,15 @@ impl Checker<'_> {
     }
 
     /// `replace(record, field=value, ...)`: checked like a constructor.
-    pub(crate) fn replace_call(&mut self, call: &Expr, args: &[Arg]) -> Type {
+    pub(crate) fn replace_call(&mut self, call: v::Expr, args: &[v::Arg]) -> Type {
         let usage =
             "`replace` takes a record and the fields to change, as in `replace(inv, total=0)`";
-        let Some(first) = args.first().filter(|a| a.name.is_none()) else {
+        let Some(first) = args.first().filter(|a| a.name().is_none()) else {
             self.synth_args(args);
-            self.err(Diagnostic::error(call.span, usage));
+            self.err(Diagnostic::error(call.span(), usage));
             return Type::Error;
         };
-        let bt = self.synth(&first.value);
+        let bt = self.synth(first.value());
         let rest = &args[1..];
         match &bt {
             Type::Error => {
@@ -579,20 +581,20 @@ impl Checker<'_> {
                     f.ty = f.ty.subst(&map);
                 }
                 let name = name.to_string();
-                self.typed.calls.insert(call.span, CallKind::Replace(id));
+                self.typed.calls.insert(call.span(), CallKind::Replace(id));
                 self.checked_build(call, id);
                 self.record_args(call, id, &name, &record, rest, false, &mut None);
                 bt.clone()
             }
             Type::Optional(inner) if matches!(**inner, Type::Named(..)) => {
-                self.might_be_none(&first.value, &bt);
+                self.might_be_none(first.value(), &bt);
                 self.synth_args(rest);
                 Type::Error
             }
             _ => {
                 self.err(
                     Diagnostic::error(
-                        first.value.span,
+                        first.value().span(),
                         format!("`replace` works only on records, not on {}", article(&bt)),
                     )
                     .with_primary_label(format!("this is `{bt}`")),

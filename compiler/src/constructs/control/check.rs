@@ -2,13 +2,13 @@
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::flow;
 use crate::pipeline::sema::types::*;
+use crate::pipeline::tree::v;
 
 impl Checker<'_> {
-    pub(crate) fn return_stmt(&mut self, span: Span, value: Option<&Expr>) {
+    pub(crate) fn return_stmt(&mut self, span: Span, value: Option<v::Expr>) {
         let Some(func) = &self.func else { return };
         let (name, ret, ret_span) = (func.name.clone(), func.ret.clone(), func.ret_span);
         if func.lends == Some(true) {
@@ -25,7 +25,7 @@ impl Checker<'_> {
                 let t = self.synth(e);
                 if !t.is_error() && t != Type::None {
                     let mut d = Diagnostic::error(
-                        e.span,
+                        e.span(),
                         format!("`{name}` returns `None`, so this `return` can't have a value"),
                     )
                     .with_primary_label(format!("this is `{t}`"));
@@ -41,7 +41,7 @@ impl Checker<'_> {
         }
     }
 
-    pub(crate) fn if_stmt(&mut self, branches: &[CondBlock], else_body: Option<&Block>) {
+    pub(crate) fn if_stmt(&mut self, branches: &[v::Branch], else_body: Option<v::Block>) {
         let mark = self.narrow.len();
         // Facts that hold at the start of each arm that may fall through.
         let mut falls: Vec<Facts> = Vec::new();
@@ -49,12 +49,12 @@ impl Checker<'_> {
         let mut prior_false: Facts = Vec::new();
         for b in branches {
             self.narrow.extend(prior_false.iter().cloned());
-            self.condition(&b.cond);
-            let (when_true, when_false) = self.facts(&b.cond);
+            self.condition(b.cond());
+            let (when_true, when_false) = self.facts(b.cond());
             self.narrow.extend(when_true.iter().cloned());
-            self.block(&b.body);
+            self.block(b.body());
             self.narrow.truncate(mark);
-            if flow::block_flow(&b.body, &self.unknown_stmts) != flow::Flow::Exits {
+            if flow::block_flow(b.body(), &self.unknown_stmts) != flow::Flow::Exits {
                 let mut entry = prior_false.clone();
                 entry.extend(when_true);
                 falls.push(entry);
@@ -85,7 +85,7 @@ impl Checker<'_> {
         }
     }
 
-    pub(crate) fn condition(&mut self, cond: &Expr) {
+    pub(crate) fn condition(&mut self, cond: v::Expr) {
         let t = self.synth(cond);
         if t.is_error() || t == Type::Bool {
             return;
@@ -100,7 +100,7 @@ impl Checker<'_> {
         };
         self.err(
             Diagnostic::error(
-                cond.span,
+                cond.span(),
                 format!("a condition must be `bool`, found `{t}`"),
             )
             .with_note(format!("{NO_TRUTHINESS}{suggestion}")),
