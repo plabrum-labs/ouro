@@ -2,11 +2,11 @@
 # the contracts the compiler's operators, indexing and comprehensions call.
 #
 # Not registered yet: `int`, `str`, `list` and the rest are still the
-# compiler's, so this file is only parsed and formatted. G11 registers it
-# with the contracts; G12 and G13 move each type here and delete its tables
+# compiler's, so this file is only parsed and formatted. OURO-47 registers it
+# with the contracts; OURO-48 and OURO-49 move each type here and delete its tables
 # in the compiler; `rust.Str`, `rust.List`, `rust.Dict` and `rust.Iter` join
 # `constructs/rust` `NAMES` then.
-# TODO(G11, G12, G13) every `...` below.
+# TODO(OURO-47, OURO-48, OURO-49) every `...` below.
 
 
 # `a + b`, `a - b`, `a * b`, `a / b`, `a // b`, `a % b`, `a ** b`, `-a`. Like
@@ -124,7 +124,7 @@ record int(rust.i64) implements Add[int, int], Sub[int, int], Mul[int, int], Flo
     def display(self) -> str:
         return int_show(self)
 
-    # TODO(G12) `checked_add(a, b)` and the others, as methods: `None` on overflow.
+    # TODO(OURO-48) `checked_add(a, b)` and the others, as methods: `None` on overflow.
     def checked_add(self, other: int) -> int | None: ...
 
     def checked_sub(self, other: int) -> int | None: ...
@@ -199,7 +199,7 @@ record str(rust.Str) implements Add[str, str], Mul[int, str], Index[int, str | N
     def display(self) -> str:
         return self
 
-    # TODO(G13) the methods `StrMethod` has today.
+    # TODO(OURO-49) the methods `StrMethod` has today.
     def startswith(self, prefix: str) -> bool: ...
 
     def endswith(self, suffix: str) -> bool: ...
@@ -225,7 +225,7 @@ record str(rust.Str) implements Add[str, str], Mul[int, str], Index[int, str | N
     def find(self, sub: str) -> int | None: ...
 
 
-# TODO(G13) `record list[T](rust.List[T])`: a generic record can't wrap a
+# TODO(OURO-49) `record list[T](rust.List[T])`: a generic record can't wrap a
 # value yet, so the parser and the checker learn that first.
 record list[T] implements Add[list[T], list[T]], Index[int, T | None], Slice[list[T]], Iterable[T]:
     value: rust.List[T]
@@ -242,7 +242,7 @@ record list[T] implements Add[list[T], list[T]], Index[int, T | None], Slice[lis
     def items(self) -> rust.Iter[T]:
         return list_iter(self)
 
-    # TODO(G13) the methods `ListMethod` has today; `in` and `==` need
+    # TODO(OURO-49) the methods `ListMethod` has today; `in` and `==` need
     # `[T: Eq]` implementations outside the record.
     def map[U](self, f: fn(T) -> U) -> list[U]: ...
 
@@ -288,7 +288,7 @@ record dict[K, V] implements Index[K, V | None], Contains[K], Iterable[K]:
     def items(self) -> rust.Iter[K]:
         return dict_keys_iter(self)
 
-    # TODO(G13) the methods `DictMethod` has today.
+    # TODO(OURO-49) the methods `DictMethod` has today.
     def get(self, k: K) -> V | None: ...
 
     def set(self, k: K, v: V) -> dict[K, V]: ...
@@ -302,7 +302,7 @@ record dict[K, V] implements Index[K, V | None], Contains[K], Iterable[K]:
     def pairs(self) -> list[tuple[K, V]]: ...
 
 
-# TODO(G13) the built-in functions `Builtin` has today, except `replace`,
+# TODO(OURO-49) the built-in functions `Builtin` has today, except `replace`,
 # `collect` and `definition`, which stay in the compiler.
 def print[T: Display](x: T) -> None: ...
 

@@ -503,7 +503,7 @@ macro update(use: Use) -> Syntax:
 
 
 # Queries: `session.query(Post).where(Post.likes > 3).order_by(Post.id.desc()).all()`.
-# TODO(G5) every `...` below.
+# TODO(OURO-41) every `...` below.
 
 
 # One term of ORDER BY.
@@ -532,7 +532,7 @@ record Subquery[V]:
     sql: str
     params: list[Value]
 
-    # TODO(G5) `field IN (subquery)`; `in` calls it once there is a contract for `in`.
+    # TODO(OURO-41) `field IN (subquery)`; `in` calls it once there is a contract for `in`.
     def has[T](self, field: Field[T, V]) -> Condition[T]: ...
 
 
@@ -550,47 +550,47 @@ record Query[T]:
     max_rows: int | None = None
     skipped: int = 0
 
-    # TODO(G5) keeps the rows where `cond` holds; every `where` must hold.
+    # TODO(OURO-41) keeps the rows where `cond` holds; every `where` must hold.
     def where(self, cond: Condition[T]) -> Query[T]: ...
 
-    # TODO(G5) fills the relationship `rel` with a JOIN, so reading it doesn't trap.
+    # TODO(OURO-41) fills the relationship `rel` with a JOIN, so reading it doesn't trap.
     def load[R](self, rel: Field[T, R]) -> Query[T]: ...
 
-    # TODO(G5) sorts by `order`, after the orders already given.
+    # TODO(OURO-41) sorts by `order`, after the orders already given.
     def order_by(self, order: Order[T]) -> Query[T]: ...
 
-    # TODO(G5) at most `n` rows.
+    # TODO(OURO-41) at most `n` rows.
     def limit(self, n: int) -> Query[T]: ...
 
-    # TODO(G5) skips the first `n` rows.
+    # TODO(OURO-41) skips the first `n` rows.
     def offset(self, n: int) -> Query[T]: ...
 
-    # TODO(G5) one column of the matching rows, for `in`.
+    # TODO(OURO-41) one column of the matching rows, for `in`.
     def select[V: SqlValue](self, field: Field[T, V]) -> Subquery[V]: ...
 
-    # TODO(G5) runs the query.
+    # TODO(OURO-41) runs the query.
     def all(self) -> list[T]: ...
 
-    # TODO(G5) the first matching row, with LIMIT 1.
+    # TODO(OURO-41) the first matching row, with LIMIT 1.
     def first(self) -> T | None: ...
 
-    # TODO(G5) SELECT COUNT(*) over the conditions, ignoring limit and offset.
+    # TODO(OURO-41) SELECT COUNT(*) over the conditions, ignoring limit and offset.
     def count(self) -> int: ...
 
-    # TODO(G5) whether a row matches, with SELECT EXISTS.
+    # TODO(OURO-41) whether a row matches, with SELECT EXISTS.
     def exists(self) -> bool: ...
 
-    # TODO(G5) deletes the matching rows and returns how many.
+    # TODO(OURO-41) deletes the matching rows and returns how many.
     def delete(self) -> int: ...
 
-    # TODO(G5) runs the query and applies `f` to each row.
+    # TODO(OURO-41) runs the query and applies `f` to each row.
     def map[U](self, f: fn(T) -> U) -> list[U]: ...
 
 
-# TODO(G5) `session.query(Post)`: a `Query[Post]` in the session.
+# TODO(OURO-41) `session.query(Post)`: a `Query[Post]` in the session.
 macro query(use: Use) -> Syntax:
     return error(use.syntax, "`query` isn't implemented yet")
 
 
-# TODO(G5) `session.query(Post).where(...).update(likes=0)`: an UPDATE of the
+# TODO(OURO-41) `session.query(Post).where(...).update(likes=0)`: an UPDATE of the
 # matching rows; the `update` macro sees a `Query` receiver and makes it.

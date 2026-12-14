@@ -1,11 +1,11 @@
 # The implicit `dates` module: `Date` and `DateTime` as records over Rust.
 #
 # Not registered yet: `Date` and `DateTime` are still the compiler's (see
-# `constructs/dates`), so this file is only parsed and formatted. G14
+# `constructs/dates`), so this file is only parsed and formatted. OURO-50
 # registers it, adds `rust.Date` and `rust.DateTime` to `constructs/rust`
 # `NAMES`, moves `parse_date`, `parse_datetime` and the date `Json` code from
 # `json.ouro` here, and deletes the date code in `pipeline/`.
-# TODO(G14) every `...` below.
+# TODO(OURO-50) every `...` below.
 
 
 enum Weekday implements Eq:
@@ -32,10 +32,10 @@ record Date(rust.Date) implements Ord, Eq, Show, Display:
     def display(self) -> str:
         return date_iso(self)
 
-    # TODO(G14) `None` when there is no such day.
+    # TODO(OURO-50) `None` when there is no such day.
     def of(year: int, month: int, day: int) -> Date | None: ...
 
-    # TODO(G14) `YYYY-MM-DD`.
+    # TODO(OURO-50) `YYYY-MM-DD`.
     def parse(text: str) -> Date | None: ...
 
     property year(self) -> int: ...
@@ -61,7 +61,7 @@ record DateTime(rust.DateTime) implements Ord, Eq, Show, Display:
     def display(self) -> str:
         return datetime_iso(self)
 
-    # TODO(G14) `None` when there is no such moment.
+    # TODO(OURO-50) `None` when there is no such moment.
     def of(
         year: int,
         month: int,
@@ -72,7 +72,7 @@ record DateTime(rust.DateTime) implements Ord, Eq, Show, Display:
         offset_minutes: int,
     ) -> DateTime | None: ...
 
-    # TODO(G14) RFC 3339.
+    # TODO(OURO-50) RFC 3339.
     def parse(text: str) -> DateTime | None: ...
 
     property date(self) -> Date: ...
@@ -86,5 +86,5 @@ record DateTime(rust.DateTime) implements Ord, Eq, Show, Display:
     property offset_minutes(self) -> int: ...
 
 
-# TODO(G14) the current moment, in UTC.
+# TODO(OURO-50) the current moment, in UTC.
 def now() -> DateTime: ...

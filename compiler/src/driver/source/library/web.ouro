@@ -1,6 +1,6 @@
 # The web library: requests, responses, routers, and the `router`, `detail`,
 # `listing` and `action` macros.
-# TODO(G6, G7) every `...` and every macro that returns "isn't implemented yet".
+# TODO(OURO-42, OURO-43) every `...` and every macro that returns "isn't implemented yet".
 
 from json import Json, Names
 from macros import Syntax, Use, error
@@ -14,10 +14,10 @@ record Request:
     body: str = ""
     headers: list[tuple[str, str]] = []
 
-    # TODO(G6) the first value of the header `name`, matched ignoring case.
+    # TODO(OURO-42) the first value of the header `name`, matched ignoring case.
     def header(self, name: str) -> str | None: ...
 
-    # TODO(G6) the token of an `Authorization: Bearer <token>` header.
+    # TODO(OURO-42) the token of an `Authorization: Bearer <token>` header.
     def bearer(self) -> str | None: ...
 
 
@@ -29,7 +29,7 @@ record Response:
     def not_found() -> Response:
         return Response(status=404, body="")
 
-    # TODO(G6) `value` encoded with `names`.
+    # TODO(OURO-42) `value` encoded with `names`.
     def json[T: Json](value: T, names: Names, status: int = 200) -> Response: ...
 
 
@@ -45,21 +45,21 @@ record Router:
     routes: list[Route]
     names: Names = Names.AsWritten
 
-    # TODO(G6) the route whose method and path match, `{id}` matching one segment.
+    # TODO(OURO-42) the route whose method and path match, `{id}` matching one segment.
     def find(self, method: str, path: str) -> Route | None: ...
 
 
-# TODO(G6) sends `request` to the route it names; a 404 if none does.
+# TODO(OURO-42) sends `request` to the route it names; a 404 if none does.
 def handle(app: Router, request: Request) -> Response: ...
 
 
-# TODO(G6) creates the app-scoped dependencies once, then answers HTTP requests
+# TODO(OURO-42) creates the app-scoped dependencies once, then answers HTTP requests
 # on 127.0.0.1:`port` (`0` picks a free port) one at a time until Ctrl-C, and
 # cleans the dependencies up in reverse.
 def serve(app: Router, port: int) -> None: ...
 
 
-# TODO(G6) `router posts(path="/posts", routes=[...], guards=[...], names=...)`:
+# TODO(OURO-42) `router posts(path="/posts", routes=[...], guards=[...], names=...)`:
 # a `Router` value whose routes are prefixed with `path`, take their
 # dependencies by parameter name (closest layer first) and run `guards`
 # outermost first; a duplicate method and path is an error. Without `path`,
@@ -68,7 +68,7 @@ macro router(use: Use) -> Syntax:
     return error(use.syntax, "`router` isn't implemented yet")
 
 
-# TODO(G6) `detail get_post on post_actions -> PostSchema:` + body: a `GET /{id}`
+# TODO(OURO-42) `detail get_post on post_actions -> PostSchema:` + body: a `GET /{id}`
 # route that loads the row with the group's `load` and runs the body.
 macro detail(use: Use) -> Syntax:
     return error(use.syntax, "`detail` isn't implemented yet")
@@ -83,15 +83,15 @@ record Page[T] implements Json:
     has_more: bool
 
 
-# TODO(G7) a page of a list held in memory.
+# TODO(OURO-43) a page of a list held in memory.
 def page_of[T](items: list[T], limit: int, offset: int) -> Page[T]: ...
 
 
-# TODO(G7) a page of a query: COUNT for the total, then LIMIT and OFFSET.
+# TODO(OURO-43) a page of a query: COUNT for the total, then LIMIT and OFFSET.
 def page_of_query[T](q: Query[T], limit: int, offset: int) -> Page[T]: ...
 
 
-# TODO(G7) `listing posts(sort=[...], search=[...], filters=[...], actions=...)
+# TODO(OURO-43) `listing posts(sort=[...], search=[...], filters=[...], actions=...)
 # -> list[PostItem]:` + body returning a `Query` or a list: a `POST
 # /lists/posts` route; sort, search and filters run in SQL for a query.
 macro listing(use: Use) -> Syntax:
@@ -123,7 +123,7 @@ record ActionDisabled implements Json:
     status: int = 409
 
 
-# TODO(G7) `action delete on post_actions(label="Delete", confirm=..., ...):`
+# TODO(OURO-43) `action delete on post_actions(label="Delete", confirm=..., ...):`
 # with hooks `available`, `disabled` and `run`: a `POST /{id}/delete` route that
 # checks `available` (403), then `disabled` (409), then runs `run`; an error
 # `run` returns is a response, one it raises is a 500.

@@ -1,7 +1,7 @@
 # Regular expressions, written over `extern def`; replaces the compiler's
 # internal `ouro_regex` module and its `full_match` built-in.
-# TODO(G14) every `...` below, then delete `Builtin::FullMatch`.
+# TODO(OURO-50) every `...` below, then delete `Builtin::FullMatch`.
 
 
-# TODO(G14) whether the whole of `s` matches `pattern`.
+# TODO(OURO-50) whether the whole of `s` matches `pattern`.
 def full_match(s: str, pattern: str) -> bool: ...
