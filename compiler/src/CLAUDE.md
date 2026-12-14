@@ -10,7 +10,7 @@
 
 Older code that mixes constructs is still in `pipeline/` (all of dates, for example). If a construct's folder doesn't have it, grep `pipeline/`.
 
-`constructs/{web,orm,deps,guards}` and `library/legacy_*.ouro` are the old compiler-known web framework, being replaced by Ouro libraries (see `constructs/macros/PLAN.md`). Don't extend them.
+`constructs/{web,orm,deps,guards}` and `library/legacy_*.ouro` are the old compiler-known web framework, being replaced by Ouro libraries. Don't extend them.
 
 ## A construct folder
 

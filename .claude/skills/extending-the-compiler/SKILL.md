@@ -5,7 +5,7 @@ description: How to change the Ouro compiler, runtime and shipped libraries: add
 
 # Extending the compiler
 
-Read `CLAUDE.md` (principles, tests, commands) and `compiler/src/CLAUDE.md` (layout, pipeline, lowering, macros) first. For macro and library work, `compiler/src/constructs/macros/PLAN.md` is the plan. To write the Ouro side, use the `writing-ouro` skill.
+Read `CLAUDE.md` (principles, tests, commands) and `compiler/src/CLAUDE.md` (layout, pipeline, lowering, macros) first. To write the Ouro side, use the `writing-ouro` skill.
 
 Principle 8 decides where code goes: a feature belongs in an Ouro library unless it can't be written in Ouro. If library code is painful to write, the fix is a better Ouro primitive, not moving the library into the compiler.
 

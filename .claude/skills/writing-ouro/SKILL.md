@@ -209,4 +209,4 @@ Read the module's source in `compiler/src/driver/source/library/<name>.ouro` bef
 
 `examples/NAME/` holds `main.ouro`, `expected.stdout`, `README.md` and a `justfile` (`just run`, `just test`, `just update`). An example is a program someone would write, not a feature checklist. It should run in well under a second. Check `expected.stdout` by hand.
 
-This skill describes the language as it is now. When a feature lands (see `compiler/src/constructs/macros/PLAN.md`), update the tables above in the same change.
+This skill describes the language as it is now. When a feature lands, update the tables above in the same change.
