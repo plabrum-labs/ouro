@@ -1,18 +1,18 @@
 //! Contracts for types: a record that implements one gets a copy of each
 //! default hook it doesn't write itself, with `Self` made the record.
 
-use ouro_rt::syntax::Kind;
 use std::collections::{HashMap, HashSet};
 
-use ouro_rt::macros::Node;
+use ouro_rt::macros::Node as Wire;
+use ouro_rt::syntax::{Kind, Node};
 
-use super::decode::{Dec, Expansion};
-use super::encode::{Enc, Origin};
-use super::expand::Expander;
+use super::decode::{Dec, Enc, Expansion, Origin};
+use super::derive::{has_method, implemented, push_member, type_name};
+use super::expand::{has, name_of, Expander};
 use crate::driver::diag::Diagnostic;
 use crate::driver::source::ModuleInfo;
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
+use crate::pipeline::ast::{Decl, DeclHead, Member};
 
 pub fn takes_self(h: &Decl) -> bool {
     h.params
@@ -29,21 +29,39 @@ pub fn is_type_contract(d: &Decl) -> bool {
             .any(|m| matches!(m, Member::Decl(h) if takes_self(h)))
 }
 
+/// `takes_self` of a hook node.
+fn hook_takes_self(h: &Node) -> bool {
+    let ps = h.part("params");
+    !ps.is_absent()
+        && ps.parts("items").first().is_some_and(|p| {
+            p.kind == Kind::Param && &*p.part("name").text == "self" && p.part("ty").is_absent()
+        })
+}
+
+/// `is_type_contract` of a declaration node.
+fn is_type_contract_node(d: &Node) -> bool {
+    d.kind == Kind::Contract
+        && d.part("members")
+            .parts("items")
+            .iter()
+            .any(|m| m.kind.is_decl() && hook_takes_self(m))
+}
+
 pub(crate) fn type_contracts(
     infos: &[ModuleInfo],
-    originals: &[Vec<Decl>],
-) -> HashMap<(usize, String), Decl> {
+    originals: &[Vec<Node>],
+) -> HashMap<(usize, String), Node> {
     let mut out = HashMap::new();
     for (m, ds) in originals.iter().enumerate().take(infos.len()) {
-        for d in ds.iter().filter(|d| is_type_contract(d)) {
-            out.insert((m, d.name.name.clone()), d.clone());
+        for d in ds.iter().filter(|d| is_type_contract_node(d)) {
+            out.insert((m, name_of(d).to_string()), d.clone());
         }
     }
     out
 }
 
 impl Expander<'_> {
-    fn type_contract(&self, name: &str) -> Option<Decl> {
+    fn type_contract(&self, name: &str) -> Option<Node> {
         let m = self.cur;
         [Some(m), self.imported_from(m, name), self.prelude]
             .into_iter()
@@ -51,75 +69,73 @@ impl Expander<'_> {
             .find_map(|t| self.type_contracts.get(&(t, name.to_string())).cloned())
     }
 
-    pub(crate) fn unroll(&mut self, decls: &mut [Decl]) {
-        for d in decls.iter_mut().filter(|d| is_type_contract(d)) {
-            for m in &mut d.members {
-                if let Member::Decl(h) = m {
-                    if h.body.is_some() && !d.type_params.is_empty() {
-                        self.diags.push(Diagnostic::error(
-                            h.name.span,
-                            "a contract with type parameters can't have default hooks yet",
-                        ));
-                    }
-                    h.body = None;
+    pub(crate) fn unroll(&mut self, decls: &mut [Node]) {
+        for d in decls.iter_mut().filter(|d| is_type_contract_node(d)) {
+            let generic = !d.part("tparams").parts("items").is_empty();
+            for h in d.part_mut("members").parts_mut("items") {
+                if !h.kind.is_decl() {
+                    continue;
                 }
+                if has(h, "body") && generic {
+                    self.diags.push(Diagnostic::error(
+                        h.part("name").span,
+                        "a contract with type parameters can't have default hooks yet",
+                    ));
+                }
+                *h.part_mut("body") = Node::absent(h.span);
             }
         }
         for d in decls
             .iter_mut()
-            .filter(|d| matches!(d.head, DeclHead::Record | DeclHead::Enum))
+            .filter(|d| matches!(d.kind, Kind::Record | Kind::Enum))
         {
-            let Some(rel) = d.relation.clone() else {
-                continue;
-            };
-            for target in rel.targets() {
-                let TypeExprKind::Name { name, .. } = &target.kind else {
+            for target in implemented(d).to_vec() {
+                let Some(name) = type_name(&target) else {
                     continue;
                 };
-                let Some(contract) = self.type_contract(&name.name) else {
+                let Some(contract) = self.type_contract(name) else {
                     continue;
                 };
-                for m in &contract.members {
-                    let Member::Decl(hook) = m else {
-                        continue;
-                    };
-                    let written = d
-                        .members
-                        .iter()
-                        .any(|x| matches!(x, Member::Decl(f) if f.name.name == hook.name.name));
-                    if written {
+                for hook in contract
+                    .part("members")
+                    .parts("items")
+                    .iter()
+                    .filter(|m| m.kind.is_decl())
+                {
+                    let hook_name = name_of(hook);
+                    if has_method(d, hook_name) {
                         continue;
                     }
-                    if hook.body.is_none() {
-                        if self.derive_failed.contains(&d.name.name) || d.value.is_some() {
+                    if !has(hook, "body") {
+                        if self.derive_failed.contains(name_of(d)) || has(d, "value") {
                             continue;
                         }
                         self.diags.push(
                             Diagnostic::error(
                                 target.span,
                                 format!(
-                                    "`{}` implements `{}`, so it needs a method `{}`",
-                                    d.name.name, name.name, hook.name.name
+                                    "`{}` implements `{name}`, so it needs a method `{hook_name}`",
+                                    name_of(d)
                                 ),
                             )
                             .with_note("the contract has no default for it"),
                         );
                         continue;
                     }
-                    if !contract.type_params.is_empty() {
+                    if !contract.part("tparams").parts("items").is_empty() {
                         continue;
                     }
-                    if let Some(method) = self.copy_hook(hook, d, &name.name, target.span) {
-                        d.members.push(Member::Decl(method));
+                    if let Some(method) = self.copy_hook(hook, d, name, target.span) {
+                        push_member(d, method);
                     }
                 }
             }
         }
     }
 
-    fn copy_hook(&mut self, hook: &Decl, record: &Decl, contract: &str, at: Span) -> Option<Decl> {
+    fn copy_hook(&mut self, hook: &Node, record: &Node, contract: &str, at: Span) -> Option<Node> {
         let mut enc = Enc::user();
-        let mut node = enc.decl(hook);
+        let mut node = enc.wire(hook);
         let Origin::User { spans, .. } = enc.origin else {
             return None;
         };
@@ -130,13 +146,14 @@ impl Expander<'_> {
             .map(|s| self.fresh(if prelude { at } else { s }))
             .collect();
         let tparams: Vec<String> = record
-            .type_params
+            .part("tparams")
+            .parts("items")
             .iter()
-            .map(|p| p.name.name.clone())
+            .map(|p| p.part("name").text.to_string())
             .collect();
         let mut cx = Subst {
-            record: &record.name.name,
-            record_span: record.name.span,
+            record: name_of(record),
+            record_span: record.part("name").span,
             tparams: &tparams,
             spans: &mut spans,
             next_mark: &mut self.next_mark,
@@ -145,7 +162,7 @@ impl Expander<'_> {
         for (i, s) in spans.iter().enumerate() {
             let x = Expansion {
                 macro_name: contract.to_string(),
-                code: Some(code.get(i).copied().unwrap_or(hook.name.span)),
+                code: Some(code.get(i).copied().unwrap_or(hook.part("name").span)),
                 at_use: None,
                 op_span: None,
                 contract: true,
@@ -184,7 +201,7 @@ struct Subst<'a> {
 }
 
 impl Subst<'_> {
-    fn node(&mut self, n: &mut Node) {
+    fn node(&mut self, n: &mut Wire) {
         if n.kind == Kind::Name && n.text == "Self" && n.children.is_empty() {
             n.text = self.record.to_string();
             n.at = self.at(self.record_span);
@@ -195,9 +212,9 @@ impl Subst<'_> {
             let at = self.at(self.record_span);
             n.at = at;
             n.children =
-                std::iter::once(Node::leaf(Kind::Name, self.record, at))
+                std::iter::once(Wire::leaf(Kind::Name, self.record, at))
                     .chain(self.tparams.iter().map(|p| {
-                        Node::new(Kind::TName, "", vec![Node::leaf(Kind::Name, p, at)], at)
+                        Wire::new(Kind::TName, "", vec![Wire::leaf(Kind::Name, p, at)], at)
                     }))
                     .collect();
             return;

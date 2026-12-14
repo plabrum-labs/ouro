@@ -3,8 +3,7 @@ use std::collections::{HashMap, HashSet};
 
 use ouro_rt::macros::{fill, set_counter, Hole, Node};
 
-use super::decode::{Dec, Expansion};
-use super::encode::{Enc, Origin};
+use super::decode::{Dec, Enc, Expansion, Origin};
 use crate::driver::span::{FileId, Span};
 use crate::pipeline::parser::parse;
 
@@ -46,7 +45,8 @@ fn declarations_survive_a_trip_through_nodes() {
     assert!(out.diagnostics.is_empty(), "{:#?}", out.diagnostics);
     for decl in &out.module.decls {
         let mut enc = Enc::user();
-        let node = Node::from_json(&enc.decl(decl).to_json()).expect("valid JSON");
+        let wire = enc.wire(&crate::pipeline::ast::lower::decl(decl));
+        let node = Node::from_json(&wire.to_json()).expect("valid JSON");
         let Origin::User { spans, .. } = &enc.origin else {
             unreachable!()
         };
@@ -70,6 +70,7 @@ fn declarations_survive_a_trip_through_nodes() {
         };
         let back = dec
             .decl(&node)
+            .map(|n| crate::pipeline::ast::lift::decl(&n))
             .unwrap_or_else(|| panic!("{}: {:?}", decl.name.name, dec.diags));
         assert!(dec.diags.is_empty(), "{:#?}", dec.diags);
         assert_eq!(shape(format!("{back:#?}")), shape(format!("{decl:#?}")));

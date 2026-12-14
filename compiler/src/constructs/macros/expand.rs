@@ -1,20 +1,21 @@
 //! The expand stage: after the modules are linked and before names are
 //! resolved, run every macro use and splice in what it returns, until none
 //! are left. Modules go in dependency order, so a macro library and
-//! anything `definition` reads are already expanded.
+//! anything `definition` reads are already expanded. It works on the
+//! syntax tree; the AST later stages read is lifted from it once, at the end.
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use ouro_rt::macros::Node;
+use ouro_rt::macros::Node as Wire;
+use ouro_rt::syntax::{view as v, Kind, Node};
 
-use super::decode::{Dec, Expansion};
-use super::encode::{Enc, Origin};
+use super::decode::{Dec, Enc, Expansion, Origin};
 use super::run::{Ran, Runner};
 use crate::driver::diag::Diagnostic;
 use crate::driver::source::{link, ModuleInfo, ParsedFile, Program, PRELUDE_FILE};
 use crate::driver::span::{FileId, SourceMap, Span};
-use crate::pipeline::ast::*;
+use crate::pipeline::ast::{lift, lower, ImportKind, Module};
 
 pub(crate) const MAX_DEPTH: usize = 64;
 
@@ -29,14 +30,25 @@ pub fn expand(
     expand_with(program, map, &mut runner)
 }
 
+/// A declaration's name.
+pub(crate) fn name_of(d: &Node) -> &str {
+    &d.part("name").text
+}
+
+/// Whether an optional part of a declaration is there.
+pub(crate) fn has(d: &Node, part: &str) -> bool {
+    !d.part(part).is_absent()
+}
+
 pub(crate) fn expand_with(
     program: &mut Program,
     map: Option<&SourceMap>,
     runner: &mut Runner,
 ) -> Vec<Diagnostic> {
     let infos = program.modules.clone();
-    let mut decls = std::mem::take(&mut program.module.decls);
-    let mut originals: Vec<Vec<Decl>> = Vec::new();
+    let mut decls: Vec<Node> = program.module.decls.iter().map(lower::decl).collect();
+    program.module.decls.clear();
+    let mut originals: Vec<Vec<Node>> = Vec::new();
     for info in infos.iter().rev() {
         originals.push(decls.split_off(info.decls.start));
     }
@@ -70,7 +82,7 @@ pub(crate) fn expand_with(
         x.derive(&mut out);
         x.unroll(&mut out);
         for d in &mut out {
-            x.walk_decl(d);
+            x.walk(d);
         }
         x.done.push(out);
     }
@@ -78,7 +90,7 @@ pub(crate) fn expand_with(
     let mut all = Vec::new();
     for (m, ds) in x.done.into_iter().enumerate() {
         let start = all.len();
-        all.extend(ds);
+        all.extend(ds.iter().map(lift::decl));
         program.modules[m].decls = start..all.len();
     }
     program.module.decls = all;
@@ -87,10 +99,11 @@ pub(crate) fn expand_with(
     x.diags
 }
 
-fn on_name(e: &Expr) -> Option<String> {
-    match &e.kind {
-        ExprKind::Name(n) => Some(n.clone()),
-        ExprKind::Field { name, .. } => Some(name.name.clone()),
+/// The name a use is `on`: `x` of `on x` or of `on m.x`.
+fn on_name(e: &Node) -> Option<String> {
+    match e.kind {
+        Kind::Name => Some(e.text.to_string()),
+        Kind::Attr => Some(e.part("name").text.to_string()),
         _ => None,
     }
 }
@@ -99,15 +112,15 @@ pub(crate) struct Expander<'a> {
     pub map: Option<&'a SourceMap>,
     pub runner: &'a mut Runner,
     pub infos: Vec<ModuleInfo>,
-    pub originals: Vec<Vec<Decl>>,
-    pub done: Vec<Vec<Decl>>,
-    pub type_contracts: HashMap<(usize, String), Decl>,
+    pub originals: Vec<Vec<Node>>,
+    pub done: Vec<Vec<Node>>,
+    pub type_contracts: HashMap<(usize, String), Node>,
     pub expansions: HashMap<Span, Expansion>,
     pub next_mark: u32,
     pub diags: Vec<Diagnostic>,
     /// `collect(target, item)`: the module that added it, the target, the
     /// item and the macro use.
-    pub contributions: Vec<(usize, Expr, Expr, Span)>,
+    pub contributions: Vec<(usize, Node, Node, Span)>,
     pub cur: usize,
     pub prelude: Option<usize>,
     pub macro_uses: Vec<(Span, usize, String)>,
@@ -117,7 +130,7 @@ pub(crate) struct Expander<'a> {
     /// Names of the current module's declarations not yet expanded.
     pub unexpanded: HashSet<String>,
     pub reading_deferred: bool,
-    pub spill: Vec<Decl>,
+    pub spill: Vec<Node>,
 }
 
 /// The module and file of a library macro.
@@ -148,7 +161,7 @@ impl Expander<'_> {
     pub(crate) fn has_macro(&self, m: usize, name: &str) -> bool {
         self.originals[m]
             .iter()
-            .any(|d| d.head == DeclHead::Macro && d.name.name == name)
+            .any(|d| d.kind == Kind::Macro && name_of(d) == name)
     }
 
     pub(crate) fn lib_macro(&self, m: usize, word: &str) -> Option<LibMacro> {
@@ -166,20 +179,20 @@ impl Expander<'_> {
     /// finish. A use waits while what it reads isn't expanded yet: a value
     /// other uses are `on`, or a later declaration of this module.
     fn tops(&mut self, m: usize) {
-        let mut queue: std::collections::VecDeque<Decl> = self.originals[m].clone().into();
+        let mut queue: std::collections::VecDeque<Node> = self.originals[m].clone().into();
         loop {
             let before = queue.len();
-            let mut waiting: Vec<Decl> = Vec::new();
+            let mut waiting: Vec<Node> = Vec::new();
             while let Some(d) = queue.pop_front() {
                 self.pending = queue
                     .iter()
                     .chain(&waiting)
-                    .filter_map(|x| x.on.as_ref().and_then(on_name))
+                    .filter_map(|x| on_name(x.part("on")))
                     .collect();
                 self.unexpanded = queue
                     .iter()
                     .chain(&waiting)
-                    .map(|x| x.name.name.clone())
+                    .map(|x| name_of(x).to_string())
                     .collect();
                 let mut out = Vec::new();
                 if let Some(d) = self.top(d, &mut out, 0) {
@@ -193,7 +206,10 @@ impl Expander<'_> {
             }
             if waiting.len() >= before {
                 for d in &waiting {
-                    let word = d.form.as_ref().map_or(d.name.span, |f| f.word.span);
+                    let word = match d.part("form").kind {
+                        Kind::FormHead => d.part("form").part("word").span,
+                        _ => d.part("name").span,
+                    };
                     self.diags.push(
                         Diagnostic::error(
                             word,
@@ -208,31 +224,30 @@ impl Expander<'_> {
         }
     }
 
-    fn top(&mut self, d: Decl, out: &mut Vec<Decl>, depth: usize) -> Option<Decl> {
-        let word = match (&d.head, &d.form) {
-            (DeclHead::Form, Some(f)) if !d.header_error => f.word.clone(),
-            _ => {
-                out.push(d);
-                return None;
-            }
-        };
-        if let Some(lib) = self.lib_macro(self.cur, &word.name) {
+    fn top(&mut self, d: Node, out: &mut Vec<Node>, depth: usize) -> Option<Node> {
+        let form = d.part("form");
+        if d.kind != Kind::Use || form.is_absent() || has(&d, "broken") {
+            out.push(d);
+            return None;
+        }
+        let word = form.part("word").clone();
+        if let Some(lib) = self.lib_macro(self.cur, &word.text) {
             self.macro_uses
-                .push((word.span, lib.module, word.name.clone()));
+                .push((word.span, lib.module, word.text.to_string()));
             if depth > MAX_DEPTH {
                 self.diags.push(Diagnostic::error(
                     word.span,
-                    format!("macro `{}` keeps making more macro uses", word.name),
+                    format!("macro `{}` keeps making more macro uses", word.text),
                 ));
                 return None;
             }
             let mut enc = Enc::user();
-            let node = enc.decl(&d);
-            let Some(ran) = self.run_lib(&lib, &word, node, &mut enc, d.span) else {
+            let node = enc.wire(&d);
+            let Some(ran) = self.run_lib(&lib, &word.text, node, &mut enc, d.span) else {
                 return std::mem::take(&mut self.reading_deferred).then_some(d);
             };
             let x = Expansion {
-                macro_name: word.name.clone(),
+                macro_name: word.text.to_string(),
                 code: None,
                 at_use: None,
                 op_span: None,
@@ -246,13 +261,13 @@ impl Expander<'_> {
             }
             return None;
         }
-        if self.has_macro(self.cur, &word.name) {
+        if self.has_macro(self.cur, &word.text) {
             self.diags.push(
                 Diagnostic::error(
                     word.span,
                     format!(
                         "the macro `{}` can't be used in the module that defines it",
-                        word.name
+                        word.text
                     ),
                 )
                 .with_note(
@@ -262,10 +277,10 @@ impl Expander<'_> {
             return None;
         }
         self.diags.push(
-            Diagnostic::error(word.span, format!("`{}` isn't a macro", word.name)).with_note(
+            Diagnostic::error(word.span, format!("`{}` isn't a macro", word.text)).with_note(
                 format!(
                     "a use like this one runs a macro, which is imported: `from mylib import {}`",
-                    word.name
+                    word.text
                 ),
             ),
         );
@@ -275,8 +290,8 @@ impl Expander<'_> {
     pub(crate) fn run_lib(
         &mut self,
         lib: &LibMacro,
-        word: &Ident,
-        node: Node,
+        word: &str,
+        node: Wire,
         enc: &mut Enc,
         use_span: Span,
     ) -> Option<Ran> {
@@ -297,10 +312,10 @@ impl Expander<'_> {
                 unexpanded,
                 deferred: false,
             };
-            let mut definition = |asked: Node| {
+            let mut definition = |asked: Wire| {
                 super::collect::definition(done, infos, *cur, enc, &asked, &mut reading)
             };
-            let out = runner.run_builtin(&word.name, node, &mut definition);
+            let out = runner.run_builtin(word, node, &mut definition);
             self.reading_deferred = reading.deferred;
             return match out {
                 Ok(_) | Err(_) if self.reading_deferred => None,
@@ -333,8 +348,8 @@ impl Expander<'_> {
             deferred: false,
         };
         let mut definition =
-            |asked: Node| super::collect::definition(done, infos, *cur, enc, &asked, &mut reading);
-        let out = runner.run(&key, &word.name, node, &mut definition);
+            |asked: Wire| super::collect::definition(done, infos, *cur, enc, &asked, &mut reading);
+        let out = runner.run(&key, word, node, &mut definition);
         self.reading_deferred = reading.deferred;
         match out {
             Ok(_) | Err(_) if self.reading_deferred => None,
@@ -364,7 +379,7 @@ impl Expander<'_> {
                 name: info.name.clone(),
                 ast: Module {
                     imports: info.imports.iter().map(|li| li.import.clone()).collect(),
-                    decls: self.originals[m].clone(),
+                    decls: self.originals[m].iter().map(lift::decl).collect(),
                     span: Span::point(info.file, 0),
                 },
                 library: info.library,
@@ -404,7 +419,7 @@ impl Expander<'_> {
         expansion: Expansion,
         macro_file: Option<FileId>,
         ran: Ran,
-        f: impl FnOnce(&mut Dec, &Node) -> T,
+        f: impl FnOnce(&mut Dec, &Wire) -> T,
     ) -> T {
         let Origin::User { spans } = &enc.origin else {
             unreachable!("a use is user code")
@@ -439,8 +454,8 @@ impl Expander<'_> {
         out
     }
 
-    fn builtin(&mut self, name: &str, node: Node, use_span: Span) -> Option<Ran> {
-        match self.runner.run_builtin(name, node, &mut |n: Node| n) {
+    fn builtin(&mut self, name: &str, node: Wire, use_span: Span) -> Option<Ran> {
+        match self.runner.run_builtin(name, node, &mut |n: Wire| n) {
             Ok(ran) => Some(ran),
             Err(e) => {
                 self.diags.push(Diagnostic::error(use_span, e));
@@ -451,108 +466,38 @@ impl Expander<'_> {
 
     // ----- uses inside code ----------------------------------------------------------
 
-    pub(crate) fn walk_decl(&mut self, d: &mut Decl) {
-        for p in d.params.iter_mut().flatten() {
-            if let Some(e) = &mut p.default {
-                self.walk_expr(e);
-            }
+    /// Expand the uses in `n` and under it: `and`, `or`, `elif` and
+    /// expression macros. A quote's own code is left as it is; only what
+    /// its holes compute runs here.
+    pub(crate) fn walk(&mut self, n: &mut Node) {
+        match n.kind {
+            Kind::If if n.parts("branches").len() > 1 => self.elif(n),
+            Kind::Binary => self.and_or(n),
+            _ => {}
         }
-        if let Some(e) = &mut d.init {
-            self.walk_expr(e);
+        self.expr_macro(n);
+        if n.kind == Kind::Quote {
+            for h in n.parts_mut("holes") {
+                self.walk(h.part_mut("expr"));
+            }
+            return;
         }
-        if let Some(b) = &mut d.body {
-            self.walk_block(b);
+        if n.children.is_empty() {
+            return;
         }
-        for m in &mut d.members {
-            match m {
-                Member::Field(f) => {
-                    if let Some(e) = &mut f.default {
-                        self.walk_expr(e);
-                    }
-                }
-                Member::Decl(x) => self.walk_decl(x),
-                Member::Const(c) => self.walk_expr(&mut c.value),
-            }
-        }
-    }
-
-    fn walk_block(&mut self, b: &mut Block) {
-        for s in &mut b.stmts {
-            self.walk_stmt(s);
-        }
-    }
-
-    fn walk_stmt(&mut self, s: &mut Stmt) {
-        if let StmtKind::If { branches, .. } = &s.kind {
-            if branches.len() > 1 {
-                self.elif(s);
-            }
-        }
-        match &mut s.kind {
-            StmtKind::Let { value, except, .. } => {
-                self.walk_expr(value);
-                if let Some(x) = except {
-                    self.walk_block(&mut x.block);
-                }
-            }
-            StmtKind::Return(e) | StmtKind::Raise(e) => {
-                if let Some(e) = e {
-                    self.walk_expr(e);
-                }
-            }
-            StmtKind::If {
-                branches,
-                else_body,
-            } => {
-                for b in branches {
-                    self.walk_expr(&mut b.cond);
-                    self.walk_block(&mut b.body);
-                }
-                if let Some(b) = else_body {
-                    self.walk_block(b);
-                }
-            }
-            StmtKind::Expr(e) => self.walk_expr(e),
-            StmtKind::Try { body, arms, .. } => {
-                self.walk_block(body);
-                for a in arms {
-                    if let Some(g) = &mut a.guard {
-                        self.walk_expr(g);
-                    }
-                    self.walk_block(&mut a.body);
-                }
-            }
-            StmtKind::Match { scrutinee, arms } => {
-                self.walk_expr(scrutinee);
-                for a in arms {
-                    if let Some(g) = &mut a.guard {
-                        self.walk_expr(g);
-                    }
-                    self.walk_block(&mut a.body);
-                }
-            }
-            StmtKind::Yield { value, .. } => self.walk_expr(value),
-            StmtKind::With { call, body, .. } => {
-                self.walk_expr(call);
-                self.walk_block(body);
-            }
-            StmtKind::Pass | StmtKind::Error => {}
+        for c in std::sync::Arc::make_mut(&mut n.children) {
+            self.walk(c);
         }
     }
 
     /// `if a: A elif b: B ...`: the `elif` macro turns everything from the
     /// first `elif` on into the `else` of the first `if`.
-    fn elif(&mut self, s: &mut Stmt) {
-        let StmtKind::If {
-            branches,
-            else_body,
-        } = &mut s.kind
-        else {
-            return;
-        };
-        // Clones: if the macro fails, the `if` stays as it was.
-        let mut rest = branches[1..].to_vec();
-        let second = rest.remove(0);
+    fn elif(&mut self, s: &mut Node) {
+        let branches = s.parts("branches");
+        let else_body = s.part("else_body");
+        let else_body = (!else_body.is_absent()).then(|| else_body.clone());
+        let second = branches[1].clone();
+        let rest = branches[2..].to_vec();
         let after = if rest.is_empty() {
             else_body.clone()
         } else {
@@ -560,16 +505,7 @@ impl Expander<'_> {
                 .as_ref()
                 .map_or(rest[rest.len() - 1].span, |b| b.span);
             let span = rest[0].span.to(end);
-            Some(Block {
-                stmts: vec![Stmt {
-                    kind: StmtKind::If {
-                        branches: rest,
-                        else_body: else_body.clone(),
-                    },
-                    span,
-                }],
-                span,
-            })
+            Some(v::Block::new(span, vec![v::If::new(span, rest, else_body)]))
         };
         let use_span = match &after {
             Some(b) => second.span.to(b.span),
@@ -579,9 +515,9 @@ impl Expander<'_> {
         let node = enc.clause_use(
             "elif",
             second.span,
-            &[&second.cond],
-            Some(&second.body),
-            after.as_ref(),
+            vec![second.part("cond").clone()],
+            Some(second.part("body").clone()),
+            after,
         );
         let Some(ran) = self.builtin("elif", node, use_span) else {
             return;
@@ -596,7 +532,8 @@ impl Expander<'_> {
         let stmts = self.decode(&enc, use_span, x, None, ran, |dec, n| {
             dec.stmts(std::slice::from_ref(n))
         });
-        branches.truncate(1);
+        let first = s.parts("branches")[0].clone();
+        s.set_parts("branches", vec![first]);
         let span = self.fresh(use_span);
         let made = Expansion {
             macro_name: "elif".into(),
@@ -606,99 +543,30 @@ impl Expander<'_> {
             contract: false,
         };
         self.expansions.insert(span, made);
-        *else_body = Some(Block { stmts, span });
+        *s.part_mut("else_body") = v::Block::new(span, stmts);
     }
 
-    pub(crate) fn walk_expr(&mut self, e: &mut Expr) {
-        if let ExprKind::Binary {
-            op: op @ (BinOp::And | BinOp::Or),
-            op_span,
-            lhs,
-            rhs,
-        } = &e.kind
-        {
-            let name = op.as_str();
-            let op_span = *op_span;
-            let mut enc = Enc::user();
-            let node = enc.clause_use(name, e.span, &[lhs, rhs], None, None);
-            if let Some(ran) = self.builtin(name, node, e.span) {
-                let x = Expansion {
-                    macro_name: name.into(),
-                    code: None,
-                    at_use: None,
-                    op_span: Some(op_span),
-                    contract: false,
-                };
-                *e = self.decode(&enc, e.span, x, None, ran, |dec, n| dec.expr(n));
-            }
-        }
-        self.expr_macro(e);
-        match &mut e.kind {
-            ExprKind::Call { func, args } => {
-                self.walk_expr(func);
-                for a in args {
-                    self.walk_expr(&mut a.value);
-                }
-            }
-            ExprKind::Field { base: x, .. } | ExprKind::Paren(x) | ExprKind::Spread(x) => {
-                self.walk_expr(x)
-            }
-            ExprKind::Unary { operand, .. } => self.walk_expr(operand),
-            ExprKind::Index { base: a, index: b } | ExprKind::Binary { lhs: a, rhs: b, .. } => {
-                self.walk_expr(a);
-                self.walk_expr(b);
-            }
-            ExprKind::Slice { base, lo, hi } => {
-                self.walk_expr(base);
-                for x in lo.iter_mut().chain(hi) {
-                    self.walk_expr(x);
-                }
-            }
-            ExprKind::List(items) | ExprKind::Tuple(items) | ExprKind::Dict(items) => {
-                for x in items {
-                    self.walk_expr(x);
-                }
-            }
-            ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
-                self.walk_expr(elem);
-                for c in clauses {
-                    match c {
-                        CompClause::For { iter: x, .. } | CompClause::If { cond: x, .. } => {
-                            self.walk_expr(x)
-                        }
-                    }
-                }
-            }
-            ExprKind::Cond {
-                then,
-                cond,
-                otherwise,
-            } => {
-                self.walk_expr(then);
-                self.walk_expr(cond);
-                self.walk_expr(otherwise);
-            }
-            ExprKind::Lambda(l) => self.walk_expr(&mut l.body),
-            ExprKind::FStr(parts) => {
-                for p in parts {
-                    if let FStrPart::Expr(x, _) = p {
-                        self.walk_expr(x);
-                    }
-                }
-            }
-            ExprKind::Quote(q) => {
-                for h in &mut q.holes {
-                    self.walk_expr(&mut h.expr);
-                }
-            }
-            ExprKind::Int(_)
-            | ExprKind::Float(_)
-            | ExprKind::Str(_)
-            | ExprKind::Bool(_)
-            | ExprKind::None
-            | ExprKind::Name(_)
-            | ExprKind::Hole(_)
-            | ExprKind::Error => {}
+    /// `a and b`, `a or b`: the built-in macros.
+    fn and_or(&mut self, e: &mut Node) {
+        let op = e.part("op");
+        let name = match &*op.text {
+            "and" => "and",
+            "or" => "or",
+            _ => return,
+        };
+        let op_span = op.span;
+        let mut enc = Enc::user();
+        let args = vec![e.part("lhs").clone(), e.part("rhs").clone()];
+        let node = enc.clause_use(name, e.span, args, None, None);
+        if let Some(ran) = self.builtin(name, node, e.span) {
+            let x = Expansion {
+                macro_name: name.into(),
+                code: None,
+                at_use: None,
+                op_span: Some(op_span),
+                contract: false,
+            };
+            *e = self.decode(&enc, e.span, x, None, ran, |dec, n| dec.expr(n));
         }
     }
 }

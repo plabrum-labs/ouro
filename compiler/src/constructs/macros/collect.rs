@@ -1,16 +1,16 @@
 //! `definition(name)` and compile-time lists: `collect(target, item)` adds
 //! to the `collected()` field of the record a top-level value builds.
 
-use ouro_rt::syntax::Kind;
 use std::collections::HashMap;
 
-use ouro_rt::macros::Node;
+use ouro_rt::macros::Node as Wire;
+use ouro_rt::syntax::{view as v, Kind, Node};
 
-use super::encode::Enc;
-use super::expand::Expander;
+use super::decode::Enc;
+use super::expand::{name_of, Expander};
 use crate::driver::diag::Diagnostic;
 use crate::driver::source::ModuleInfo;
-use crate::pipeline::ast::*;
+use crate::pipeline::ast::ImportKind;
 
 fn imported(infos: &[ModuleInfo], m: usize, name: &str) -> Option<usize> {
     infos[m]
@@ -32,7 +32,7 @@ fn module_imported(infos: &[ModuleInfo], m: usize, dotted: &str) -> Option<usize
         })
 }
 
-type Contribution = (usize, Expr, Expr, crate::driver::span::Span);
+type Contribution = (usize, Node, Node, crate::driver::span::Span);
 
 /// What `definition` knows about the use that asked: the contributions so
 /// far, and the names of values with unexpanded uses `on` them.
@@ -43,92 +43,98 @@ pub(crate) struct Reading<'a> {
     pub deferred: bool,
 }
 
+/// `m.x` of a macro's `definition(m.x)`: the module part and the name.
+fn attr_parts(asked: &Wire) -> Option<(&Wire, &Wire)> {
+    match &asked.children[..] {
+        [base, name] if asked.kind == Kind::Attr && base.kind == Kind::Name => Some((base, name)),
+        _ => None,
+    }
+}
+
 fn locate(
-    done: &[Vec<Decl>],
+    done: &[Vec<Node>],
     infos: &[ModuleInfo],
     m: usize,
-    asked: &Node,
+    asked: &Wire,
 ) -> Result<(usize, String), String> {
     let found = match asked.kind {
         Kind::Name => imported(infos, m, &asked.text)
             .or_else(|| {
                 done.get(m)
-                    .filter(|ds| ds.iter().any(|d| d.name.name == asked.text))
+                    .filter(|ds| ds.iter().any(|d| name_of(d) == asked.text))
                     .map(|_| m)
             })
             .map(|t| (t, asked.text.clone())),
-        Kind::Field => asked
-            .children
-            .first()
-            .filter(|b| b.kind == Kind::Name)
-            .and_then(|b| module_imported(infos, m, &b.text))
-            .map(|t| (t, asked.text.clone())),
+        Kind::Attr => attr_parts(asked)
+            .and_then(|(b, n)| Some((module_imported(infos, m, &b.text)?, n.text.clone()))),
         _ => return Err("`definition` needs a name, as in `definition(use.on)`".into()),
     };
+    let shown = attr_parts(asked).map_or(&asked.text, |(_, n)| &n.text);
     found.ok_or_else(|| {
         format!(
-            "`definition` reads this module's declarations and imported ones, and `{}` is neither",
-            asked.text
+            "`definition` reads this module's declarations and imported ones, and `{shown}` is neither"
         )
     })
 }
 
 fn record_in<'a>(
-    done: &'a [Vec<Decl>],
+    done: &'a [Vec<Node>],
     infos: &[ModuleInfo],
     m: usize,
     name: &str,
-) -> Option<&'a Decl> {
+) -> Option<&'a Node> {
     let find = |t: usize| {
         done.get(t)?
             .iter()
-            .find(|d| d.head == DeclHead::Record && d.name.name == name)
+            .find(|d| d.kind == Kind::Record && name_of(d) == name)
     };
     find(m).or_else(|| find(imported(infos, m, name)?))
 }
 
-fn collected_field(record: Option<&Decl>) -> Vec<String> {
+fn collected_field(record: Option<&Node>) -> Vec<String> {
     record
         .map(|r| {
-            r.members
+            r.part("members")
+                .parts("items")
                 .iter()
-                .filter_map(|mem| match mem {
-                    Member::Field(f) if f.default.as_ref().is_some_and(is_collected) => {
-                        Some(f.name.name.clone())
-                    }
-                    _ => None,
-                })
+                .filter(|f| f.kind == Kind::Field && is_collected(f.part("default")))
+                .map(|f| f.part("name").text.to_string())
                 .collect()
         })
         .unwrap_or_default()
 }
 
 fn value_in(
-    done: &[Vec<Decl>],
+    done: &[Vec<Node>],
     infos: &[ModuleInfo],
     m: usize,
-    target: &Expr,
+    target: &Node,
 ) -> Option<(usize, usize)> {
-    let (t, name) = match &target.kind {
-        ExprKind::Name(n) => {
+    let (t, name) = match target.kind {
+        Kind::Name => {
+            let n = &*target.text;
             if let Some(i) = done.get(m).and_then(|ds| {
                 ds.iter()
-                    .position(|d| d.head == DeclHead::Value && d.name.name == *n)
+                    .position(|d| d.kind == Kind::Value && name_of(d) == n)
             }) {
                 return Some((m, i));
             }
-            (imported(infos, m, n)?, n.clone())
+            (imported(infos, m, n)?, n.to_string())
         }
-        ExprKind::Field { base, name } => match &base.kind {
-            ExprKind::Name(b) => (module_imported(infos, m, b)?, name.name.clone()),
-            _ => return None,
-        },
+        Kind::Attr => {
+            let base = target.part("base");
+            if base.kind != Kind::Name {
+                return None;
+            }
+            let name = target.part("name").text.to_string();
+            (module_imported(infos, m, &base.text)?, name)
+        }
         _ => return None,
     };
     let i = done
         .get(t)?
         .iter()
-        .position(|d| d.head == DeclHead::Value && d.name.name == name)?;
+        .position(|d| d.kind == Kind::Value && name_of(d) == name)?;
     Some((t, i))
 }
 
@@ -137,14 +143,14 @@ fn value_in(
 /// value whose record has a `collected()` field comes with what was
 /// collected into it so far, unless uses `on` it are still unexpanded.
 pub(crate) fn definition(
-    done: &[Vec<Decl>],
+    done: &[Vec<Node>],
     infos: &[ModuleInfo],
     m: usize,
     enc: &mut Enc,
-    asked: &Node,
+    asked: &Wire,
     reading: &mut Reading,
-) -> Node {
-    let error = |msg: String| Node::new(Kind::Error, &msg, vec![asked.clone()], asked.at);
+) -> Wire {
+    let error = |msg: String| Wire::new(Kind::Error, &msg, vec![asked.clone()], asked.at);
     if asked.kind == Kind::Name && reading.unexpanded.contains(&asked.text) {
         reading.deferred = true;
         return error(format!("`{}` isn't expanded yet", asked.text));
@@ -155,7 +161,7 @@ pub(crate) fn definition(
     };
     let Some(i) = done
         .get(t)
-        .and_then(|ds| ds.iter().position(|d| d.name.name == name))
+        .and_then(|ds| ds.iter().position(|d| name_of(d) == name))
     else {
         return error(format!(
             "module `{}` has no declaration `{name}`",
@@ -163,10 +169,8 @@ pub(crate) fn definition(
         ));
     };
     let d = &done[t][i];
-    let field = d
-        .init
-        .as_ref()
-        .filter(|_| d.head == DeclHead::Value)
+    let field = Some(d.part("init"))
+        .filter(|_| d.kind == Kind::Value)
         .and_then(callee_name)
         .and_then(
             |r| match &collected_field(record_in(done, infos, t, r))[..] {
@@ -175,60 +179,57 @@ pub(crate) fn definition(
             },
         );
     let Some(field) = field else {
-        return enc.decl(d);
+        return enc.wire(d);
     };
     if reading.pending.contains(&name) {
         reading.deferred = true;
         return error(format!("`{name}` is still being collected into"));
     }
-    let items: Vec<Expr> = reading
+    let items: Vec<Node> = reading
         .contributions
         .iter()
         .filter(|(cm, target, ..)| value_in(done, infos, *cm, target) == Some((t, i)))
         .map(|(_, _, item, _)| item.clone())
         .collect();
     let mut d = d.clone();
-    if let Some(Expr {
-        kind: ExprKind::Call { args, .. },
-        span,
-    }) = &mut d.init
-    {
-        let span = *span;
-        args.push(Arg {
-            name: Some(Ident { name: field, span }),
-            value: Expr {
-                kind: ExprKind::List(items),
-                span,
-            },
-            span,
-        });
+    let init = d.part_mut("init");
+    if init.kind == Kind::Call {
+        let span = init.span;
+        let mut args = init.parts("args").to_vec();
+        let name = Node::leaf(Kind::Name, &field, span);
+        args.push(v::Arg::new(span, Some(name), v::List::new(span, items)));
+        init.set_parts("args", args);
     }
-    enc.decl(&d)
+    enc.wire(&d)
 }
 
-fn is_collected(e: &Expr) -> bool {
-    matches!(&e.kind, ExprKind::Call { func, args } if args.is_empty() && matches!(&func.kind, ExprKind::Name(n) if n == "collected"))
+fn is_collected(e: &Node) -> bool {
+    e.kind == Kind::Call
+        && e.parts("args").is_empty()
+        && e.part("func").kind == Kind::Name
+        && &*e.part("func").text == "collected"
 }
 
-fn callee_name(e: &Expr) -> Option<&str> {
-    let ExprKind::Call { func, .. } = &e.kind else {
+fn callee_name(e: &Node) -> Option<&str> {
+    if e.kind != Kind::Call {
         return None;
-    };
-    match &func.kind {
-        ExprKind::Name(n) => Some(n),
-        ExprKind::Field { name, .. } => Some(&name.name),
+    }
+    let func = e.part("func");
+    match func.kind {
+        Kind::Name => Some(&func.text),
+        Kind::Attr => Some(&func.part("name").text),
         _ => None,
     }
 }
 
 impl Expander<'_> {
-    fn value_named(&self, m: usize, target: &Expr) -> Option<(usize, usize)> {
+    fn value_named(&self, m: usize, target: &Node) -> Option<(usize, usize)> {
         value_in(&self.done, &self.infos, m, target)
     }
 
     pub(crate) fn collect(&mut self) {
         let mut order: Vec<(usize, usize)> = Vec::new();
-        let mut items: HashMap<(usize, usize), Vec<Expr>> = HashMap::new();
+        let mut items: HashMap<(usize, usize), Vec<Node>> = HashMap::new();
         for (m, target, item, use_span) in std::mem::take(&mut self.contributions) {
             let Some(key) = self.value_named(m, &target) else {
                 self.diags.push(
@@ -250,12 +251,11 @@ impl Expander<'_> {
             self.fill(key, list);
         }
         for ds in &mut self.done {
-            for d in ds.iter_mut().filter(|d| d.head == DeclHead::Record) {
-                for m in &mut d.members {
-                    if let Member::Field(f) = m {
-                        if let Some(e) = f.default.as_mut().filter(|e| is_collected(e)) {
-                            e.kind = ExprKind::List(Vec::new());
-                        }
+            for d in ds.iter_mut().filter(|d| d.kind == Kind::Record) {
+                for f in d.part_mut("members").parts_mut("items") {
+                    if f.kind == Kind::Field && is_collected(f.part("default")) {
+                        let span = f.part("default").span;
+                        *f.part_mut("default") = v::List::new(span, Vec::new());
                     }
                 }
             }
@@ -263,12 +263,13 @@ impl Expander<'_> {
     }
 
     /// Pass `list` to the `collected()` field of the record value `key` builds.
-    fn fill(&mut self, (m, i): (usize, usize), list: Vec<Expr>) {
+    fn fill(&mut self, (m, i): (usize, usize), list: Vec<Node>) {
         let value = &self.done[m][i];
-        let Some(init) = value.init.clone() else {
+        let init = value.part("init").clone();
+        if init.is_absent() {
             return;
-        };
-        let name_span = value.name.span;
+        }
+        let name_span = value.part("name").span;
         let record = callee_name(&init).and_then(|n| record_in(&self.done, &self.infos, m, n));
         let fields = collected_field(record);
         let [field] = &fields[..] else {
@@ -284,38 +285,28 @@ impl Expander<'_> {
             return;
         };
         let field = field.clone();
-        let span = self.fresh(init.span);
-        let arg = Arg {
-            name: Some(Ident {
-                name: field.clone(),
-                span,
-            }),
-            value: Expr {
-                kind: ExprKind::List(list),
-                span: self.fresh(init.span),
-            },
-            span: self.fresh(init.span),
-        };
-        let Some(Expr {
-            kind: ExprKind::Call { args, .. },
-            ..
-        }) = &mut self.done[m][i].init
-        else {
+        if init.kind != Kind::Call {
             return;
-        };
-        if let Some(given) = args
-            .iter()
-            .find(|a| a.name.as_ref().is_some_and(|n| n.name == field))
-        {
-            let at = given.span;
+        }
+        let given = init.parts("args").iter().find(|a| {
+            let n = a.part("name");
+            !n.is_absent() && *n.text == *field
+        });
+        if let Some(given) = given {
             self.diags.push(Diagnostic::error(
-                at,
+                given.span,
                 format!(
                     "`{field}` is filled by macros (`collected()`), so it can't be passed here"
                 ),
             ));
             return;
         }
+        let name = Node::leaf(Kind::Name, &field, self.fresh(init.span));
+        let list = v::List::new(self.fresh(init.span), list);
+        let arg = v::Arg::new(self.fresh(init.span), Some(name), list);
+        let init = self.done[m][i].part_mut("init");
+        let mut args = init.parts("args").to_vec();
         args.push(arg);
+        init.set_parts("args", args);
     }
 }

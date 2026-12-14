@@ -8,7 +8,6 @@ mod codegen;
 mod collect;
 pub(crate) mod decode;
 mod derive;
-pub(crate) mod encode;
 mod expand;
 mod expr_use;
 mod fmt;
@@ -22,35 +21,6 @@ mod use_parse;
 
 pub use decode::Expansion;
 pub use expand::expand;
-use ouro_rt::syntax::Kind;
-
-pub(crate) fn is_expr_kind(kind: Kind) -> bool {
-    matches!(
-        kind,
-        Kind::Int
-            | Kind::Float
-            | Kind::Str
-            | Kind::Bool
-            | Kind::NoneLit
-            | Kind::Name
-            | Kind::Fstr
-            | Kind::Call
-            | Kind::Field
-            | Kind::Index
-            | Kind::Paren
-            | Kind::Unary
-            | Kind::Binary
-            | Kind::List
-            | Kind::Spread
-            | Kind::Tuple
-            | Kind::Comp
-            | Kind::Dict
-            | Kind::DictComp
-            | Kind::Cond
-            | Kind::Lambda
-            | Kind::Slice
-    )
-}
 
 /// Drop errors in derived code while the program has an error of its own:
 /// they follow from it, as `check` failing makes the derive's `try` wrong.

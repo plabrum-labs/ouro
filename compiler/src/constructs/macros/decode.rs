@@ -1,14 +1,145 @@
-//! What a macro returned: wire nodes → the syntax tree, checked against
-//! the schema, with each `at` mapped back to a span.
+//! The macro boundary. Out: each node of the tree with its span replaced
+//! by an `at` the macro hands back. Back: wire nodes → the syntax tree,
+//! checked against the schema, with each `at` mapped back to a span.
 
 use std::collections::{HashMap, HashSet};
 
 use ouro_rt::macros::Node;
-use ouro_rt::syntax::{self, Card, Kind, Slot};
+use ouro_rt::syntax::{self, view as v, Card, Kind, Slot};
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
-use crate::pipeline::ast::{lift, Decl, Expr, Stmt};
+
+/// Where each node came from, as the `at` the macro sees.
+pub(crate) enum Origin {
+    /// User code: `at` numbers the spans.
+    User { spans: Vec<Span> },
+    /// A quote's template, compiled into the macro: `at` is `-offset - 1`.
+    Template,
+}
+
+pub(crate) struct Enc {
+    pub origin: Origin,
+}
+
+impl Enc {
+    pub(crate) fn user() -> Enc {
+        Enc {
+            origin: Origin::User { spans: Vec::new() },
+        }
+    }
+
+    pub(crate) fn template() -> Enc {
+        Enc {
+            origin: Origin::Template,
+        }
+    }
+
+    fn at(&mut self, span: Span) -> i64 {
+        match &mut self.origin {
+            Origin::User { spans } => {
+                spans.push(span);
+                spans.len() as i64 - 1
+            }
+            Origin::Template => -(span.start as i64) - 1,
+        }
+    }
+
+    /// The node as the macro sees it.
+    pub(crate) fn wire(&mut self, n: &syntax::Node) -> Node {
+        if n.kind == Kind::Absent {
+            return Node::leaf(Kind::Absent, "", -1);
+        }
+        let at = self.at(n.span);
+        let children = n.children.iter().map(|c| self.wire(c)).collect();
+        Node::new(n.kind, &n.text, children, at)
+    }
+
+    /// The use of an operator or clause macro: `a and b`, `elif c: body`.
+    pub(crate) fn clause_use(
+        &mut self,
+        name: &str,
+        span: Span,
+        args: Vec<syntax::Node>,
+        body: Option<syntax::Node>,
+        rest: Option<syntax::Node>,
+    ) -> Node {
+        let u = UseParts {
+            args,
+            body,
+            rest,
+            ..UseParts::default()
+        };
+        self.use_node(name, span, u)
+    }
+
+    /// The use of an expression macro: `name(args)` or `recv.name(args)`;
+    /// keyword arguments are its settings.
+    pub(crate) fn expr_use(
+        &mut self,
+        name: &str,
+        span: Span,
+        recv: Option<&syntax::Node>,
+        args: &[syntax::Node],
+    ) -> Node {
+        let mut u = UseParts {
+            on: recv.cloned(),
+            ..UseParts::default()
+        };
+        for a in args.iter().map(v::Arg) {
+            let value = a.value().node().clone();
+            match a.name() {
+                Some(n) => {
+                    let span = value.span;
+                    u.params
+                        .push(v::Param::new(span, n.node().clone(), None, Some(value)));
+                }
+                None => u.args.push(value),
+            }
+        }
+        self.use_node(name, span, u)
+    }
+
+    fn use_node(&mut self, name: &str, span: Span, u: UseParts) -> Node {
+        let n = v::new_decl(
+            Kind::Use,
+            span,
+            None,
+            syntax::Node::leaf(Kind::Name, name, span),
+            None,
+            v::Tparams::new(span, Vec::new()),
+            Some(v::Params::new(span, u.params)),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            u.body,
+            v::Members::new(span, Vec::new()),
+            v::Variants::new(span, Vec::new()),
+            None,
+            None,
+            u.on,
+            v::Args::new(span, u.args),
+            u.rest,
+            None,
+            None,
+            None,
+        );
+        self.wire(&n)
+    }
+}
+
+#[derive(Default)]
+struct UseParts {
+    params: Vec<syntax::Node>,
+    args: Vec<syntax::Node>,
+    on: Option<syntax::Node>,
+    body: Option<syntax::Node>,
+    rest: Option<syntax::Node>,
+}
 
 /// Where a node a macro made came from.
 #[derive(Clone, Debug)]
@@ -167,7 +298,7 @@ impl Dec<'_> {
             self.error_node(n);
             return None;
         }
-        if want.holds_stmts() && super::is_expr_kind(n.kind) {
+        if want.holds_stmts() && <v::Expr as syntax::View>::accepts(n.kind) {
             let inner = self.take(n, Want::expr())?;
             let span = inner.span;
             return Some(syntax::Node::new(Kind::ExprStmt, "", vec![inner], span));
@@ -243,34 +374,29 @@ impl Dec<'_> {
         }
     }
 
-    pub(crate) fn expr(&mut self, n: &Node) -> Expr {
-        match self.take(n, Want::expr()) {
-            Some(x) => lift::expr(&x),
-            None => Expr {
-                kind: crate::pipeline::ast::ExprKind::Error,
-                span: self.use_span,
-            },
-        }
+    pub(crate) fn expr(&mut self, n: &Node) -> syntax::Node {
+        self.take(n, Want::expr())
+            .unwrap_or_else(|| syntax::Node::leaf(Kind::ErrorExpr, "", self.use_span))
     }
 
     /// Statements, with any `stmts` node among them spliced in.
-    pub(crate) fn stmts(&mut self, ns: &[Node]) -> Vec<Stmt> {
+    pub(crate) fn stmts(&mut self, ns: &[Node]) -> Vec<syntax::Node> {
         let mut out = Vec::new();
         for n in ns {
             self.items(n, Want::stmt(), &mut out);
         }
-        out.iter().map(lift::stmt).collect()
+        out
     }
 
     /// Declarations: one, or the declarations of a `decls` node. Fields
     /// and constants are only for a record's members.
-    pub(crate) fn decls(&mut self, n: &Node) -> Vec<Decl> {
+    pub(crate) fn decls(&mut self, n: &Node) -> Vec<syntax::Node> {
         let mut out = Vec::new();
         self.items(n, Want::member(), &mut out);
         let mut decls = Vec::new();
-        for m in &out {
+        for m in out {
             if m.kind.is_decl() || m.kind == Kind::Hole {
-                decls.push(lift::decl(m));
+                decls.push(m);
             } else {
                 self.diags.push(Diagnostic::error(
                     m.span,
@@ -284,7 +410,7 @@ impl Dec<'_> {
         decls
     }
 
-    pub(crate) fn decl(&mut self, n: &Node) -> Option<Decl> {
+    pub(crate) fn decl(&mut self, n: &Node) -> Option<syntax::Node> {
         self.decls(n).into_iter().next()
     }
 }

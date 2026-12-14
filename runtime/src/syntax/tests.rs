@@ -54,3 +54,25 @@ fn json_keeps_spans_and_marks() {
     assert_eq!(back, n);
     assert_eq!(back.span.mark, 7);
 }
+
+#[test]
+fn a_slot_found_by_name_can_be_changed_without_touching_a_shared_copy() {
+    // call f(a, b) with its second argument replaced
+    let arg = |n: Node| view::Arg::new(n.span, None, n);
+    let n = view::Call::new(
+        at(0, 7),
+        name("f", 0),
+        vec![arg(name("a", 2)), arg(name("b", 5))],
+    );
+    let mut changed = n.clone();
+    *changed.parts_mut("args")[1].part_mut("value") = name("c", 5);
+    let texts = |n: &Node| -> Vec<String> {
+        n.parts("args")
+            .iter()
+            .map(|a| a.part("value").text.to_string())
+            .collect()
+    };
+    assert_eq!(texts(&changed), ["a", "c"]);
+    assert_eq!(texts(&n), ["a", "b"]);
+    assert_eq!(&*changed.part("func").text, "f");
+}

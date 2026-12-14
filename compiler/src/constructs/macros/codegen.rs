@@ -1,6 +1,6 @@
 use ouro_rt::macros::Node;
 
-use super::encode::Enc;
+use super::decode::Enc;
 use crate::pipeline::ast::lower;
 use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;

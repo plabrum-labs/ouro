@@ -1,52 +1,44 @@
 //! Expression macros: `name(args)` and `recv.name(args)` where `name` is a
 //! macro the file imports. The returned expression replaces the call.
 
-use super::decode::Expansion;
-use super::encode::Enc;
+use ouro_rt::syntax::{Kind, Node};
+
+use super::decode::{Enc, Expansion};
 use super::expand::{Expander, MAX_DEPTH};
 use crate::driver::diag::Diagnostic;
-use crate::pipeline::ast::*;
 
 impl Expander<'_> {
-    pub(crate) fn expr_macro(&mut self, e: &mut Expr) {
+    pub(crate) fn expr_macro(&mut self, e: &mut Node) {
         for depth in 0.. {
-            let ExprKind::Call { func, args } = &e.kind else {
+            if e.kind != Kind::Call {
                 return;
-            };
-            let (word, recv) = match &func.kind {
-                ExprKind::Name(n) => (
-                    Ident {
-                        name: n.clone(),
-                        span: func.span,
-                    },
-                    None,
-                ),
-                ExprKind::Field { base, name } => (name.clone(), Some(&**base)),
+            }
+            let func = e.part("func");
+            let (word, recv) = match func.kind {
+                Kind::Name => (func.clone(), None),
+                Kind::Attr => (func.part("name").clone(), Some(func.part("base").clone())),
                 _ => return,
             };
-            let Some(lib) = self.lib_macro(self.cur, &word.name) else {
+            let Some(lib) = self.lib_macro(self.cur, &word.text) else {
                 return;
             };
             self.macro_uses
-                .push((word.span, lib.module, word.name.clone()));
+                .push((word.span, lib.module, word.text.to_string()));
             if depth > MAX_DEPTH {
                 self.diags.push(Diagnostic::error(
                     word.span,
-                    format!("macro `{}` keeps making more macro uses", word.name),
+                    format!("macro `{}` keeps making more macro uses", word.text),
                 ));
                 return;
             }
             let mut enc = Enc::user();
-            let node = enc.expr_use(&word.name, e, recv, args);
-            let Some(ran) = self.run_lib(&lib, &word, node, &mut enc, e.span) else {
-                *e = Expr {
-                    kind: ExprKind::Error,
-                    span: e.span,
-                };
+            let node = enc.expr_use(&word.text, e.span, recv.as_ref(), e.parts("args"));
+            let Some(ran) = self.run_lib(&lib, &word.text, node, &mut enc, e.span) else {
+                *e = Node::leaf(Kind::ErrorExpr, "", e.span);
                 return;
             };
             let x = Expansion {
-                macro_name: word.name.clone(),
+                macro_name: word.text.to_string(),
                 code: None,
                 at_use: None,
                 op_span: None,
@@ -58,13 +50,13 @@ impl Expander<'_> {
             // Errors and traps in the made expression report at the use.
             if matches!(
                 e.kind,
-                ExprKind::Call { .. }
-                    | ExprKind::Binary { .. }
-                    | ExprKind::Index { .. }
-                    | ExprKind::Slice { .. }
-                    | ExprKind::Field { .. }
-                    | ExprKind::Unary { .. }
-                    | ExprKind::Cond { .. }
+                Kind::Call
+                    | Kind::Binary
+                    | Kind::Index
+                    | Kind::Slice
+                    | Kind::Attr
+                    | Kind::Unary
+                    | Kind::Cond
             ) {
                 e.span = self.fresh(span);
                 self.expansions.insert(e.span, reported);

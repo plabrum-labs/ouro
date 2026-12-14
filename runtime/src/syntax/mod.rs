@@ -108,6 +108,54 @@ impl Node {
         self.kind == Kind::Absent
     }
 
+    /// Where the slot `name` of this node's kind is among its children.
+    /// Panics when the kind has no such slot.
+    pub fn slot_range(&self, name: &str) -> std::ops::Range<usize> {
+        let slots = self.kind.info().slots;
+        let fixed = slots.iter().filter(|s| s.card != Card::Many).count();
+        let items = self.children.len().saturating_sub(fixed);
+        let mut at = 0;
+        for s in slots {
+            let len = if s.card == Card::Many { items } else { 1 };
+            if s.name == name {
+                return at..at + len;
+            }
+            at += len;
+        }
+        panic!("a `{}` node has no slot `{name}`", self.kind.name())
+    }
+
+    /// The child in the one-node slot `name` (absent when it is empty).
+    pub fn part(&self, name: &str) -> &Node {
+        &self.children[self.slot_range(name).start]
+    }
+
+    /// The child in the one-node slot `name`, to change; the children are
+    /// copied first if they are shared.
+    pub fn part_mut(&mut self, name: &str) -> &mut Node {
+        let i = self.slot_range(name).start;
+        &mut Arc::make_mut(&mut self.children)[i]
+    }
+
+    /// The children in the slot `name`.
+    pub fn parts(&self, name: &str) -> &[Node] {
+        &self.children[self.slot_range(name)]
+    }
+
+    /// The children in the slot `name`, to change.
+    pub fn parts_mut(&mut self, name: &str) -> &mut [Node] {
+        let r = self.slot_range(name);
+        &mut Arc::make_mut(&mut self.children)[r]
+    }
+
+    /// Replace the children in the many-node slot `name`.
+    pub fn set_parts(&mut self, name: &str, items: Vec<Node>) {
+        let r = self.slot_range(name);
+        let mut kids = self.children.to_vec();
+        kids.splice(r, items);
+        self.children = kids.into();
+    }
+
     /// `{"k":kind,"t":text,"c":[...],"s":[file,start,end,mark]}` on one line.
     pub fn to_json(&self) -> String {
         let mut out = String::new();
