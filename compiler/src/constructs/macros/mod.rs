@@ -131,7 +131,7 @@ pub fn builtins_rust() -> Result<String, String> {
         .flat_map(|i| macros_in(&a.program, &a.typed, i))
         .collect();
     let rust = crate::pipeline::codegen::generate_macro_library(
-        &a.program.module,
+        &a.program.tree,
         &a.typed,
         &map,
         macros,

@@ -5,10 +5,10 @@
 //! a record has the representation of its base.
 
 use crate::driver::span::Span;
-use crate::pipeline::ast::{Arg, Expr};
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::types::{DefId, Type};
+use crate::pipeline::tree::v;
 
 impl Gen<'_> {
     pub(crate) fn is_json_library(&self, m: usize) -> bool {
@@ -17,14 +17,14 @@ impl Gen<'_> {
     }
 
     fn traps_at_caller(&self, f: FuncId) -> bool {
-        let decl = self.typed.res.func_decl(self.module, f);
-        decl.name.name == "encode"
+        let decl = self.typed.res.func_parts(self.tree, f);
+        decl.name().text() == "encode"
             && self
                 .typed
                 .res
                 .modules
                 .iter()
-                .any(|m| m.library && m.name == "json" && m.file == decl.name.span.file)
+                .any(|m| m.library && m.name == "json" && m.file == decl.name().span().file)
     }
 
     /// A call of `encode` reports a trap in the text it writes (`nan`) at the
@@ -116,17 +116,17 @@ impl Gen<'_> {
     /// Whether `f` is the library function `name` of `json`.
     pub(crate) fn is_json_fn(&self, f: crate::pipeline::sema::resolve::FuncId, name: &str) -> bool {
         let m = self.typed.res.func_module(f);
-        self.is_json_library(m) && self.typed.res.func_decl(self.module, f).name.name == name
+        self.is_json_library(m) && self.typed.res.func_parts(self.tree, f).name().text() == name
     }
 
     /// `checked_at(decoded, path)`: when the decoded type holds a record that
     /// wraps a value and has a `check`, run the checks on what decoded and
     /// turn each failure into a problem at its path.
-    pub(crate) fn json_checked_call(&mut self, call: &Expr, args: &[Arg]) -> String {
-        let decoded = self.expr(&args[0].value);
-        let path = self.expr(&args[1].value);
+    pub(crate) fn json_checked_call(&mut self, call: v::Expr, args: &[v::Arg]) -> String {
+        let decoded = self.expr(args[0].value());
+        let path = self.expr(args[1].value());
         let t = self
-            .instance(call.span)
+            .instance(call.span())
             .into_iter()
             .next()
             .expect("`checked_at` has a type argument");

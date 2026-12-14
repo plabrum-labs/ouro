@@ -1,17 +1,17 @@
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::typed::*;
 use crate::pipeline::sema::types::*;
+use crate::pipeline::tree::v;
 
 impl Gen<'_> {
     /// `[elem for x in xs if p for y in ys]` as one iterator chain (see the
     /// module docs).
     pub(crate) fn comprehension(
         &mut self,
-        e: &Expr,
-        elem: &Expr,
-        clauses: &[CompClause],
+        e: v::Expr,
+        elem: v::Expr,
+        clauses: &[v::Clause],
     ) -> String {
         match self.ty(e).clone() {
             Type::List(t) => self.comp_list(e, elem, clauses, &t),
@@ -24,21 +24,21 @@ impl Gen<'_> {
     }
 
     /// The list of the elements of a comprehension, of element type `t`.
-    fn comp_list(&mut self, e: &Expr, elem: &Expr, clauses: &[CompClause], t: &Type) -> String {
+    fn comp_list(&mut self, e: v::Expr, elem: v::Expr, clauses: &[v::Clause], t: &Type) -> String {
         // Each `for` with the `if`s that follow it.
         let mut groups: Vec<CompGroup> = Vec::new();
         for c in clauses {
-            match c {
-                CompClause::For { target, iter, .. } => groups.push(CompGroup {
-                    target,
-                    iter,
+            match *c {
+                v::Clause::CompFor(f) => groups.push(CompGroup {
+                    target: f.target(),
+                    iter: f.iter(),
                     filters: Vec::new(),
                 }),
-                CompClause::If { cond, .. } => groups
+                v::Clause::CompIf(i) => groups
                     .last_mut()
                     .expect("a comprehension starts with `for`")
                     .filters
-                    .push(cond),
+                    .push(i.cond()),
             }
         }
         if expr_raises(e, self.typed) {
@@ -56,7 +56,7 @@ impl Gen<'_> {
 
     /// A comprehension with a failing call inside: nested `for` loops that
     /// push into a vector, so errors leave through `return`/`break`.
-    pub(crate) fn comp_loops(&mut self, groups: &[CompGroup], elem: &Expr, t: &Type) -> String {
+    pub(crate) fn comp_loops(&mut self, groups: &[CompGroup], elem: v::Expr, t: &Type) -> String {
         let mut code = String::new();
         for g in groups {
             let var = rust_pattern(g.target);
@@ -64,7 +64,7 @@ impl Gen<'_> {
             code.push_str(&format!(
                 "for {var} in ::std::iter::IntoIterator::into_iter({iter}) {{ "
             ));
-            for f in &g.filters {
+            for &f in &g.filters {
                 let c = self.expr(f);
                 code.push_str(&format!("if !({c}) {{ continue; }} "));
             }
@@ -81,18 +81,18 @@ impl Gen<'_> {
     }
 
     /// The iterator for `groups[j..]`, then the element.
-    pub(crate) fn comp_chain(&mut self, groups: &[CompGroup], j: usize, elem: &Expr) -> String {
+    pub(crate) fn comp_chain(&mut self, groups: &[CompGroup], j: usize, elem: v::Expr) -> String {
         let g = &groups[j];
         let var = rust_pattern(g.target);
         // Names bound by this `for` and later ones aren't captured.
         let later: Vec<Span> = groups[j..]
             .iter()
-            .flat_map(|g| g.target.idents())
-            .map(|n| n.span)
+            .flat_map(|g| g.target.names())
+            .map(|n| n.span())
             .collect();
         let iter = self.expr(g.iter);
         let mut chain = format!("::std::iter::IntoIterator::into_iter({iter})");
-        for f in &g.filters {
+        for &f in &g.filters {
             let captures = self.captures(&[f], &later);
             let body = self.expr(f);
             chain = format!(
@@ -102,7 +102,7 @@ impl Gen<'_> {
         let (method, body_exprs, body) = if j + 1 == groups.len() {
             ("map", vec![elem], self.expr(elem))
         } else {
-            let mut exprs: Vec<&Expr> = Vec::new();
+            let mut exprs: Vec<v::Expr> = Vec::new();
             for g in &groups[j + 1..] {
                 exprs.push(g.iter);
                 exprs.extend(g.filters.iter().copied());
@@ -119,12 +119,13 @@ impl Gen<'_> {
         &mut self,
         m: ListMethod,
         span: Span,
-        func: &Expr,
-        args: &[Arg],
+        func: v::Expr,
+        args: &[v::Arg],
     ) -> String {
-        let ExprKind::Field { base, .. } = &func.kind else {
+        let v::Expr::Attr(attr) = func else {
             unreachable!("a list method call's callee is a field access")
         };
+        let base = attr.base();
         let recv = self.expr(base);
         let elem = match self.ty(base) {
             Type::List(t) => (**t).clone(),
@@ -143,14 +144,14 @@ impl Gen<'_> {
             ListMethod::Find => "find",
         };
         if m == ListMethod::Fold {
-            let init = self.expr(&args[0].value);
-            let f = self.expr(&args[1].value);
+            let init = self.expr(args[0].value());
+            let f = self.expr(args[1].value());
             return self.failing(
                 span,
                 format!("::ouro_rt::list_fold(&{recv}, {init}, &*({f}).0)"),
             );
         }
-        let f = self.expr(&args[0].value);
+        let f = self.expr(args[0].value());
         let call = self.failing(span, format!("::ouro_rt::list_{name}(&{recv}, &*({f}).0)"));
         if m != ListMethod::Find {
             return call;
@@ -166,12 +167,12 @@ impl Gen<'_> {
 }
 
 /// The Rust pattern that binds what `target` binds.
-fn rust_pattern(target: &CompTarget) -> String {
+fn rust_pattern(target: v::Target) -> String {
     match target {
-        CompTarget::Name(n) => mangle("v", &n.name),
-        CompTarget::Discard(_) => "_".into(),
-        CompTarget::Tuple(items, _) => {
-            let parts: Vec<String> = items.iter().map(rust_pattern).collect();
+        v::Target::Name(n) => mangle("v", n.text()),
+        v::Target::Discard(_) => "_".into(),
+        v::Target::Targets(items) => {
+            let parts: Vec<String> = items.items().map(rust_pattern).collect();
             format!("({})", parts.join(", "))
         }
     }

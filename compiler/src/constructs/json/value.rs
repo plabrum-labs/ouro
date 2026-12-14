@@ -1,9 +1,9 @@
 //! The bodies the compiler writes for the library's `parse` and `render`,
 //! over the runtime's JSON parser and writers.
 
-use crate::pipeline::ast::Decl;
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::types::Type;
+use crate::pipeline::tree::v;
 
 pub(crate) fn is_value_stub(name: &str) -> bool {
     matches!(
@@ -13,7 +13,7 @@ pub(crate) fn is_value_stub(name: &str) -> bool {
 }
 
 impl Gen<'_> {
-    pub(crate) fn json_value_stub(&mut self, decl: &Decl) {
+    pub(crate) fn json_value_stub(&mut self, decl: v::DeclParts) {
         let sig = self.typed.sigs[self.func.0 as usize]
             .clone()
             .expect("a checked function has a signature");
@@ -22,7 +22,7 @@ impl Gen<'_> {
             .iter()
             .map(|p| format!("{}: {}", mangle("v", &p.name), rust_type(&p.ty, self.typed)))
             .collect();
-        let name = decl.name.name.as_str();
+        let name = decl.name().text();
         let ret = rust_type(&sig.ret, self.typed);
         let (ret, body) = match name {
             "parse" => (
@@ -30,7 +30,7 @@ impl Gen<'_> {
                 self.json_parse_body(&sig.ret),
             ),
             "render" => {
-                let loc = self.loc(decl.name.span);
+                let loc = self.loc(decl.name().span());
                 (ret, self.json_render_body(&sig.params[0].ty, &loc))
             }
             "camel_text" => (

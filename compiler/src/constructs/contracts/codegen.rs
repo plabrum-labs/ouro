@@ -1,6 +1,6 @@
-use crate::pipeline::ast::Member;
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::types::{DefId, Type};
+use crate::pipeline::tree::v;
 
 impl Gen<'_> {
     /// A contract: a struct of constants and function pointers, one per
@@ -58,7 +58,7 @@ impl Gen<'_> {
             }
             self.line("");
             self.func = h.func;
-            let decl = typed.res.func_decl(self.module, h.func);
+            let decl = typed.res.func_parts(self.tree, h.func);
             let fname = mangle("k", &format!("{name}.{}", h.name));
             self.decl_named(decl, fname, Some(format!("&{c}{gen}")));
         }
@@ -140,15 +140,15 @@ impl Gen<'_> {
         args: &str,
     ) {
         let typed = self.typed;
-        let decl = typed.res.type_decl(self.module, id);
-        for target in decl.relation.iter().flat_map(|r| r.targets()) {
-            let crate::pipeline::ast::TypeExprKind::Name { name, .. } = &target.kind else {
+        let decl = typed.res.type_parts(self.tree, id);
+        for target in crate::pipeline::tree::implemented(decl) {
+            let Some(name) = crate::pipeline::tree::type_name(target) else {
                 continue;
             };
-            let Some(cid) = typed.res.type_named(target.span.file, &name.name) else {
+            let Some(cid) = typed.res.type_named(target.span().file, name) else {
                 continue;
             };
-            let cdecl = typed.res.type_decl(self.module, cid);
+            let cdecl = typed.res.type_node(self.tree, cid);
             if !crate::constructs::macros::unroll::is_type_contract(cdecl) {
                 continue;
             }
@@ -157,11 +157,11 @@ impl Gen<'_> {
             {
                 continue;
             }
-            if typed.delegates(self.module, id, cid) {
+            if typed.delegates(self.tree, id, cid) {
                 continue;
             }
             let info = typed.contract(cid).expect("a contract");
-            let params = if name.name == "Eq" { eq_params } else { params };
+            let params = if name == "Eq" { eq_params } else { params };
             let cargs = typed
                 .type_impls
                 .get(&id)
@@ -216,7 +216,7 @@ impl Gen<'_> {
         for (hook, f) in &imp.funcs {
             self.line("");
             self.func = *f;
-            let decl = typed.res.func_decl(self.module, *f);
+            let decl = typed.res.func_parts(self.tree, *f);
             self.decl_named(
                 decl,
                 mangle("j", &format!("{me}.{hook}")),
@@ -227,16 +227,16 @@ impl Gen<'_> {
         self.line(&format!("pub(crate) fn {}() -> {cty} {{", mangle("i", me)));
         self.indent += 1;
         self.line(&format!("{} {{", item_path(typed, cm, &mangle("c", cname))));
-        let decl = typed.res.type_decl(self.module, id);
+        let decl = typed.res.type_parts(self.tree, id);
         for k in &cinfo.consts {
             let Some(&(_, m)) = imp.consts.iter().find(|(n, _)| *n == k.name) else {
                 continue;
             };
-            let Member::Const(c) = &decl.members[m] else {
+            let Some(v::Member::Const(c)) = decl.members().items().nth(m) else {
                 continue;
             };
             self.tail = false;
-            let v = self.expr(&c.value);
+            let v = self.expr(c.value());
             self.line(&format!("    {}: {v},", mangle("v", &k.name)));
         }
         for k in phantom_params(cid, typed) {
@@ -346,7 +346,7 @@ impl Gen<'_> {
         for (hook, f) in &imp.funcs {
             self.line("");
             self.func = *f;
-            let decl = typed.res.func_decl(self.module, *f);
+            let decl = typed.res.func_parts(self.tree, *f);
             self.decl_named(decl, fname(hook), None);
         }
         self.line("");

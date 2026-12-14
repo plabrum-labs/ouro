@@ -1,7 +1,8 @@
-use crate::pipeline::ast::*;
+use crate::pipeline::ast::Align;
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::typed::StrMethod;
 use crate::pipeline::sema::types::*;
+use crate::pipeline::tree::v;
 use std::fmt::Write as _;
 
 /// A Rust string literal for `s`. `{:?}` on a `str` escapes exactly what a
@@ -12,18 +13,22 @@ pub(crate) fn str_lit(s: &str) -> String {
 
 impl Gen<'_> {
     /// An f-string: each piece appended to one `String`.
-    pub(crate) fn fstring(&mut self, parts: &[FStrPart]) -> String {
+    pub(crate) fn fstring(&mut self, parts: &[v::FstrPart]) -> String {
         let mut s = String::from("{ let mut __s = ::std::string::String::new(); ");
         for p in parts {
-            match p {
-                FStrPart::Lit { value, .. } => {
-                    let _ = write!(s, "__s.push_str({}); ", str_lit(value));
+            let (x, spec) = match *p {
+                v::FstrPart::FstrLit(l) => {
+                    let _ = write!(s, "__s.push_str({}); ", str_lit(l.text()));
+                    continue;
                 }
-                FStrPart::Expr(x, None) => {
+                v::FstrPart::FstrExpr(e) => (e.expr(), spec(e.spec())),
+            };
+            match spec {
+                None => {
                     let v = self.expr(x);
                     let _ = write!(s, "::ouro_rt::Show::show(&{v}, &mut __s); ");
                 }
-                FStrPart::Expr(x, Some(spec)) => {
+                Some(spec) => {
                     // Numbers right-align by default, text left-aligns.
                     let left = match spec.align {
                         Some(a) => a == Align::Left,
@@ -54,12 +59,13 @@ impl Gen<'_> {
 impl Gen<'_> {
     /// `s.contains(x)` and the other `str` methods; the receiver is
     /// evaluated before the arguments.
-    pub(crate) fn str_method(&mut self, m: StrMethod, func: &Expr, args: &[Arg]) -> String {
-        let ExprKind::Field { base, .. } = &func.kind else {
+    pub(crate) fn str_method(&mut self, m: StrMethod, func: v::Expr, args: &[v::Arg]) -> String {
+        let v::Expr::Attr(attr) = func else {
             unreachable!("a str method call's callee is a field access")
         };
+        let base = attr.base();
         let recv = self.expr(base);
-        let vals: Vec<String> = args.iter().map(|a| self.expr(&a.value)).collect();
+        let vals: Vec<String> = args.iter().map(|a| self.expr(a.value())).collect();
         match m {
             StrMethod::Strip => format!("::ouro_rt::strip({recv})"),
             StrMethod::Chars => format!("::ouro_rt::chars({recv})"),

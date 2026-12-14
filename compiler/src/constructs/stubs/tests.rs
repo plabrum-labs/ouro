@@ -48,7 +48,7 @@ fn an_uncalled_stub_is_quiet_and_not_generated() {
     let mut map = crate::SourceMap::new();
     let a = crate::analyze_project(&mut map, &spec, &read);
     assert!(a.diagnostics.is_empty(), "{:?}", a.diagnostics);
-    let rust = crate::pipeline::codegen::generate(&a.program.module, &a.typed, &map);
+    let rust = crate::pipeline::codegen::generate(&a.program.tree, &a.typed, &map);
     assert!(
         !rust.contains("f_later") && !rust.contains("f_where"),
         "{rust}"

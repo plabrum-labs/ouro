@@ -5,13 +5,13 @@ impl Gen<'_> {
 
     /// A Rust expression for `e`, including any coercion the checker
     /// recorded at `e`.
-    pub(crate) fn expr(&mut self, e: &Expr) -> String {
+    pub(crate) fn expr(&mut self, e: v::Expr) -> String {
         let mut raw = self.raw(e);
-        if self.typed.unwraps.contains(&e.span) {
+        if self.typed.unwraps.contains(&e.span()) {
             // The checker proved this value is not `None` here.
             raw = format!("{raw}.unwrap()");
         }
-        match self.typed.coercions.get(&e.span) {
+        match self.typed.coercions.get(&e.span()) {
             None => raw,
             Some(to) => {
                 let from = self.ty(e).clone();
@@ -20,60 +20,61 @@ impl Gen<'_> {
         }
     }
 
-    pub(super) fn raw(&mut self, e: &Expr) -> String {
-        match &e.kind {
-            ExprKind::Int(v) => format!("({v}i64)"),
-            ExprKind::Float(v) => {
-                format!("f64::from_bits({:#x}u64)", v.to_bits())
+    pub(super) fn raw(&mut self, e: v::Expr) -> String {
+        match e {
+            v::Expr::Int(i) => format!("({}i64)", int_value(i)),
+            v::Expr::Float(f) => {
+                format!("f64::from_bits({:#x}u64)", float_value(f).to_bits())
             }
-            ExprKind::Str(s) => format!("::ouro_rt::Str::from({})", str_lit(s)),
-            ExprKind::Bool(b) => b.to_string(),
-            ExprKind::None => "()".into(),
-            ExprKind::FStr(parts) => self.fstring(parts),
-            ExprKind::Name(name) => match self.typed.res.uses.get(&e.span) {
+            v::Expr::Str(s) => format!("::ouro_rt::Str::from({})", str_lit(s.text())),
+            v::Expr::Bool(b) => bool_value(b).to_string(),
+            v::Expr::NoneLit(_) => "()".into(),
+            v::Expr::Fstr(f) => self.fstring(&f.parts().collect::<Vec<_>>()),
+            v::Expr::Name(name) => match self.typed.res.uses.get(&e.span()) {
                 Some(&Res::Value(f)) => self.value_ref(f),
                 Some(&Res::Type(id)) => self.contract_value(id),
                 Some(&Res::Func(f)) => self.func_value(f, self.func_path(f), e),
-                _ => format!("{}.clone()", mangle("v", name)),
+                _ => format!("{}.clone()", mangle("v", name.text())),
             },
-            ExprKind::Field { .. }
+            v::Expr::Attr(_)
                 if matches!(
-                    self.typed.res.uses.get(&e.span),
+                    self.typed.res.uses.get(&e.span()),
                     Some(Res::Value(_) | Res::Type(_) | Res::Func(_))
                 ) =>
             {
-                match self.typed.res.uses.get(&e.span) {
+                match self.typed.res.uses.get(&e.span()) {
                     Some(&Res::Value(f)) => self.value_ref(f),
                     Some(&Res::Type(id)) => self.contract_value(id),
                     Some(&Res::Func(f)) => self.func_value(f, self.func_path(f), e),
                     _ => unreachable!(),
                 }
             }
-            ExprKind::Field { base, name } => {
-                if let Access::Variant(id, i) = self.typed.accesses[&e.span] {
-                    let targs = self.instance(e.span);
+            v::Expr::Attr(attr) => {
+                let (base, name) = (attr.base(), attr.name());
+                if let Access::Variant(id, i) = self.typed.accesses[&e.span()] {
+                    let targs = self.instance(e.span());
                     return self.build_variant(id, i, &[], &targs);
                 }
-                if let Access::Descriptor(imp) = self.typed.accesses[&e.span] {
+                if let Access::Descriptor(imp) = self.typed.accesses[&e.span()] {
                     let me = &self.typed.types[imp.0 as usize].name;
                     let m = self.typed.res.type_module(imp);
                     return format!("{}()", item_path(self.typed, m, &mangle("p", me)));
                 }
-                if let Access::Method(f) = self.typed.accesses[&e.span] {
+                if let Access::Method(f) = self.typed.accesses[&e.span()] {
                     return self.func_value(f, self.method_path(f), e);
                 }
-                if let Access::FieldRef(id, i) = self.typed.accesses[&e.span] {
+                if let Access::FieldRef(id, i) = self.typed.accesses[&e.span()] {
                     return self.field_ref(e, id, i);
                 }
                 let b = self.expr(base);
-                match self.typed.accesses[&e.span] {
+                match self.typed.accesses[&e.span()] {
                     Access::ContractConst(cid, i) => {
                         let k = &self.typed.contract(cid).expect("a contract").consts[i];
                         format!("({b}).{}.clone()", mangle("v", &k.name))
                     }
                     Access::Descriptor(_) => unreachable!("handled above"),
                     Access::Field(..) => {
-                        let read = format!("({b}).0.{}.clone()", mangle("v", &name.name));
+                        let read = format!("({b}).0.{}.clone()", mangle("v", name.text()));
                         let bt = self.ty(base);
                         let map = type_map(self.typed, bt);
                         match bt {
@@ -81,7 +82,7 @@ impl Gen<'_> {
                                 let declared = self
                                     .typed
                                     .record(*id)
-                                    .and_then(|r| r.fields.iter().find(|f| f.name == name.name));
+                                    .and_then(|r| r.fields.iter().find(|f| f.name == name.text()));
                                 match declared {
                                     Some(f) => conv(read, &f.ty, &map, false, 0),
                                     None => read,
@@ -99,7 +100,7 @@ impl Gen<'_> {
                     },
                     Access::Property(f) => {
                         let callee = self.method_path(f);
-                        self.loc_arg(f, e.span);
+                        self.loc_arg(f, e.span());
                         match self.extra_arg.take() {
                             Some(loc) => format!("{callee}({b}, {loc})"),
                             None => format!("{callee}({b})"),
@@ -109,63 +110,52 @@ impl Gen<'_> {
                     Access::Method(_) | Access::FieldRef(..) => unreachable!("handled above"),
                 }
             }
-            ExprKind::Lambda(l) => self.lambda(e, l),
-            ExprKind::Quote(q) => self.quote_expr(q),
-            ExprKind::Hole(_) => unreachable!("a hole is only inside a quote"),
-            ExprKind::Paren(inner) => self.expr(inner),
-            ExprKind::Call { func, args } => self.call(e, func, args),
-            ExprKind::Unary {
-                op,
-                op_span,
-                operand,
-            } => {
+            v::Expr::Lambda(l) => self.lambda(e, l),
+            v::Expr::Quote(q) => self.quote_expr(q),
+            v::Expr::Hole(_) => unreachable!("a hole is only inside a quote"),
+            v::Expr::Paren(p) => self.expr(p.inner()),
+            v::Expr::Call(c) => self.call(e, c.func(), &c.args().collect::<Vec<_>>()),
+            v::Expr::Unary(u) => {
+                let (op, op_span, operand) = (unary_op(u), u.op().span(), u.operand());
                 // `-5` is a literal, not a negation that could trap.
-                if let (UnaryOp::Neg, ExprKind::Int(v)) = (op, &strip_parens(operand).kind) {
-                    if let Some(n) = v.checked_neg() {
-                        if !self.typed.coercions.contains_key(&operand.span) {
+                if let (UnaryOp::Neg, v::Expr::Int(i)) = (op, strip_parens(operand)) {
+                    if let Some(n) = int_value(i).checked_neg() {
+                        if !self.typed.coercions.contains_key(&operand.span()) {
                             return format!("({n}i64)");
                         }
                     }
                 }
                 let v = self.expr(operand);
-                if let Some(call) = self.typed.operators.get(op_span) {
+                if let Some(call) = self.typed.operators.get(&op_span) {
                     return self.operator_call(call, self.ty(operand).clone(), &[v]);
                 }
                 match (op, self.ty(operand)) {
                     (UnaryOp::Not, _) => format!("(!{v})"),
                     (UnaryOp::Invert, _) => unreachable!("`~` reached codegen without a contract"),
                     (UnaryOp::Neg, Type::Int) => {
-                        format!("::ouro_rt::neg({v}, {})", self.loc(*op_span))
+                        format!("::ouro_rt::neg({v}, {})", self.loc(op_span))
                     }
                     (UnaryOp::Neg, _) => format!("(-{v})"),
                 }
             }
-            ExprKind::Binary {
-                op,
-                op_span,
-                lhs,
-                rhs,
-            } => self.binary(*op, *op_span, lhs, rhs),
-            ExprKind::Cond {
-                then,
-                cond,
-                otherwise,
-            } => {
-                let c = self.expr(cond);
-                let a = self.expr(then);
-                let b = self.expr(otherwise);
+            v::Expr::Binary(b) => self.binary(bin_op(b), b.op().span(), b.lhs(), b.rhs()),
+            v::Expr::Cond(cd) => {
+                let c = self.expr(cd.cond());
+                let a = self.expr(cd.then());
+                let b = self.expr(cd.otherwise());
                 format!("(if {c} {{ {a} }} else {{ {b} }})")
             }
-            ExprKind::List(items) => {
+            v::Expr::List(l) => {
+                let items: Vec<v::Expr> = l.items().collect();
                 let Type::List(elem) = self.ty(e).clone() else {
                     unreachable!("a list literal's type is a list")
                 };
                 let rt = rust_type(&elem, self.typed);
-                if items.iter().any(|i| matches!(i.kind, ExprKind::Spread(_))) {
+                if items.iter().any(|i| matches!(i, v::Expr::Spread(_))) {
                     let pushes: Vec<String> = items
                         .iter()
-                        .map(|i| match &i.kind {
-                            ExprKind::Spread(x) => format!("__v.extend({});", self.expr(x)),
+                        .map(|&i| match i {
+                            v::Expr::Spread(x) => format!("__v.extend({});", self.expr(x.inner())),
                             _ => format!("__v.push({});", self.expr(i)),
                         })
                         .collect();
@@ -174,22 +164,24 @@ impl Gen<'_> {
                         pushes.join(" ")
                     );
                 }
-                let vals: Vec<String> = items.iter().map(|i| self.expr(i)).collect();
+                let vals: Vec<String> = items.iter().map(|&i| self.expr(i)).collect();
                 format!(
                     "::ouro_rt::List::<{rt}>::from_vec(::std::vec![{}])",
                     vals.join(", ")
                 )
             }
-            ExprKind::Spread(_) => unreachable!("a spread is only in a list literal"),
-            ExprKind::Tuple(items) => {
-                let vals: Vec<String> = items.iter().map(|i| self.expr(i)).collect();
+            v::Expr::Spread(_) => unreachable!("a spread is only in a list literal"),
+            v::Expr::Tuple(t) => {
+                let vals: Vec<String> = t.items().map(|i| self.expr(i)).collect();
                 format!("({},)", vals.join(", "))
             }
-            ExprKind::Comprehension { elem, clauses } | ExprKind::DictComp { elem, clauses } => {
-                self.comprehension(e, elem, clauses)
+            v::Expr::Comp(c) => self.comprehension(e, c.elem(), &c.clauses().collect::<Vec<_>>()),
+            v::Expr::DictComp(c) => {
+                self.comprehension(e, c.elem(), &c.clauses().collect::<Vec<_>>())
             }
-            ExprKind::Dict(items) => self.dict_literal(e, items),
-            ExprKind::Index { base, index } => {
+            v::Expr::Dict(d) => self.dict_literal(e, &d.items().collect::<Vec<_>>()),
+            v::Expr::Index(ix) => {
+                let (base, index) = (ix.base(), ix.index());
                 let (elem, get) = match self.ty(base).clone() {
                     Type::List(elem) => {
                         let (b, i) = (self.expr(base), self.expr(index));
@@ -203,9 +195,10 @@ impl Gen<'_> {
                 };
                 self.absent_or(*elem, get)
             }
-            ExprKind::Slice { base, lo, hi } => {
+            v::Expr::Slice(sl) => {
+                let (base, lo, hi) = (sl.base(), sl.lo(), sl.hi());
                 let b = self.expr(base);
-                let bound = |this: &mut Self, x: &Option<Box<Expr>>| match x {
+                let bound = |this: &mut Self, x: Option<v::Expr>| match x {
                     Some(x) => format!("::std::option::Option::Some({})", this.expr(x)),
                     None => "::std::option::Option::None".to_string(),
                 };
@@ -216,7 +209,7 @@ impl Gen<'_> {
                 };
                 format!("::ouro_rt::{f}(&{b}, {lo}, {hi})")
             }
-            ExprKind::Error => {
+            v::Expr::ErrorExpr(_) => {
                 unreachable!("unsupported expression reached codegen")
             }
         }
@@ -225,16 +218,16 @@ impl Gen<'_> {
     /// `let v_a = v_a.clone(); ...` for each local used in `exprs` that is
     /// bound outside them and not at one of `exclude`: what a closure over
     /// `exprs` must own.
-    pub(crate) fn captures(&self, exprs: &[&Expr], exclude: &[Span]) -> String {
+    pub(crate) fn captures(&self, exprs: &[v::Expr], exclude: &[Span]) -> String {
         let mut ids: Vec<LocalId> = Vec::new();
-        for e in exprs {
+        for &e in exprs {
             local_uses(e, self.typed, &mut ids);
         }
         let inside = |span: Span| {
             exclude.contains(&span)
                 || exprs
                     .iter()
-                    .any(|e| e.span.start <= span.start && span.end <= e.span.end)
+                    .any(|e| e.span().start <= span.start && span.end <= e.span().end)
         };
         let mut names: Vec<String> = Vec::new();
         for id in ids {
@@ -256,7 +249,7 @@ impl Gen<'_> {
             .owner
             .expect("a method has an owner");
         let record = &self.typed.types[owner.0 as usize].name;
-        let name = &self.typed.res.func_decl(self.module, f).name.name;
+        let name = self.typed.res.func_parts(self.tree, f).name().text();
         let m = self.typed.res.type_module(owner);
         let prefix = if self.typed.enum_info(owner).is_some() {
             "e"
@@ -272,7 +265,7 @@ impl Gen<'_> {
 
     /// A read of top-level value `f`.
     pub(super) fn value_ref(&self, f: FuncId) -> String {
-        let name = &self.typed.res.func_decl(self.module, f).name.name;
+        let name = self.typed.res.func_parts(self.tree, f).name().text();
         format!(
             "{}()",
             item_path(
@@ -307,12 +300,12 @@ impl Gen<'_> {
         &mut self,
         kind: CallKind,
         span: Span,
-        func: &Expr,
-        args: &[Arg],
+        func: v::Expr,
+        args: &[v::Arg],
     ) -> String {
         match kind {
             CallKind::Wrap(id) => {
-                let built = self.expr(&args[0].value);
+                let built = self.expr(args[0].value());
                 self.checked_value(id, span, built)
             }
             CallKind::FnValue => {
@@ -361,15 +354,15 @@ impl Gen<'_> {
                 let mut positional = 0;
                 let map = typed.types[id.0 as usize].instance(&self.instance(span));
                 for a in args {
-                    let field = match &a.name {
-                        Some(n) => n.name.clone(),
+                    let field = match a.name() {
+                        Some(n) => n.text().to_string(),
                         None => {
                             let f = v.fields[positional].name.clone();
                             positional += 1;
                             f
                         }
                     };
-                    let value = self.expr(&a.value);
+                    let value = self.expr(a.value());
                     let declared = &v.fields.iter().find(|f| f.name == field).unwrap().ty;
                     let value = conv(value, declared, &map, true, 0);
                     parts.push(format!("{}: {value}", mangle("v", &field)));
@@ -377,7 +370,8 @@ impl Gen<'_> {
                 self.build_variant(id, i, &parts, &self.instance(span))
             }
             CallKind::Method { func: f, receiver } => {
-                let args = &*self.with_defaults(span, args);
+                let arg_nodes = self.with_defaults(span, args);
+                let args = &arg_nodes.iter().map(v::Arg::of).collect::<Vec<_>>();
                 let sig = self.typed.sigs[f.0 as usize].clone().unwrap();
                 let callee = format!(
                     "{}{}",
@@ -390,9 +384,10 @@ impl Gen<'_> {
                     .zip(self.instance(span))
                     .map(|(p, t)| (p.id, t))
                     .collect();
-                let ExprKind::Field { base, .. } = &func.kind else {
+                let v::Expr::Attr(attr) = func else {
                     unreachable!("a method call's callee is a field access")
                 };
+                let base = attr.base();
                 let skip = usize::from(receiver);
                 let names: Vec<&str> = sig.params[skip..].iter().map(|p| p.name.as_str()).collect();
                 let decl: Vec<Type> = sig.params[skip..].iter().map(|p| p.ty.clone()).collect();
@@ -413,7 +408,7 @@ impl Gen<'_> {
                 receiver,
             } => {
                 let sig = self.typed.sigs[hook.0 as usize].clone().unwrap();
-                let name = &self.typed.res.func_decl(self.module, hook).name.name;
+                let name = self.typed.res.func_parts(self.tree, hook).name().text();
                 let callee = format!(
                     "<{} as {}{}>::{}",
                     mangle("t", &tparam),
@@ -421,9 +416,10 @@ impl Gen<'_> {
                     generics(&cargs, self.typed),
                     mangle("f", name)
                 );
-                let ExprKind::Field { base, .. } = &func.kind else {
+                let v::Expr::Attr(attr) = func else {
                     unreachable!("a bound hook call's callee is a field access")
                 };
+                let base = attr.base();
                 let skip = usize::from(receiver);
                 let names: Vec<&str> = sig.params[skip..].iter().map(|p| p.name.as_str()).collect();
                 let recv = receiver.then(|| self.expr(base));
@@ -438,10 +434,11 @@ impl Gen<'_> {
                 args: cargs,
             } => {
                 let sig = self.typed.sigs[hook.0 as usize].clone().unwrap();
-                let name = &self.typed.res.func_decl(self.module, hook).name.name;
-                let ExprKind::Field { base, .. } = &func.kind else {
+                let name = self.typed.res.func_parts(self.tree, hook).name().text();
+                let v::Expr::Attr(attr) = func else {
                     unreachable!("a hook call's callee is a field access")
                 };
+                let base = attr.base();
                 let callee = format!(
                     "<{} as {}{}>::{}",
                     rust_type(&self.ty(base).clone(), self.typed),
@@ -462,28 +459,30 @@ impl Gen<'_> {
                     .owner
                     .expect("a hook has an owner");
                 let me = &self.typed.types[owner.0 as usize].name;
-                let hook = &self.typed.res.func_decl(self.module, f).name.name;
+                let hook = self.typed.res.func_parts(self.tree, f).name().text();
                 let m = self.typed.res.type_module(owner);
                 let callee = item_path(self.typed, m, &mangle("j", &format!("{me}.{hook}")));
-                let ExprKind::Field { base, .. } = &func.kind else {
+                let v::Expr::Attr(attr) = func else {
                     unreachable!("a hook call's callee is a field access")
                 };
+                let base = attr.base();
                 let recv = format!("&{}", self.expr(base));
                 let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
                 let v = self.ordered_call(&callee, Some(recv), &names, args, None);
                 self.failing(span, v)
             }
             CallKind::Hook => {
-                let ExprKind::Field { base, name } = &func.kind else {
+                let v::Expr::Attr(attr) = func else {
                     unreachable!("a hook call's callee is a field access")
                 };
+                let (base, name) = (attr.base(), attr.name().text());
                 let Type::Named(cid, ..) = self.ty(base).clone() else {
                     unreachable!("a hook is called on a contract value")
                 };
                 let hook = self
                     .typed
                     .contract(cid)
-                    .and_then(|c| c.hooks.iter().find(|h| h.name == name.name))
+                    .and_then(|c| c.hooks.iter().find(|h| h.name == name))
                     .expect("a checked hook exists");
                 let sig = self.typed.sigs[hook.func.0 as usize].clone().unwrap();
                 let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
@@ -492,7 +491,7 @@ impl Gen<'_> {
                 let decl: Vec<Type> = sig.params.iter().map(|p| p.ty.clone()).collect();
                 let recv = self.expr(base);
                 let call = self.ordered_call(
-                    &format!("({t}.{})", mangle("w", &name.name)),
+                    &format!("({t}.{})", mangle("w", name)),
                     Some(format!("&{t}")),
                     &names,
                     args,
@@ -511,17 +510,17 @@ impl Gen<'_> {
                 let mut given = vec![false; info.fields.len()];
                 let map = typed.types[id.0 as usize].instance(&self.instance(span));
                 for a in args {
-                    let name = &a.name.as_ref().expect("named field").name;
+                    let name = a.name().expect("named field").text();
                     let i = info.fields.iter().position(|f| f.name == *name).unwrap();
                     given[i] = true;
-                    let v = self.expr(&a.value);
+                    let v = self.expr(a.value());
                     let v = conv(v, &info.fields[i].ty, &map, true, 0);
                     parts.push(format!("{}: {v}", mangle("v", name)));
                 }
                 for (f, given) in info.fields.iter().zip(given) {
                     if !given {
                         let default = f.default.as_ref().expect("a missing field has a default");
-                        let v = self.expr(&crate::pipeline::ast::lift::expr(default));
+                        let v = self.expr(v::Expr::of(default));
                         parts.push(format!("{}: {v}", mangle("v", &f.name)));
                     }
                 }
@@ -532,15 +531,15 @@ impl Gen<'_> {
                 let typed = self.typed;
                 let info = typed.record(id).expect("a record");
                 let t = self.fresh();
-                let map = type_map(typed, self.ty(&args[0].value));
-                let base = self.expr(&args[0].value);
+                let map = type_map(typed, self.ty(args[0].value()));
+                let base = self.expr(args[0].value());
                 let mut parts = Vec::new();
                 let mut given = vec![false; info.fields.len()];
                 for a in &args[1..] {
-                    let name = &a.name.as_ref().expect("named field").name;
+                    let name = a.name().expect("named field").text();
                     let i = info.fields.iter().position(|f| f.name == *name).unwrap();
                     given[i] = true;
-                    let v = self.expr(&a.value);
+                    let v = self.expr(a.value());
                     let v = conv(v, &info.fields[i].ty, &map, true, 0);
                     parts.push(format!("{}: {v}", mangle("v", name)));
                 }
@@ -557,27 +556,27 @@ impl Gen<'_> {
         }
     }
 
-    pub(crate) fn builtin(&mut self, call: &Expr, b: Builtin, args: &[Arg]) -> String {
+    pub(crate) fn builtin(&mut self, call: v::Expr, b: Builtin, args: &[v::Arg]) -> String {
         match b {
             Builtin::Date => unreachable!("`Date(...)` reached codegen"),
             Builtin::DateTime => unreachable!("`DateTime(...)` reached codegen"),
             Builtin::Print => {
                 let vals: Vec<String> = args
                     .iter()
-                    .map(|a| format!("&{} as &dyn ::ouro_rt::Show", self.expr(&a.value)))
+                    .map(|a| format!("&{} as &dyn ::ouro_rt::Show", self.expr(a.value())))
                     .collect();
                 format!("::ouro_rt::print(&[{}])", vals.join(", "))
             }
             Builtin::Int => {
-                let v = self.expr(&args[0].value);
-                format!("::ouro_rt::float_to_int({v}, {})", self.loc(call.span))
+                let v = self.expr(args[0].value());
+                format!("::ouro_rt::float_to_int({v}, {})", self.loc(call.span()))
             }
             Builtin::Float => {
-                let v = self.expr(&args[0].value);
+                let v = self.expr(args[0].value());
                 format!("({v} as f64)")
             }
             Builtin::Str => {
-                let v = self.expr(&args[0].value);
+                let v = self.expr(args[0].value());
                 format!("::ouro_rt::to_str(&{v})")
             }
             Builtin::CheckedAdd
@@ -596,7 +595,7 @@ impl Gen<'_> {
             Builtin::FullMatch => {
                 let callee = format!(
                     "(|s: ::ouro_rt::Str, p: ::ouro_rt::Str| ::ouro_rt::full_match(&s, &p, {}))",
-                    self.loc(call.span)
+                    self.loc(call.span())
                 );
                 self.ordered_call(&callee, None, &["s", "pattern"], args, None)
             }
@@ -619,31 +618,31 @@ impl Gen<'_> {
                 self.ordered_call("::ouro_rt::parse_int", None, &["s"], args, None)
             }
             Builtin::Len => {
-                let v = self.expr(&args[0].value);
-                match self.ty(&args[0].value) {
+                let v = self.expr(args[0].value());
+                match self.ty(args[0].value()) {
                     Type::Str => format!("::ouro_rt::str_len(&{v})"),
                     Type::Dict(..) => format!("::ouro_rt::Dict::len(&{v})"),
                     _ => format!("::ouro_rt::List::len(&{v})"),
                 }
             }
             Builtin::Sum => {
-                let v = self.expr(&args[0].value);
+                let v = self.expr(args[0].value());
                 match self.ty(call) {
-                    Type::Int => format!("::ouro_rt::sum_int(&{v}, {})", self.loc(call.span)),
+                    Type::Int => format!("::ouro_rt::sum_int(&{v}, {})", self.loc(call.span())),
                     _ => format!("::ouro_rt::sum_float(&{v})"),
                 }
             }
             Builtin::Max | Builtin::Min if args.len() == 2 => {
-                let a = self.expr(&args[0].value);
-                let c = self.expr(&args[1].value);
+                let a = self.expr(args[0].value());
+                let c = self.expr(args[1].value());
                 format!("::ouro_rt::{}2({a}, {c})", b.name())
             }
             Builtin::Max | Builtin::Min => {
-                let v = self.expr(&args[0].value);
+                let v = self.expr(args[0].value());
                 format!("::ouro_rt::{}(&{v})", b.name())
             }
             Builtin::Range => {
-                let vals: Vec<String> = args.iter().map(|a| self.expr(&a.value)).collect();
+                let vals: Vec<String> = args.iter().map(|a| self.expr(a.value())).collect();
                 match vals.as_slice() {
                     [stop] => format!("::ouro_rt::range(0i64, {stop})"),
                     [start, stop] => format!("::ouro_rt::range({start}, {stop})"),

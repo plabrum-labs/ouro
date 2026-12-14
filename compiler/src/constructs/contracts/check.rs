@@ -166,7 +166,7 @@ impl Checker<'_> {
         match ty {
             Type::Named(id, _, args)
                 if decl.kind() == Kind::Impl
-                    && !crate::constructs::macros::unroll::is_type_contract_node(
+                    && !crate::constructs::macros::unroll::is_type_contract(
                         self.typed.res.type_node(self.tree, id),
                     ) =>
             {
@@ -260,7 +260,7 @@ impl Checker<'_> {
             tparams = self.typed.types[owner.0 as usize].params.clone();
             let mark = self.tparams.len();
             self.push_tparams(&tparams);
-            let for_types = crate::constructs::macros::unroll::is_type_contract_node(
+            let for_types = crate::constructs::macros::unroll::is_type_contract(
                 self.typed.res.type_node(self.tree, owner),
             );
             if for_types {

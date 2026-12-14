@@ -1,9 +1,9 @@
-use crate::pipeline::ast::Expr;
 use crate::pipeline::codegen::Gen;
 use crate::pipeline::codegen::{
     conv, drop_walk, fn_dyn, generic_params, item_path, mangle, rc_field, rust_type, turbofish,
 };
 use crate::pipeline::sema::types::{DefId, Type};
+use crate::pipeline::tree::v;
 
 /// The parameters of record `id` that no field mentions: the struct holds a
 /// marker for each.
@@ -96,12 +96,12 @@ impl Gen<'_> {
 
     /// `Record.field`: the `Field` record of the shipped `orm` module, with
     /// the field's name and a function that reads it.
-    pub(crate) fn field_ref(&mut self, e: &Expr, record: DefId, i: usize) -> String {
+    pub(crate) fn field_ref(&mut self, e: v::Expr, record: DefId, i: usize) -> String {
         let Type::Named(field, _, targs) = self.ty(e).clone() else {
             unreachable!("a field reference is a `Field`")
         };
         let f = &self.typed.record(record).expect("a record").fields[i];
-        let inst = self.instance(e.span);
+        let inst = self.instance(e.span());
         let map = self.typed.types[record.0 as usize].instance(&inst);
         let row = Type::Named(
             record,

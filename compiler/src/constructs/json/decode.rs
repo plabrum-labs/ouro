@@ -144,7 +144,7 @@ impl Gen<'_> {
             let body = self.dec(&ty, "__x", 1);
             let absent = match &f.default {
                 Some(default) => {
-                    let d = self.expr(&crate::pipeline::ast::lift::expr(default));
+                    let d = self.expr(v::Expr::of(default));
                     format!("::std::option::Option::Some({d})")
                 }
                 None => {

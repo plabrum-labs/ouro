@@ -77,7 +77,7 @@ fn an_extern_def_is_one_typed_call_into_the_runtime_module_of_its_file() {
     };
     let mut map = crate::SourceMap::new();
     let a = crate::analyze_project(&mut map, &spec, &read);
-    let rust = crate::pipeline::codegen::generate(&a.program.module, &a.typed, &map);
+    let rust = crate::pipeline::codegen::generate(&a.program.tree, &a.typed, &map);
     assert!(
         rust.contains("fn f_connect_at(v_path: ::ouro_rt::Str, __loc: &::ouro_rt::Loc) -> ::ouro_rt::rust::Connection { ::ouro_rt::orm::connect_at(v_path, __loc) }"),
         "{rust}"

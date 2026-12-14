@@ -1,12 +1,12 @@
-use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;
+use crate::pipeline::tree::v;
 
 impl Gen<'_> {
     /// `return e`. A self call in tail position (`e` itself, or an arm of a
     /// conditional expression in tail position) becomes a jump back to the
     /// top of the function's loop; a conditional expression with such an
     /// arm is lowered to an `if` whose branches each return.
-    pub(crate) fn return_value(&mut self, e: &Expr) {
+    pub(crate) fn return_value(&mut self, e: v::Expr) {
         if !self.lend_rets.is_empty() {
             self.lend_return(Some(e));
             return;
@@ -17,21 +17,17 @@ impl Gen<'_> {
         if self.tail && !in_try {
             let inner = strip_parens(e);
             if let Some(args) = is_self_call(inner, self.func, self.typed) {
-                self.tail_call(inner.span, args);
+                self.tail_call(inner.span(), &args);
                 return;
             }
-            if let ExprKind::Cond {
-                then,
-                cond,
-                otherwise,
-            } = &inner.kind
-            {
+            if let v::Expr::Cond(cd) = inner {
+                let (then, cond, otherwise) = (cd.then(), cd.cond(), cd.otherwise());
                 // A self call has exactly the return type, so the
                 // conditional (and any parentheses) needs no coercion of
                 // its own; each arm carries its own.
                 if expr_has_tail_call(inner, self.func, self.typed)
-                    && !self.typed.coercions.contains_key(&e.span)
-                    && !self.typed.coercions.contains_key(&inner.span)
+                    && !self.typed.coercions.contains_key(&e.span())
+                    && !self.typed.coercions.contains_key(&inner.span())
                 {
                     let c = self.expr(cond);
                     self.line(&format!("if {c} {{"));

@@ -1,12 +1,12 @@
 use crate::driver::span::Span;
-use crate::pipeline::ast::Decl;
 use crate::pipeline::codegen::{generic_params, mangle, rust_type, Gen};
 use crate::pipeline::sema::info::FuncSig;
+use crate::pipeline::tree::v;
 
 impl Gen<'_> {
     /// The Rust function an `extern def` stands for: one typed call into
     /// the runtime module named like the file (`orm.ouro` is `ouro_rt::orm`).
-    pub(crate) fn extern_decl(&mut self, decl: &Decl, sig: &FuncSig, name: &str) {
+    pub(crate) fn extern_decl(&mut self, decl: v::DeclParts, sig: &FuncSig, name: &str) {
         let module = &self.typed.res.modules[self.typed.res.func_module(self.func)].name;
         let module = module.trim_matches(['<', '>']);
         let loc = self.needs_loc(self.func);
@@ -28,7 +28,7 @@ impl Gen<'_> {
         self.line(&format!(
             "pub(crate) fn {name}{gen}({}) -> {ret} {{ ::ouro_rt::{module}::{}({}) }}",
             params.join(", "),
-            decl.name.name,
+            decl.name().text(),
             args.join(", ")
         ));
     }

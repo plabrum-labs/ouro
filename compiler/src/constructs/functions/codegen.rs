@@ -1,31 +1,30 @@
 use crate::driver::span::Span;
-use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;
 use crate::pipeline::codegen::{arg_order, block_has_tail_call, fn_dyn, with_type, TMap};
 use crate::pipeline::sema::resolve::{FuncId, Res};
 use crate::pipeline::sema::types::{Type, TypeParamId};
-use std::borrow::Cow;
+use crate::pipeline::tree::{v, Node, View};
 use std::fmt::Write as _;
 
 impl Gen<'_> {
-    pub(crate) fn decl(&mut self, decl: &Decl) {
-        self.decl_named(decl, mangle("f", &decl.name.name), None);
+    pub(crate) fn decl(&mut self, decl: v::DeclParts) {
+        self.decl_named(decl, mangle("f", decl.name().text()), None);
     }
 
     /// A function named `name`. `this`: the type of the hook's first
     /// parameter, the contract value itself (see `contract_decl`).
-    pub(crate) fn decl_named(&mut self, decl: &Decl, name: String, this: Option<String>) {
+    pub(crate) fn decl_named(&mut self, decl: v::DeclParts, name: String, this: Option<String>) {
         let sig = self.typed.sigs[self.func.0 as usize]
             .clone()
             .expect("a checked function has a signature");
-        if decl.stub.is_some() {
+        if decl.stub().is_some() {
             return;
         }
-        if decl.external.is_some() {
+        if decl.external().is_some() {
             self.extern_decl(decl, &sig, &name);
             return;
         }
-        let body = decl.body.as_ref().expect("a checked function has a body");
+        let body = decl.body().expect("a checked function has a body");
         if sig.lends {
             self.lending_decl(&sig, body, &name);
             return;
@@ -97,8 +96,9 @@ impl Gen<'_> {
 
     /// Evaluate every argument into a temporary (in source order), assign
     /// them to the parameters, and start the loop again.
-    pub(crate) fn tail_call(&mut self, span: Span, args: &[Arg]) {
-        let args = &*self.with_defaults(span, args);
+    pub(crate) fn tail_call(&mut self, span: Span, args: &[v::Arg]) {
+        let arg_nodes = self.with_defaults(span, args);
+        let args = &arg_nodes.iter().map(v::Arg::of).collect::<Vec<_>>();
         let sig = self.typed.sigs[self.func.0 as usize].clone().unwrap();
         let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
         let order = arg_order(&names, args);
@@ -107,7 +107,7 @@ impl Gen<'_> {
         let mut temps = Vec::new();
         for a in args {
             let t = self.fresh();
-            let v = self.expr(&a.value);
+            let v = self.expr(a.value());
             self.line(&format!("let {t} = {v};"));
             temps.push(t);
         }
@@ -122,35 +122,30 @@ impl Gen<'_> {
 
     /// `args` and, as keyword arguments after them, the defaults of the
     /// parameters the call at `span` left out.
-    pub(crate) fn with_defaults<'a>(&self, span: Span, args: &'a [Arg]) -> Cow<'a, [Arg]> {
-        let Some(omitted) = self.typed.omitted.get(&span) else {
-            return Cow::Borrowed(args);
-        };
-        let mut all = args.to_vec();
-        for (name, key) in omitted {
-            all.push(Arg {
-                name: Some(Ident {
-                    name: name.clone(),
-                    span: *key,
-                }),
-                span: *key,
-                value: crate::pipeline::ast::lift::expr(&self.typed.param_defaults[key]),
-            });
+    pub(crate) fn with_defaults(&self, span: Span, args: &[v::Arg]) -> Vec<Node> {
+        let mut all: Vec<Node> = args.iter().map(|a| a.node().clone()).collect();
+        for (name, key) in self.typed.omitted.get(&span).into_iter().flatten() {
+            let name = v::Name::new(*key, name);
+            all.push(v::Arg::new(
+                *key,
+                Some(name),
+                self.typed.param_defaults[key].clone(),
+            ));
         }
-        Cow::Owned(all)
+        all
     }
 
     /// A function value for `def` or method `f`, whose Rust function is at
     /// `path`: a closure that calls it. `e` is the expression, whose type
     /// says which defaults the closure takes as `Option` parameters and,
     /// for a generic function, which instance it is.
-    pub(crate) fn func_value(&mut self, f: FuncId, path: String, e: &Expr) -> String {
+    pub(crate) fn func_value(&mut self, f: FuncId, path: String, e: v::Expr) -> String {
         let sig = self.typed.sigs[f.0 as usize].clone().expect("a signature");
         let keys = match self.ty(e) {
             Type::Fn { keys, .. } => keys.clone(),
             _ => Default::default(),
         };
-        let inst = self.instance(e.span);
+        let inst = self.instance(e.span());
         let map: Vec<(TypeParamId, Type)> = sig
             .tparams
             .iter()
@@ -179,8 +174,7 @@ impl Gen<'_> {
             let key = sig.params[i].span;
             args.push(match key.filter(|_| keys.default_at(i)) {
                 Some(k) => {
-                    let d = crate::pipeline::ast::lift::expr(&self.typed.param_defaults[&k]);
-                    let d = self.expr(&d);
+                    let d = self.expr(v::Expr::of(&self.typed.param_defaults[&k]));
                     format!("{n}.unwrap_or_else(|| {d})")
                 }
                 None => conv(n.clone(), &sig.params[i].ty, &map, true, 0),
@@ -221,8 +215,8 @@ impl Gen<'_> {
     pub(crate) fn value_call_args(
         &mut self,
         span: Span,
-        func: &Expr,
-        args: &[Arg],
+        func: v::Expr,
+        args: &[v::Arg],
     ) -> (String, Vec<String>) {
         let slots = self
             .typed
@@ -239,7 +233,7 @@ impl Gen<'_> {
             .iter()
             .map(|a| {
                 let t = self.fresh();
-                let v = self.expr(&a.value);
+                let v = self.expr(a.value());
                 prelude += &format!("let {t} = {v}; ");
                 t
             })
@@ -260,7 +254,7 @@ impl Gen<'_> {
 
     /// The Rust path of top-level function `f`.
     pub(crate) fn func_path(&self, f: FuncId) -> String {
-        let name = &self.typed.res.func_decl(self.module, f).name.name;
+        let name = &self.typed.res.func_parts(self.tree, f).name().text();
         item_path(
             self.typed,
             self.typed.res.func_module(f),
@@ -268,23 +262,24 @@ impl Gen<'_> {
         )
     }
 
-    pub(crate) fn call(&mut self, call: &Expr, func: &Expr, args: &[Arg]) -> String {
-        if let Some(kind) = self.typed.calls.get(&call.span).cloned() {
-            return self.special_call(kind, call.span, func, args);
+    pub(crate) fn call(&mut self, call: v::Expr, func: v::Expr, args: &[v::Arg]) -> String {
+        if let Some(kind) = self.typed.calls.get(&call.span()).cloned() {
+            return self.special_call(kind, call.span(), func, args);
         }
-        let res = self.typed.res.uses.get(&func.span).copied();
+        let res = self.typed.res.uses.get(&func.span()).copied();
         let pass_with = std::mem::take(&mut self.pass_with);
         match res {
             Some(Res::Func(id)) if self.is_json_fn(id, "checked_at") => {
                 self.json_checked_call(call, args)
             }
             Some(Res::Func(id)) => {
-                let args = &*self.with_defaults(call.span, args);
+                let arg_nodes = self.with_defaults(call.span(), args);
+                let args = &arg_nodes.iter().map(v::Arg::of).collect::<Vec<_>>();
                 let loc = self.needs_loc(id).then(|| {
                     if self.needs_loc(self.func) {
                         "__loc".to_string()
                     } else {
-                        self.loc(call.span)
+                        self.loc(call.span())
                     }
                 });
                 self.extra_arg = match (loc, pass_with) {
@@ -297,12 +292,12 @@ impl Gen<'_> {
                 let name = format!(
                     "{}{}",
                     self.func_path(id),
-                    turbofish(&self.instance(call.span), self.typed)
+                    turbofish(&self.instance(call.span()), self.typed)
                 );
                 let map: Vec<(TypeParamId, Type)> = sig
                     .tparams
                     .iter()
-                    .zip(self.instance(call.span))
+                    .zip(self.instance(call.span()))
                     .map(|(p, t)| (p.id, t))
                     .collect();
                 let decl: Vec<Type> = sig.params.iter().map(|p| p.ty.clone()).collect();
@@ -310,7 +305,7 @@ impl Gen<'_> {
                 if pass_with {
                     return v;
                 }
-                let v = self.failing(call.span, v);
+                let v = self.failing(call.span(), v);
                 conv(v, &sig.ret, &map, false, 0)
             }
             Some(Res::Builtin(b)) => self.builtin(call, b, args),
@@ -329,14 +324,14 @@ impl Gen<'_> {
         callee: &str,
         receiver: Option<String>,
         params: &[&str],
-        args: &[Arg],
+        args: &[v::Arg],
         generic: Option<(&[Type], &TMap)>,
     ) -> String {
         let extra = self.extra_arg.take();
         let order = arg_order(params, args);
         let in_order = order.iter().enumerate().all(|(i, &a)| i == a);
         let arg_value = |this: &mut Self, ai: usize| {
-            let v = this.expr(&args[ai].value);
+            let v = this.expr(args[ai].value());
             match (generic, order.iter().position(|&x| x == ai)) {
                 (Some((decl, map)), Some(pi)) => conv(v, &decl[pi], map, true, 0),
                 _ => v,

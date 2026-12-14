@@ -28,7 +28,7 @@ fn analyzed(src: &str) -> (Vec<String>, String) {
         .map(|d| d.message.clone())
         .collect();
     let rust = if errors.is_empty() {
-        crate::pipeline::codegen::generate(&a.program.module, &a.typed, &map)
+        crate::pipeline::codegen::generate(&a.program.tree, &a.typed, &map)
     } else {
         String::new()
     };

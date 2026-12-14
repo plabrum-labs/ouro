@@ -113,7 +113,7 @@ fn generated(src: &str) -> String {
         "{:?}",
         a.diagnostics
     );
-    crate::pipeline::codegen::generate(&a.program.module, &a.typed, &map)
+    crate::pipeline::codegen::generate(&a.program.tree, &a.typed, &map)
 }
 
 #[test]

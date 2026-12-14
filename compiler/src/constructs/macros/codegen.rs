@@ -1,31 +1,29 @@
 use ouro_rt::macros::Node;
+use ouro_rt::syntax;
 
 use super::decode::Enc;
-use crate::pipeline::ast::lower;
-use crate::pipeline::ast::*;
-use crate::pipeline::codegen::*;
+use crate::pipeline::codegen::{item_path, kw_span, mangle, rust_type, str_lit, v, Gen, Kind};
 use crate::pipeline::sema::resolve::{FuncId, Item};
 use crate::pipeline::sema::types::{DefId, Type};
 
 /// The template a quote's body becomes: one node, or a `stmts`/`decls`
 /// node holding several.
-pub(crate) fn template(q: &Quote) -> Node {
+pub(crate) fn template(q: v::Quote) -> Node {
     let mut enc = Enc::template();
-    let span = q.kw_span;
-    let body = match &q.body {
-        QuoteBody::Expr(e) => lower::expr(e),
-        QuoteBody::Arg(a) => lower::arg(a),
-        QuoteBody::Arm(a) => lower::arm(a),
-        QuoteBody::Stmts(stmts) if stmts.len() == 1 => lower::stmt(&stmts[0]),
-        QuoteBody::Stmts(stmts) => {
-            ouro_rt::syntax::view::Stmts::new(span, stmts.iter().map(lower::stmt).collect())
-        }
-        QuoteBody::Decls(items) if items.len() == 1 => lower::member(&items[0]),
-        QuoteBody::Decls(items) => {
-            ouro_rt::syntax::view::Decls::new(span, items.iter().map(lower::member).collect())
-        }
-    };
-    enc.wire(&body)
+    let body = q.body().node();
+    if !matches!(body.kind, Kind::Stmts | Kind::Decls) {
+        return enc.wire(body);
+    }
+    if let [one] = &body.children[..] {
+        return enc.wire(one);
+    }
+    let span = kw_span(q.kw(), q.span());
+    enc.wire(&syntax::Node::new(
+        body.kind,
+        "",
+        body.children.to_vec(),
+        span,
+    ))
 }
 
 fn node_rust(n: &Node) -> String {
@@ -55,14 +53,13 @@ pub(crate) fn wire_kind(case: &str) -> String {
 }
 
 impl Gen<'_> {
-    pub(crate) fn quote_expr(&mut self, q: &Quote) -> String {
+    pub(crate) fn quote_expr(&mut self, q: v::Quote) -> String {
         let t = node_rust(&template(q));
         let holes: Vec<String> = q
-            .holes
-            .iter()
+            .holes()
             .map(|h| {
-                let v = self.expr(&h.expr);
-                if h.splice {
+                let v = self.expr(h.expr());
+                if h.splice().is_some() {
                     format!(
                         "::ouro_rt::macros::Hole::Many(({v}).as_slice().iter().map(crate::__Quote::node).collect())"
                     )

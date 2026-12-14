@@ -1,4 +1,4 @@
-//! Typed AST → Rust source.
+//! Typed syntax tree → Rust source.
 //!
 //! Codegen runs only on a module with no errors, so it never sees
 //! [`Type::Error`], `Error` nodes, or a function without a body.
@@ -47,12 +47,15 @@ use crate::pipeline::sema::resolve::{Builtin, FuncId, LocalId, Res};
 use crate::pipeline::sema::typed::{Access, CallKind, DatePart, ExceptKind};
 use crate::pipeline::sema::types::{DefId, Type, TypeParamId};
 use crate::pipeline::sema::Typed;
+pub(crate) use crate::pipeline::tree::{
+    bin_op, bool_value, cases, float_value, int_value, kw_span, spec, unary_op, v, Kind, Node, View,
+};
 
 /// Generate the Rust source of a whole program (one crate root) from a
 /// checked program with no errors. The path of each file is what runtime
 /// errors print.
-pub fn generate(module: &Module, typed: &Typed, map: &SourceMap) -> String {
-    crate::driver::stack::with_large_stack(|| generate_here(module, typed, map, false))
+pub fn generate(tree: &[Node], typed: &Typed, map: &SourceMap) -> String {
+    crate::driver::stack::with_large_stack(|| generate_here(tree, typed, map, false))
 }
 
 /// The probe program: the same items as [`generate`], with a `main` that
@@ -66,8 +69,8 @@ pub struct Probe {
 }
 
 /// Generate the probe program for a checked program with no errors.
-pub fn generate_probe(module: &Module, typed: &Typed, map: &SourceMap) -> Probe {
-    let rust = crate::driver::stack::with_large_stack(|| generate_here(module, typed, map, true));
+pub fn generate_probe(tree: &[Node], typed: &Typed, map: &SourceMap) -> Probe {
+    let rust = crate::driver::stack::with_large_stack(|| generate_here(tree, typed, map, true));
     let sites = typed
         .const_checks
         .iter()
@@ -80,30 +83,30 @@ pub fn generate_probe(module: &Module, typed: &Typed, map: &SourceMap) -> Probe 
 /// `expand` that runs `macros` by name. `shipped`: the built-in macros,
 /// linked into the compiler (no `main`).
 pub fn generate_macro_library(
-    module: &Module,
+    tree: &[Node],
     typed: &Typed,
     map: &SourceMap,
     macros: Vec<(String, FuncId)>,
     shipped: bool,
 ) -> String {
     crate::driver::stack::with_large_stack(|| {
-        generate_with(module, typed, map, false, Some((macros, shipped)))
+        generate_with(tree, typed, map, false, Some((macros, shipped)))
     })
 }
 
-fn generate_here(module: &Module, typed: &Typed, map: &SourceMap, probe: bool) -> String {
-    generate_with(module, typed, map, probe, None)
+fn generate_here(tree: &[Node], typed: &Typed, map: &SourceMap, probe: bool) -> String {
+    generate_with(tree, typed, map, probe, None)
 }
 
 fn generate_with(
-    module: &Module,
+    tree: &[Node],
     typed: &Typed,
     map: &SourceMap,
     probe: bool,
     macro_lib: Option<(Vec<(String, FuncId)>, bool)>,
 ) -> String {
     let mut g = Gen {
-        module,
+        tree,
         typed,
         map,
         cur: 0,
@@ -159,7 +162,7 @@ pub use types::rust_type;
 pub(crate) use types::*;
 
 pub(crate) struct Gen<'a> {
-    pub(crate) module: &'a Module,
+    pub(crate) tree: &'a [Node],
     pub(crate) typed: &'a Typed,
     map: &'a SourceMap,
     /// The module being generated.
@@ -269,11 +272,11 @@ impl Gen<'_> {
         format!("&::ouro_rt::Loc {{ file: {path}, line: {line}, col: {col} }}")
     }
 
-    pub(crate) fn ty(&self, e: &Expr) -> &Type {
+    pub(crate) fn ty(&self, e: v::Expr) -> &Type {
         self.typed
             .expr_types
-            .get(&e.span)
-            .unwrap_or_else(|| panic!("no type for expression at {:?}", e.span))
+            .get(&e.span())
+            .unwrap_or_else(|| panic!("no type for expression at {:?}", e.span()))
     }
 
     fn program(&mut self) {
@@ -359,31 +362,31 @@ impl Gen<'_> {
     fn module_body(&mut self, m: usize) {
         let path = str_lit(&self.file.path);
         self.line(&format!("pub(crate) const __FILE: &str = {path};"));
-        let module = self.module;
+        let tree = self.tree;
         let res = &self.typed.res;
         for i in res.modules[m].decls.clone() {
-            let decl = &module.decls[i];
-            match decl.head {
-                DeclHead::Macro if self.macro_lib.is_none() => {}
-                DeclHead::Def | DeclHead::Value | DeclHead::Macro => {
+            let decl = v::DeclParts(&tree[i]);
+            match decl.kind() {
+                Kind::Macro if self.macro_lib.is_none() => {}
+                Kind::Def | Kind::Value | Kind::Macro => {
                     let f = (0..res.func_locs.len())
                         .map(|f| FuncId(f as u32))
                         .find(|&f| res.func_locs[f.0 as usize].decl == i && res.is_top_level(f))
                         .expect("every function has an id");
                     self.line("");
                     self.func = f;
-                    if decl.head == DeclHead::Value {
+                    if decl.kind() == Kind::Value {
                         self.value(decl);
                     } else if res.modules[m].library
                         && res.modules[m].name == "json"
-                        && crate::constructs::json::value::is_value_stub(&decl.name.name)
+                        && crate::constructs::json::value::is_value_stub(decl.name().text())
                     {
                         self.json_value_stub(decl);
                     } else {
                         self.decl(decl);
                     }
                 }
-                DeclHead::Record => {
+                Kind::Record => {
                     let id = (0..res.type_decls.len())
                         .find(|&t| res.type_decls[t] == i)
                         .map(|t| DefId(t as u32))
@@ -391,7 +394,7 @@ impl Gen<'_> {
                     self.line("");
                     self.record(id);
                 }
-                DeclHead::Enum => {
+                Kind::Enum => {
                     let id = (0..res.type_decls.len())
                         .find(|&t| res.type_decls[t] == i)
                         .map(|t| DefId(t as u32))
@@ -399,7 +402,7 @@ impl Gen<'_> {
                     self.line("");
                     self.enum_decl(id);
                 }
-                DeclHead::Impl => {
+                Kind::Impl => {
                     let id = (0..res.type_decls.len())
                         .find(|&t| res.type_decls[t] == i)
                         .map(|t| DefId(t as u32))
@@ -407,25 +410,24 @@ impl Gen<'_> {
                     self.line("");
                     self.ext_impl_decl(id);
                 }
-                DeclHead::Contract | DeclHead::Module | DeclHead::Posting => {
+                Kind::Contract | Kind::Module | Kind::Posting => {
                     let id = (0..res.type_decls.len())
                         .find(|&t| res.type_decls[t] == i)
                         .map(|t| DefId(t as u32))
                         .expect("every contract and module has an id");
-                    if crate::constructs::macros::unroll::is_type_contract(decl) {
+                    if crate::constructs::macros::unroll::is_type_contract(decl.node()) {
                         self.line("");
                         self.type_contract_trait(id);
                         continue;
                     }
                     self.line("");
-                    if decl.head == DeclHead::Contract {
+                    if decl.kind() == Kind::Contract {
                         self.contract_decl(id);
                     } else {
                         self.impl_decl(id);
                     }
                 }
-                DeclHead::Hole => {}
-                DeclHead::Type | DeclHead::Property | DeclHead::Form => {}
+                _ => {}
             }
         }
         if self.is_json_library(m) {
@@ -437,15 +439,15 @@ impl Gen<'_> {
     /// A top-level value: a thread-local cell, filled on first use, and an
     /// accessor `g_name()` that returns a clone. (`Rc` is not `Sync`, so it
     /// can't be a plain static.)
-    fn value(&mut self, decl: &Decl) {
+    fn value(&mut self, decl: v::DeclParts) {
         let sig = self.typed.sigs[self.func.0 as usize]
             .clone()
             .expect("a checked value has a type");
         let t = rust_type(&sig.ret, self.typed);
-        let name = &decl.name.name;
+        let name = decl.name().text();
         let (cell, get) = (mangle("s", name), mangle("g", name));
         self.tail = false;
-        let init = self.expr(decl.init.as_ref().expect("a value has an initializer"));
+        let init = self.expr(decl.init().expect("a value has an initializer"));
         self.line("thread_local! {");
         self.line(&format!(
             "    static {cell}: ::std::cell::OnceCell<{t}> = const {{ ::std::cell::OnceCell::new() }};"
@@ -506,7 +508,7 @@ impl Gen<'_> {
                 self.line("");
             }
             self.func = f;
-            let decl = typed.res.func_decl(self.module, f);
+            let decl = typed.res.func_parts(self.tree, f);
             self.decl(decl);
         }
         self.indent -= 1;

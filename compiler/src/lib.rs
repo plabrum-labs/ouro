@@ -36,7 +36,7 @@ pub struct Analysis {
 /// editor features (hover, go-to-definition).
 pub fn analyze(map: &SourceMap, file: FileId) -> Analysis {
     driver::stack::with_large_stack(|| {
-        let (_, typed, diagnostics, module) = analyze_file(map, file);
+        let (_, typed, diagnostics, module, _) = analyze_file(map, file);
         Analysis {
             module,
             typed,
@@ -55,6 +55,7 @@ fn analyze_file(
     pipeline::sema::Typed,
     Vec<Diagnostic>,
     pipeline::ast::Module,
+    Vec<ouro_rt::syntax::Node>,
 ) {
     let src = map.text(file);
     let parsed = pipeline::parser::parse(file, src);
@@ -70,7 +71,13 @@ fn analyze_file(
     constructs::macros::drop_derived_cascades(&mut diagnostics, &program.expansions);
     constructs::macros::label_expansions(&mut diagnostics, &program.expansions);
     diagnostics.sort_by_key(|d| (d.span.file, d.span.start));
-    (parsed.module, typed, diagnostics, program.module)
+    (
+        parsed.module,
+        typed,
+        diagnostics,
+        program.module,
+        program.tree,
+    )
 }
 
 /// Why a program could not be compiled.
@@ -107,7 +114,7 @@ pub fn compile_file(map: &SourceMap, file: FileId) -> Result<Compiled, CompileEr
 }
 
 fn compile_file_here(map: &SourceMap, file: FileId) -> Result<Compiled, CompileError> {
-    let (_, typed, diags, module) = analyze_file(map, file);
+    let (_, typed, diags, _, tree) = analyze_file(map, file);
     if diags.iter().any(Diagnostic::is_error) {
         return Err(CompileError::Diagnostics(diags));
     }
@@ -116,7 +123,7 @@ fn compile_file_here(map: &SourceMap, file: FileId) -> Result<Compiled, CompileE
             path: map.file(file).path.clone(),
         });
     }
-    let rust = pipeline::codegen::generate(&module, &typed, map);
+    let rust = pipeline::codegen::generate(&tree, &typed, map);
     Ok(Compiled {
         rust,
         warnings: diags,
@@ -334,7 +341,7 @@ pub fn const_check_diagnostics(
         return Vec::new();
     }
     let probe = driver::stack::with_large_stack(|| {
-        pipeline::codegen::generate_probe(&a.program.module, &a.typed, map)
+        pipeline::codegen::generate_probe(&a.program.tree, &a.typed, map)
     });
     let entry = spec
         .entry
@@ -402,7 +409,7 @@ pub fn compile_project(
         });
     }
     let rust = driver::stack::with_large_stack(|| {
-        pipeline::codegen::generate(&a.program.module, &a.typed, map)
+        pipeline::codegen::generate(&a.program.tree, &a.typed, map)
     });
     Ok(Compiled {
         rust,

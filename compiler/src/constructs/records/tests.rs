@@ -580,7 +580,7 @@ fn probe_runs_each_constant_build_and_needs_no_main() {
         "{:?}",
         a.diagnostics
     );
-    let probe = crate::pipeline::codegen::generate_probe(&a.program.module, &a.typed, &map);
+    let probe = crate::pipeline::codegen::generate_probe(&a.program.tree, &a.typed, &map);
     assert_eq!(probe.sites.len(), 1);
     let rust = &probe.rust;
     assert_eq!(rust.matches("fn __probe_0()").count(), 1, "{rust}");

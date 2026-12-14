@@ -3,6 +3,7 @@ use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::typed::OperatorCall;
 use crate::pipeline::sema::types::*;
+use crate::pipeline::tree::v;
 
 impl Gen<'_> {
     /// An operator its left operand's type defines through a contract.
@@ -17,7 +18,13 @@ impl Gen<'_> {
         )
     }
 
-    pub(crate) fn binary(&mut self, op: BinOp, op_span: Span, lhs: &Expr, rhs: &Expr) -> String {
+    pub(crate) fn binary(
+        &mut self,
+        op: BinOp,
+        op_span: Span,
+        lhs: v::Expr,
+        rhs: v::Expr,
+    ) -> String {
         let a = self.expr(lhs);
         let b = self.expr(rhs);
         let lt = self.ty(lhs).clone();

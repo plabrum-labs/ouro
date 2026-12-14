@@ -12,24 +12,8 @@ use super::expand::{has, name_of, Expander};
 use crate::driver::diag::Diagnostic;
 use crate::driver::source::ModuleInfo;
 use crate::driver::span::Span;
-use crate::pipeline::ast::{Decl, DeclHead, Member};
 
-pub fn takes_self(h: &Decl) -> bool {
-    h.params
-        .as_ref()
-        .and_then(|ps| ps.first())
-        .is_some_and(|p| p.name.name == "self" && p.ty.is_none())
-}
-
-/// A contract with a hook that takes `self`: records implement it.
-pub fn is_type_contract(d: &Decl) -> bool {
-    d.head == DeclHead::Contract
-        && d.members
-            .iter()
-            .any(|m| matches!(m, Member::Decl(h) if takes_self(h)))
-}
-
-/// `takes_self` of a hook node.
+/// Whether a hook takes `self` without a type.
 fn hook_takes_self(h: &Node) -> bool {
     let ps = h.part("params");
     !ps.is_absent()
@@ -38,8 +22,8 @@ fn hook_takes_self(h: &Node) -> bool {
         })
 }
 
-/// `is_type_contract` of a declaration node.
-pub(crate) fn is_type_contract_node(d: &Node) -> bool {
+/// A contract with a hook that takes `self`: records implement it.
+pub(crate) fn is_type_contract(d: &Node) -> bool {
     d.kind == Kind::Contract
         && d.part("members")
             .parts("items")
@@ -53,7 +37,7 @@ pub(crate) fn type_contracts(
 ) -> HashMap<(usize, String), Node> {
     let mut out = HashMap::new();
     for (m, ds) in originals.iter().enumerate().take(infos.len()) {
-        for d in ds.iter().filter(|d| is_type_contract_node(d)) {
+        for d in ds.iter().filter(|d| is_type_contract(d)) {
             out.insert((m, name_of(d).to_string()), d.clone());
         }
     }
@@ -70,7 +54,7 @@ impl Expander<'_> {
     }
 
     pub(crate) fn unroll(&mut self, decls: &mut [Node]) {
-        for d in decls.iter_mut().filter(|d| is_type_contract_node(d)) {
+        for d in decls.iter_mut().filter(|d| is_type_contract(d)) {
             let generic = !d.part("tparams").parts("items").is_empty();
             for h in d.part_mut("members").parts_mut("items") {
                 if !h.kind.is_decl() {

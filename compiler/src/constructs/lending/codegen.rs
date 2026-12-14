@@ -1,12 +1,12 @@
 //! Lowering of lending definitions: the borrower closure parameter,
 //! `yield`, and `return g(...)`.
 
-use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::flow;
 use crate::pipeline::sema::info::FuncSig;
 use crate::pipeline::sema::resolve::{Item, Res};
 use crate::pipeline::sema::typed::CallKind;
+use crate::pipeline::tree::{v, View};
 
 impl Gen<'_> {
     /// Whether the current function lends.
@@ -19,7 +19,7 @@ impl Gen<'_> {
     /// A lending `def`: it takes the borrower as its last parameter and
     /// returns what the borrower returned (or the setup's error). The code
     /// after the `yield` is the cleanup.
-    pub(crate) fn lending_decl(&mut self, sig: &FuncSig, body: &Block, name: &str) {
+    pub(crate) fn lending_decl(&mut self, sig: &FuncSig, body: v::Block, name: &str) {
         self.tail = false;
         self.targets.clear();
         self.caught.clear();
@@ -48,10 +48,10 @@ impl Gen<'_> {
     }
 
     /// `yield v` and `name = yield v`.
-    pub(crate) fn yield_stmt(&mut self, target: Option<&BindTarget>, value: &Expr) {
+    pub(crate) fn yield_stmt(&mut self, target: Option<v::Target>, value: v::Expr) {
         let v = self.expr(value);
         self.line(&format!("__lent = __with({v});"));
-        let Some(BindTarget::Name(ident)) = target else {
+        let Some(v::Target::Name(ident)) = target else {
             return;
         };
         let outcome = self
@@ -66,12 +66,12 @@ impl Gen<'_> {
         let failed = self.build_variant(id, 1, &[], &[]);
         self.line(&format!(
             "let {} = if __lent.is_ok() {{ {ok} }} else {{ {failed} }};",
-            mangle("v", &ident.name)
+            mangle("v", ident.text())
         ));
     }
 
     /// `return g(...)`: pass the borrower on.
-    pub(crate) fn lending_return(&mut self, e: &Expr) {
+    pub(crate) fn lending_return(&mut self, e: v::Expr) {
         self.pass_with = true;
         let v = self.expr(strip_parens(e));
         self.pass_with = false;
@@ -82,7 +82,7 @@ impl Gen<'_> {
 impl Gen<'_> {
     /// `return` inside a `with` block: store the value for the code after
     /// the block, and leave the block's closure.
-    pub(crate) fn lend_return(&mut self, value: Option<&Expr>) {
+    pub(crate) fn lend_return(&mut self, value: Option<v::Expr>) {
         let v = value.map_or_else(|| "()".to_string(), |e| self.expr(e));
         let r = self.lend_rets.last().cloned().expect("inside a `with`");
         self.line(&format!(
@@ -91,12 +91,20 @@ impl Gen<'_> {
     }
 
     /// `with f(a) as name: body`.
-    pub(crate) fn with_stmt(&mut self, stmt: &Stmt, call: &Expr, name: &BindTarget, body: &Block) {
+    pub(crate) fn with_stmt(
+        &mut self,
+        stmt: v::Stmt,
+        call: v::Expr,
+        name: v::Target,
+        body: v::Block,
+    ) {
         let inner = strip_parens(call);
-        let ExprKind::Call { func, args } = &inner.kind else {
+        let v::Expr::Call(c) = inner else {
             unreachable!("a checked `with` calls a function")
         };
-        let args = &*self.with_defaults(inner.span, args);
+        let func = c.func();
+        let arg_nodes = self.with_defaults(inner.span(), &c.args().collect::<Vec<_>>());
+        let args = &arg_nodes.iter().map(v::Arg::of).collect::<Vec<_>>();
         let n = self.fresh().trim_start_matches("__t").to_string();
         let (ret, res) = (format!("__ret{n}"), format!("__r{n}"));
         // `R`: what the enclosing function returns; a lending one returns
@@ -112,13 +120,13 @@ impl Gen<'_> {
         ));
         // The callee and arguments, in the outer context, in source order.
         let (callee, order): (String, Vec<usize>) =
-            if matches!(self.typed.calls.get(&inner.span), Some(CallKind::FnValue)) {
+            if matches!(self.typed.calls.get(&inner.span()), Some(CallKind::FnValue)) {
                 let t = self.fresh();
                 let f = self.expr(func);
                 self.line(&format!("let {t} = {f};"));
                 (format!("({t}.0)"), (0..args.len()).collect())
             } else {
-                let Some(&Res::Func(id)) = self.typed.res.uses.get(&func.span) else {
+                let Some(&Res::Func(id)) = self.typed.res.uses.get(&func.span()) else {
                     unreachable!("a checked `with` calls a lending function")
                 };
                 let fsig = self.typed.sigs[id.0 as usize].clone().unwrap();
@@ -128,16 +136,16 @@ impl Gen<'_> {
         let mut temps = Vec::new();
         for a in args {
             let t = self.fresh();
-            let v = self.expr(&a.value);
+            let v = self.expr(a.value());
             self.line(&format!("let {t} = {v};"));
             temps.push(t);
         }
         let mut vals: Vec<&str> = order.iter().map(|&i| temps[i].as_str()).collect();
-        let loc = match self.typed.res.uses.get(&func.span) {
+        let loc = match self.typed.res.uses.get(&func.span()) {
             Some(&Res::Func(id)) if self.needs_loc(id) => Some(if self.needs_loc(self.func) {
                 "__loc".to_string()
             } else {
-                self.loc(inner.span)
+                self.loc(inner.span())
             }),
             _ => None,
         };
@@ -145,8 +153,8 @@ impl Gen<'_> {
         // The borrower: the block as a closure.
         let lent = rust_type(self.ty(inner), self.typed);
         let param = match name {
-            BindTarget::Name(ident) => format!("{}: {lent}", mangle("v", &ident.name)),
-            BindTarget::Discard(_) | BindTarget::Tuple(..) => format!("_: {lent}"),
+            v::Target::Name(ident) => format!("{}: {lent}", mangle("v", ident.text())),
+            v::Target::Discard(_) | v::Target::Targets(_) => format!("_: {lent}"),
         };
         let sep = if vals.is_empty() { "" } else { ", " };
         self.line(&format!(
@@ -206,7 +214,7 @@ impl Gen<'_> {
         self.indent -= 1;
         self.line("}");
         let none = std::collections::HashSet::new();
-        if flow::ast::stmt_flow(stmt, &none) == flow::Flow::Exits {
+        if flow::stmt_flow(stmt, &none) == flow::Flow::Exits {
             self.line("::std::unreachable!();");
         }
     }

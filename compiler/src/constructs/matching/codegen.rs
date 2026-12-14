@@ -1,8 +1,8 @@
-use crate::pipeline::ast::*;
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::exhaust::{Ctor, TPat, TPatKind};
 use crate::pipeline::sema::flow;
 use crate::pipeline::sema::types::*;
+use crate::pipeline::tree::v;
 
 impl Gen<'_> {
     /// A `match` is a labeled block: the subject is evaluated once, then
@@ -13,7 +13,7 @@ impl Gen<'_> {
     /// Patterns can't be written as Rust patterns, because an Ouro enum or
     /// record sits behind an `Rc`. Each pattern becomes a list of tests on
     /// the subject (`&&`-ed together) and a list of bindings.
-    pub(crate) fn match_stmt(&mut self, scrutinee: &Expr, arms: &[MatchArm]) {
+    pub(crate) fn match_stmt(&mut self, scrutinee: v::Expr, arms: &[v::Case]) {
         let subject = self.fresh();
         let label = format!("'__m{}", self.fresh().trim_start_matches("__t"));
         let v = self.expr(scrutinee);
@@ -24,7 +24,7 @@ impl Gen<'_> {
             let tp = self
                 .typed
                 .arms
-                .get(&arm.span)
+                .get(&arm.span())
                 .expect("a checked arm has a pattern");
             let alts = if has_binds(tp) {
                 expand_or(tp)
@@ -32,7 +32,7 @@ impl Gen<'_> {
                 vec![tp.clone()]
             };
             for alt in &alts {
-                self.arm_alt(alt, &subject, arm.guard.as_ref(), &arm.body, &label);
+                self.arm_alt(alt, &subject, arm.guard(), arm.body(), &label);
             }
         }
         self.line("::std::unreachable!();");
@@ -44,7 +44,7 @@ impl Gen<'_> {
         let none = std::collections::HashSet::new();
         if arms
             .iter()
-            .all(|a| flow::ast::block_flow(&a.body, &none) == flow::Flow::Exits)
+            .all(|a| flow::block_flow(a.body(), &none) == flow::Flow::Exits)
         {
             self.line("::std::unreachable!();");
         }

@@ -15,8 +15,6 @@ use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::tree::{cases, head_span, v};
 
-pub mod ast;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Flow {
     /// Control can reach the end.

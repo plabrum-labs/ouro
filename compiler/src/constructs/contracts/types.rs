@@ -2,9 +2,8 @@
 //! The expand stage copies default hooks into each record
 //! (`constructs/macros/unroll.rs`); this checks what it can't.
 
-use crate::constructs::macros::unroll::is_type_contract_node;
+use crate::constructs::macros::unroll::is_type_contract;
 use crate::driver::diag::Diagnostic;
-use crate::pipeline::ast::*;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::info::{FuncSig, ParamSig};
 use crate::pipeline::sema::info::{TypeKind, TypeParamInfo};
@@ -110,24 +109,7 @@ fn bind_pattern(
 impl Typed {
     /// A record over `Base` that declares `implements C` and writes none of
     /// `C`'s hooks takes the implementation `Base` has outside its declaration.
-    pub(crate) fn delegates(&self, module: &Module, id: DefId, c: DefId) -> bool {
-        let Some(base) = self.wrapped_base(id) else {
-            return false;
-        };
-        let decl = self.res.type_decl(module, id);
-        let writes = |name: &str| {
-            decl.members
-                .iter()
-                .any(|m| matches!(m, Member::Decl(d) if d.name.name == name))
-        };
-        !self.ext_matches(base, c).is_empty()
-            && !self
-                .contract(c)
-                .is_some_and(|ci| ci.hooks.iter().any(|h| writes(&h.name)))
-    }
-
-    /// [`Typed::delegates`] on the syntax tree.
-    pub(crate) fn delegates_in(&self, tree: &[Node], id: DefId, c: DefId) -> bool {
+    pub(crate) fn delegates(&self, tree: &[Node], id: DefId, c: DefId) -> bool {
         let Some(base) = self.wrapped_base(id) else {
             return false;
         };
@@ -310,7 +292,7 @@ impl Checker<'_> {
     pub(crate) fn type_contract_named(&self, t: v::TypeExpr) -> Option<DefId> {
         let name = type_name(t)?;
         let id = self.typed.res.type_named(t.span().file, name)?;
-        is_type_contract_node(self.typed.res.type_node(self.tree, id)).then_some(id)
+        is_type_contract(self.typed.res.type_node(self.tree, id)).then_some(id)
     }
 
     /// The type arguments written after the contract `c` in `t`
@@ -384,7 +366,7 @@ impl Checker<'_> {
         let Some(base) = self.typed.wrapped_base(id).cloned() else {
             return;
         };
-        if decl.value().is_none() || self.typed.delegates_in(self.tree, id, c) {
+        if decl.value().is_none() || self.typed.delegates(self.tree, id, c) {
             return;
         }
         let Some(ci) = self.typed.contract(c).cloned() else {
@@ -507,7 +489,7 @@ impl Checker<'_> {
             };
             let c = DefId(i as u32);
             let shared =
-                matches!(t, Type::Named(id, ..) if self.typed.delegates_in(self.tree, *id, c));
+                matches!(t, Type::Named(id, ..) if self.typed.delegates(self.tree, *id, c));
             let args = match self.ext_impl(t, c) {
                 Some(m) => m.args,
                 None if shared => self.impl_args(t, c)?,
@@ -751,16 +733,16 @@ impl Checker<'_> {
         for i in 0..self.typed.types.len() {
             let id = DefId(i as u32);
             let decl = self.typed.res.type_parts(module, id);
-            if is_type_contract_node(decl.node()) {
+            if is_type_contract(decl.node()) {
                 self.type_contract_shape(decl);
             }
             if let (Some(imp), Some(rel)) = (
                 self.typed.imp(id).filter(|i| i.target.is_none()),
                 relation(decl),
             ) {
-                let is_type = imp.contract.is_some_and(|c| {
-                    is_type_contract_node(self.typed.res.type_parts(module, c).node())
-                });
+                let is_type = imp
+                    .contract
+                    .is_some_and(|c| is_type_contract(self.typed.res.type_parts(module, c).node()));
                 if is_type {
                     self.err(
                         Diagnostic::error(rel.targets().next().unwrap().span(), "a contract for types is implemented by records, not modules")
@@ -776,7 +758,7 @@ impl Checker<'_> {
             self.typed.type_refs.iter().map(|(s, d)| (*s, *d)).collect();
         for (span, c) in refs {
             let cdecl = self.typed.res.type_parts(module, c);
-            if !is_type_contract_node(cdecl.node())
+            if !is_type_contract(cdecl.node())
                 || (span.file == cdecl.span().file
                     && cdecl.span().start <= span.start
                     && span.end <= cdecl.span().end)

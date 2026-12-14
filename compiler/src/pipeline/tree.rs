@@ -102,3 +102,54 @@ pub fn member_name(m: v::Member) -> Option<v::Name> {
         v::Member::Hole(_) => None,
     }
 }
+
+/// The expressions directly inside `e`, in evaluation order: a
+/// comprehension's clauses before its element, a lambda's body, a quote's
+/// holes.
+pub fn subexprs(e: v::Expr) -> Vec<v::Expr> {
+    match e {
+        v::Expr::Call(c) => std::iter::once(c.func())
+            .chain(c.args().map(|a| a.value()))
+            .collect(),
+        v::Expr::Attr(a) => vec![a.base()],
+        v::Expr::Paren(p) => vec![p.inner()],
+        v::Expr::Spread(s) => vec![s.inner()],
+        v::Expr::Unary(u) => vec![u.operand()],
+        v::Expr::Index(i) => vec![i.base(), i.index()],
+        v::Expr::Binary(b) => vec![b.lhs(), b.rhs()],
+        v::Expr::Slice(s) => std::iter::once(s.base())
+            .chain(s.lo())
+            .chain(s.hi())
+            .collect(),
+        v::Expr::Cond(c) => vec![c.then(), c.cond(), c.otherwise()],
+        v::Expr::Fstr(f) => f
+            .parts()
+            .filter_map(|p| match p {
+                v::FstrPart::FstrExpr(x) => Some(x.expr()),
+                v::FstrPart::FstrLit(_) => None,
+            })
+            .collect(),
+        v::Expr::List(l) => l.items().collect(),
+        v::Expr::Tuple(t) => t.items().collect(),
+        v::Expr::Dict(d) => d.items().collect(),
+        v::Expr::Comp(c) => clause_exprs(c.clauses()).chain([c.elem()]).collect(),
+        v::Expr::DictComp(c) => clause_exprs(c.clauses()).chain([c.elem()]).collect(),
+        v::Expr::Lambda(l) => vec![l.body()],
+        v::Expr::Quote(q) => q.holes().map(|h| h.expr()).collect(),
+        v::Expr::Int(_)
+        | v::Expr::Float(_)
+        | v::Expr::Str(_)
+        | v::Expr::Bool(_)
+        | v::Expr::NoneLit(_)
+        | v::Expr::Name(_)
+        | v::Expr::Hole(_)
+        | v::Expr::ErrorExpr(_) => Vec::new(),
+    }
+}
+
+fn clause_exprs<'a>(cs: impl Iterator<Item = v::Clause<'a>>) -> impl Iterator<Item = v::Expr<'a>> {
+    cs.map(|c| match c {
+        v::Clause::CompFor(f) => f.iter(),
+        v::Clause::CompIf(i) => i.cond(),
+    })
+}

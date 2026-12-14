@@ -156,14 +156,14 @@ fn quotes_rename_each_name_only_in_its_scope() {
 fn template_of(src: &str) -> Node {
     let out = parse(FileId(0), src);
     assert!(out.diagnostics.is_empty(), "{:#?}", out.diagnostics);
-    let crate::pipeline::ast::DeclHead::Macro = out.module.decls[0].head else {
-        panic!("a macro first");
-    };
-    let body = out.module.decls[0].body.as_ref().expect("a body");
-    let crate::pipeline::ast::StmtKind::Return(Some(e)) = &body.stmts[0].kind else {
+    use crate::pipeline::tree::{v, Kind};
+    let decl = v::DeclParts(&out.tree[0]);
+    assert_eq!(decl.kind(), Kind::Macro, "a macro first");
+    let body = decl.body().expect("a body");
+    let Some(v::Stmt::Return(r)) = body.stmts().next() else {
         panic!("a return first");
     };
-    let crate::pipeline::ast::ExprKind::Quote(q) = &e.kind else {
+    let Some(v::Expr::Quote(q)) = r.value() else {
         panic!("a quote");
     };
     super::codegen::template(q)

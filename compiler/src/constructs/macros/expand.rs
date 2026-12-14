@@ -405,11 +405,7 @@ impl Expander<'_> {
             .ok_or_else(|| errors.clone())?;
         let macros = super::macros_in(&sub, &typed, k);
         Ok(crate::pipeline::codegen::generate_macro_library(
-            &sub.module,
-            &typed,
-            map,
-            macros,
-            false,
+            &sub.tree, &typed, map, macros, false,
         ))
     }
 
