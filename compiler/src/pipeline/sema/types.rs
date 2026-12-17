@@ -51,7 +51,8 @@ pub enum Type {
     /// `dict[K, V]`: an insertion-ordered map whose keys are `Eq`.
     Dict(Box<Type>, Box<Type>),
     Tuple(Vec<Type>),
-    /// `A | B`: two or more distinct records or enums, sorted by declaration.
+    /// `A | B`: two or more distinct members (records and enums, and at most
+    /// one other type), sorted by declaration, never `None` or optional.
     /// Build it with [`union_of`].
     Union(Vec<Type>),
     /// A record or enum, with its name for messages and its type arguments
@@ -96,27 +97,73 @@ pub fn subst_raises(raises: &[Type], map: &[(TypeParamId, Type)]) -> Vec<Type> {
 }
 
 /// `A | B`: the members flattened, deduplicated and sorted by declaration, so
-/// equal sets compare equal. One member is that type itself.
+/// equal sets compare equal. One member is that type itself, and `None`
+/// members and optional members lift out: `T | None` is `optional(T)`, so a
+/// union never holds `None`.
 pub fn union_of(members: Vec<Type>) -> Type {
     let mut out: Vec<Type> = Vec::new();
-    for m in members {
+    let mut has_none = false;
+    let mut work: Vec<Type> = members.into_iter().rev().collect();
+    while let Some(m) = work.pop() {
         match m {
-            Type::Union(inner) => {
-                for t in inner {
-                    if !out.contains(&t) {
-                        out.push(t);
-                    }
-                }
+            Type::Union(inner) => work.extend(inner.into_iter().rev()),
+            Type::Optional(inner) => {
+                has_none = true;
+                work.push(*inner);
             }
+            Type::None => has_none = true,
             t if !out.contains(&t) => out.push(t),
             _ => {}
         }
     }
     out.sort_by_key(|t| (t.def_id(), t.to_string()));
-    if out.len() == 1 {
-        return out.remove(0);
+    let value = match out.len() {
+        0 => {
+            return if has_none {
+                Type::None
+            } else {
+                Type::Union(out)
+            }
+        }
+        1 => out.remove(0),
+        _ => Type::Union(out),
+    };
+    if has_none {
+        optional(value)
+    } else {
+        value
     }
-    Type::Union(out)
+}
+
+/// Whether substituting `map` into the union members `ts` (with `| None` when
+/// `with_none`) leaves some value type twice: the members could no longer be
+/// told apart.
+fn union_repeats(ts: &[Type], with_none: bool, map: &[(TypeParamId, Type)]) -> bool {
+    fn cases(t: Type, out: &mut Vec<Type>) {
+        match t {
+            Type::Union(ms) => ms.into_iter().for_each(|m| cases(m, out)),
+            Type::Optional(i) => {
+                out.push(Type::None);
+                cases(*i, out);
+            }
+            t => out.push(t),
+        }
+    }
+    let mut seen: Vec<Type> = Vec::new();
+    if with_none {
+        seen.push(Type::None);
+    }
+    for t in ts {
+        let mut cs = Vec::new();
+        cases(t.subst(map), &mut cs);
+        for c in cs {
+            if seen.contains(&c) {
+                return true;
+            }
+            seen.push(c);
+        }
+    }
+    false
 }
 
 /// `t | None`, flattened: `optional(T | None)` is `T | None` and
@@ -422,11 +469,22 @@ impl Type {
                         }
                     }
                 }
+                if let Type::Union(ts) = &**inner {
+                    if union_repeats(ts, true, map) {
+                        return true;
+                    }
+                }
                 inner.collapses_at(map, in_arg)
             }
             Type::List(t) => t.collapses_at(map, in_arg),
             Type::Dict(k, v) => k.collapses_at(map, in_arg) || v.collapses_at(map, in_arg),
-            Type::Tuple(ts) | Type::Union(ts) => ts.iter().any(|t| t.collapses_at(map, in_arg)),
+            Type::Union(ts) => {
+                union_repeats(ts, false, map)
+                    || (in_arg
+                        && Type::Union(ts.iter().map(|t| t.subst(map)).collect()) != self.subst(map))
+                    || ts.iter().any(|t| t.collapses_at(map, in_arg))
+            }
+            Type::Tuple(ts) => ts.iter().any(|t| t.collapses_at(map, in_arg)),
             Type::Named(_, _, args) | Type::Rust(_, args) => {
                 args.iter().any(|t| t.collapses_at(map, true))
             }

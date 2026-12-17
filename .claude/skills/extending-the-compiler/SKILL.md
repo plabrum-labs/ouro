@@ -33,7 +33,12 @@ Then update the tables in `.claude/skills/writing-ouro/SKILL.md`.
 
 ## Unions
 
-`Type::Union(members)` (built by `union_of`: flattened, deduplicated, sorted) is `A | B` of records and enums, with `| None` still `Optional`. It lowers to `ouro_rt::U2..U8` (`runtime/src/unions.rs`, variant `Mi` for member `i`). A member widens to its union in `coerce`; a pattern is `Ctor::Member(i)` around the member's pattern, and `Member as m` binds the member. Unions have no fields or methods: you match first. Members must be records or enums, not `int`, `str` or lists.
+`Type::Union(members)` is `A | B`: records and enums plus at most one other type (a written union is checked in `lower`; a type parameter, `Self` or an instantiation may be the other). `union_of` flattens, deduplicates, sorts by declaration and lifts `None`/optional members out, so a union never holds `None`: `T | Problems` at `T = int | None` is `Optional(Union[int, Problems])`. It lowers to `ouro_rt::U2..U8` (`runtime/src/unions.rs`, variant `Mi` for member `i`). A member widens to its union in `coerce`; a pattern is `Ctor::Member(i)` around the member's pattern, and `Member as m` binds the member. Unions have no fields or methods: you match first.
+
+- **Generic layout**: generic code lays `T | Problems` out in declared order (`U2<T, Problems>`); an instance may sort or flatten differently. `needs_conv`/`conv` (`codegen/types.rs`) convert at every generic boundary with `relayout(code, from, to)`, which moves each case of one layout into the other. `Type::collapses` rejects an instance that would hold a member twice (`T = Problems`).
+- **Contracts**: a hook's trait layout puts `Self` in place (`hook_layouts`); the impl wrappers relayout between it and the record's own method.
+- **Narrowed capture**: in `match_stmt`, a bare `case x:` after cases that handled some members binds `union_of(the rest)` (`TPatKind::Rest`; exhaustion treats it as a wildcard; codegen relayouts the subject).
+- **Inference**: `Infer::split_union` matches the non-parameter members by shape and binds a parameter member to what is left, `None` included.
 
 ## Function values
 

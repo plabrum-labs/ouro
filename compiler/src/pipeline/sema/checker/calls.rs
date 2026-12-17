@@ -149,8 +149,8 @@ impl Checker<'_> {
                     call.span(),
                     format!("`{}` can't be used with {}", name.text(), shown.join(", ")),
                 )
-                .with_label(name.span(), "its signature has a `T | None` that would hold an optional inside an optional")
-                .with_note("use a type that isn't optional for the parameter, or put the optional in the function's own result"),
+                .with_label(name.span(), "its signature has a type that would hold an optional inside an optional, or the same union member twice")
+                .with_note("use a type argument that isn't optional and isn't already a member, or put the optional in the function's own result"),
             );
         }
         self.inferred_error_args(name.text(), sig, &targs, call, args);

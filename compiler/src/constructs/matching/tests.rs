@@ -339,7 +339,7 @@ fn a_union_match_must_cover_every_member() {
 }
 
 #[test]
-fn a_union_has_no_fields_and_takes_only_records_and_enums() {
+fn a_union_has_no_fields_and_takes_one_type_besides_records_and_enums() {
     assert_eq!(
         diags(&format!(
             "{UNION_SHAPES}def f(s: Circle | Square) -> float:\n    return s.r\n"
@@ -348,8 +348,11 @@ fn a_union_has_no_fields_and_takes_only_records_and_enums() {
     );
     assert_eq!(
         diags("def f(n: int | str) -> None:\n    pass\n"),
-        ["`int` can't be part of a union"]
+        ["a union holds at most one type that isn't a record or enum, but this one has `int` and `str`"]
     );
+    ok(&format!(
+        "{UNION_SHAPES}def f(s: Circle | int | Square | None) -> None:\n    pass\n"
+    ));
 }
 
 #[test]
@@ -357,4 +360,12 @@ fn a_member_widens_to_its_union() {
     ok(&format!(
         "{UNION_SHAPES}def f(c: Circle) -> Circle | Square | None:\n    return c\n"
     ));
+}
+
+#[test]
+fn a_capture_after_cases_on_a_union_binds_the_members_left() {
+    let shapes = format!("{UNION_SHAPES}def f(d: int | Circle) -> str:\n    match d:\n        case Circle as c:\n            return \"c\"\n        case x:\n            return x\n");
+    assert_eq!(diags(&shapes), ["expected `str`, found `int`"]);
+    let optional = format!("{UNION_SHAPES}def f(d: Circle | Square | None) -> str:\n    match d:\n        case Circle as c:\n            return \"c\"\n        case x:\n            return x\n");
+    assert_eq!(diags(&optional), ["expected `str`, found `Square | None`"]);
 }

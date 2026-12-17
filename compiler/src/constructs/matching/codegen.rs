@@ -63,6 +63,10 @@ impl Gen<'_> {
         match &tp.kind {
             TPatKind::Wild => {}
             TPatKind::Bind(id) => binds.push((*id, format!("{subject}.clone()"))),
+            TPatKind::Rest(id) => {
+                let rest = &self.typed.local_types[id.0 as usize];
+                binds.push((*id, relayout(format!("{subject}.clone()"), &tp.ty, rest)));
+            }
             TPatKind::As(inner, id) => {
                 binds.push((*id, format!("{subject}.clone()")));
                 self.pat_code(inner, subject, conds, binds);

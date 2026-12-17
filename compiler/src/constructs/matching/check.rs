@@ -29,7 +29,15 @@ impl Checker<'_> {
                     &[P::Ctor(Ctor::None, Vec::new())],
                     std::slice::from_ref(&ty),
                 );
-            let tp = self.pattern(arm.pattern(), &ty, none_covered);
+            let rest = if checkable {
+                union_rest(&env, &rows, &ty)
+            } else {
+                None
+            };
+            let tp = match rest.and_then(|r| self.rest_capture(arm.pattern(), &ty, r)) {
+                Some(tp) => tp,
+                None => self.pattern(arm.pattern(), &ty, none_covered),
+            };
             if self.diags.len() > errors_before || matches!(arm.pattern(), v::Pattern::PError(_)) {
                 checkable = false;
             }
@@ -102,6 +110,23 @@ impl Checker<'_> {
             }
             self.err(d);
         }
+    }
+
+    /// A bare capture (`case x:` or `case _ as x:`) after earlier cases
+    /// handled some members of a union: it binds what is left, as `rest`.
+    fn rest_capture(&mut self, p: v::Pattern, ty: &Type, rest: Type) -> Option<TPat> {
+        let name = match p {
+            v::Pattern::PParen(inner) => return self.rest_capture(inner.inner(), ty, rest),
+            v::Pattern::PBind(b) => b.name(),
+            v::Pattern::PAs(a) if matches!(a.pattern(), v::Pattern::PWild(_)) => a.name(),
+            _ => return None,
+        };
+        let id = *self.typed.res.bindings.get(&name.span())?;
+        self.typed.local_types[id.0 as usize] = rest;
+        Some(TPat {
+            kind: TPatKind::Rest(id),
+            ty: ty.clone(),
+        })
     }
 
     /// Check `p` against a value of type `ty`. `none_covered`: `ty` is
@@ -428,7 +453,7 @@ impl Checker<'_> {
     pub(crate) fn check_or_bindings(&mut self, alts: &[v::Pattern], tps: &[TPat]) {
         fn binds(tp: &TPat, out: &mut Vec<(LocalId, Type)>) {
             match &tp.kind {
-                TPatKind::Bind(id) => out.push((*id, tp.ty.clone())),
+                TPatKind::Bind(id) | TPatKind::Rest(id) => out.push((*id, tp.ty.clone())),
                 TPatKind::As(inner, id) => {
                     out.push((*id, tp.ty.clone()));
                     binds(inner, out);
@@ -721,4 +746,38 @@ impl Checker<'_> {
             .map(|(s, f)| s.unwrap_or_else(|| TPat::wild(f.ty.clone())))
             .collect()
     }
+}
+
+/// The type of the values of the union `ty` (or `ty` with `| None`) that the
+/// unguarded `rows` don't handle yet, when they handle some.
+fn union_rest(env: &exhaust::Env, rows: &[Vec<P>], ty: &Type) -> Option<Type> {
+    let (members, optional) = match ty {
+        Type::Union(ms) => (ms, false),
+        Type::Optional(inner) => match &**inner {
+            Type::Union(ms) => (ms, true),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let wrap = |p: P| {
+        if optional {
+            P::Ctor(Ctor::Some, vec![p])
+        } else {
+            p
+        }
+    };
+    let left_over = |p: P| exhaust::useful(env, rows, &[p], std::slice::from_ref(ty));
+    let mut left: Vec<Type> = (0..members.len())
+        .filter(|&i| left_over(wrap(P::Ctor(Ctor::Member(i), vec![P::Wild]))))
+        .map(|i| members[i].clone())
+        .collect();
+    let none_left = optional && left_over(P::Ctor(Ctor::None, Vec::new()));
+    if (left.len() == members.len() && (!optional || none_left)) || (left.is_empty() && !none_left)
+    {
+        return None;
+    }
+    if none_left {
+        left.push(Type::None);
+    }
+    Some(union_of(left))
 }

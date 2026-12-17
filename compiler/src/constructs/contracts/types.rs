@@ -42,8 +42,12 @@ fn same(a: &Type, b: &Type, contract: DefId, me: &Type) -> bool {
         (Type::Dict(k, v), Type::Dict(k2, v2)) => {
             same(k, k2, contract, me) && same(v, v2, contract, me)
         }
-        (Type::Tuple(xs), Type::Tuple(ys)) | (Type::Union(xs), Type::Union(ys)) => {
+        (Type::Tuple(xs), Type::Tuple(ys)) => {
             xs.len() == ys.len() && xs.iter().zip(ys).all(|(x, y)| same(x, y, contract, me))
+        }
+        (Type::Union(_), Type::Union(_)) => {
+            let a = a.replace_named(contract, me);
+            a == *b || a.has_error() || b.has_error()
         }
         (Type::Named(x, _, xs), Type::Named(y, _, ys)) => {
             x == y

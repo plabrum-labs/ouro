@@ -62,6 +62,9 @@ pub enum TPatKind {
     Or(Vec<TPat>),
     /// `pattern as name`.
     As(Box<TPat>, LocalId),
+    /// A bare capture after earlier cases handled some members of a union:
+    /// binds the members they left, which the local's type says.
+    Rest(LocalId),
 }
 
 impl TPat {
@@ -86,7 +89,7 @@ impl TPat {
     /// The pattern's constructor skeleton.
     pub fn skeleton(&self) -> P {
         match &self.kind {
-            TPatKind::Wild | TPatKind::Bind(_) => P::Wild,
+            TPatKind::Wild | TPatKind::Bind(_) | TPatKind::Rest(_) => P::Wild,
             TPatKind::Ctor(c, subs) => {
                 P::Ctor(c.clone(), subs.iter().map(TPat::skeleton).collect())
             }

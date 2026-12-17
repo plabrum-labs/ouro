@@ -3,7 +3,6 @@
 
 from checks import Invalid
 from json import (
-    Decoded,
     JsonValue,
     Names,
     Problems,
@@ -1065,14 +1064,24 @@ private def decoded_let(f: FieldDef) -> Syntax:
     path = name_node("path")
     key = wire_key(f)
     template = quote:
-        d: Decoded[{f.type}] = 0
+        d: {f.type} | Problems = 0
     read = field_read(f)
     value = located(quote: checked_at({read}, key_path({path}, {key})), f.syntax.at)
     return let_typed(template, "d_" + f.name, value)
 
 
-private def case_pattern(name: str, bound: str) -> Syntax:
-    return ctor_of(name, [bound_arg(bound)])
+private def bind_pattern(name: str) -> Syntax:
+    return Syntax(kind=Kind.PBind, text="", children=[name_node(name)], at=-1)
+
+
+private def problems_as(name: str) -> Syntax:
+    record = Syntax(
+        kind=Kind.PCtor,
+        text="",
+        children=[name_node("Problems"), absent(-1), absent(-1)],
+        at=-1,
+    )
+    return Syntax(kind=Kind.PAs, text="", children=[record, name_node(name)], at=-1)
 
 
 private def built(callee: Syntax, fields: list[FieldDef]) -> Syntax:
@@ -1093,12 +1102,12 @@ private def finished(made: Syntax, checked: bool) -> list[Syntax]:
     if checked:
         guarded = quote:
             try:
-                return Decoded.Value({made})
+                return {made}
             except Invalid as e:
-                return Decoded.Failed(problems_at({path}, e.message))
+                return problems_at({path}, e.message)
         return [guarded]
     plain = quote:
-        return Decoded.Value({made})
+        return {made}
     return [plain]
 
 
@@ -1113,14 +1122,15 @@ private def unwrapped(
     arm = quote:
         case _:
             {..inner}
-    ok = with_pattern(arm, case_pattern("Value", "v_" + f.name))
-    other = quote:
+    ok = with_pattern(arm, bind_pattern("v_" + f.name))
+    other_arm = quote:
         case _:
-            return Decoded.Failed(problems_at({name_node("path")}, ""))
+            return {name_node("p_" + f.name)}
+    other = with_pattern(other_arm, problems_as("p_" + f.name))
     chosen = quote:
         match {name_node("d_" + f.name)}:
-            {ok}
             {other}
+            {ok}
     return [chosen]
 
 
@@ -1141,7 +1151,7 @@ private def object_block(
     )
     found = quote:
         if {name_node("problems")} is not None:
-            return Decoded.Failed({name_node("problems")})
+            return {name_node("problems")}
     return lets + [let_plain("problems", joined), found] + unwrapped(
         fields,
         0,
@@ -1157,9 +1167,7 @@ private def object_start() -> list[Syntax]:
     members = quote: {value}.as_object()
     none = quote:
         if {obj} is None:
-            return Decoded.Failed(
-                problems_at({path}, "expected an object, got " + {value}.kind()),
-            )
+            return problems_at({path}, "expected an object, got " + {value}.kind())
     return [let_plain("obj", members), none]
 
 
@@ -1175,7 +1183,7 @@ private def json_record(
         def to_json(self, names: Names) -> JsonValue:
             return JsonValue.of_members([{..members}])
 
-        def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]:
+        def from_json(value: JsonValue, path: str, names: Names) -> Self | Problems:
             {..body}
 
 
@@ -1194,20 +1202,20 @@ private def json_wrapper(type_node: Syntax, base: Syntax, checked: bool) -> Synt
             {..finished(made, checked)}
     failed = quote:
         case _:
-            return Decoded.Failed({name_node("found")})
+            return {name_node("found")}
     template = quote:
-        d: Decoded[{base}] = 0
+        d: {base} | Problems = 0
     decoded = quote: checked_at(from_json_of(value, path, names), path)
     inner = let_typed(template, "inner", decoded)
     return quote:
         def to_json(self, names: Names) -> JsonValue:
             return to_json_of(self.value, names)
 
-        def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]:
+        def from_json(value: JsonValue, path: str, names: Names) -> Self | Problems:
             {inner}
             match {name_node("inner")}:
-                {with_pattern(ok, case_pattern("Value", "b"))}
-                {with_pattern(failed, case_pattern("Failed", "found"))}
+                {with_pattern(failed, problems_as("found"))}
+                {with_pattern(ok, bind_pattern("b"))}
 
 
 private def plain_to_json(v: Variant) -> Syntax:
@@ -1239,7 +1247,7 @@ private def variant_made(type_node: Syntax, v: Variant) -> Syntax:
 private def plain_from_json(type_node: Syntax, v: Variant) -> Syntax:
     return quote:
         if {name_node("text")} == {v.name}:
-            return Decoded.Value({type_node}.{v.name})
+            return {type_node}.{v.name}
 
 
 private def payload_from_json(type_node: Syntax, v: Variant) -> Syntax:
@@ -1261,19 +1269,17 @@ private def json_enum(type_node: Syntax, variants: list[Variant]) -> Syntax:
                 match self:
                     {..arms}
 
-            def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]:
+            def from_json(value: JsonValue, path: str, names: Names) -> Self | Problems:
                 {as_text}
                 if {text} is None:
-                    return Decoded.Failed(
-                        problems_at(path, "expected a string, got " + value.kind()),
-                    )
+                    return problems_at(path, "expected a string, got " + value.kind())
                 {..tests}
-                return Decoded.Failed(unknown_case(path, {text}))
+                return unknown_case(path, {text})
     arms = [payload_to_json(v) for v in variants]
     tests = [payload_from_json(type_node, v) for v in variants]
     start = object_start()
     template = quote:
-        d: Decoded[str] = 0
+        d: str | Problems = 0
     tag = let_typed(
         template,
         "tag",
@@ -1286,17 +1292,15 @@ private def json_enum(type_node: Syntax, variants: list[Variant]) -> Syntax:
             match self:
                 {..arms}
 
-        def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]:
+        def from_json(value: JsonValue, path: str, names: Names) -> Self | Problems:
             {..start}
             {tag}
             {tag_problems}
             if {name_node("tag_problems")} is not None:
-                return Decoded.Failed({name_node("tag_problems")})
+                return {name_node("tag_problems")}
             {kind}
             {..tests}
-            return Decoded.Failed(
-                unknown_case(key_path(path, "type"), {name_node("kind")}),
-            )
+            return unknown_case(key_path(path, "type"), {name_node("kind")})
 
 
 # `contract Json(derive=json_derive)`: `to_json` and `from_json` from the

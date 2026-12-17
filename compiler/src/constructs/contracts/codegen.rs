@@ -114,6 +114,23 @@ impl Gen<'_> {
         )
     }
 
+    /// A hook's type for implementer `me`: as the implementer's own method
+    /// has it (members sorted), and as the trait lays it out (members in the
+    /// contract's order, `Self` in place).
+    pub(crate) fn hook_layouts(
+        &self,
+        cid: DefId,
+        t: &Type,
+        cmap: &[(crate::pipeline::sema::types::TypeParamId, Type)],
+        me: &Type,
+    ) -> (Type, Type) {
+        let slot = crate::pipeline::sema::types::TypeParamId(u32::MAX);
+        let holder = Type::Param(slot, "__Self".into());
+        let t = t.subst(cmap);
+        let layout = generic_subst(&t.replace_named(cid, &holder), &[(slot, me.clone())]);
+        (t.replace_named(cid, me), layout)
+    }
+
     /// A contract for types: a trait with one associated function per hook.
     pub(crate) fn type_contract_trait(&mut self, id: DefId) {
         let typed = self.typed;
@@ -174,15 +191,39 @@ impl Gen<'_> {
                 self.contract_trait(cid),
                 generics(&cargs, typed)
             ));
+            let me = Type::Named(
+                id,
+                typed.types[id.0 as usize].name.as_str().into(),
+                typed.types[id.0 as usize]
+                    .params
+                    .iter()
+                    .map(|p| Type::Param(p.id, p.name.as_str().into()))
+                    .collect(),
+            );
             for h in &info.hooks {
                 let sig = self.trait_sig(cid, h, &cmap);
                 let sigp = typed.sigs[h.func.0 as usize].as_ref().expect("a signature");
-                let call: Vec<String> = sigp.params.iter().map(|p| mangle("v", &p.name)).collect();
-                self.line(&format!(
-                    "    {sig} {{ <Self>::{}({}) }}",
-                    mangle("f", &h.name),
-                    call.join(", ")
-                ));
+                let selfish = sigp.params.first().is_some_and(|p| p.name == "self");
+                let call: Vec<String> = sigp
+                    .params
+                    .iter()
+                    .enumerate()
+                    .map(|(i, p)| {
+                        let v = mangle("v", &p.name);
+                        if i == 0 && selfish {
+                            return v;
+                        }
+                        let (normal, layout) = self.hook_layouts(cid, &p.ty, &cmap, &me);
+                        relayout(v, &layout, &normal)
+                    })
+                    .collect();
+                let (normal, layout) = self.hook_layouts(cid, &sigp.ret, &cmap, &me);
+                let call = relayout(
+                    format!("<Self>::{}({})", mangle("f", &h.name), call.join(", ")),
+                    &normal,
+                    &layout,
+                );
+                self.line(&format!("    {sig} {{ {call} }}"));
             }
             self.line("}");
         }

@@ -7,7 +7,7 @@
 use crate::driver::span::Span;
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::resolve::FuncId;
-use crate::pipeline::sema::types::{DefId, Type};
+use crate::pipeline::sema::types::{optional, union_of, DefId, Type, TypeParamId};
 use crate::pipeline::tree::v;
 
 impl Gen<'_> {
@@ -107,7 +107,16 @@ impl Gen<'_> {
                     "decode" => format!("{}::<Self>", self.json_fn("decode_via")),
                     other => unreachable!("the Json hook `{other}`"),
                 };
-                self.line(&format!("    {sig} {{ {call}({}) }}", args.join(", ")));
+                let mut call = format!("{call}({})", args.join(", "));
+                if h.name == "from_json" && stem == "option" {
+                    let t = Type::Param(TypeParamId(u32::MAX - 1), "T".into());
+                    let problems = typed.res.library_item("json", "Problems").expect("json");
+                    let problems = Type::Named(problems, "Problems".into(), Vec::new());
+                    let decoded = union_of(vec![t.clone(), problems.clone()]);
+                    let laid = Type::Union(vec![optional(t), problems]);
+                    call = relayout(call, &optional(decoded), &laid);
+                }
+                self.line(&format!("    {sig} {{ {call} }}"));
             }
             self.line("}");
         }
@@ -131,8 +140,7 @@ impl Gen<'_> {
             .next()
             .expect("`checked_at` has a type argument");
         let typed = self.typed;
-        let (Some(decoded_id), Some(problem_id), Some(problems_id)) = (
-            typed.res.library_item("json", "Decoded"),
+        let (Some(problem_id), Some(problems_id)) = (
             typed.res.library_item("json", "Problem"),
             typed.res.library_item("json", "Problems"),
         ) else {
@@ -141,26 +149,23 @@ impl Gen<'_> {
         let Some(body) = self.json_checks(&t, "__v", "&*__path", problem_id, 0) else {
             return format!("{{ let __d = {decoded}; let _ = {path}; __d }}");
         };
-        let m = typed.res.type_module(decoded_id);
-        let data = item_path(typed, m, &mangle("d", "Decoded"));
         let problem_ty = rust_type(
             &Type::Named(problem_id, "Problem".into(), Vec::new()),
             typed,
         );
+        let problems_ty = Type::Named(problems_id, "Problems".into(), Vec::new());
+        let normal = union_of(vec![t.clone(), problems_ty.clone()]);
+        let laid = Type::Union(vec![t, problems_ty]);
         let problems = self.build(
             problems_id,
             &["v_items: ::ouro_rt::List::from_vec(__out)".to_string()],
             &[],
         );
-        let failed = self.build_variant(
-            decoded_id,
-            1,
-            &[format!("v_problems: {problems}")],
-            std::slice::from_ref(&t),
+        let checked = format!(
+            "{{ let __d = {}; let __path = {path}; match &__d {{ ::ouro_rt::U2::M0(__v) => {{ let mut __out: ::std::vec::Vec<{problem_ty}> = ::std::vec::Vec::new(); {body} if __out.is_empty() {{ __d.clone() }} else {{ ::ouro_rt::U2::M1({problems}) }} }} _ => __d.clone() }} }}",
+            relayout(decoded, &normal, &laid)
         );
-        format!(
-            "{{ let __d = {decoded}; let __path = {path}; match &*(__d).0 {{ {data}::c_Value {{ v_value: __v, .. }} => {{ let mut __out: ::std::vec::Vec<{problem_ty}> = ::std::vec::Vec::new(); {body} if __out.is_empty() {{ __d.clone() }} else {{ {failed} }} }} _ => __d.clone() }} }}"
-        )
+        relayout(checked, &laid, &normal)
     }
 
     /// Statements that run the checks of the value `val` (a reference to a

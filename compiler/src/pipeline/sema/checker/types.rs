@@ -220,14 +220,25 @@ impl Checker<'_> {
                     }
                 }
                 let value = if members.len() > 1 {
-                    if let Some(bad) = members.iter().find(|m| !self.is_union_member(m)) {
+                    let others: Vec<&Type> = members
+                        .iter()
+                        .flat_map(|m| match m {
+                            Type::Union(ms) => ms.iter().collect(),
+                            m => vec![m],
+                        })
+                        .filter(|m| !self.is_record_or_enum(m))
+                        .collect();
+                    if others.len() > 1 {
                         if !quiet {
                             self.err(
                                 Diagnostic::error(
                                     t.span(),
-                                    format!("`{bad}` can't be part of a union"),
+                                    format!(
+                                        "a union holds at most one type that isn't a record or enum, but this one has `{}` and `{}`",
+                                        others[0], others[1]
+                                    ),
                                 )
-                                .with_note("a union combines records and enums, as in `Circle | Square`, and may add `None`; `T | None` works for any `T`"),
+                                .with_note("a union combines records and enums, as in `Circle | Square`, plus at most one other type, as in `int | ParseError`; `T | None` works for any `T`"),
                             );
                         }
                         return Type::Error;
@@ -245,15 +256,9 @@ impl Checker<'_> {
         }
     }
 
-    /// Whether `t` can be a member of `A | B`: a record or an enum.
-    fn is_union_member(&self, t: &Type) -> bool {
-        match t {
-            Type::Union(ms) => ms.iter().all(|m| self.is_union_member(m)),
-            Type::Named(id, ..) => {
-                self.typed.any_record(*id).is_some() || self.typed.enum_info(*id).is_some()
-            }
-            _ => false,
-        }
+    fn is_record_or_enum(&self, t: &Type) -> bool {
+        matches!(t, Type::Named(id, ..)
+            if self.typed.any_record(*id).is_some() || self.typed.enum_info(*id).is_some())
     }
 
     /// `list[T]`, `dict[K, V]` and `tuple[A, B, ...]`.

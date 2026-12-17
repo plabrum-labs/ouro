@@ -451,9 +451,9 @@ impl Checker<'_> {
             };
             if seen.insert(name.clone()) && !self.diags.iter().any(|d| d.span == span) {
                 self.err(
-                    Diagnostic::error(span, format!("`{name}` would hold an optional inside an optional"))
+                    Diagnostic::error(span, format!("`{name}` would hold an optional inside an optional, or the same union member twice"))
                         .with_label(bad.1, format!("`{}` is `{}`", bad.0, bad.2))
-                        .with_note("`T | None` flattens, so a field of that type can't be stored when `T` is itself optional; use a type argument that isn't optional, or make the field `T`"),
+                        .with_note("`T | None` and `T | Other` flatten, so a field of that type can't be stored when `T` is itself optional or already a member; use another type argument, or make the field `T`"),
                 );
             }
         }

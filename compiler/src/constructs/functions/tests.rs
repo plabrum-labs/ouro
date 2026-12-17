@@ -520,3 +520,31 @@ fn a_generic_function_is_instantiated_by_the_type_it_is_passed_to() {
         ["can't tell what type `T` is in this use of `twice`"]
     );
 }
+
+const FAILURE: &str = "record Failure:\n    why: str\n\n\ndef first[T](d: T | Failure) -> T:\n    return first(d)\n\n\n";
+
+#[test]
+fn a_union_with_a_type_parameter_binds_it_to_the_members_left_over() {
+    assert_eq!(
+        diags(&format!(
+            "{FAILURE}def f(d: int | None | Failure) -> None:\n    s: str = first(d)\n"
+        )),
+        ["expected `str`, found `int | None`"]
+    );
+    assert_eq!(
+        diags(&format!(
+            "{FAILURE}def f(d: int) -> None:\n    s: str = first(d)\n"
+        )),
+        ["expected `str`, found `int`"]
+    );
+}
+
+#[test]
+fn an_instance_that_holds_a_union_member_twice_is_rejected() {
+    assert_eq!(
+        diags(&format!(
+            "{FAILURE}def f(d: Failure | int) -> None:\n    _ = first(d)\n    _ = wrap(Failure(why=\"x\"))\n\n\ndef wrap[T](x: T) -> T | Failure:\n    return x\n"
+        )),
+        ["`wrap` can't be used with `T` = `Failure`"]
+    );
+}

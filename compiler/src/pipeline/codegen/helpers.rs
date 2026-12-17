@@ -176,7 +176,7 @@ pub(crate) fn block_has_tail_call(block: v::Block, func: FuncId, typed: &Typed) 
 /// Whether the pattern binds any name.
 pub(crate) fn has_binds(tp: &TPat) -> bool {
     match &tp.kind {
-        TPatKind::Bind(_) | TPatKind::As(..) => true,
+        TPatKind::Bind(_) | TPatKind::As(..) | TPatKind::Rest(_) => true,
         TPatKind::Wild => false,
         TPatKind::Ctor(_, subs) | TPatKind::Or(subs) => subs.iter().any(has_binds),
     }
@@ -215,6 +215,6 @@ pub(crate) fn expand_or(tp: &TPat) -> Vec<TPat> {
                 })
                 .collect()
         }
-        TPatKind::Wild | TPatKind::Bind(_) => vec![tp.clone()],
+        TPatKind::Wild | TPatKind::Bind(_) | TPatKind::Rest(_) => vec![tp.clone()],
     }
 }

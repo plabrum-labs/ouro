@@ -153,3 +153,36 @@ fn display() {
         "InvoiceId | None"
     );
 }
+
+#[test]
+fn a_union_never_holds_none_after_substitution() {
+    let t = Type::Param(TypeParamId(0), "T".into());
+    let failure = Type::Named(DefId(5), "Failure".into(), Vec::new());
+    let u = union_of(vec![t, failure.clone()]);
+    assert_eq!(u.to_string(), "T | Failure");
+    assert_eq!(
+        u.subst(&[(TypeParamId(0), opt(Type::Int))]),
+        opt(Type::Union(vec![Type::Int, failure.clone()]))
+    );
+    assert_eq!(u.subst(&[(TypeParamId(0), Type::None)]), opt(failure));
+}
+
+#[test]
+fn a_union_collapses_when_an_argument_is_already_a_member() {
+    let t = Type::Param(TypeParamId(0), "T".into());
+    let failure = Type::Named(DefId(5), "Failure".into(), Vec::new());
+    let u = union_of(vec![t, failure.clone()]);
+    assert!(u.collapses(&[(TypeParamId(0), failure)]));
+    assert!(!u.collapses(&[(TypeParamId(0), opt(Type::Int))]));
+    assert!(opt(u).collapses(&[(TypeParamId(0), opt(Type::Int))]));
+}
+
+#[test]
+fn a_union_in_a_type_argument_collapses_when_its_members_would_move() {
+    let t = Type::Param(TypeParamId(0), "T".into());
+    let failure = Type::Named(DefId(5), "Failure".into(), Vec::new());
+    let boxed = Type::Named(DefId(9), "Box".into(), vec![union_of(vec![t, failure])]);
+    let late = Type::Named(DefId(7), "Late".into(), Vec::new());
+    assert!(boxed.collapses(&[(TypeParamId(0), late)]));
+    assert!(!boxed.collapses(&[(TypeParamId(0), Type::Int)]));
+}

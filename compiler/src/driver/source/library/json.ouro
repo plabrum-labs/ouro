@@ -7,27 +7,21 @@
 # built-in types to the functions named `*_to_json` and `*_from_json` below.
 
 
-# What `Json.from_json` gives back: the value, or every problem found.
-enum Decoded[T]:
-    Value(value: T)
-    Failed(problems: Problems)
-
-
 contract Json(derive=json_derive):
     def to_json(self, names: Names) -> JsonValue
 
-    def from_json(value: JsonValue, path: str, names: Names) -> Decoded[Self]
+    def from_json(value: JsonValue, path: str, names: Names) -> Self | Problems
 
     def encode(self, names: Names) -> str:
         return render(self.to_json(names))
 
     def decode(text: str, names: Names) -> Self raises ValidationError:
-        decoded: Decoded[Self] = Self.from_json(parse(text), "", names)
+        decoded: Self | Problems = Self.from_json(parse(text), "", names)
         match decoded:
-            case Value(value):
-                return value
-            case Failed(found):
+            case Problems as found:
                 raise ValidationError(problems=found.items)
+            case value:
+                return value
 
 
 record Problem implements Json:
@@ -216,17 +210,17 @@ def at_index(path: str, i: int) -> str:
     return f"{path}[{i}]"
 
 
-def problems_of[T](decoded: Decoded[T]) -> Problems | None:
+def problems_of[T](decoded: T | Problems) -> Problems | None:
     match decoded:
-        case Value(_):
-            return None
-        case Failed(found):
+        case Problems as found:
             return found
+        case _:
+            return None
 
 
 # The compiler runs the `check` of every record that wraps a value in what
 # decoded, turning a failure into a problem at `path`.
-def checked_at[T](decoded: Decoded[T], path: str) -> Decoded[T]:
+def checked_at[T](decoded: T | Problems, path: str) -> T | Problems:
     return decoded
 
 
@@ -234,7 +228,7 @@ def to_json_of[T: Json](x: T, names: Names) -> JsonValue:
     return x.to_json(names)
 
 
-def from_json_of[T: Json](value: JsonValue, path: str, names: Names) -> Decoded[T]:
+def from_json_of[T: Json](value: JsonValue, path: str, names: Names) -> T | Problems:
     return T.from_json(value, path, names)
 
 
@@ -244,11 +238,11 @@ def field[T: Json](
     key: str,
     path: str,
     names: Names,
-) -> Decoded[T]:
+) -> T | Problems:
     where = key_path(path, key)
     found = members.get(key)
     if found is None:
-        return Decoded.Failed(problems_at(where, "missing"))
+        return problems_at(where, "missing")
     return T.from_json(found, where, names)
 
 
@@ -259,10 +253,10 @@ def field_or[T: Json](
     path: str,
     names: Names,
     default: T,
-) -> Decoded[T]:
+) -> T | Problems:
     found = members.get(key)
     if found is None:
-        return Decoded.Value(default)
+        return default
     return T.from_json(found, key_path(path, key), names)
 
 
@@ -271,20 +265,20 @@ def unknown_case(path: str, text: str) -> Problems:
 
 
 # The `type` of an object that stands for a case of an enum with payloads.
-def case_of(members: dict[str, JsonValue], path: str) -> Decoded[str]:
+def case_of(members: dict[str, JsonValue], path: str) -> str | Problems:
     where = key_path(path, "type")
     found = members.get("type")
     if found is None:
-        return Decoded.Failed(problems_at(where, "missing"))
+        return problems_at(where, "missing")
     return str_from_json(found, where, Names.AsWritten)
 
 
-def text_of(decoded: Decoded[str]) -> str:
+def text_of(decoded: str | Problems) -> str:
     match decoded:
-        case Value(text):
-            return text
-        case Failed(_):
+        case Problems:
             return ""
+        case text:
+            return text
 
 
 def wrong_kind(path: str, expected: str, value: JsonValue) -> Problems:
@@ -295,95 +289,89 @@ def bool_to_json(x: bool, names: Names) -> JsonValue:
     return JsonValue.Bool(x)
 
 
-def bool_from_json(value: JsonValue, path: str, names: Names) -> Decoded[bool]:
+def bool_from_json(value: JsonValue, path: str, names: Names) -> bool | Problems:
     match value:
         case Bool(x):
-            return Decoded.Value(x)
+            return x
         case _:
-            return Decoded.Failed(wrong_kind(path, "a boolean", value))
+            return wrong_kind(path, "a boolean", value)
 
 
 def int_to_json(x: int, names: Names) -> JsonValue:
     return JsonValue.Int(x)
 
 
-def int_from_json(value: JsonValue, path: str, names: Names) -> Decoded[int]:
+def int_from_json(value: JsonValue, path: str, names: Names) -> int | Problems:
     match value:
         case Int(x):
-            return Decoded.Value(x)
+            return x
         case Float(x):
             if x >= 9000000000000000000.0 or x <= -9000000000000000000.0:
-                return Decoded.Failed(problems_at(path, "out of range for int"))
-            return Decoded.Failed(
-                problems_at(path, "expected an integer, got a fraction"),
-            )
+                return problems_at(path, "out of range for int")
+            return problems_at(path, "expected an integer, got a fraction")
         case _:
-            return Decoded.Failed(wrong_kind(path, "an integer", value))
+            return wrong_kind(path, "an integer", value)
 
 
 def float_to_json(x: float, names: Names) -> JsonValue:
     return JsonValue.Float(x)
 
 
-def float_from_json(value: JsonValue, path: str, names: Names) -> Decoded[float]:
+def float_from_json(value: JsonValue, path: str, names: Names) -> float | Problems:
     match value:
         case Int(x):
-            return Decoded.Value(float(x))
+            return float(x)
         case Float(x):
             if x > 1.7976931348623157e308 or x < -1.7976931348623157e308:
-                return Decoded.Failed(problems_at(path, "out of range for float"))
-            return Decoded.Value(x)
+                return problems_at(path, "out of range for float")
+            return x
         case _:
-            return Decoded.Failed(wrong_kind(path, "a number", value))
+            return wrong_kind(path, "a number", value)
 
 
 def str_to_json(x: str, names: Names) -> JsonValue:
     return JsonValue.Text(x)
 
 
-def str_from_json(value: JsonValue, path: str, names: Names) -> Decoded[str]:
+def str_from_json(value: JsonValue, path: str, names: Names) -> str | Problems:
     match value:
         case Text(x):
-            return Decoded.Value(x)
+            return x
         case _:
-            return Decoded.Failed(wrong_kind(path, "a string", value))
+            return wrong_kind(path, "a string", value)
 
 
 def date_to_json(x: Date, names: Names) -> JsonValue:
     return JsonValue.Text(str(x))
 
 
-def date_from_json(value: JsonValue, path: str, names: Names) -> Decoded[Date]:
+def date_from_json(value: JsonValue, path: str, names: Names) -> Date | Problems:
     match value:
         case Text(x):
             parsed = parse_date(x)
             if parsed is None:
-                return Decoded.Failed(
-                    problems_at(path, 'expected a date like "2026-02-14"'),
-                )
-            return Decoded.Value(parsed)
+                return problems_at(path, 'expected a date like "2026-02-14"')
+            return parsed
         case _:
-            return Decoded.Failed(wrong_kind(path, "a string", value))
+            return wrong_kind(path, "a string", value)
 
 
 def datetime_to_json(x: DateTime, names: Names) -> JsonValue:
     return JsonValue.Text(str(x))
 
 
-def datetime_from_json(value: JsonValue, path: str, names: Names) -> Decoded[DateTime]:
+def datetime_from_json(value: JsonValue, path: str, names: Names) -> DateTime | Problems:
     match value:
         case Text(x):
             parsed = parse_datetime(x)
             if parsed is None:
-                return Decoded.Failed(
-                    problems_at(
-                        path,
-                        'expected a datetime like "2026-02-14T09:30:00+01:00"',
-                    ),
+                return problems_at(
+                    path,
+                    'expected a datetime like "2026-02-14T09:30:00+01:00"',
                 )
-            return Decoded.Value(parsed)
+            return parsed
         case _:
-            return Decoded.Failed(wrong_kind(path, "a string", value))
+            return wrong_kind(path, "a string", value)
 
 
 def option_to_json[T: Json](x: T | None, names: Names) -> JsonValue:
@@ -396,15 +384,10 @@ def option_from_json[T: Json](
     value: JsonValue,
     path: str,
     names: Names,
-) -> Decoded[T | None]:
+) -> T | None | Problems:
     if value.is_null():
-        return Decoded.Value(None)
-    decoded: Decoded[T] = T.from_json(value, path, names)
-    match decoded:
-        case Value(x):
-            return Decoded.Value(x)
-        case Failed(found):
-            return Decoded.Failed(found)
+        return None
+    return T.from_json(value, path, names)
 
 
 def list_to_json[T: Json](xs: list[T], names: Names) -> JsonValue:
@@ -415,10 +398,10 @@ def list_from_json[T: Json](
     value: JsonValue,
     path: str,
     names: Names,
-) -> Decoded[list[T]]:
+) -> list[T] | Problems:
     items = value.as_array()
     if items is None:
-        return Decoded.Failed(wrong_kind(path, "an array", value))
+        return wrong_kind(path, "an array", value)
     start: list[T] = []
     return _items_from_json(items, 0, path, names, start, [])
 
@@ -430,18 +413,18 @@ def _items_from_json[T: Json](
     names: Names,
     done: list[T],
     found: list[Problems | None],
-) -> Decoded[list[T]]:
+) -> list[T] | Problems:
     item = items[i] except:
         joined = join_problems(found)
         if joined is None:
-            return Decoded.Value(done)
-        return Decoded.Failed(joined)
-    decoded: Decoded[T] = T.from_json(item, at_index(path, i), names)
+            return done
+        return joined
+    decoded: T | Problems = T.from_json(item, at_index(path, i), names)
     match decoded:
-        case Value(x):
-            return _items_from_json(items, i + 1, path, names, done + [x], found)
-        case Failed(problems):
+        case Problems as problems:
             return _items_from_json(items, i + 1, path, names, done, found + [problems])
+        case x:
+            return _items_from_json(items, i + 1, path, names, done + [x], found)
 
 
 def dict_to_json[T: Json](d: dict[str, T], names: Names) -> JsonValue:
@@ -452,10 +435,10 @@ def dict_from_json[T: Json](
     value: JsonValue,
     path: str,
     names: Names,
-) -> Decoded[dict[str, T]]:
+) -> dict[str, T] | Problems:
     members = value.as_object()
     if members is None:
-        return Decoded.Failed(wrong_kind(path, "an object", value))
+        return wrong_kind(path, "an object", value)
     start: list[tuple[str, T]] = []
     return _members_from_json(members.items(), 0, path, names, start, [])
 
@@ -467,25 +450,16 @@ def _members_from_json[T: Json](
     names: Names,
     done: list[tuple[str, T]],
     found: list[Problems | None],
-) -> Decoded[dict[str, T]]:
+) -> dict[str, T] | Problems:
     member = members[i] except:
         joined = join_problems(found)
         if joined is None:
-            return Decoded.Value({k: v for k, v in done})
-        return Decoded.Failed(joined)
+            return {k: v for k, v in done}
+        return joined
     key, item = member
-    decoded: Decoded[T] = T.from_json(item, key_path(path, key), names)
+    decoded: T | Problems = T.from_json(item, key_path(path, key), names)
     match decoded:
-        case Value(x):
-            return _members_from_json(
-                members,
-                i + 1,
-                path,
-                names,
-                done + [(key, x)],
-                found,
-            )
-        case Failed(problems):
+        case Problems as problems:
             return _members_from_json(
                 members,
                 i + 1,
@@ -494,6 +468,15 @@ def _members_from_json[T: Json](
                 done,
                 found + [problems],
             )
+        case x:
+            return _members_from_json(
+                members,
+                i + 1,
+                path,
+                names,
+                done + [(key, x)],
+                found,
+            )
 
 
 def encode_via[T: Json](x: T, names: Names) -> str:
@@ -501,9 +484,9 @@ def encode_via[T: Json](x: T, names: Names) -> str:
 
 
 def decode_via[T: Json](text: str, names: Names) -> T raises ValidationError:
-    decoded: Decoded[T] = T.from_json(parse(text), "", names)
+    decoded: T | Problems = T.from_json(parse(text), "", names)
     match decoded:
-        case Value(x):
-            return x
-        case Failed(found):
+        case Problems as found:
             raise ValidationError(problems=found.items)
+        case x:
+            return x

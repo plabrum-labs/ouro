@@ -150,9 +150,35 @@ pub(crate) fn generic_subst(t: &Type, map: &TMap) -> Type {
     }
 }
 
+/// `d`, a union or an optional union, as generic code lays it out at
+/// instance `map`: the members in declared order, each substituted.
+fn union_layout(d: &Type, map: &TMap) -> Option<(Type, Vec<Type>)> {
+    let (optional, ts) = match d {
+        Type::Union(ts) => (false, ts),
+        Type::Optional(i) => match &**i {
+            Type::Union(ts) => (true, ts),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let u = Type::Union(ts.iter().map(|t| t.subst(map)).collect());
+    Some((
+        if optional {
+            Type::Optional(Box::new(u))
+        } else {
+            u
+        },
+        ts.clone(),
+    ))
+}
+
 /// Whether a value of declared type `d` differs between generic code and
-/// the flattened value at instance `map`: a `T | None` with `T` optional.
+/// the flattened value at instance `map`: a `T | None` with `T` optional, or
+/// a union whose members, laid out in declared order, aren't its normal form.
 pub(crate) fn needs_conv(d: &Type, map: &TMap) -> bool {
+    if let Some((layout, ts)) = union_layout(d, map) {
+        return layout != d.subst(map) || ts.iter().any(|t| needs_conv(t, map));
+    }
     match d {
         Type::Optional(i) => {
             if let Type::Param(p, _) = &**i {
@@ -181,6 +207,38 @@ pub(crate) fn conv(code: String, d: &Type, map: &TMap, to_generic: bool, depth: 
         return code;
     }
     let c = format!("__c{depth}");
+    if let Some((layout, ts)) = union_layout(d, map) {
+        let normal = d.subst(map);
+        let members = |code: String, to_generic: bool| {
+            if !ts.iter().any(|t| needs_conv(t, map)) {
+                return code;
+            }
+            let n = ts.len();
+            let arms: Vec<String> = ts
+                .iter()
+                .enumerate()
+                .map(|(i, t)| {
+                    format!(
+                        "::ouro_rt::U{n}::M{i}({c}) => ::ouro_rt::U{n}::M{i}({})",
+                        conv(c.clone(), t, map, to_generic, depth + 1)
+                    )
+                })
+                .collect();
+            if matches!(d, Type::Optional(_)) {
+                format!(
+                    "::std::option::Option::map({code}, |{c}| match {c} {{ {} }})",
+                    arms.join(", ")
+                )
+            } else {
+                format!("match {code} {{ {} }}", arms.join(", "))
+            }
+        };
+        return if to_generic {
+            members(relayout(code, &normal, &layout), true)
+        } else {
+            relayout(members(code, false), &layout, &normal)
+        };
+    }
     match d {
         Type::Optional(i) => {
             if let Type::Param(p, _) = &**i {
@@ -228,6 +286,80 @@ pub(crate) fn conv(code: String, d: &Type, map: &TMap, to_generic: bool, depth: 
         }
         _ => code,
     }
+}
+
+/// `code`, a value of type `from`, as a value of `to`: the same set of
+/// values laid out differently (`T | Problems` with `T = Foo` has its members
+/// in another order, with `T = int | None` it is `Option<U2<..>>`). A value
+/// of `from` that can't occur in `to` is unreachable.
+pub(crate) fn relayout(code: String, from: &Type, to: &Type) -> String {
+    if from == to {
+        return code;
+    }
+    match from {
+        Type::Optional(i) => format!(
+            "match {code} {{ ::std::option::Option::None => {}, ::std::option::Option::Some(__r) => {} }}",
+            inject_none(to),
+            relayout("__r".into(), i, to)
+        ),
+        Type::Union(ms) => {
+            let n = ms.len();
+            let arms: Vec<String> = ms
+                .iter()
+                .enumerate()
+                .map(|(i, m)| {
+                    format!(
+                        "::ouro_rt::U{n}::M{i}(__r) => {}",
+                        relayout("__r".into(), m, to)
+                    )
+                })
+                .collect();
+            format!("match {code} {{ {} }}", arms.join(", "))
+        }
+        Type::None => format!("{{ let _: () = {code}; {} }}", inject_none(to)),
+        _ => inject(&code, from, to).unwrap_or_else(|| format!("{{ let _ = {code}; ::std::unreachable!() }}")),
+    }
+}
+
+/// `code` of the leaf type `c` as a value of `to`, if `to` has a place for it.
+fn inject(code: &str, c: &Type, to: &Type) -> Option<String> {
+    if c == to {
+        return Some(code.to_string());
+    }
+    match to {
+        Type::Optional(t) => {
+            inject(code, c, t).map(|v| format!("::std::option::Option::Some({v})"))
+        }
+        Type::Union(ms) => {
+            let n = ms.len();
+            ms.iter()
+                .position(|m| m == c)
+                .into_iter()
+                .chain(0..n)
+                .find_map(|i| {
+                    inject(code, c, &ms[i]).map(|v| format!("::ouro_rt::U{n}::M{i}({v})"))
+                })
+        }
+        _ => None,
+    }
+}
+
+/// `None` as a value of `to`.
+fn inject_none(to: &Type) -> String {
+    fn go(to: &Type) -> Option<String> {
+        match to {
+            Type::None => Some("()".into()),
+            Type::Optional(_) => Some("::std::option::Option::None".into()),
+            Type::Union(ms) => {
+                let n = ms.len();
+                ms.iter()
+                    .enumerate()
+                    .find_map(|(i, m)| go(m).map(|v| format!("::ouro_rt::U{n}::M{i}({v})")))
+            }
+            _ => None,
+        }
+    }
+    go(to).unwrap_or_else(|| "::std::unreachable!()".into())
 }
 
 /// The instance map of generic type `t` (a record, enum or contract type).

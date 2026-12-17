@@ -2,7 +2,7 @@
 
 use crate::driver::span::Span;
 use crate::pipeline::sema::info::*;
-use crate::pipeline::sema::types::{is_subtype, Type, TypeParamId};
+use crate::pipeline::sema::types::{is_subtype, union_of, Type, TypeParamId};
 use crate::pipeline::tree::v;
 
 /// An argument waiting for its parameter type to be fully known.
@@ -137,6 +137,41 @@ impl<'e> Infer<'e> {
         ty.subst(&map)
     }
 
+    /// Match the members of the union pattern `ps` against `found`: each
+    /// member that isn't an inferred parameter with the member of `found`
+    /// it stands for, and the inferred parameter (if any) with what is left
+    /// of `found`, `None` included.
+    fn split_union<'a>(
+        &self,
+        ps: &'a [Type],
+        found: &Type,
+    ) -> (Vec<(&'a Type, Type)>, Option<UnionRest<'a>>) {
+        let (mut left, has_none): (Vec<Type>, bool) = match found {
+            Type::Union(fs) => (fs.clone(), false),
+            Type::Optional(i) => match &**i {
+                Type::Union(fs) => (fs.clone(), true),
+                i => (vec![i.clone()], true),
+            },
+            Type::None => (Vec::new(), true),
+            f => (vec![f.clone()], false),
+        };
+        let is_slot = |p: &Type| matches!(p, Type::Param(id, _) if self.is_param(*id));
+        let mut pairs = Vec::new();
+        for p in ps.iter().filter(|p| !is_slot(p)) {
+            if let Some(i) = left.iter().position(|f| same_shape(p, f)) {
+                pairs.push((p, left.remove(i)));
+            }
+        }
+        let rest = ps.iter().find(|p| is_slot(p)).and_then(|slot| {
+            let mut members = left;
+            if has_none {
+                members.push(Type::None);
+            }
+            (!members.is_empty()).then(|| (slot, union_of(members)))
+        });
+        (pairs, rest)
+    }
+
     /// Guess parameters from the type the result is expected to have.
     pub(crate) fn seed(&mut self, pat: &Type, hint: &Type) {
         match (pat, hint) {
@@ -150,11 +185,18 @@ impl<'e> Infer<'e> {
                 }
             }
             (Type::Optional(p), Type::Optional(h)) => self.seed(p, h),
+            (Type::Union(ps), h) => {
+                let (pairs, rest) = self.split_union(ps, h);
+                for (p, h) in pairs {
+                    self.seed(p, &h);
+                }
+                if let Some((slot, rest)) = rest {
+                    self.seed(slot, &rest);
+                }
+            }
             (p, Type::Optional(h)) if !matches!(p, Type::Param(..)) => self.seed(p, h),
             (Type::List(p), Type::List(h)) => self.seed(p, h),
-            (Type::Tuple(ps), Type::Tuple(hs)) | (Type::Union(ps), Type::Union(hs))
-                if ps.len() == hs.len() =>
-            {
+            (Type::Tuple(ps), Type::Tuple(hs)) if ps.len() == hs.len() => {
                 for (p, h) in ps.iter().zip(hs) {
                     self.seed(p, h);
                 }
@@ -238,9 +280,17 @@ impl<'e> Infer<'e> {
             (Type::Optional(_), Type::None) => Ok(()),
             (Type::Optional(p), f) => self.unify(p, f, at),
             (Type::List(p), Type::List(f)) => self.unify(p, f, at),
-            (Type::Tuple(ps), Type::Tuple(fs)) | (Type::Union(ps), Type::Union(fs))
-                if ps.len() == fs.len() =>
-            {
+            (Type::Union(ps), f) => {
+                let (pairs, rest) = self.split_union(ps, f);
+                for (p, f) in pairs {
+                    self.unify(p, &f, at)?;
+                }
+                match rest {
+                    Some((slot, rest)) => self.unify(slot, &rest, at),
+                    None => Ok(()),
+                }
+            }
+            (Type::Tuple(ps), Type::Tuple(fs)) if ps.len() == fs.len() => {
                 for (p, f) in ps.iter().zip(fs) {
                     self.unify(p, f, at)?;
                 }
@@ -328,4 +378,18 @@ impl<'e> Infer<'e> {
             Some(_) => self.unify(var, t, at),
         }
     }
+}
+
+/// A parameter member of a union pattern and what the found type has left for it.
+type UnionRest<'a> = (&'a Type, Type);
+
+/// Whether `found` could be the member `pat` of a union: the same type
+/// constructor.
+fn same_shape(pat: &Type, found: &Type) -> bool {
+    std::mem::discriminant(pat) == std::mem::discriminant(found)
+        && match (pat, found) {
+            (Type::Named(i, ..), Type::Named(j, ..)) => i == j,
+            (Type::Rust(i, _), Type::Rust(j, _)) => i == j,
+            _ => true,
+        }
 }
