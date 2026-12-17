@@ -624,3 +624,27 @@ fn a_record_parameter_the_fields_dont_fix_comes_from_the_expected_type() {
         ["can't tell what type `T` is in this use of `Cond`"]
     );
 }
+
+#[test]
+fn a_generic_records_default_takes_the_type_arguments_of_its_construction() {
+    use std::path::{Path, PathBuf};
+    let src = "record Bag[T]:\n    items: list[T] = []\n\n\ndef main() -> None:\n    b: Bag[int] = Bag()\n    print(len(b.items))\n".to_string();
+    let main = PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let read = |_: &Path| -> Result<String, String> { Ok(src.clone()) };
+    let mut map = crate::SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read);
+    let rust = crate::pipeline::codegen::generate(&a.program.tree, &a.typed, &map);
+    assert!(
+        rust.contains("pub(crate) fn __default_v_items() -> ::ouro_rt::List<t_T>"),
+        "{rust}"
+    );
+    assert!(
+        rust.contains("v_items: crate::m0_main::r_Bag::<i64>::__default_v_items()"),
+        "{rust}"
+    );
+}

@@ -4,6 +4,7 @@ use crate::pipeline::codegen::{
 };
 use crate::pipeline::sema::types::{DefId, Type};
 use crate::pipeline::tree::v;
+use ouro_rt::syntax::View;
 
 /// The parameters of record `id` that no field mentions: the struct holds a
 /// marker for each.
@@ -65,6 +66,9 @@ impl Gen<'_> {
             ));
         }
         self.line("}");
+        if !params.is_empty() {
+            self.generic_defaults(id, &r, &gen);
+        }
         if !info.funcs.is_empty() {
             let bounded = generic_params(params, true, typed);
             let eq_params: Vec<_> = params
@@ -92,6 +96,37 @@ impl Gen<'_> {
                 self.partial_eq_impl(&r, &eq_bounded, &gen);
             }
         }
+    }
+
+    /// The defaults of a generic record's fields, as functions of its `impl`:
+    /// a default's type can name the record's parameters, which a
+    /// construction site fills with its own type arguments.
+    fn generic_defaults(&mut self, id: DefId, r: &str, gen: &str) {
+        let typed = self.typed;
+        let info = typed.record(id).expect("a record");
+        let bounded = generic_params(&typed.types[id.0 as usize].params, true, typed);
+        let with_default: Vec<_> = info.fields.iter().filter(|f| f.default.is_some()).collect();
+        if with_default.is_empty() {
+            return;
+        }
+        self.line(&format!("impl{bounded} {r}{gen} {{"));
+        self.indent += 1;
+        for f in with_default {
+            let default = f.default.as_ref().expect("a default");
+            let v = self.expr(v::Expr::of(default));
+            let t = rust_type(&f.ty, typed);
+            self.line(&format!(
+                "pub(crate) fn {}() -> {t} {{ {v} }}",
+                Self::default_fn(&f.name)
+            ));
+        }
+        self.indent -= 1;
+        self.line("}");
+    }
+
+    /// The function of a generic record's `impl` that makes `field`'s default.
+    pub(crate) fn default_fn(field: &str) -> String {
+        format!("__default_{}", mangle("v", field))
     }
 
     /// `Record.field`: the `Field` record of the shipped `orm` module, with

@@ -517,10 +517,22 @@ impl Gen<'_> {
                     let v = conv(v, &info.fields[i].ty, &map, true, 0);
                     parts.push(format!("{}: {v}", mangle("v", name)));
                 }
+                let generic = !typed.types[id.0 as usize].params.is_empty();
                 for (f, given) in info.fields.iter().zip(given) {
                     if !given {
                         let default = f.default.as_ref().expect("a missing field has a default");
-                        let v = self.expr(v::Expr::of(default));
+                        let v = if generic {
+                            let name = &typed.types[id.0 as usize].name;
+                            let m = typed.res.type_module(id);
+                            format!(
+                                "{}{}::{}()",
+                                item_path(typed, m, &mangle("r", name)),
+                                turbofish(&self.instance(span), typed),
+                                Self::default_fn(&f.name)
+                            )
+                        } else {
+                            self.expr(v::Expr::of(default))
+                        };
                         parts.push(format!("{}: {v}", mangle("v", &f.name)));
                     }
                 }

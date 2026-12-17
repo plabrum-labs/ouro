@@ -109,7 +109,3 @@ pub fn row_text(row: Row, c: i64) -> Str {
 pub fn row_is_null(row: Row, c: i64) -> bool {
     orm::is_null(&column(&row, c))
 }
-
-pub fn not_loaded_at(what: Str, loc: &Loc) -> ! {
-    crate::trap(&format!("`{what}` isn't loaded"), loc)
-}

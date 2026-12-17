@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{analyze_project, ProjectSpec, SourceMap};
 
-const HEAD: &str = "from orm import Session, add, model, update\n\n\n";
+const HEAD: &str = "from orm import Session, add, load, model, query, update, where\n\n\n";
 
 const USER: &str =
     "model User(table=\"users\"):\n    id: UserId\n    handle: str\n    bio: str = \"\"\n\n\n";
@@ -39,6 +39,29 @@ fn errors(src: &str) -> Vec<String> {
     analyzed(src).0
 }
 
+/// Each error's message and the source text it points at.
+fn errors_at(src: &str) -> Vec<(String, String)> {
+    let main = PathBuf::from("/proj/main.ouro");
+    let text = format!("{HEAD}{src}");
+    let texts = HashMap::from([(main.clone(), text.clone())]);
+    let spec = ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let read = |p: &Path| texts.get(p).cloned().ok_or_else(|| "missing".to_string());
+    let mut map = SourceMap::new();
+    let a = analyze_project(&mut map, &spec, &read);
+    a.diagnostics
+        .iter()
+        .filter(|d| d.is_error())
+        .map(|d| {
+            let at = text.get(d.span.start..d.span.end).unwrap_or("").to_string();
+            (d.message.clone(), at)
+        })
+        .collect()
+}
+
 fn main_with(body: &str) -> String {
     format!("{USER}{POST}def f(session: Session, user: User, post: Post) -> None:\n{body}\n\ndef main() -> None:\n    pass\n")
 }
@@ -50,7 +73,7 @@ fn a_model_stores_a_relationship_as_the_related_id() {
         errors(&src),
         [
             "expected `int`, found `UserId`",
-            "expected `int`, found `User`"
+            "expected `int`, found `User | None`"
         ]
     );
 }
@@ -127,18 +150,10 @@ fn create_tables_creates_each_models_table() {
 }
 
 #[test]
-fn methods_and_properties_that_can_trap_take_the_callers_location() {
-    let (_, rust) = analyzed(&main_with(
-        "    print(post.author.handle)\n    u = session.add(User, handle=\"a\")\n",
-    ));
+fn methods_that_can_trap_take_the_callers_location() {
+    let (_, rust) = analyzed(&main_with("    u = session.add(User, handle=\"a\")\n"));
     assert!(
-        rust.contains(
-            "r_Post::f_author(v_post.clone(), &::ouro_rt::Loc { file: __FILE, line: 18, col: 11 })"
-        ),
-        "{rust}"
-    );
-    assert!(
-        rust.contains("v_session.clone(), &::ouro_rt::Loc { file: __FILE, line: 19, col: 9 })"),
+        rust.contains("v_session.clone(), &::ouro_rt::Loc { file: __FILE, line: 18, col: 9 })"),
         "{rust}"
     );
 }
@@ -181,4 +196,71 @@ fn a_condition_needs_a_value_type_the_database_can_bind() {
         errors(src),
         ["`list[int]` can't be used for `V`, which must implement `SqlValue`"]
     );
+}
+
+#[test]
+fn query_takes_a_model() {
+    let src = main_with("    q = session.query(user)\n");
+    assert_eq!(
+        errors(&src),
+        ["`query` takes a model, as in `session.query(Post)`"]
+    );
+}
+
+#[test]
+fn a_part_of_a_condition_that_reads_no_column_is_worked_out_first() {
+    let src =
+        main_with("    q = session.query(Post).where(user is None or Post.author_id == user.id)\n")
+            .replace("user: User,", "user: User | None,");
+    assert_eq!(errors(&src), Vec::<String>::new());
+}
+
+#[test]
+fn a_condition_can_only_run_what_sql_can() {
+    let src = format!(
+        "def recent(n: PostId) -> bool:\n    return True\n\n\n{}",
+        main_with("    q = session.query(Post).where(recent(Post.id))\n")
+    );
+    assert_eq!(errors(&src), ["can't run `recent(...)` in the database"]);
+}
+
+#[test]
+fn a_condition_cant_read_a_related_rows_column() {
+    let src = main_with("    q = session.query(Post).where(Post.author.handle == \"a\")\n");
+    assert_eq!(
+        errors(&src),
+        ["a condition can't read a related row's column yet; compare the id, as in `Post.author_id == user.id`"]
+    );
+}
+
+#[test]
+fn a_comparison_in_a_condition_reports_where_it_was_written() {
+    let src = main_with("    q = session.query(Post).where(Post.text == 3)\n");
+    assert_eq!(
+        errors_at(&src),
+        [(
+            "can't use `==` on `Field[Post, str]` and `int`".to_string(),
+            "==".to_string()
+        )]
+    );
+}
+
+#[test]
+fn load_takes_a_relationship() {
+    let src = main_with("    q = session.query(Post).load(Post.text)\n");
+    assert_eq!(
+        errors(&src),
+        ["`load` takes a relationship of the query's model, as in `load(Post.author)`"]
+    );
+}
+
+#[test]
+fn a_query_update_checks_the_columns_it_sets() {
+    let src = main_with("    n = session.query(Post).update(text=3)\n");
+    assert_eq!(
+        errors_at(&src),
+        [("expected `str`, found `int`".to_string(), "3".to_string())]
+    );
+    let src = main_with("    n = session.query(Post).update(id=post.id)\n");
+    assert_eq!(errors(&src), ["a row's `id` can't be changed"]);
 }

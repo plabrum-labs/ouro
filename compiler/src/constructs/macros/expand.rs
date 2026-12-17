@@ -79,10 +79,14 @@ pub(crate) fn expand_with(
         let mut out = x.done.pop().unwrap_or_default();
         x.derive(&mut out);
         x.unroll(&mut out);
-        for d in &mut out {
-            x.walk(d);
-        }
+        let n = out.len();
         x.done.push(out);
+        // Expression macros read this module's declarations with `definition`.
+        for i in 0..n {
+            let mut d = x.done[m][i].clone();
+            x.walk(&mut d);
+            x.done[m][i] = d;
+        }
     }
     x.collect();
     let mut tree = Vec::new();
