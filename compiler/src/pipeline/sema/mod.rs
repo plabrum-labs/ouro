@@ -6,6 +6,7 @@ pub mod exhaust;
 pub mod flow;
 pub mod infer;
 pub mod info;
+pub(crate) mod known;
 pub mod resolve;
 pub mod typed;
 pub mod types;
@@ -24,11 +25,11 @@ pub type Srcs<'a> = &'a (dyn Fn(FileId) -> &'a str + Sync);
 /// code in messages); `syntax_errors` are the spans of the parser's
 /// diagnostics for it. Diagnostics are in no particular order.
 pub fn analyze(tree: &[Node], src: &str, syntax_errors: &[Span]) -> (Typed, Vec<Diagnostic>) {
-    use crate::driver::source::{PRELUDE_FILE, PRELUDE_SRC};
+    use crate::driver::source::{CORE_FILE, CORE_SRC};
     let file = tree.first().map_or(FileId(0), |d| d.span.file);
     let mut program = crate::driver::source::Program::single(file, "main", tree.to_vec());
     let mut diags = crate::constructs::macros::expand(&mut program, None, None);
-    let text = |f: FileId| if f == PRELUDE_FILE { PRELUDE_SRC } else { src };
+    let text = |f: FileId| if f == CORE_FILE { CORE_SRC } else { src };
     let (typed, sema) = analyze_program(&program, &text, syntax_errors);
     diags.extend(sema);
     (typed, diags)
@@ -53,11 +54,11 @@ fn analyze_here<'a>(
     diags.extend(unused::unused(&program.tree, &res, syntax_errors));
     let (typed, more) = checker::check(&program.tree, src, res, syntax_errors);
     diags.extend(more);
-    // The prelude isn't a file anyone can look at: a label that points into
+    // `core` isn't a file anyone can look at: a label that points into
     // it ("`Result` is declared here") is dropped.
     for d in &mut diags {
         d.labels
-            .retain(|l| l.span.file != crate::driver::source::PRELUDE_FILE);
+            .retain(|l| l.span.file != crate::driver::source::CORE_FILE);
     }
     (typed, diags)
 }

@@ -1,7 +1,8 @@
-# The prelude: names that are in scope in every Ouro file.
+# `core`: names that are in scope in every Ouro file, imported by none.
 #
-# It holds `Outcome`, `Show`, `Eq`, `Field`, the operator contracts, `enumerate`
-# and `zip`.
+# It holds `Outcome`, `Show`, `Eq`, `Field`, `Iterable`, the operator
+# contracts, `enumerate` and `zip`. The compiler knows a few of these names
+# (`pipeline/sema/known.rs`), not how they work.
 # (`Result`, `Ok` and `Err` don't exist in Ouro: a function lists what it
 # can raise with `raises`.)
 
@@ -29,6 +30,12 @@ record Field[T, V]:
 
     def get(self, row: T) -> V:
         return self.read(row)
+
+
+# `[f(x) for x in xs]` goes through `xs.items()`. `items` is written over the
+# Rust escape hatch, so only shipped libraries implement `Iterable`.
+contract Iterable[T]:
+    def items(self) -> rust.Iter[T]
 
 
 # `[(0, xs[0]), (1, xs[1]), ...]`: for `[f(i, x) for i, x in enumerate(xs)]`.

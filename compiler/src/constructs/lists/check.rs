@@ -6,6 +6,7 @@ use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::info::*;
+use crate::pipeline::sema::known::Known;
 use crate::pipeline::sema::resolve::Builtin;
 use crate::pipeline::sema::typed::*;
 use crate::pipeline::sema::types::*;
@@ -408,28 +409,7 @@ impl Checker<'_> {
                 v::Clause::CompFor(f) => {
                     let (target, iter) = (f.target(), f.iter());
                     let t = self.synth(iter);
-                    let elem = match &t {
-                        Type::List(elem) => (**elem).clone(),
-                        Type::Error => Type::Error,
-                        Type::Optional(inner) if matches!(**inner, Type::List(_)) => {
-                            self.might_be_none(iter, &t);
-                            Type::Error
-                        }
-                        _ => {
-                            let mut d = Diagnostic::error(
-                                iter.span(),
-                                format!("a comprehension's `for` goes through a list, but this is `{t}`"),
-                            );
-                            if t == Type::Int {
-                                let n = self.short(iter, "n");
-                                d = d.with_note(format!(
-                                    "for the numbers from 0 up to {n}, write `range({n})`"
-                                ));
-                            }
-                            self.err(d);
-                            Type::Error
-                        }
-                    };
+                    let elem = self.comp_elem(iter, &t);
                     self.bind_types(target, elem);
                 }
                 v::Clause::CompIf(i) => {
@@ -441,6 +421,46 @@ impl Checker<'_> {
             }
         }
         mark
+    }
+
+    /// The element type of what a comprehension's `for` goes through: a list,
+    /// or a type that implements `Iterable`.
+    fn comp_elem(&mut self, iter: v::Expr, t: &Type) -> Type {
+        match t {
+            Type::List(elem) => return (**elem).clone(),
+            Type::Error => return Type::Error,
+            Type::Optional(inner) if matches!(**inner, Type::List(_)) => {
+                self.might_be_none(iter, t);
+                return Type::Error;
+            }
+            _ => {}
+        }
+        if let Some((contract, args)) = self.known_impl(Known::Iterable, t) {
+            let elem = args.first().cloned().unwrap_or(Type::Error);
+            self.typed.iterables.insert(
+                iter.span(),
+                OperatorCall {
+                    contract,
+                    args,
+                    hook: Known::Iterable.hook(),
+                },
+            );
+            return elem;
+        }
+        let mut d = Diagnostic::error(
+            iter.span(),
+            format!(
+                "a comprehension's `for` goes through a list or an `Iterable`, but this is `{t}`"
+            ),
+        );
+        if *t == Type::Int {
+            let n = self.short(iter, "n");
+            d = d.with_note(format!(
+                "for the numbers from 0 up to {n}, write `range({n})`"
+            ));
+        }
+        self.err(d);
+        Type::Error
     }
 
     /// Give the names `target` binds the types of the parts of `t`. A tuple

@@ -7,7 +7,8 @@ use crate::constructs::errors::raises::Raised;
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::sema::checker::*;
-use crate::pipeline::sema::resolve::{FuncId, Item, Res};
+use crate::pipeline::sema::known::Known;
+use crate::pipeline::sema::resolve::{FuncId, Res};
 use crate::pipeline::sema::types::Type;
 
 impl Checker<'_> {
@@ -244,16 +245,11 @@ impl Checker<'_> {
         }
     }
 
-    /// The prelude's `Outcome`.
+    /// `core`'s `Outcome`.
     fn outcome_type(&mut self) -> Type {
-        let id = self
-            .typed
-            .res
-            .prelude()
-            .and_then(|m| self.typed.res.scopes.get(m)?.own.get("Outcome").copied());
-        match id {
-            Some(Item::Type(t)) => self.named_type(t),
-            _ => Type::Error,
+        match self.typed.res.known(Known::Outcome) {
+            Some(t) => self.named_type(t),
+            None => Type::Error,
         }
     }
 

@@ -2,7 +2,9 @@
 //! `from <name> import ...` can find them without a file on disk. They live in
 //! the source map under the path `<ouro>/<name>.ouro`.
 //!
-//! `library/next/` holds `core` and `dates`, not registered until they replace the built-in types. The `ouro_testlib*` modules are
+//! `core.ouro` isn't one of them: it is the implicit module every file sees
+//! (`source::CORE_SRC`). `library/next/` holds the next `core` and `dates`, not
+//! registered until they replace the built-in types. The `ouro_testlib*` modules are
 //! test-only: they are available when `cfg!(test)` is true or the environment
 //! variable `OURO_TEST_LIBRARY` is set and non-empty.
 

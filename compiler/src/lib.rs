@@ -46,7 +46,7 @@ pub fn analyze(map: &SourceMap, file: FileId) -> Analysis {
 }
 
 /// The checker's tables, the diagnostics, and the whole program (the file
-/// plus the prelude) that code generation needs.
+/// plus `core`) that code generation needs.
 fn analyze_file(
     map: &SourceMap,
     file: FileId,

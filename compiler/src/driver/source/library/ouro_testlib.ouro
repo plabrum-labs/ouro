@@ -11,3 +11,13 @@ private def decorate(name: str) -> str:
 
 def greet(name: str) -> Greeting:
     return Greeting(text=decorate(name))
+
+
+record Bag[T] implements Iterable[T]:
+    values: list[T]
+
+    def items(self) -> rust.Iter[T]:
+        return bag_items(self.values)
+
+
+extern def bag_items[T](xs: list[T]) -> rust.Iter[T]

@@ -204,7 +204,11 @@ impl Checker<'_> {
         let (fty, private) = (info.fields[i].ty.clone(), info.fields[i].private);
         let tname = self.typed.types[id.0 as usize].name.clone();
         self.typed.expr_types.insert(base.span(), Type::Error);
-        let Some(field) = self.typed.res.prelude_item("Field") else {
+        let Some(field) = self
+            .typed
+            .res
+            .known(crate::pipeline::sema::known::Known::Field)
+        else {
             return Some(Type::Error);
         };
         if private && !self.in_file_of(id, name.span()) {

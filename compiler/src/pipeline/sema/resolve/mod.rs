@@ -340,8 +340,8 @@ impl Resolution {
     pub fn qualified_type_names(&self, tree: &[Node]) -> HashMap<DefId, std::sync::Arc<str>> {
         let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
         for (i, d) in self.type_decls.iter().enumerate() {
-            // A user's type that hides a prelude type isn't ambiguous.
-            if tree[*d].span.file == crate::driver::source::PRELUDE_FILE {
+            // A user's type that hides a core type isn't ambiguous.
+            if tree[*d].span.file == crate::driver::source::CORE_FILE {
                 continue;
             }
             let n = v::DeclParts(&tree[*d]).name().text();
@@ -377,7 +377,7 @@ impl Resolution {
             .own
             .get(name)
             .or_else(|| scope.imported.get(name))
-            .or_else(|| self.scopes.get(self.prelude()?)?.own.get(name))
+            .or_else(|| self.scopes.get(self.core()?)?.own.get(name))
             .copied()
     }
 
@@ -409,19 +409,11 @@ impl Resolution {
         }
     }
 
-    /// The type `name` of the prelude.
-    pub fn prelude_item(&self, name: &str) -> Option<DefId> {
-        match self.scopes.get(self.prelude()?)?.own.get(name)? {
-            Item::Type(id) => Some(*id),
-            _ => None,
-        }
-    }
-
-    /// The prelude's module, if the program has one.
-    pub fn prelude(&self) -> Option<usize> {
+    /// `core`'s module, if the program has one.
+    pub fn core(&self) -> Option<usize> {
         self.modules
             .iter()
-            .position(|m| m.name == crate::driver::source::PRELUDE_MODULE)
+            .position(|m| m.name == crate::driver::source::CORE_MODULE)
     }
 
     /// The entry module's `main`.

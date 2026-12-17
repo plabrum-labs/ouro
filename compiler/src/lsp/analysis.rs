@@ -86,7 +86,7 @@ pub fn definition(uri: &str, text: &str, position: &Value) -> Value {
     };
     let mut map = SourceMap::new();
     let file = map.add(uri, text);
-    // A definition in the prelude has no file to jump to.
+    // A definition in core has no file to jump to.
     match find(&map, file, pos)
         .and_then(|f| f.definition)
         .filter(|s| s.file == file)

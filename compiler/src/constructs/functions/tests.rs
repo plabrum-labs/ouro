@@ -352,7 +352,7 @@ fn simple_function() {
     );
 }
 
-fn generated(src: &str) -> String {
+pub(crate) fn generated(src: &str) -> String {
     use std::path::{Path, PathBuf};
     let main = PathBuf::from("/proj/main.ouro");
     let spec = crate::ProjectSpec {

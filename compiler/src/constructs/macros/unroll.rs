@@ -47,7 +47,7 @@ pub(crate) fn type_contracts(
 impl Expander<'_> {
     fn type_contract(&self, name: &str) -> Option<Node> {
         let m = self.cur;
-        [Some(m), self.imported_from(m, name), self.prelude]
+        [Some(m), self.imported_from(m, name), self.core]
             .into_iter()
             .flatten()
             .find_map(|t| self.type_contracts.get(&(t, name.to_string())).cloned())
@@ -123,11 +123,11 @@ impl Expander<'_> {
         let Origin::User { spans, .. } = enc.origin else {
             return None;
         };
-        let prelude = hook.span.file == crate::driver::source::PRELUDE_FILE;
+        let core = hook.span.file == crate::driver::source::CORE_FILE;
         let code = spans.clone();
         let mut spans: Vec<Span> = spans
             .into_iter()
-            .map(|s| self.fresh(if prelude { at } else { s }))
+            .map(|s| self.fresh(if core { at } else { s }))
             .collect();
         let tparams: Vec<String> = record
             .part("tparams")

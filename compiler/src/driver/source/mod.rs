@@ -16,28 +16,28 @@ pub(crate) mod library;
 #[cfg(test)]
 mod tests;
 
-/// The file id of the prelude's source (it is not in any source map).
-pub const PRELUDE_FILE: FileId = FileId(u32::MAX);
+/// The file id of `core`'s source (it is not in any source map).
+pub const CORE_FILE: FileId = FileId(u32::MAX);
 
-/// The prelude's module name.
-pub const PRELUDE_MODULE: &str = "<prelude>";
+/// `core`'s module name.
+pub const CORE_MODULE: &str = "<core>";
 
-pub(crate) const PRELUDE_SRC: &str = include_str!("../../pipeline/sema/prelude.ouro");
+pub(crate) const CORE_SRC: &str = include_str!("library/core.ouro");
 
-/// Append the prelude as the last module. Its names are visible in every
+/// Append `core` as the last module. Its names are visible in every
 /// module; it comes last so the indexes of the user's declarations don't
 /// move.
-fn append_prelude(decls: &mut Vec<Node>, modules: &mut Vec<ModuleInfo>) {
-    let parsed = crate::pipeline::parser::parse(PRELUDE_FILE, PRELUDE_SRC);
-    debug_assert!(parsed.diagnostics.is_empty(), "the prelude parses");
+fn append_core(decls: &mut Vec<Node>, modules: &mut Vec<ModuleInfo>) {
+    let parsed = crate::pipeline::parser::parse(CORE_FILE, CORE_SRC);
+    debug_assert!(parsed.diagnostics.is_empty(), "`core` parses");
     let start = decls.len();
     decls.extend(parsed.tree);
     modules.push(ModuleInfo {
-        name: PRELUDE_MODULE.to_string(),
-        file: PRELUDE_FILE,
+        name: CORE_MODULE.to_string(),
+        file: CORE_FILE,
         decls: start..decls.len(),
         imports: Vec::new(),
-        library: false,
+        library: true,
     });
 }
 
@@ -98,7 +98,7 @@ impl Program {
             imports: Vec::new(),
             library: false,
         }];
-        append_prelude(&mut decls, &mut modules);
+        append_core(&mut decls, &mut modules);
         Program {
             tree: decls,
             modules,
@@ -233,7 +233,7 @@ pub fn link(files: Vec<ParsedFile>, entry: Option<FileId>) -> (Program, Vec<Diag
             library: f.library,
         });
     }
-    append_prelude(&mut decls, &mut modules);
+    append_core(&mut decls, &mut modules);
     (
         Program {
             tree: decls,

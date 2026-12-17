@@ -1,17 +1,18 @@
-# The implicit `core` module: the built-in types as records over Rust, and
-# the contracts the compiler's operators, indexing and comprehensions call.
+# The next `core`: the built-in types as records over Rust, and the contracts
+# the compiler's operators and indexing will call.
 #
 # Not registered yet: `int`, `str`, `list` and the rest are still the
-# compiler's, so this file is only parsed and formatted. OURO-47 registers it
-# with the contracts; OURO-48 and OURO-49 move each type here and delete its tables
-# in the compiler; `rust.Str`, `rust.List`, `rust.Dict` and `rust.Iter` join
+# compiler's, so this file is only parsed and formatted. OURO-48 and OURO-49
+# move each type and its contracts into `library/core.ouro`, add its row to
+# `pipeline/sema/known.rs` so literals and conditions have it, and delete its
+# tables in the compiler; `rust.Str`, `rust.List` and `rust.Dict` join
 # `constructs/rust` `NAMES` then.
-# TODO(OURO-47, OURO-48, OURO-49) every `...` below.
+# TODO(OURO-48, OURO-49) every `...` below.
 
 
 # `a + b`, `a - b`, `a * b`, `a / b`, `a // b`, `a % b`, `a ** b`, `-a`. Like
-# the comparison contracts (now in the prelude, moving here), the right operand
-# `O` and the result `R` are the implementation's choice.
+# the comparison contracts in `core`, the right operand `O` and the result `R`
+# are the implementation's choice.
 contract Add[O, R]:
     def add(self, other: O) -> R
 
@@ -63,11 +64,6 @@ contract Slice[R]:
 # `item in x`.
 contract Contains[I]:
     def contains(self, item: I) -> bool
-
-
-# `for x in xs` in a comprehension, `len`, `sum`, `any`, `all`.
-contract Iterable[T]:
-    def items(self) -> rust.Iter[T]
 
 
 # `str(x)` and f-strings.

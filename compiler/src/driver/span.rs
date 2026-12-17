@@ -89,8 +89,8 @@ impl SourceMap {
     }
 
     pub fn text(&self, id: FileId) -> &str {
-        if id == crate::driver::source::PRELUDE_FILE {
-            return crate::driver::source::PRELUDE_SRC;
+        if id == crate::driver::source::CORE_FILE {
+            return crate::driver::source::CORE_SRC;
         }
         &self.file(id).text
     }

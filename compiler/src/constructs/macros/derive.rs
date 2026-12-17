@@ -3,7 +3,7 @@ use ouro_rt::syntax::{view as v, Kind, Node};
 use super::boundary::{Enc, Expansion};
 use super::expand::{name_of, Expander, LibMacro};
 use crate::driver::diag::Diagnostic;
-use crate::driver::source::PRELUDE_FILE;
+use crate::driver::source::CORE_FILE;
 use crate::driver::span::Span;
 
 /// The contracts a record or enum says it implements.
@@ -39,7 +39,7 @@ pub(crate) fn has_method(d: &Node, name: &str) -> bool {
 impl Expander<'_> {
     fn macro_in(&self, m: usize, name: &str) -> Option<LibMacro> {
         self.lib_macro(m, name).or_else(|| {
-            let shipped = self.infos[m].file == PRELUDE_FILE || self.infos[m].library;
+            let shipped = self.infos[m].library;
             (shipped && ouro_builtins::has_macro(name)).then_some(LibMacro {
                 module: m,
                 file: self.infos[m].file,
@@ -50,7 +50,7 @@ impl Expander<'_> {
 
     fn derive_of(&self, contract: &str) -> Option<(Node, LibMacro)> {
         let m = self.cur;
-        [Some(m), self.imported_from(m, contract), self.prelude]
+        [Some(m), self.imported_from(m, contract), self.core]
             .into_iter()
             .flatten()
             .find_map(|t| {
@@ -160,7 +160,7 @@ impl Expander<'_> {
             &enc,
             at,
             x,
-            (!lib.builtin || lib.file != PRELUDE_FILE).then_some(lib.file),
+            (!lib.builtin || lib.file != CORE_FILE).then_some(lib.file),
             ran,
             |dec, n| dec.decls(n),
         );

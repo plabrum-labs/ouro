@@ -257,7 +257,7 @@ impl Gen<'_> {
     }
 
     pub(crate) fn loc(&self, span: Span) -> String {
-        if span.file == crate::driver::source::PRELUDE_FILE {
+        if span.file == crate::driver::source::CORE_FILE {
             let (line, col) = self.file.line_col(0);
             return format!("&::ouro_rt::Loc {{ file: __FILE, line: {line}, col: {col} }}");
         }
@@ -285,9 +285,9 @@ impl Gen<'_> {
         let typed = self.typed;
         for m in 0..typed.res.modules.len() {
             self.cur = m;
-            // The prelude has no source file; it has nothing that traps.
+            // `core` has no source file; it has nothing that traps.
             let file = typed.res.modules[m].file;
-            self.file = if file == crate::driver::source::PRELUDE_FILE {
+            self.file = if file == crate::driver::source::CORE_FILE {
                 self.map.file(typed.res.modules[0].file)
             } else {
                 self.map.file(file)

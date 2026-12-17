@@ -4,7 +4,8 @@
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::flow;
 use crate::pipeline::sema::info::FuncSig;
-use crate::pipeline::sema::resolve::{Item, Res};
+use crate::pipeline::sema::known::Known;
+use crate::pipeline::sema::resolve::Res;
 use crate::pipeline::sema::typed::CallKind;
 use crate::pipeline::tree::{v, View};
 
@@ -54,13 +55,8 @@ impl Gen<'_> {
         let Some(v::Target::Name(ident)) = target else {
             return;
         };
-        let outcome = self
-            .typed
-            .res
-            .prelude()
-            .and_then(|m| self.typed.res.scopes.get(m)?.own.get("Outcome").copied());
-        let Some(Item::Type(id)) = outcome else {
-            unreachable!("the prelude declares `Outcome`")
+        let Some(id) = self.typed.res.known(Known::Outcome) else {
+            unreachable!("`core` declares `Outcome`")
         };
         let ok = self.build_variant(id, 0, &[], &[]);
         let failed = self.build_variant(id, 1, &[], &[]);

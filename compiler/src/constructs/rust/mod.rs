@@ -17,6 +17,7 @@ pub(crate) const NAMES: &[(&str, usize)] = &[
     ("bool", 0),
     ("String", 0),
     ("Vec", 1),
+    ("Iter", 1),
     ("Connection", 0),
     ("Session", 0),
     ("Row", 0),

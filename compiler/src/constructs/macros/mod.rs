@@ -60,8 +60,8 @@ pub fn label_expansions(
         } else {
             format!("from macro `{}`", x.macro_name)
         };
-        *d = if code.file == crate::driver::source::PRELUDE_FILE {
-            d.clone().with_note(format!("{from}, in the prelude"))
+        *d = if code.file == crate::driver::source::CORE_FILE {
+            d.clone().with_note(format!("{from}, in `core`"))
         } else {
             d.clone().with_label(code, from)
         };

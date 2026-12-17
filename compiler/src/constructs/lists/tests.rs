@@ -182,3 +182,27 @@ fn only_lists_and_strings_slice() {
         ["an `int` value can't be sliced"]
     );
 }
+
+#[test]
+fn a_comprehension_goes_through_an_iterable() {
+    let t = typed(
+        "def f[T, C: Iterable[T]](c: C) -> None:\n    a = [x for x in c]\n    print(len(a))\n",
+    );
+    let i = t.res.locals.iter().position(|l| l.name == "a").unwrap();
+    assert_eq!(t.local_types[i].to_string(), "list[T]");
+    assert_eq!(
+        diags("def f() -> None:\n    a = [x for x in 3]\n    print(len(a))\n"),
+        ["a comprehension's `for` goes through a list or an `Iterable`, but this is `int`"]
+    );
+}
+
+#[test]
+fn a_for_over_an_iterable_calls_its_items() {
+    let rust = crate::constructs::functions::tests::generated(
+        "from ouro_testlib import Bag\n\ndef main() -> None:\n    xs = [x + 1 for x in Bag(values=[1, 2])]\n    print(len(xs))\n",
+    );
+    assert!(
+        rust.contains("::std::iter::IntoIterator::into_iter(<crate::m0_ouro_testlib::r_Bag<i64> as crate::m2__core_::k_Iterable<i64>>::f_items("),
+        "{rust}"
+    );
+}

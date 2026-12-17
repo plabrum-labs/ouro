@@ -60,7 +60,7 @@ impl Gen<'_> {
         let mut code = String::new();
         for g in groups {
             let var = rust_pattern(g.target);
-            let iter = self.expr(g.iter);
+            let iter = self.comp_iter(g.iter);
             code.push_str(&format!(
                 "for {var} in ::std::iter::IntoIterator::into_iter({iter}) {{ "
             ));
@@ -90,7 +90,7 @@ impl Gen<'_> {
             .flat_map(|g| g.target.names())
             .map(|n| n.span())
             .collect();
-        let iter = self.expr(g.iter);
+        let iter = self.comp_iter(g.iter);
         let mut chain = format!("::std::iter::IntoIterator::into_iter({iter})");
         for &f in &g.filters {
             let captures = self.captures(&[f], &later);
@@ -112,6 +112,15 @@ impl Gen<'_> {
         };
         let captures = self.captures(&body_exprs, &later);
         format!("::std::iter::Iterator::{method}({chain}, {{ {captures}move |{var}| {body} }})")
+    }
+
+    /// What a `for` goes through: the list, or the `items()` of an `Iterable`.
+    fn comp_iter(&mut self, iter: v::Expr) -> String {
+        let code = self.expr(iter);
+        match self.typed.iterables.get(&iter.span()) {
+            Some(call) => self.operator_call(call, self.ty(iter).clone(), &[code]),
+            None => code,
+        }
     }
 
     /// `xs.map(f)` and the other list methods.

@@ -271,7 +271,7 @@ impl Checked {
         let Some(span) = found.definition else {
             return Value::Null;
         };
-        // A definition in the prelude has no file to jump to.
+        // A definition in core has no file to jump to.
         let Some(target) = self.uris.get(&span.file) else {
             return Value::Null;
         };

@@ -461,7 +461,7 @@ impl<'a> Resolver<'a> {
             .tree
             .iter()
             .filter(|d| d.kind == Kind::Enum)
-            .filter(|d| removed.is_none() || d.span.file != crate::driver::source::PRELUDE_FILE)
+            .filter(|d| removed.is_none() || d.span.file != crate::driver::source::CORE_FILE)
             .map(v::DeclParts)
             .filter(|d| d.variants().items().any(|x| x.name().text() == name))
             .map(|d| d.name().text())

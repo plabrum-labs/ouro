@@ -56,10 +56,10 @@ fn all_decls(tree: &[Node]) -> Vec<v::DeclParts<'_>> {
     own.iter().copied().chain(members).collect()
 }
 
-/// The top-level declarations outside the prelude.
+/// The top-level declarations outside `core`.
 fn own_decls(tree: &[Node]) -> impl Iterator<Item = v::DeclParts<'_>> {
     tree.iter()
-        .filter(|d| d.span.file != crate::driver::source::PRELUDE_FILE)
+        .filter(|d| d.span.file != crate::driver::source::CORE_FILE)
         .map(v::DeclParts)
 }
 
@@ -86,7 +86,7 @@ pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
     // The cases of enums and their payload fields, at their declarations.
     for info in a.typed.types.iter() {
         if let TypeKind::Enum(e) = &info.kind {
-            if info.span.file == crate::driver::source::PRELUDE_FILE {
+            if info.span.file == crate::driver::source::CORE_FILE {
                 continue;
             }
             for v in &e.variants {

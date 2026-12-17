@@ -273,6 +273,8 @@ pub struct Typed {
     pub type_impls: HashMap<DefId, Vec<(DefId, Vec<Type>)>>,
     /// Operators resolved to a contract hook, keyed by the operator's span.
     pub operators: HashMap<Span, OperatorCall>,
+    /// A comprehension's `for` over an `Iterable`, keyed by the iterable's span.
+    pub iterables: HashMap<Span, OperatorCall>,
     /// The type arguments each generic call or construction was
     /// instantiated with, keyed by the call's span.
     pub instances: HashMap<Span, Vec<Type>>,

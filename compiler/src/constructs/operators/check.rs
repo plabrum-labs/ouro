@@ -2,6 +2,7 @@ use crate::constructs::operators::{BinOp, UnaryOp};
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::sema::checker::*;
+use crate::pipeline::sema::known::Known;
 use crate::pipeline::sema::typed::OperatorCall;
 use crate::pipeline::sema::types::*;
 use crate::pipeline::tree::v;
@@ -14,17 +15,17 @@ enum Operands {
     Builtin(Type, Type),
 }
 
-/// The prelude contract and hook through which a type defines `op`.
-pub(crate) fn operator_names(op: BinOp) -> Option<(&'static str, &'static str)> {
+/// The `core` contract through which a type defines `op`.
+pub(crate) fn operator_contract(op: BinOp) -> Option<Known> {
     Some(match op {
-        BinOp::Eq => ("Equals", "equals"),
-        BinOp::NotEq => ("NotEquals", "not_equals"),
-        BinOp::Lt => ("Lt", "lt"),
-        BinOp::LtEq => ("Le", "le"),
-        BinOp::Gt => ("Gt", "gt"),
-        BinOp::GtEq => ("Ge", "ge"),
-        BinOp::BitAnd => ("BitAnd", "bit_and"),
-        BinOp::BitOr => ("BitOr", "bit_or"),
+        BinOp::Eq => Known::Equals,
+        BinOp::NotEq => Known::NotEquals,
+        BinOp::Lt => Known::Lt,
+        BinOp::LtEq => Known::Le,
+        BinOp::Gt => Known::Gt,
+        BinOp::GtEq => Known::Ge,
+        BinOp::BitAnd => Known::BitAnd,
+        BinOp::BitOr => Known::BitOr,
         _ => return None,
     })
 }
@@ -114,13 +115,13 @@ impl Checker<'_> {
             (UnaryOp::Neg, Type::Int | Type::Float) => t,
             (UnaryOp::Not, Type::Bool) => Type::Bool,
             (UnaryOp::Invert, _) => {
-                if let Some((c, args)) = self.operator_impl(("Invert", "invert"), &t) {
+                if let Some((c, args)) = self.known_impl(Known::Invert, &t) {
                     self.typed.operators.insert(
                         op_span,
                         OperatorCall {
                             contract: c,
                             args: args.clone(),
-                            hook: "invert",
+                            hook: Known::Invert.hook(),
                         },
                     );
                     return args.into_iter().next().unwrap_or(Type::Error);
@@ -432,13 +433,6 @@ impl Checker<'_> {
         }
     }
 
-    /// The contract and its type arguments through which `t` defines an
-    /// operator, given the contract's and hook's names.
-    fn operator_impl(&self, (contract, _): (&str, &str), t: &Type) -> Option<(DefId, Vec<Type>)> {
-        let c = self.typed.res.prelude_item(contract)?;
-        Some((c, self.impl_args(t, c)?))
-    }
-
     /// Both operands of a comparison or `&`/`|`: their types when `lhs`'s
     /// type doesn't define the operator (the built-in rules apply), or the
     /// result type of the contract's hook.
@@ -449,13 +443,14 @@ impl Checker<'_> {
         lhs: v::Expr,
         rhs: v::Expr,
     ) -> Operands {
-        let (contract, hook) = operator_names(op).expect("an operator with a contract");
+        let known = operator_contract(op).expect("an operator with a contract");
+        let hook = known.hook();
         if is_empty_list(lhs) {
             let (lt, rt) = self.synth_pair(lhs, rhs);
             return Operands::Builtin(lt, rt);
         }
         let lt = self.synth(lhs);
-        let Some((c, args)) = self.operator_impl((contract, hook), &lt) else {
+        let Some((c, args)) = self.known_impl(known, &lt) else {
             let rt = if matches!(op, BinOp::Eq | BinOp::NotEq) {
                 self.synth_hinted(rhs, &lt)
             } else {

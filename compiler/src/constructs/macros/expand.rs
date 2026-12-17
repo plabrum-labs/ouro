@@ -13,7 +13,7 @@ use super::boundary::{Dec, Enc, Expansion, Origin};
 use super::run::{Ran, Runner};
 use crate::constructs::imports::ImportKind;
 use crate::driver::diag::Diagnostic;
-use crate::driver::source::{link, ModuleInfo, ParsedFile, Program, PRELUDE_FILE};
+use crate::driver::source::{link, ModuleInfo, ParsedFile, Program, CORE_FILE};
 use crate::driver::span::{FileId, SourceMap, Span};
 
 pub(crate) const MAX_DEPTH: usize = 64;
@@ -51,7 +51,7 @@ pub(crate) fn expand_with(
         originals.push(decls.split_off(info.decls.start));
     }
     originals.reverse();
-    let prelude = infos.iter().position(|m| m.file == PRELUDE_FILE);
+    let core = infos.iter().position(|m| m.file == CORE_FILE);
     let mut x = Expander {
         map,
         runner,
@@ -64,7 +64,7 @@ pub(crate) fn expand_with(
         diags: Vec::new(),
         contributions: Vec::new(),
         cur: 0,
-        prelude,
+        core,
         macro_uses: std::mem::take(&mut program.macro_uses),
         derive_failed: HashSet::new(),
         pending: HashSet::new(),
@@ -120,7 +120,7 @@ pub(crate) struct Expander<'a> {
     /// item and the macro use.
     pub contributions: Vec<(usize, Node, Node, Span)>,
     pub cur: usize,
-    pub prelude: Option<usize>,
+    pub core: Option<usize>,
     pub macro_uses: Vec<(Span, usize, String)>,
     pub derive_failed: HashSet<String>,
     /// Values some unexpanded top-level use is `on`.
@@ -360,14 +360,14 @@ impl Expander<'_> {
     }
 
     /// The Rust of macro library `t`: the module, what it imports, and the
-    /// prelude, expanded and checked on their own.
+    /// `core`, expanded and checked on their own.
     fn library_rust(&mut self, t: usize) -> Result<String, String> {
         let lib = self.infos[t].name.clone();
         let mut todo = vec![t];
         let mut seen = HashSet::new();
         let mut files = Vec::new();
         while let Some(m) = todo.pop() {
-            if !seen.insert(m) || Some(m) == self.prelude {
+            if !seen.insert(m) || Some(m) == self.core {
                 continue;
             }
             let info = &self.infos[m];

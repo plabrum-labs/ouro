@@ -4,13 +4,13 @@
 
 - `main.rs`: CLI entry only. `lib.rs`: crate map and the entry points (`check_file`, `compile_file`, `format_source`, `analyze_project`).
 - `driver/`: runs the pipeline and holds what every stage shares: `cli.rs`, `build/` (the generated Cargo project, rustc, the `Checked` probe), `source/` (files, module graph; `source/library/*.ouro` are the shipped Ouro modules), `diag/`, `span.rs`, `stack.rs`.
-- `pipeline/`: the stages, machinery and dispatch only: `lexer/`, `parser/`, `tree.rs` (reading the syntax tree), `sema/` (types, resolve, infer, checker, flow, exhaust, unused, `prelude.ouro`), `codegen/`, `fmt/`.
+- `pipeline/`: the stages, machinery and dispatch only: `lexer/`, `parser/`, `tree.rs` (reading the syntax tree), `sema/` (types, resolve, infer, checker, flow, exhaust, unused, `known.rs`), `codegen/`, `fmt/`.
 - `constructs/<name>/`: one folder per language construct, holding its parse, check, codegen, fmt and lsp code.
 - `lsp/`: the language server (`analysis`, `builtins`, `project`, `rpc`, `nav/`).
 
 Older code that mixes constructs is still in `pipeline/` (all of dates, for example). If a construct's folder doesn't have it, grep `pipeline/`.
 
-The shipped libraries (`orm`, `web`, `deps`, `regex`, ...) are Ouro in `driver/source/library/`; much of their API is `...` stubs still to be written. `library/next/` holds `core` and `dates`, parsed but not registered until they replace the built-in types.
+The shipped libraries (`orm`, `web`, `deps`, `regex`, ...) are Ouro in `driver/source/library/`; much of their API is `...` stubs still to be written. `library/core.ouro` is the implicit module every file sees (`Outcome`, `Show`, `Eq`, `Field`, `Iterable`, the operator contracts); the compiler finds the few names it relies on through `pipeline/sema/known.rs`. `library/next/` holds the next `core` (the built-in types as records) and `dates`, parsed but not registered until they replace the built-in types.
 
 ## A construct folder
 

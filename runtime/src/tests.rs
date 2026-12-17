@@ -352,14 +352,11 @@ fn find_counts_code_points() {
 fn enumerate_and_zip_stop_at_the_shorter_list() {
     let xs = List::from_vec(vec!["a", "b", "c"]);
     assert_eq!(
-        crate::prelude::enumerate(xs.clone()).as_slice(),
+        crate::core::enumerate(xs.clone()).as_slice(),
         &[(0, "a"), (1, "b"), (2, "c")]
     );
     let ys = List::from_vec(vec![10i64, 20]);
-    assert_eq!(
-        crate::prelude::zip(xs, ys).as_slice(),
-        &[("a", 10), ("b", 20)]
-    );
+    assert_eq!(crate::core::zip(xs, ys).as_slice(), &[("a", 10), ("b", 20)]);
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -381,4 +378,12 @@ fn dicts_keep_insertion_order_and_find_keys_that_do_not_hash() {
     let t = Dict::from_vec(vec![((1i64, Str::from("x")), true)]);
     assert!(t.contains(&(1, Str::from("x"))));
     assert!(d == Dict::from_vec(vec![(Unhashed(2), "b"), (Unhashed(1), "c")]));
+}
+
+#[test]
+fn an_iter_starts_again_at_each_for() {
+    let it = crate::rust::Iter::of_list(List::from_vec(vec![1i64, 2]));
+    let first: Vec<i64> = it.clone().into_iter().collect();
+    let again: Vec<i64> = it.into_iter().collect();
+    assert_eq!((first, again), (vec![1, 2], vec![1, 2]));
 }

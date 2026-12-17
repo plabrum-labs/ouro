@@ -12,8 +12,10 @@ use std::io::Write as _;
 use std::rc::Rc;
 
 mod arith;
+pub mod core;
 mod dates;
 mod dicts;
+mod iter;
 pub mod json;
 pub mod lists;
 pub mod macros;
@@ -21,7 +23,6 @@ pub mod macros;
 pub mod orm;
 #[cfg(feature = "orm")]
 mod orm_glue;
-pub mod prelude;
 mod regex;
 pub mod rust;
 pub mod scope;

@@ -1,4 +1,4 @@
-//! The functions `prelude.ouro` declares with `extern def`.
+//! The functions `core.ouro` declares with `extern def`.
 
 use crate::List;
 
