@@ -15,6 +15,8 @@ In order of priority when they conflict:
 7. **Rust is invisible.** Diagnostics and traps point at Ouro source. Only shipped libraries may use the escape hatch (`rust.T`, `extern def`).
 8. **A small compiler; the rest is Ouro.** A feature goes in an Ouro library unless it can't be written in Ouro. The syntax is fixed: a new feature is a function, a contract or a macro use (`word name(...) -> T: block`), not new grammar. Declaration keywords are macros.
 
+Design decisions are Claude's to make, in planning, tickets and implementation: pick the option that best fits these principles, record why in a tt comment, and keep going. Ask only when no option fits them or the change is expensive to undo (removing user-facing features, changing the syntax).
+
 ## Layout
 
 - `compiler/src/`: the compiler. Read `compiler/src/CLAUDE.md` before changing it.
