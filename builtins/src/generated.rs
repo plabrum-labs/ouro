@@ -454,7 +454,7 @@ pub(crate) mod m1_json {
     
     pub(crate) fn f_parse(v_text: ::ouro_rt::Str) -> ::std::result::Result<crate::m1_json::e_JsonValue, crate::__Raised> { fn conv(v: &::ouro_rt::json::Value) -> crate::m1_json::e_JsonValue { use ::ouro_rt::json::Value as V; match v { V::Null => crate::m1_json::e_JsonValue(::ouro_rt::Link::new(crate::m1_json::d_JsonValue::c_Null)), V::Bool(b) => crate::m1_json::e_JsonValue(::ouro_rt::Link::new(crate::m1_json::d_JsonValue::c_Bool { v_value: *b })), V::Number(n) => { match n.parse::<i64>() { ::std::result::Result::Ok(i) if !n.contains(['.', 'e', 'E']) => crate::m1_json::e_JsonValue(::ouro_rt::Link::new(crate::m1_json::d_JsonValue::c_Int { v_value: i })), _ => { let x: f64 = n.parse().unwrap_or(f64::NAN); crate::m1_json::e_JsonValue(::ouro_rt::Link::new(crate::m1_json::d_JsonValue::c_Float { v_value: x })) } } }, V::String(s) => crate::m1_json::e_JsonValue(::ouro_rt::Link::new(crate::m1_json::d_JsonValue::c_Text { v_value: ::ouro_rt::Str::from(s.as_str()) })), V::Array(a) => { let items = ::ouro_rt::List::from_vec(a.iter().map(conv).collect()); crate::m1_json::e_JsonValue(::ouro_rt::Link::new(crate::m1_json::d_JsonValue::c_Array { v_items: items })) }, V::Object(o) => { let members = ::ouro_rt::Dict::from_vec(o.iter().map(|(k, x)| (::ouro_rt::Str::from(k.as_str()), conv(x))).collect()); crate::m1_json::e_JsonValue(::ouro_rt::Link::new(crate::m1_json::d_JsonValue::c_Object { v_members: members })) }, } } match ::ouro_rt::json::parse(&v_text) { ::std::result::Result::Ok(v) => ::std::result::Result::Ok(conv(&v)), ::std::result::Result::Err(e) => { let mut p = ::ouro_rt::json::Problems::new(); p.not_json(&e); let __ps: ::std::vec::Vec<_> = p.into_vec().into_iter().map(|(__a, __b)| { crate::m1_json::r_Problem(::std::rc::Rc::new(crate::m1_json::d_Problem { v_path: ::ouro_rt::Str::from(__a), v_message: ::ouro_rt::Str::from(__b) })) }).collect(); ::std::result::Result::Err(<crate::m1_json::r_ValidationError as crate::__Error>::raise(crate::m1_json::r_ValidationError(::std::rc::Rc::new(crate::m1_json::d_ValidationError { v_problems: ::ouro_rt::List::from_vec(__ps), v_status: 422 })))) } } }
     
-    pub(crate) fn f_render(v_value: crate::m1_json::e_JsonValue) -> ::ouro_rt::Str { fn w(out: &mut ::std::string::String, v: &crate::m1_json::e_JsonValue, loc: &::ouro_rt::Loc) { use ::ouro_rt::json as j; match &*v.0 { crate::m1_json::d_JsonValue::c_Null => j::write_null(out), crate::m1_json::d_JsonValue::c_Bool { v_value, .. } => j::write_bool(out, *v_value), crate::m1_json::d_JsonValue::c_Int { v_value, .. } => j::write_int(out, *v_value), crate::m1_json::d_JsonValue::c_Float { v_value, .. } => j::write_float(out, *v_value, loc), crate::m1_json::d_JsonValue::c_Text { v_value, .. } => j::write_str(out, v_value), crate::m1_json::d_JsonValue::c_Array { v_items, .. } => { out.push('['); for (i, x) in v_items.as_slice().iter().enumerate() { j::write_sep(out, i); w(out, x, loc); } out.push(']'); }, crate::m1_json::d_JsonValue::c_Object { v_members, .. } => { out.push('{'); for (i, (k, x)) in v_members.as_slice().iter().enumerate() { j::write_key(out, i, k); w(out, x, loc); } out.push('}'); }, _ => ::std::unreachable!() } } let mut out = ::std::string::String::new(); w(&mut out, &v_value, &::ouro_rt::json::caller(&::ouro_rt::Loc { file: __FILE, line: 177, col: 5 })); ::ouro_rt::Str::from(out) }
+    pub(crate) fn f_render(v_value: crate::m1_json::e_JsonValue) -> ::ouro_rt::Str { fn w(out: &mut ::std::string::String, v: &crate::m1_json::e_JsonValue, loc: &::ouro_rt::Loc) { use ::ouro_rt::json as j; match &*v.0 { crate::m1_json::d_JsonValue::c_Null => j::write_null(out), crate::m1_json::d_JsonValue::c_Bool { v_value, .. } => j::write_bool(out, *v_value), crate::m1_json::d_JsonValue::c_Int { v_value, .. } => j::write_int(out, *v_value), crate::m1_json::d_JsonValue::c_Float { v_value, .. } => j::write_float(out, *v_value, loc), crate::m1_json::d_JsonValue::c_Text { v_value, .. } => j::write_str(out, v_value), crate::m1_json::d_JsonValue::c_Array { v_items, .. } => { out.push('['); for (i, x) in v_items.as_slice().iter().enumerate() { j::write_sep(out, i); w(out, x, loc); } out.push(']'); }, crate::m1_json::d_JsonValue::c_Object { v_members, .. } => { out.push('{'); for (i, (k, x)) in v_members.as_slice().iter().enumerate() { j::write_key(out, i, k); w(out, x, loc); } out.push('}'); }, _ => ::std::unreachable!() } } let mut out = ::std::string::String::new(); w(&mut out, &v_value, &::ouro_rt::json::caller(&::ouro_rt::Loc { file: __FILE, line: 179, col: 5 })); ::ouro_rt::Str::from(out) }
     
     pub(crate) fn f_camel_text(v_text: ::ouro_rt::Str) -> ::ouro_rt::Str { ::ouro_rt::Str::from(::ouro_rt::json::camel(&v_text)) }
     
@@ -749,7 +749,7 @@ pub(crate) mod m1_json {
                     let v_problems: crate::m1_json::r_Problems = (match &__t50 { ::ouro_rt::U2::M1(__x) => __x.clone(), _ => ::std::unreachable!() }).clone();
                     {
                         let __t52 = v_items.clone();
-                        let __t53 = ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 425, col: 46 });
+                        let __t53 = ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 427, col: 46 });
                         let __t54 = v_path.clone();
                         let __t55 = v_names.clone();
                         let __t56 = v_done.clone();
@@ -768,7 +768,7 @@ pub(crate) mod m1_json {
                     let v_x: t_T = match __t50.clone() { ::ouro_rt::U2::M0(__r) => __r, ::ouro_rt::U2::M1(__r) => { let _ = __r; ::std::unreachable!() } };
                     {
                         let __t58 = v_items.clone();
-                        let __t59 = ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 427, col: 46 });
+                        let __t59 = ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 429, col: 46 });
                         let __t60 = v_path.clone();
                         let __t61 = v_names.clone();
                         let __t62 = ::ouro_rt::List::concat(&v_done.clone(), &::ouro_rt::List::<t_T>::from_vec(::std::vec![v_x.clone()]));
@@ -813,7 +813,7 @@ pub(crate) mod m1_json {
                     let v_problems: crate::m1_json::r_Problems = (match &__t64 { ::ouro_rt::U2::M1(__x) => __x.clone(), _ => ::std::unreachable!() }).clone();
                     {
                         let __t66 = v_members.clone();
-                        let __t67 = ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 465, col: 19 });
+                        let __t67 = ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 467, col: 19 });
                         let __t68 = v_path.clone();
                         let __t69 = v_names.clone();
                         let __t70 = v_done.clone();
@@ -832,7 +832,7 @@ pub(crate) mod m1_json {
                     let v_x: t_T = match __t64.clone() { ::ouro_rt::U2::M0(__r) => __r, ::ouro_rt::U2::M1(__r) => { let _ = __r; ::std::unreachable!() } };
                     {
                         let __t72 = v_members.clone();
-                        let __t73 = ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 474, col: 19 });
+                        let __t73 = ::ouro_rt::add(v_i.clone(), (1i64), &::ouro_rt::Loc { file: __FILE, line: 476, col: 19 });
                         let __t74 = v_path.clone();
                         let __t75 = v_names.clone();
                         let __t76 = ::ouro_rt::List::concat(&v_done.clone(), &::ouro_rt::List::<(::ouro_rt::Str, t_T,)>::from_vec(::std::vec![(v_key.clone(), v_x.clone(),)]));

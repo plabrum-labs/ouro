@@ -6,6 +6,8 @@
 # links the implementations for `int`, `str`, `list[T]` and the other
 # built-in types to the functions named `*_to_json` and `*_from_json` below.
 
+from checks import Invalid
+
 
 contract Json(derive=json_derive):
     def to_json(self, names: Names) -> JsonValue

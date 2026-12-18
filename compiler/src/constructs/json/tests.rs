@@ -292,3 +292,11 @@ fn no_wire_name_clash_for_distinct_fields() {
         "{HEAD}record R implements Json:\n    user_id: int\n    user_name: str\n\nenum E implements Json:\n    A(user_id: int)\n    B(user_id: int)\n\ndef main() -> None:\n    pass\n"
     ));
 }
+
+#[test]
+fn checked_wrapper_derives() {
+    assert_eq!(
+        json("from checks import Checked, Invalid\n\nrecord Age(int) implements Checked, Json:\n    def check(self) -> None raises Invalid:\n        if self.value < 0:\n            raise Invalid(message=\"negative\")"),
+        Vec::<String>::new()
+    );
+}
