@@ -1228,7 +1228,7 @@ private def payload_to_json(v: Variant) -> Syntax:
     if len(v.fields) == 0:
         return quote:
             case {v.name}:
-                return JsonValue.Object([("type", JsonValue.Text({v.name}))])
+                return JsonValue.of_members([("type", JsonValue.Text({v.name}))])
     members = [bound_member(f) for f in v.fields]
     arm = quote:
         case _:

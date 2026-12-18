@@ -300,3 +300,11 @@ fn checked_wrapper_derives() {
         Vec::<String>::new()
     );
 }
+
+#[test]
+fn enum_case_without_fields_beside_payloads() {
+    assert_eq!(
+        json("enum Shape implements Json:\n    Dot\n    Circle(r: int)"),
+        Vec::<String>::new()
+    );
+}
