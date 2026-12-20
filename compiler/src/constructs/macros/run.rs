@@ -2,7 +2,7 @@
 //! library as a program of its own (built once per change, then cached by
 //! the hash of its Rust), one process per library per compile.
 
-use ouro_rt::syntax::Kind;
+use ouro_syntax::Kind;
 use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -12,7 +12,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use ouro_rt::macros::Node;
+use ouro_syntax::macros::Node;
 
 use crate::driver::build;
 
@@ -94,10 +94,10 @@ impl Runner {
         node: Node,
         definition: &mut dyn FnMut(Node) -> Node,
     ) -> Result<Ran, String> {
-        ouro_rt::macros::set_counter(self.counter);
-        let out = ouro_rt::macros::with_host(definition, || ouro_builtins::expand(name, node));
-        self.counter = ouro_rt::macros::counter();
-        let collected = ouro_rt::macros::take_collected();
+        ouro_syntax::macros::set_counter(self.counter);
+        let out = ouro_syntax::macros::with_host(definition, || ouro_builtins::expand(name, node));
+        self.counter = ouro_syntax::macros::counter();
+        let collected = ouro_syntax::macros::take_collected();
         match out {
             Some(node) => Ok(Ran { node, collected }),
             None => Err(format!(

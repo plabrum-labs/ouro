@@ -46,7 +46,7 @@ fn pat(p: v::Pattern) -> String {
 }
 
 /// The cases of the `match` that starts the first declaration's body.
-fn cases(tree: &[ouro_rt::syntax::Node]) -> Vec<v::Case<'_>> {
+fn cases(tree: &[ouro_syntax::Node]) -> Vec<v::Case<'_>> {
     let v::Stmt::Match(m) = body_of(tree, 0)[0] else {
         panic!("not a match");
     };

@@ -1,6 +1,6 @@
 ---
 name: extending-the-compiler
-description: How to change the Ouro compiler, runtime and shipped libraries: adding or changing a language feature, a diagnostic, codegen, a shipped .ouro library module, a macro, or the Rust escape hatch (rust.T, extern def). Use before editing anything under compiler/, runtime/ or builtins/, and when debugging an internal compiler error or generated Rust that fails to build.
+description: How to change the Ouro compiler, runtime and shipped libraries: adding or changing a language feature, a diagnostic, codegen, a shipped .ouro library module, a macro, or the Rust escape hatch (rust.T, extern def). Use before editing anything under compiler/, runtime/, syntax/ or builtins/, and when debugging an internal compiler error or generated Rust that fails to build.
 ---
 
 # Extending the compiler
@@ -18,7 +18,7 @@ Principle 8 decides where code goes: a feature belongs in an Ouro library unless
 
 ## A feature is done when
 
-1. its node kinds and their parts are in the schema (`runtime/src/syntax/schema.rs`, then `just syntax` and `just builtins`), the parser builds them (`parse.rs`), and holes work inside `quote:` where it makes sense. Every stage reads nodes through the schema's views (`v::Expr::of(n)`, `v::DeclParts(n)`); `pipeline/tree.rs` has what is derived from a node's text;
+1. its node kinds and their parts are in the schema (`syntax/src/schema.rs`, then `just syntax` and `just builtins`), the parser builds them (`parse.rs`), and holes work inside `quote:` where it makes sense. Every stage reads nodes through the schema's views (`v::Expr::of(n)`, `v::DeclParts(n)`); `pipeline/tree.rs` has what is derived from a node's text;
 2. the checker types it, with diagnostics that say what to write instead (`check.rs`);
 3. codegen lowers it (`codegen.rs`; the lowering table is in `compiler/src/CLAUDE.md`);
 4. the formatter prints it (`fmt.rs`; cases in `pipeline/fmt/cases/`, `just snapshots` then review the diff);
@@ -91,7 +91,7 @@ What a macro gets is described in `library/macros.ouro`: `Use` (`name`, `on`, `a
 - **`Model[{x}]` in an expression quote is a type with arguments** where a type goes (`implements=[quote: Model[{id_name}]]`).
 - **Holes go anywhere a declaration has something to fill**: names (`def {n}()`, `record {n}`, `property {n}(self)`, `{n}: T = v` fields, `{n} = v` constants, `f({k}=v)`), parameter lists (`def f(self, {..ps})`), types, bases, `implements {..cs}`, a lone `{..members}` line in a record body or in a quote's declarations, and arguments (`f({..args})`). A hole of the wrong kind is an error at the hole.
 - **A quote's block is declarations when its first line is a keyword declaration, or `{n} = v` or `{n}: T`**; a block of fields and methods without a keyword first line starts with a hole-named field. A lone `{x}` first line is a statement. In a declarations block, `name: T` lines are fields, and `name = v` a constant.
-- **Builders instead of slot lists**: `Syntax.name(text)` (a name as the user's module sees it: use it for the use's own names), `Syntax.str(text)`, `Syntax.call(f, args, kwargs=[])`, `optional(t)`, `use.as_def()` and `def.with_params(ps)`, `use.as_record(members=..., implements=...)`. A `Param`, `Setting` or `let` line of a use spliced into a call becomes the keyword argument `name=value`. To read a part, use `part(n, CALL_FUNC)` with the position constants `just syntax` writes into `macros.ouro` from `runtime/src/syntax/schema.rs`. Names are `Name` children (`name_of(d)`, `type_name(t)`), not a node's text.
+- **Builders instead of slot lists**: `Syntax.name(text)` (a name as the user's module sees it: use it for the use's own names), `Syntax.str(text)`, `Syntax.call(f, args, kwargs=[])`, `optional(t)`, `use.as_def()` and `def.with_params(ps)`, `use.as_record(members=..., implements=...)`. A `Param`, `Setting` or `let` line of a use spliced into a call becomes the keyword argument `name=value`. To read a part, use `part(n, CALL_FUNC)` with the position constants `just syntax` writes into `macros.ouro` from `syntax/src/schema.rs`. Names are `Name` children (`name_of(d)`, `type_name(t)`), not a node's text.
 - **Names**: text in a `quote:` means the macro's module; nodes taken from the use and `Syntax.name(...)` mean the user's. Names a quote declares at the top level or as members keep their names and are public (`private def` hides one); locals it binds are renamed. The outermost expression an expression macro returns reports its errors and traps at the use.
 - **`definition()` wants a `Kind.Name` node**, not a type node (`Kind.TName`). It reads imported modules and the current module (expression macros in function bodies see the module's expanded declarations). A use that reads a later declaration in its own module waits until that one is expanded.
 - **`collect(target, item)`**: the item is spliced into the target value's module, so it can't name the user's types. Collect plain data (strings).

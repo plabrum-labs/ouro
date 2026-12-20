@@ -2,7 +2,7 @@ use crate::driver::span::Span;
 use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::DeclDraft;
 use crate::pipeline::parser::{HookCtx, PResult, Parser, Recover};
-use ouro_rt::syntax::{view as v, Kind, Node};
+use ouro_syntax::{view as v, Kind, Node};
 
 impl Parser<'_> {
     /// `def name(params) -> T:` + block, or `property name(self) -> T:` +

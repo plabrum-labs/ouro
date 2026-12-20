@@ -1,5 +1,5 @@
 use crate::driver::span::Span;
-use ouro_rt::syntax::{view as v, Kind, Node};
+use ouro_syntax::{view as v, Kind, Node};
 
 use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::{DeclDraft, PResult, Parser, Recover};

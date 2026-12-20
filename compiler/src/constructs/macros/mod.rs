@@ -95,7 +95,7 @@ pub(crate) fn macros_in(
             let loc = typed.res.func_locs[f];
             let d = &program.tree[loc.decl];
             let own = range.contains(&loc.decl) && loc.member.is_none();
-            (own && d.kind == ouro_rt::syntax::Kind::Macro).then(|| {
+            (own && d.kind == ouro_syntax::Kind::Macro).then(|| {
                 (
                     expand::name_of(d).to_string(),
                     crate::pipeline::sema::resolve::FuncId(f as u32),

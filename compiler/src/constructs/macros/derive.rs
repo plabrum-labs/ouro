@@ -1,4 +1,4 @@
-use ouro_rt::syntax::{view as v, Kind, Node};
+use ouro_syntax::{view as v, Kind, Node};
 
 use super::boundary::{Enc, Expansion};
 use super::expand::{name_of, Expander, LibMacro};

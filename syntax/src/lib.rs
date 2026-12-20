@@ -1,14 +1,17 @@
-//! The syntax tree the compiler and macros share. Its kinds are in
+//! `ouro_syntax`: the syntax tree the compiler and macros share, and the
+//! protocol a macro library program speaks ([`macros`]). Its kinds are in
 //! [`schema`]; a node of a kind always has that kind's slots, which the
-//! typed views in [`view`] read.
+//! typed views in [`view`] read. Only the compiler, the built-in macros and
+//! macro library programs link it.
 
+pub mod macros;
 mod schema;
 #[cfg(test)]
 mod tests;
 
 use std::sync::Arc;
 
-use crate::json::{self, Value};
+use ouro_rt::json::{self, Value};
 
 pub use schema::{view, Kind};
 

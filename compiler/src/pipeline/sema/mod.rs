@@ -14,7 +14,7 @@ pub mod unused;
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
-use ouro_rt::syntax::Node;
+use ouro_syntax::Node;
 
 pub use typed::Typed;
 

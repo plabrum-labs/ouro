@@ -4,7 +4,7 @@ use crate::pipeline::codegen::{
 };
 use crate::pipeline::sema::types::{DefId, Type};
 use crate::pipeline::tree::v;
-use ouro_rt::syntax::View;
+use ouro_syntax::View;
 
 /// The parameters of record `id` that no field mentions: the struct holds a
 /// marker for each.

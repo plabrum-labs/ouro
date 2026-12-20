@@ -588,14 +588,14 @@ impl Gen<'_> {
                 self.ordered_call(&callee, None, &["s", "pattern"], args, None)
             }
             Builtin::HostDefinition => self.ordered_call(
-                "(|n| crate::__from_node(::ouro_rt::macros::definition(crate::__to_node(&n))))",
+                "(|n| crate::__from_node(::ouro_syntax::macros::definition(crate::__to_node(&n))))",
                 None,
                 &["name"],
                 args,
                 None,
             ),
             Builtin::Collect => self.ordered_call(
-                "(|t, i| ::ouro_rt::macros::collect(crate::__Quote::node(&t), crate::__Quote::node(&i)))",
+                "(|t, i| ::ouro_syntax::macros::collect(crate::__Quote::node(&t), crate::__Quote::node(&i)))",
                 None,
                 &["target", "item"],
                 args,

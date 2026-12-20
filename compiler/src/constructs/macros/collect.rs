@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use ouro_rt::macros::Node as Wire;
-use ouro_rt::syntax::{view as v, Kind, Node};
+use ouro_syntax::macros::Node as Wire;
+use ouro_syntax::{view as v, Kind, Node};
 
 use super::boundary::Enc;
 use super::expand::{name_of, Expander};

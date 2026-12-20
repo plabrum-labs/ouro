@@ -1,5 +1,5 @@
-use ouro_rt::syntax::view as v;
-use ouro_rt::syntax::{Kind, Node};
+use ouro_syntax::view as v;
+use ouro_syntax::{Kind, Node};
 
 use crate::driver::span::Span;
 

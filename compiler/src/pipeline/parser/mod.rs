@@ -18,7 +18,7 @@ use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
 use crate::pipeline::lexer::{self, Comment, Token, TokenKind as T};
 pub(crate) use draft::DeclDraft;
-pub(crate) use ouro_rt::syntax::{view as v, Kind, Node, View};
+pub(crate) use ouro_syntax::{view as v, Kind, Node, View};
 
 pub struct ParseOutput {
     /// `import` and `from ... import` lines, in source order.

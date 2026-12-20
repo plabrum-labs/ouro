@@ -184,7 +184,7 @@ pub struct FieldInfo {
     pub span: Span,
     pub ty: Type,
     /// The default value, if the field declares one.
-    pub default: Option<ouro_rt::syntax::Node>,
+    pub default: Option<ouro_syntax::Node>,
     /// Declared `private`: usable only in the declaring file.
     pub private: bool,
 }

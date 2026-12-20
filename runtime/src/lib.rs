@@ -18,7 +18,6 @@ mod dicts;
 mod iter;
 pub mod json;
 pub mod lists;
-pub mod macros;
 #[cfg(feature = "orm")]
 pub mod orm;
 #[cfg(feature = "orm")]
@@ -29,7 +28,6 @@ pub mod scope;
 pub mod server;
 mod show;
 mod strings;
-pub mod syntax;
 mod unions;
 
 pub use dates::*;
@@ -71,6 +69,18 @@ pub fn trap(what: &str, loc: &Loc) -> ! {
 #[inline(never)]
 pub(crate) fn overflow(loc: &Loc) -> ! {
     trap("integer overflow", loc)
+}
+
+/// Set once stdout carries something other than the program's output: from
+/// then on `print` writes to stderr.
+static STDOUT_RESERVED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn reserve_stdout() {
+    STDOUT_RESERVED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(crate) fn stdout_reserved() -> bool {
+    STDOUT_RESERVED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 // ----- entry point -----------------------------------------------------------

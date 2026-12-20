@@ -312,7 +312,7 @@ pub struct Typed {
     /// is `Names.AsWritten`.
     pub default_names: HashSet<Span>,
     /// The default of each parameter that has one, by the span of its name.
-    pub param_defaults: HashMap<Span, ouro_rt::syntax::Node>,
+    pub param_defaults: HashMap<Span, ouro_syntax::Node>,
     /// The parameters (name, and the key in `param_defaults`) a call
     /// left out, by call span: the caller evaluates their defaults.
     pub omitted: HashMap<Span, Vec<(String, Span)>>,

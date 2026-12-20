@@ -3,7 +3,7 @@
 //! Spans are byte offsets into one file. Line and column numbers are computed
 //! only when a diagnostic is rendered (see [`SourceMap::line_col`]).
 
-pub use ouro_rt::syntax::{FileId, Span};
+pub use ouro_syntax::{FileId, Span};
 
 /// One source file: its display path, text, and the byte offset of each line.
 #[derive(Debug)]

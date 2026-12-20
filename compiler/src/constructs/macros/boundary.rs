@@ -4,8 +4,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use ouro_rt::macros::Node;
-use ouro_rt::syntax::{self, view as v, Card, Kind, Slot};
+use ouro_syntax::macros::Node;
+use ouro_syntax::{self as syntax, view as v, Card, Kind, Slot};
 
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
@@ -229,7 +229,7 @@ impl Dec<'_> {
     }
 
     pub(crate) fn span(&mut self, at: i64) -> Span {
-        if at == ouro_rt::macros::USER {
+        if at == ouro_syntax::macros::USER {
             let s = self.fresh(self.use_span);
             let mut origin = self.expansion.clone();
             origin.at_use = Some(self.use_span);

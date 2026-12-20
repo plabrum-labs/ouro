@@ -1,7 +1,7 @@
 //! Reading the syntax tree: the views, and what the compiler derives from
 //! a node's text (operators, literal values, format specs).
 
-pub use ouro_rt::syntax::{view as v, Kind, Node, View};
+pub use ouro_syntax::{view as v, Kind, Node, View};
 
 use crate::constructs::operators::{BinOp, UnaryOp};
 use crate::constructs::strings::FormatSpec;

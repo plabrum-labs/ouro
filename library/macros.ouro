@@ -24,7 +24,7 @@ from json import (
 from ouro_macros import host_definition
 
 
-# ----- made from runtime/src/syntax/schema.rs by `just syntax`; do not edit -----
+# ----- made from syntax/src/schema.rs by `just syntax`; do not edit -----
 
 # What a node is.
 enum Kind implements Eq:

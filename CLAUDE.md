@@ -23,7 +23,8 @@ Finish what you start; never end with a list of follow-ups. A bug you find on th
 
 - `compiler/src/`: the compiler. Read `compiler/src/CLAUDE.md` before changing it.
 - `library/`: the shipped Ouro modules (`core`, `orm`, `web`, `json`, `macros`, ...), embedded in the compiler. `next/` holds the next `core` and `dates`.
-- `runtime/`: `ouro_rt`, the crate linked into every program (arithmetic, strings, lists, dates, show, JSON, regex, SQLite and HTTP glue, macro support).
+- `runtime/`: `ouro_rt`, the crate linked into every program (arithmetic, strings, lists, dates, show, JSON, regex, SQLite and HTTP glue).
+- `syntax/`: `ouro_syntax`, the syntax tree, its schema (`schema.rs`: views, builders, `validate`) and the macro protocol (`macros.rs`). Linked into the compiler, the built-in macros and programs with macro code, never an ordinary program.
 - `builtins/`: the shipped macros compiled to Rust (`generated.rs`, written by `just builtins`).
 - `editors/tree-sitter-ouro/`: the grammar. After editing `grammar.js`, run `just grammar` and commit the generated `src/`. `editors/nvim/`: Neovim setup, not tested.
 

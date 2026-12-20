@@ -1,4 +1,4 @@
-use ouro_rt::syntax::Kind;
+use ouro_syntax::Kind;
 
 use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::{DeclDraft, Parser};

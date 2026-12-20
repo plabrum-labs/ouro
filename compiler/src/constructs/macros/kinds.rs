@@ -1,10 +1,9 @@
 //! The section of `library/macros.ouro` made from the schema: the `Kind`
 //! enum and the position of each part of a node.
 
-use ouro_rt::syntax::{Card, Kind};
+use ouro_syntax::{Card, Kind};
 
-const BEGIN: &str =
-    "# ----- made from runtime/src/syntax/schema.rs by `just syntax`; do not edit -----\n";
+const BEGIN: &str = "# ----- made from syntax/src/schema.rs by `just syntax`; do not edit -----\n";
 const END: &str = "# ----- end of the made section -----\n";
 
 /// Kinds that are messages between the compiler and a macro, not code.

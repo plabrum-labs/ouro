@@ -1,7 +1,7 @@
 //! Expression macros: `name(args)` and `recv.name(args)` where `name` is a
 //! macro the file imports. The returned expression replaces the call.
 
-use ouro_rt::syntax::{Kind, Node};
+use ouro_syntax::{Kind, Node};
 
 use super::boundary::{Enc, Expansion};
 use super::expand::{Expander, MAX_DEPTH};

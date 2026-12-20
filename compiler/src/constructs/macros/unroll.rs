@@ -3,8 +3,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use ouro_rt::macros::Node as Wire;
-use ouro_rt::syntax::{Kind, Node};
+use ouro_syntax::macros::Node as Wire;
+use ouro_syntax::{Kind, Node};
 
 use super::boundary::{Dec, Enc, Expansion, Origin};
 use super::derive::{has_method, implemented, push_member, type_name};

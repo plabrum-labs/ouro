@@ -34,7 +34,17 @@ fn probe_output_is_parsed_per_site() {
 #[test]
 fn orm_feature_only_when_used() {
     assert!(!uses_orm("fn main() {}"));
-    assert!(!manifest("p", false).contains("features"));
+    assert!(!manifest("p", false, false).contains("features"));
     assert!(uses_orm("let d = ouro_rt::orm::connect(\":memory:\", &L);"));
-    assert!(manifest("p", true).contains("features = [\"orm\"]"));
+    assert!(manifest("p", true, false).contains("features = [\"orm\"]"));
+}
+
+#[test]
+fn syntax_crate_only_for_macro_code() {
+    assert!(!uses_syntax("fn main() { ::ouro_rt::print(&[]) }"));
+    assert!(!manifest("p", false, false).contains("ouro_syntax"));
+    assert!(uses_syntax(
+        "fn __serve() { ::ouro_syntax::macros::serve(expand) }"
+    ));
+    assert!(manifest("p", false, true).contains("\nouro_syntax = { path = "));
 }

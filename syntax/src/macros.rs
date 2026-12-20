@@ -5,8 +5,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
 
-use crate::json::{self, Value};
-use crate::syntax::Kind;
+use ouro_rt::json::{self, Value};
+
+use crate::Kind;
 
 /// `at >= 0`: the compiler's span number; `at < 0`: written in a macro's
 /// `quote:` at byte offset `-at - 1` of the macro's file.
@@ -109,14 +110,6 @@ pub const USER: i64 = i64::MIN + 1;
 /// The kind of a `str` put in a hole: a name where a name goes, else a
 /// string literal.
 pub const PLAIN_STR: Kind = Kind::PlainStr;
-
-static SERVING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// While a macro library serves the compiler, stdout carries the protocol,
-/// so `print` writes to stderr.
-pub fn serving() -> bool {
-    SERVING.load(std::sync::atomic::Ordering::Relaxed)
-}
 
 thread_local! {
     static COUNTER: Cell<i64> = const { Cell::new(1) };
@@ -589,13 +582,13 @@ pub fn take_collected() -> Vec<(Node, Node)> {
 /// stdin, run the macro, write the `result`. `expand` runs macro `name` on
 /// a use, or says there is no such macro.
 pub fn serve(expand: fn(&str, Node) -> Option<Node>) {
-    SERVING.store(true, std::sync::atomic::Ordering::Relaxed);
+    ouro_rt::reserve_stdout();
     HOST.with(|h| {
         *h.borrow_mut() = Some(Box::new(|name: Node| {
             send(&Node::new(Kind::Definition, "", vec![name], 0));
             match read_line() {
                 Some(n) => n,
-                None => std::process::exit(crate::TRAP_EXIT_CODE),
+                None => std::process::exit(ouro_rt::TRAP_EXIT_CODE),
             }
         }))
     });

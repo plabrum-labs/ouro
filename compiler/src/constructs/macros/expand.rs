@@ -6,8 +6,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use ouro_rt::macros::Node as Wire;
-use ouro_rt::syntax::{view as v, Kind, Node};
+use ouro_syntax::macros::Node as Wire;
+use ouro_syntax::{view as v, Kind, Node};
 
 use super::boundary::{Dec, Enc, Expansion, Origin};
 use super::run::{Ran, Runner};

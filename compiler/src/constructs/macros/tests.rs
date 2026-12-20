@@ -1,7 +1,7 @@
-use ouro_rt::syntax::Kind;
+use ouro_syntax::Kind;
 use std::collections::{HashMap, HashSet};
 
-use ouro_rt::macros::{fill, set_counter, Hole, Node};
+use ouro_syntax::macros::{fill, set_counter, Hole, Node};
 
 use super::boundary::{Dec, Enc, Expansion, Origin};
 use crate::driver::span::{FileId, Span};
@@ -454,7 +454,7 @@ fn nodes_built_for_the_user_stand_at_the_use() {
         macro_src: Some((FileId(2), "macro m")),
         diags: Vec::new(),
     };
-    let at = dec.span(ouro_rt::macros::USER);
+    let at = dec.span(ouro_syntax::macros::USER);
     assert_eq!((at.file, at.start, at.end), (FileId(1), 40, 60));
     assert_ne!(at.mark, 0);
 }

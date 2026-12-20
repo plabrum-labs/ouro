@@ -143,6 +143,7 @@ version = "0.1.0"
 dependencies = [
  "ouro_builtins",
  "ouro_rt",
+ "ouro_syntax",
  "serde_json",
 ]
 
@@ -151,6 +152,7 @@ name = "ouro_builtins"
 version = "0.1.0"
 dependencies = [
  "ouro_rt",
+ "ouro_syntax",
 ]
 
 [[package]]
@@ -158,6 +160,13 @@ name = "ouro_rt"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
+]
+
+[[package]]
+name = "ouro_syntax"
+version = "0.1.0"
+dependencies = [
+ "ouro_rt",
 ]
 
 [[package]]

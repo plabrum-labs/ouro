@@ -1,5 +1,5 @@
-use ouro_rt::macros::Node;
-use ouro_rt::syntax;
+use ouro_syntax as syntax;
+use ouro_syntax::macros::Node;
 
 use super::boundary::Enc;
 use crate::pipeline::codegen::{item_path, kw_span, mangle, rust_type, str_lit, v, Gen, Kind};
@@ -29,7 +29,7 @@ pub(crate) fn template(q: v::Quote) -> Node {
 fn node_rust(n: &Node) -> String {
     let kids: Vec<String> = n.children.iter().map(node_rust).collect();
     format!(
-        "::ouro_rt::macros::Node::new(::ouro_rt::syntax::Kind::{:?}, {}, ::std::vec![{}], {})",
+        "::ouro_syntax::macros::Node::new(::ouro_syntax::Kind::{:?}, {}, ::std::vec![{}], {})",
         n.kind,
         str_lit(&n.text),
         kids.join(", "),
@@ -61,15 +61,15 @@ impl Gen<'_> {
                 let v = self.expr(h.expr());
                 if h.splice().is_some() {
                     format!(
-                        "::ouro_rt::macros::Hole::Many(({v}).as_slice().iter().map(crate::__Quote::node).collect())"
+                        "::ouro_syntax::macros::Hole::Many(({v}).as_slice().iter().map(crate::__Quote::node).collect())"
                     )
                 } else {
-                    format!("::ouro_rt::macros::Hole::One(crate::__Quote::node(&{v}))")
+                    format!("::ouro_syntax::macros::Hole::One(crate::__Quote::node(&{v}))")
                 }
             })
             .collect();
         format!(
-            "crate::__from_node(::ouro_rt::macros::fill({t}, ::std::vec![{}]))",
+            "crate::__from_node(::ouro_syntax::macros::fill({t}, ::std::vec![{}]))",
             holes.join(", ")
         )
     }
@@ -122,10 +122,10 @@ impl Gen<'_> {
         self.line("    }))");
         self.line("}");
         self.line(&format!(
-            "pub(crate) fn __to_node(s: &{r}) -> ::ouro_rt::macros::Node {{"
+            "pub(crate) fn __to_node(s: &{r}) -> ::ouro_syntax::macros::Node {{"
         ));
         self.line(&format!(
-            "    ::ouro_rt::macros::Node {{ kind: ::ouro_rt::syntax::Kind::from_name(__kind_to(&s.0.{})).unwrap_or(::ouro_rt::syntax::Kind::Error), text: s.0.{}.to_string(), children: s.0.{}.as_slice().iter().map(__to_node).collect(), at: s.0.{} }}",
+            "    ::ouro_syntax::macros::Node {{ kind: ::ouro_syntax::Kind::from_name(__kind_to(&s.0.{})).unwrap_or(::ouro_syntax::Kind::Error), text: s.0.{}.to_string(), children: s.0.{}.as_slice().iter().map(__to_node).collect(), at: s.0.{} }}",
             v("kind"),
             v("text"),
             v("children"),
@@ -143,36 +143,38 @@ impl Gen<'_> {
         ];
         let build = self.build(id, &fields, &[]);
         self.line(&format!(
-            "pub(crate) fn __from_node(n: ::ouro_rt::macros::Node) -> {r} {{"
+            "pub(crate) fn __from_node(n: ::ouro_syntax::macros::Node) -> {r} {{"
         ));
         self.line(&format!("    {build}"));
         self.line("}");
-        self.line("pub(crate) trait __Quote { fn node(&self) -> ::ouro_rt::macros::Node; }");
+        self.line("pub(crate) trait __Quote { fn node(&self) -> ::ouro_syntax::macros::Node; }");
         let leaf = |kind: &str, text: &str| {
-            format!("::ouro_rt::macros::Node::leaf({kind}, {text}, ::ouro_rt::macros::PLAIN)")
+            format!(
+                "::ouro_syntax::macros::Node::leaf({kind}, {text}, ::ouro_syntax::macros::PLAIN)"
+            )
         };
         let quote_impl = |ty: &str, body: String| {
-            format!("impl __Quote for {ty} {{ fn node(&self) -> ::ouro_rt::macros::Node {{ {body} }} }}")
+            format!("impl __Quote for {ty} {{ fn node(&self) -> ::ouro_syntax::macros::Node {{ {body} }} }}")
         };
         self.line(&quote_impl(
             "::ouro_rt::Str",
-            leaf("::ouro_rt::macros::PLAIN_STR", "self"),
+            leaf("::ouro_syntax::macros::PLAIN_STR", "self"),
         ));
         self.line(&quote_impl(
             "i64",
-            leaf("::ouro_rt::syntax::Kind::Int", "&self.to_string()"),
+            leaf("::ouro_syntax::Kind::Int", "&self.to_string()"),
         ));
         self.line(&quote_impl(
             "bool",
             leaf(
-                "::ouro_rt::syntax::Kind::Bool",
+                "::ouro_syntax::Kind::Bool",
                 "if *self { \"True\" } else { \"False\" }",
             ),
         ));
         self.line(&quote_impl(&r, "__to_node(self)".into()));
         self.line(&format!(
-            "impl<T: __Quote> __Quote for ::std::option::Option<T> {{ fn node(&self) -> ::ouro_rt::macros::Node {{ match self {{ Some(x) => x.node(), None => {} }} }} }}",
-            leaf("::ouro_rt::syntax::Kind::Absent", "\"\"")
+            "impl<T: __Quote> __Quote for ::std::option::Option<T> {{ fn node(&self) -> ::ouro_syntax::macros::Node {{ match self {{ Some(x) => x.node(), None => {} }} }} }}",
+            leaf("::ouro_syntax::Kind::Absent", "\"\"")
         ));
         let Some(m) = typed.res.macros_module() else {
             return;
@@ -211,8 +213,8 @@ impl Gen<'_> {
         };
         let use_of = item_path(typed, m, &mangle("f", "use_of"));
         self.line("");
-        self.line("pub fn expand(name: &str, node: ::ouro_rt::macros::Node) -> ::std::option::Option<::ouro_rt::macros::Node> {");
-        self.line("    let nothing = || ::ouro_rt::macros::Node::new(::ouro_rt::syntax::Kind::Decls, \"\", ::std::vec::Vec::new(), -1);");
+        self.line("pub fn expand(name: &str, node: ::ouro_syntax::macros::Node) -> ::std::option::Option<::ouro_syntax::macros::Node> {");
+        self.line("    let nothing = || ::ouro_syntax::macros::Node::new(::ouro_syntax::Kind::Decls, \"\", ::std::vec::Vec::new(), -1);");
         self.line("    match name {");
         for (name, f) in macros {
             let fm = typed.res.func_module(*f);
@@ -242,7 +244,7 @@ impl Gen<'_> {
         }
         if !shipped {
             self.line("");
-            self.line("fn __serve() { ::ouro_rt::macros::serve(expand) }");
+            self.line("fn __serve() { ::ouro_syntax::macros::serve(expand) }");
             self.line("");
             self.line("fn main() {");
             self.line("    ::ouro_rt::run_main(__serve);");

@@ -26,7 +26,7 @@ use std::collections::HashMap;
 use crate::driver::diag::Diagnostic;
 use crate::driver::source::{ModuleInfo, Program};
 use crate::driver::span::{FileId, Span};
-use ouro_rt::syntax::{view as v, Kind, Node};
+use ouro_syntax::{view as v, Kind, Node};
 
 use crate::constructs::imports::{Ident, Import, ImportKind};
 use crate::pipeline::sema::types::DefId;

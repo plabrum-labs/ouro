@@ -27,7 +27,7 @@ pub fn check_file(map: &SourceMap, file: FileId) -> Vec<Diagnostic> {
 /// Everything the front end knows about one file: its syntax tree (as far
 /// as it parsed), the checker's tables, and its diagnostics.
 pub struct Analysis {
-    pub tree: Vec<ouro_rt::syntax::Node>,
+    pub tree: Vec<ouro_syntax::Node>,
     pub typed: pipeline::sema::Typed,
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -53,7 +53,7 @@ fn analyze_file(
 ) -> (
     pipeline::sema::Typed,
     Vec<Diagnostic>,
-    Vec<ouro_rt::syntax::Node>,
+    Vec<ouro_syntax::Node>,
 ) {
     let src = map.text(file);
     let parsed = pipeline::parser::parse(file, src);

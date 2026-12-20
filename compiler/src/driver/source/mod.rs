@@ -9,7 +9,7 @@ use std::ops::Range;
 use crate::constructs::imports::{Import, ImportKind};
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
-use ouro_rt::syntax::Node;
+use ouro_syntax::Node;
 
 pub(crate) mod library;
 
