@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["builtins", "compiler", "runtime", "syntax"]
+members = ["crates/builtins", "crates/compiler", "crates/runtime", "crates/syntax"]
 
 [workspace.package]
 edition = "2021"

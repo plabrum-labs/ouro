@@ -22,7 +22,7 @@ pub const CORE_FILE: FileId = FileId(u32::MAX);
 /// `core`'s module name.
 pub const CORE_MODULE: &str = "<core>";
 
-pub(crate) const CORE_SRC: &str = include_str!("../../../../library/core.ouro");
+pub(crate) const CORE_SRC: &str = include_str!("../../../../../library/core.ouro");
 
 /// Append `core` as the last module. Its names are visible in every
 /// module; it comes last so the indexes of the user's declarations don't

@@ -9,7 +9,7 @@ fn names_match_the_runtime_module() {
                 || src
                     .lines()
                     .any(|l| l.starts_with("pub use") && l.contains(name)),
-            "`{name}` missing from runtime/src/rust.rs"
+            "`{name}` missing from crates/runtime/src/rust.rs"
         );
     }
     for l in src.lines().filter(|l| l.starts_with("pub type ")) {

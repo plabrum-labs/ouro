@@ -2,8 +2,8 @@
  * Tree-sitter grammar for Ouro (v0 surface, plus records and type aliases).
  *
  * This grammar drives editor highlighting, indentation, and folding only.
- * The compiler's hand-written parser (`compiler/src/syntax/`) is the
- * reference; a parity test (`compiler/tests/tree_sitter.rs`) checks that
+ * The compiler's hand-written parser (`crates/compiler/src/syntax/`) is the
+ * reference; a parity test (`crates/compiler/tests/tree_sitter.rs`) checks that
  * every passing fixture parses here with no ERROR or MISSING nodes.
  *
  * Layout, so later forms slot in without a rewrite:

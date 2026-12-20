@@ -12,20 +12,20 @@ use std::path::{Path, PathBuf};
 
 /// Every embedded module as `(name, source)`.
 const MODULES: &[(&str, &str)] = &[
-    ("checks", include_str!("../../../../library/checks.ouro")),
-    ("deps", include_str!("../../../../library/deps.ouro")),
-    ("json", include_str!("../../../../library/json.ouro")),
-    ("macros", include_str!("../../../../library/macros.ouro")),
-    ("orm", include_str!("../../../../library/orm.ouro")),
+    ("checks", include_str!("../../../../../library/checks.ouro")),
+    ("deps", include_str!("../../../../../library/deps.ouro")),
+    ("json", include_str!("../../../../../library/json.ouro")),
+    ("macros", include_str!("../../../../../library/macros.ouro")),
+    ("orm", include_str!("../../../../../library/orm.ouro")),
     (
         "ouro_testlib",
-        include_str!("../../../../library/ouro_testlib.ouro"),
+        include_str!("../../../../../library/ouro_testlib.ouro"),
     ),
-    ("regex", include_str!("../../../../library/regex.ouro")),
-    ("web", include_str!("../../../../library/web.ouro")),
+    ("regex", include_str!("../../../../../library/regex.ouro")),
+    ("web", include_str!("../../../../../library/web.ouro")),
     (
         "ouro_testlib_regex",
-        include_str!("../../../../library/ouro_testlib_regex.ouro"),
+        include_str!("../../../../../library/ouro_testlib_regex.ouro"),
     ),
 ];
 

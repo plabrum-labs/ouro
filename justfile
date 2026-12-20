@@ -26,7 +26,7 @@ test filter="":
 lint:
     #!/usr/bin/env bash
     set -euo pipefail
-    files=$( (git diff --name-only --diff-filter=d HEAD -- '*.rs'; git ls-files --others --exclude-standard -- '*.rs') | grep -v '^builtins/src/generated.rs$' | sort -u || true)
+    files=$( (git diff --name-only --diff-filter=d HEAD -- '*.rs'; git ls-files --others --exclude-standard -- '*.rs') | grep -v '^crates/builtins/src/generated.rs$' | sort -u || true)
     if [ -n "$files" ]; then rustfmt --check --edition 2021 $files; fi
     cargo clippy --workspace --all-targets -- -D warnings
 
@@ -59,11 +59,11 @@ builtins:
     #!/usr/bin/env bash
     set -euo pipefail
     for _ in 1 2 3 4 5; do
-        before=$(cksum < builtins/src/generated.rs)
-        cargo run -q -p ouro -- write-builtins builtins/src/generated.rs
-        [ "$before" = "$(cksum < builtins/src/generated.rs)" ] && exit 0
+        before=$(cksum < crates/builtins/src/generated.rs)
+        cargo run -q -p ouro -- write-builtins crates/builtins/src/generated.rs
+        [ "$before" = "$(cksum < crates/builtins/src/generated.rs)" ] && exit 0
     done
-    echo "builtins/src/generated.rs did not settle after 5 runs" >&2
+    echo "crates/builtins/src/generated.rs did not settle after 5 runs" >&2
     exit 1
 
 # Regenerate parser.c from grammar.js, rebuild the parser, run its tests

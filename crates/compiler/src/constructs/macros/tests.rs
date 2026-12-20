@@ -20,7 +20,7 @@ fn builtins_are_current() {
     let fresh = super::builtins_rust().expect("the built-in macros compile");
     assert!(
         fresh == current,
-        "builtins/src/generated.rs is stale: run `just builtins`"
+        "crates/builtins/src/generated.rs is stale: run `just builtins`"
     );
 }
 

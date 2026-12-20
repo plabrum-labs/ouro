@@ -1,4 +1,4 @@
-//! `rust.Name[T, ...]` types: Rust types from `runtime/src/rust.rs`, usable only in
+//! `rust.Name[T, ...]` types: Rust types from `crates/runtime/src/rust.rs`, usable only in
 //! shipped library modules.
 
 mod check;
@@ -10,7 +10,7 @@ mod tests;
 
 use crate::pipeline::sema::types::Type;
 
-/// Every name `runtime/src/rust.rs` exports, with its number of type parameters.
+/// Every name `crates/runtime/src/rust.rs` exports, with its number of type parameters.
 pub(crate) const NAMES: &[(&str, usize)] = &[
     ("i64", 0),
     ("f64", 0),

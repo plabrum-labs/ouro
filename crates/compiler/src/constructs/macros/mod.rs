@@ -105,7 +105,7 @@ pub(crate) fn macros_in(
         .collect()
 }
 
-/// The Rust of the macros in shipped modules, for `builtins/src/generated.rs`.
+/// The Rust of the macros in shipped modules, for `crates/builtins/src/generated.rs`.
 pub fn builtins_rust() -> Result<String, String> {
     use crate::driver::diag::{render_all, Diagnostic};
     let entry = std::path::PathBuf::from("<builtins>/main.ouro");
