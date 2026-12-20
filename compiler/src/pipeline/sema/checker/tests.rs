@@ -42,7 +42,7 @@ pub(crate) fn span_in(src: &str, context: &str, needle: &str) -> Span {
 fn coercions_are_recorded() {
     let src = "def f(n: int) -> int | None:\n    if n > 0:\n        return n\n    return None\n";
     let t = typed(src);
-    let opt = optional(Type::Int);
+    let opt = optional(t.int());
     assert_eq!(t.coercions.get(&span_in(src, "return n", "n")), Some(&opt));
     assert_eq!(
         t.coercions.get(&span_in(src, "return None", "None")),
@@ -62,7 +62,7 @@ fn coercions_are_recorded() {
 fn optional_annotations_flatten() {
     let src = "def main() -> None:\n    x: int | None | None = 1\n    y: None | str = None\n";
     let t = typed(src);
-    assert_eq!(t.local_types[0], optional(Type::Int));
+    assert_eq!(t.local_types[0], optional(t.int()));
     assert_eq!(t.local_types[1], optional(Type::Str));
 }
 
@@ -153,7 +153,7 @@ fn independent_errors_are_all_reported() {
 fn smallest_int() {
     let src = "def main() -> None:\n    x = -9223372036854775808\n    print(x)\n";
     let t = typed(src);
-    assert_eq!(t.local_types[0], Type::Int);
+    assert_eq!(t.local_types[0], t.int());
 }
 
 pub(crate) const REC: &str = "\
@@ -364,4 +364,16 @@ fn fold_takes_its_accumulator_from_the_expected_type() {
             ["expected `None`, found `int`"]
         );
     fns_ok("def f(xs: list[float]) -> float:\n    return xs.fold(0.0, fn(acc, x) => acc + x)\n");
+}
+
+#[test]
+fn a_value_type_hides_its_rust_value() {
+    assert_eq!(
+        diags("def f(n: int) -> None:\n    _ = n.value\n"),
+        ["an `int` has no field `value`"]
+    );
+    assert_eq!(
+        diags("def f() -> None:\n    _ = bool\n"),
+        ["`bool` is a type, not a value"]
+    );
 }

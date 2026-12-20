@@ -6,6 +6,7 @@
 
 mod check;
 mod codegen;
+mod convert;
 mod fmt;
 mod ops;
 mod parse;

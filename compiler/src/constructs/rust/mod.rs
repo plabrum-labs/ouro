@@ -27,6 +27,21 @@ pub(crate) const NAMES: &[(&str, usize)] = &[
 
 pub(crate) const PREFIX: &str = "rust.";
 
+/// Whether `==` works on the Rust type `name`; not `f64`, where `nan != nan`.
+pub(crate) fn is_eq(name: &str) -> bool {
+    matches!(name, "i64" | "bool" | "String")
+}
+
+/// Whether `<` works on the Rust type `name`.
+pub(crate) fn is_ord(name: &str) -> bool {
+    matches!(name, "i64" | "f64" | "String")
+}
+
+/// Whether the runtime can print the Rust type `name`.
+pub(crate) fn is_printable(name: &str) -> bool {
+    matches!(name, "i64" | "f64" | "bool" | "String")
+}
+
 pub(crate) fn arity(name: &str) -> Option<usize> {
     NAMES.iter().find(|(n, _)| *n == name).map(|(_, a)| *a)
 }
@@ -35,6 +50,9 @@ pub(crate) fn rust_type(t: &Type, go: &dyn Fn(&Type) -> String) -> String {
     let Type::Rust(name, args) = t else {
         unreachable!("not a rust type: {t}")
     };
+    if matches!(&**name, "i64" | "f64" | "bool") {
+        return name.to_string();
+    }
     if args.is_empty() {
         return format!("::ouro_rt::rust::{name}");
     }

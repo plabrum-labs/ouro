@@ -66,9 +66,6 @@ impl Checker<'_> {
                     return t;
                 }
                 let base = match name.text() {
-                    "int" => Some(Type::Int),
-                    "float" => Some(Type::Float),
-                    "bool" => Some(Type::Bool),
                     "str" => Some(Type::Str),
                     "Date" => Some(Type::Date),
                     "DateTime" => Some(Type::DateTime),
@@ -258,7 +255,8 @@ impl Checker<'_> {
 
     fn is_record_or_enum(&self, t: &Type) -> bool {
         matches!(t, Type::Named(id, ..)
-            if self.typed.any_record(*id).is_some() || self.typed.enum_info(*id).is_some())
+            if !self.typed.is_value_type(*id)
+                && (self.typed.any_record(*id).is_some() || self.typed.enum_info(*id).is_some()))
     }
 
     /// `list[T]`, `dict[K, V]` and `tuple[A, B, ...]`.

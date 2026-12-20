@@ -1,48 +1,14 @@
 # The next `core`: the built-in types as records over Rust, and the contracts
 # the compiler's operators and indexing will call.
 #
-# Not registered yet: `int`, `str`, `list` and the rest are still the
-# compiler's, so this file is only parsed and formatted. OURO-48 and OURO-49
-# move each type and its contracts into `library/core.ouro`, add its row to
-# `pipeline/sema/known.rs` so literals and conditions have it, and delete its
-# tables in the compiler; `rust.Str`, `rust.List` and `rust.Dict` join
-# `constructs/rust` `NAMES` then.
-# TODO(OURO-48, OURO-49) every `...` below.
-
-
-# `a + b`, `a - b`, `a * b`, `a / b`, `a // b`, `a % b`, `a ** b`, `-a`. Like
-# the comparison contracts in `core`, the right operand `O` and the result `R`
-# are the implementation's choice.
-contract Add[O, R]:
-    def add(self, other: O) -> R
-
-
-contract Sub[O, R]:
-    def sub(self, other: O) -> R
-
-
-contract Mul[O, R]:
-    def mul(self, other: O) -> R
-
-
-contract Div[O, R]:
-    def div(self, other: O) -> R
-
-
-contract FloorDiv[O, R]:
-    def floor_div(self, other: O) -> R
-
-
-contract Mod[O, R]:
-    def mod(self, other: O) -> R
-
-
-contract Pow[O, R]:
-    def pow(self, other: O) -> R
-
-
-contract Neg[R]:
-    def neg(self) -> R
+# Not registered yet: `str`, `list` and `dict` are still the compiler's, so
+# this file is only parsed and formatted. `bool`, `int`, `float` and the
+# arithmetic contracts are in `library/core.ouro` already. OURO-49 moves each
+# remaining type and its contracts there, adds its row to
+# `pipeline/sema/known.rs` so literals have it, and deletes its tables in the
+# compiler; `rust.Str`, `rust.List` and `rust.Dict` join `constructs/rust`
+# `NAMES` then.
+# TODO(OURO-49) every `...` below.
 
 
 # `<`, `<=`, `>`, `>=`, `sorted` and `max` on one type: negative, zero or
@@ -69,99 +35,6 @@ contract Contains[I]:
 # `str(x)` and f-strings.
 contract Display:
     def display(self) -> str
-
-
-record bool(rust.bool) implements Eq, Show, Display:
-    def eq(self, other: bool) -> bool:
-        return bool_eq(self, other)
-
-    def show(self) -> str:
-        return bool_show(self)
-
-    def display(self) -> str:
-        return bool_show(self)
-
-
-# Arithmetic traps on overflow and division by zero, at the caller.
-record int(rust.i64) implements Add[int, int], Sub[int, int], Mul[int, int], FloorDiv[int, int], Mod[int, int], Pow[int, int], Neg[int], Div[int, float], Ord, Eq, Show, Display:
-    def add(self, other: int) -> int:
-        return int_add_at(self, other)
-
-    def sub(self, other: int) -> int:
-        return int_sub_at(self, other)
-
-    def mul(self, other: int) -> int:
-        return int_mul_at(self, other)
-
-    def floor_div(self, other: int) -> int:
-        return int_floor_div_at(self, other)
-
-    def mod(self, other: int) -> int:
-        return int_mod_at(self, other)
-
-    def pow(self, other: int) -> int:
-        return int_pow_at(self, other)
-
-    def neg(self) -> int:
-        return int_neg_at(self)
-
-    def div(self, other: int) -> float:
-        return int_div_at(self, other)
-
-    def compare(self, other: int) -> int:
-        return int_compare(self, other)
-
-    def eq(self, other: int) -> bool:
-        return int_eq(self, other)
-
-    def show(self) -> str:
-        return int_show(self)
-
-    def display(self) -> str:
-        return int_show(self)
-
-    # TODO(OURO-48) `checked_add(a, b)` and the others, as methods: `None` on overflow.
-    def checked_add(self, other: int) -> int | None: ...
-
-    def checked_sub(self, other: int) -> int | None: ...
-
-    def checked_mul(self, other: int) -> int | None: ...
-
-    def checked_div(self, other: int) -> int | None: ...
-
-    def checked_mod(self, other: int) -> int | None: ...
-
-    def checked_pow(self, other: int) -> int | None: ...
-
-
-# Not `Eq`: compare with a tolerance.
-record float(rust.f64) implements Add[float, float], Sub[float, float], Mul[float, float], Div[float, float], Pow[float, float], Neg[float], Ord, Show, Display:
-    def add(self, other: float) -> float:
-        return float_add(self, other)
-
-    def sub(self, other: float) -> float:
-        return float_sub(self, other)
-
-    def mul(self, other: float) -> float:
-        return float_mul(self, other)
-
-    def div(self, other: float) -> float:
-        return float_div_at(self, other)
-
-    def pow(self, other: float) -> float:
-        return float_pow(self, other)
-
-    def neg(self) -> float:
-        return float_neg(self)
-
-    def compare(self, other: float) -> int:
-        return float_compare(self, other)
-
-    def show(self) -> str:
-        return float_show(self)
-
-    def display(self) -> str:
-        return float_show(self)
 
 
 record str(rust.Str) implements Add[str, str], Mul[int, str], Index[int, str | None], Slice[str], Contains[str], Iterable[str], Ord, Eq, Show, Display:

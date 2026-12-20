@@ -5,9 +5,6 @@ use crate::pipeline::sema::types::Keys;
 /// to the value's type.
 pub fn rust_type(t: &Type, typed: &Typed) -> String {
     match t {
-        Type::Int => "i64".into(),
-        Type::Float => "f64".into(),
-        Type::Bool => "bool".into(),
         Type::Str => "::ouro_rt::Str".into(),
         Type::Date => "::ouro_rt::Date".into(),
         Type::DateTime => "::ouro_rt::DateTime".into(),

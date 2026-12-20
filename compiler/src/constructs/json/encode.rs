@@ -9,9 +9,9 @@ impl Gen<'_> {
     /// Statements that write `val` (a Rust expression of type `&t`).
     pub(crate) fn enc(&mut self, t: &Type, val: &str, depth: usize) -> String {
         match t {
-            Type::Int => format!("j::write_int(__out, *{val});"),
-            Type::Float => format!("j::write_float(__out, *{val}, __loc);"),
-            Type::Bool => format!("j::write_bool(__out, *{val});"),
+            Type::Rust(n, _) if &**n == "i64" => format!("j::write_int(__out, *{val});"),
+            Type::Rust(n, _) if &**n == "f64" => format!("j::write_float(__out, *{val}, __loc);"),
+            Type::Rust(n, _) if &**n == "bool" => format!("j::write_bool(__out, *{val});"),
             Type::Str => format!("j::write_str(__out, &**{val});"),
             Type::Date => format!("j::write_date(__out, {val});"),
             Type::DateTime => format!("j::write_datetime(__out, {val});"),
@@ -39,6 +39,10 @@ impl Gen<'_> {
                 format!(
                     "__out.push('{{'); for ({i}, ({k}, {x})) in ::ouro_rt::Dict::as_slice({val}).iter().enumerate() {{ j::write_key(__out, {i}, &**{k}); {body} }} __out.push('}}');"
                 )
+            }
+            Type::Named(id, ..) if self.typed.is_value_type(*id) => {
+                let base = self.typed.erase(t);
+                self.enc(&base, val, depth)
             }
             Type::Named(..) => {
                 let n = self.json_type(t);

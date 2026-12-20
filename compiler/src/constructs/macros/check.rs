@@ -48,7 +48,8 @@ impl Checker<'_> {
     /// `None`.
     fn quotable(&self, t: &Type, syntax: &Type) -> bool {
         match t {
-            Type::Str | Type::Int | Type::Bool | Type::Error => true,
+            Type::Str | Type::Error => true,
+            _ if self.typed.is_int(t) || self.typed.is_bool(t) => true,
             Type::Optional(inner) => self.quotable(inner, syntax),
             Type::Named(id, ..) => {
                 t == syntax
@@ -80,7 +81,8 @@ impl Checker<'_> {
         } else {
             c.then()
         };
-        self.typed.expr_types.insert(literal.span(), Type::Bool);
+        let b = self.typed.bool();
+        self.typed.expr_types.insert(literal.span(), b);
         Some(self.binary(op, op_span, lhs, rhs))
     }
 

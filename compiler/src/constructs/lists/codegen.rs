@@ -118,7 +118,7 @@ impl Gen<'_> {
     fn comp_iter(&mut self, iter: v::Expr) -> String {
         let code = self.expr(iter);
         match self.typed.iterables.get(&iter.span()) {
-            Some(call) => self.operator_call(call, self.ty(iter).clone(), &[code]),
+            Some(call) => self.operator_call(call, self.ty(iter).clone(), &[code], iter.span()),
             None => code,
         }
     }

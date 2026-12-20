@@ -269,7 +269,9 @@ impl Checker<'_> {
             Type::Named(id, tname, targs) => {
                 let id = *id;
                 let map = self.typed.types[id.0 as usize].instance(targs);
-                if let (Some(base), "value") = (self.typed.wrapped_base(id), n) {
+                // The Rust value under `int` is only for library code.
+                let hidden = self.typed.is_value_type(id) && !self.in_library(name.span());
+                if let (Some(base), "value", false) = (self.typed.wrapped_base(id), n, hidden) {
                     let base = base.clone();
                     self.typed.accesses.insert(e.span(), Access::Value);
                     return self.narrowed(e).unwrap_or(base);
@@ -336,7 +338,7 @@ impl Checker<'_> {
                     }
                 };
                 self.typed.accesses.insert(e.span(), Access::Date(part));
-                Type::Int
+                self.typed.int()
             }
             Type::Optional(inner)
                 if matches!(**inner, Type::Named(..) | Type::Date | Type::DateTime) =>

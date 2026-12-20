@@ -326,9 +326,10 @@ pub(super) fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
     let name = &format!("{name}{generics}");
     let hover = match &info.kind {
         TypeKind::Record(r) => {
+            // The Rust value under `int` is not part of the language.
             let base = match &r.base {
-                Some(base) => format!("({base})"),
-                None => String::new(),
+                Some(base) if !a.typed.is_value_type(t) => format!("({base})"),
+                _ => String::new(),
             };
             let known = r.base.as_ref().is_none_or(|b| !b.is_error());
             known.then(|| match rel {

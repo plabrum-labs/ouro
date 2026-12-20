@@ -1,4 +1,5 @@
-use crate::{add, out_of_memory, Key, Loc};
+use crate::arith::int_add_at;
+use crate::{out_of_memory, Key, Loc};
 use std::rc::Rc;
 
 // ----- lists -------------------------------------------------------------------
@@ -163,7 +164,9 @@ impl<T: Clone> IntoIterator for List<T> {
 
 /// `sum(xs)` on `list[int]`: `0` for an empty list; traps on overflow.
 pub fn sum_int(xs: &List<i64>, loc: &Loc) -> i64 {
-    xs.as_slice().iter().fold(0, |acc, &x| add(acc, x, loc))
+    xs.as_slice()
+        .iter()
+        .fold(0, |acc, &x| int_add_at(acc, x, loc))
 }
 
 /// `sum(xs)` on `list[float]`: `0.0` for an empty list. Uses the same

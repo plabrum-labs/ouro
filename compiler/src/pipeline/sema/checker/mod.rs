@@ -299,12 +299,27 @@ pub(crate) fn article(t: &Type) -> String {
     format!("{an} `{s}`")
 }
 
-/// `float` or `int`, when `found` and `expected` are those two.
-fn conversion(found: &Type, expected: &Type) -> Option<&'static str> {
-    match (found, expected.without_none()) {
-        (Type::Int, Type::Float) => Some("float"),
-        (Type::Float, Type::Int) => Some("int"),
-        _ => None,
+impl Checker<'_> {
+    /// `float` or `int`, when `found` and `expected` are those two.
+    pub(crate) fn conversion(&self, found: &Type, expected: &Type) -> Option<&'static str> {
+        let (t, e) = (&self.typed, expected.without_none());
+        if t.is_int(found) && t.is_float(e) {
+            Some("float")
+        } else if t.is_float(found) && t.is_int(e) {
+            Some("int")
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn contains_float(&self, t: &Type) -> bool {
+        match t {
+            _ if self.typed.is_float(t) => true,
+            Type::Optional(t) | Type::List(t) => self.contains_float(t),
+            Type::Dict(k, v) => self.contains_float(k) || self.contains_float(v),
+            Type::Tuple(ts) | Type::Union(ts) => ts.iter().any(|t| self.contains_float(t)),
+            _ => false,
+        }
     }
 }
 
@@ -349,16 +364,6 @@ pub(crate) fn contains_fn(t: &Type) -> bool {
 }
 
 pub(crate) const FN_EQ_NOTE: &str = "functions can't be compared: there is no way to tell whether two functions do the same thing; compare the results of calling them instead";
-
-pub(crate) fn contains_float(t: &Type) -> bool {
-    match t {
-        Type::Float => true,
-        Type::Optional(t) | Type::List(t) => contains_float(t),
-        Type::Dict(k, v) => contains_float(k) || contains_float(v),
-        Type::Tuple(ts) | Type::Union(ts) => ts.iter().any(contains_float),
-        _ => false,
-    }
-}
 
 #[cfg(test)]
 pub(crate) mod tests;

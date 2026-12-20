@@ -9,45 +9,9 @@ pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
             &["print(x, ...) -> None"],
             "Prints its arguments separated by one space, then a newline.",
         ),
-        Builtin::Int => (
-            &["int(x: float) -> int"],
-            "Truncates toward zero. It doesn't parse text: use `parse_int`.",
-        ),
-        Builtin::Float => (
-            &["float(x: int) -> float"],
-            "Converts an `int` to a `float`.",
-        ),
         Builtin::Str => (
             &["str(x) -> str"],
             "Text of an `int`, `float`, `bool`, `str` or an optional of one of those.",
-        ),
-        Builtin::Bool => (
-            &["bool"],
-            "A type name only; to test a number write `n != 0`.",
-        ),
-        Builtin::CheckedAdd => (
-            &["checked_add(a: int, b: int) -> int | None"],
-            "`a + b`, or `None` if it would overflow.",
-        ),
-        Builtin::CheckedSub => (
-            &["checked_sub(a: int, b: int) -> int | None"],
-            "`a - b`, or `None` on overflow.",
-        ),
-        Builtin::CheckedMul => (
-            &["checked_mul(a: int, b: int) -> int | None"],
-            "`a * b`, or `None` on overflow.",
-        ),
-        Builtin::CheckedDiv => (
-            &["checked_div(a: int, b: int) -> int | None"],
-            "`a // b`, or `None` if `b` is `0` or the result overflows.",
-        ),
-        Builtin::CheckedMod => (
-            &["checked_mod(a: int, b: int) -> int | None"],
-            "`a % b` with floor semantics, or `None` if `b` is `0`.",
-        ),
-        Builtin::CheckedPow => (
-            &["checked_pow(base: int, exp: int) -> int | None"],
-            "`base ** exp`, or `None` if `exp < 0` or the result overflows.",
         ),
         Builtin::Replace => (
             &["replace(record, field=value, ...) -> record"],

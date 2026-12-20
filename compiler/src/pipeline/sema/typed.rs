@@ -47,6 +47,8 @@ pub enum CallKind {
     Construct(DefId),
     /// `InvoiceId("inv-1")`
     Wrap(DefId),
+    /// `int(x)`: a conversion through `x`'s conversion contract.
+    Convert(OperatorCall),
     /// `inv.m(x)` (`receiver`) or `Invoice.m(inv, x)`.
     Method { func: FuncId, receiver: bool },
     /// `replace(inv, f=v)` on a record.
@@ -91,7 +93,7 @@ pub enum CallKind {
 
 /// An operator whose left operand's type defines it through a contract
 /// (`Lt[O, R]`): the call codegen makes.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OperatorCall {
     pub contract: DefId,
     pub args: Vec<Type>,
@@ -186,11 +188,11 @@ impl StrMethod {
     }
 
     /// The parameter names (all `str` except `join`'s list) and the result.
-    pub fn signature(self) -> (&'static [&'static str], Type) {
+    pub fn signature(self, typed: &Typed) -> (&'static [&'static str], Type) {
         let strs = Type::List(Box::new(Type::Str));
         match self {
             StrMethod::Contains | StrMethod::StartsWith | StrMethod::EndsWith => {
-                (&["x"], Type::Bool)
+                (&["x"], typed.bool())
             }
             StrMethod::Lower | StrMethod::Upper | StrMethod::Strip => (&[], Type::Str),
             StrMethod::Chars => (&[], strs),
@@ -199,7 +201,7 @@ impl StrMethod {
             StrMethod::Replace => (&["old", "new"], Type::Str),
             StrMethod::RemovePrefix => (&["prefix"], Type::Str),
             StrMethod::RemoveSuffix => (&["suffix"], Type::Str),
-            StrMethod::Find => (&["x"], Type::Optional(Box::new(Type::Int))),
+            StrMethod::Find => (&["x"], optional(typed.int())),
         }
     }
 }
@@ -404,8 +406,9 @@ impl Typed {
     /// are not.
     pub fn is_json(&self, t: &Type) -> bool {
         match t {
-            Type::Int | Type::Float | Type::Str | Type::Bool | Type::Date | Type::DateTime => true,
+            Type::Str | Type::Date | Type::DateTime => true,
             Type::Error | Type::Param(..) => true,
+            Type::Rust(n, _) if matches!(&**n, "i64" | "f64" | "bool") => true,
             Type::None | Type::Tuple(_) | Type::Union(_) | Type::Fn { .. } | Type::Rust(..) => {
                 false
             }
@@ -426,15 +429,29 @@ impl Typed {
         }
     }
 
-    /// Whether `<` works on `t`: `int`, `float`, `str`, `Date`, `DateTime`
-    /// and `T: Ord` parameters.
+    /// Whether `t` is `Ord`: `str`, `Date`, `DateTime`, the records over a
+    /// Rust value that orders (`int`, `float`), and `T: Ord` parameters.
     pub fn is_ord(&self, t: &Type) -> bool {
-        t.is_ord(&|p| self.param_ord.contains(&p))
+        t.is_ord(
+            &|id| matches!(self.wrapped_base(id), Some(b @ Type::Rust(..)) if self.is_ord(b)),
+            &|p| self.param_ord.contains(&p),
+        )
     }
 
-    /// Whether `print`, `str()` and f-strings accept `t`.
+    /// Whether `print`, `str()` and f-strings accept `t`: `str`, dates, and
+    /// the records over a Rust value the runtime prints (`int`, `float`,
+    /// `bool`).
     pub fn is_printable(&self, t: &Type) -> bool {
-        t.is_printable_with(&|p| self.param_ord.contains(&p))
+        t.is_printable_with(
+            &|id| matches!(self.wrapped_base(id), Some(b @ Type::Rust(..)) if b.is_printable_with(&|_| false, &|_| false)),
+            &|p| self.param_ord.contains(&p),
+        )
+    }
+
+    /// A record directly over a Rust value, as `int` is over `rust.i64`: a
+    /// value type of the language, not a record for the union rule.
+    pub fn is_value_type(&self, id: DefId) -> bool {
+        matches!(self.wrapped_base(id), Some(Type::Rust(..)))
     }
 
     /// `t` with every record that wraps a value replaced by its base: the

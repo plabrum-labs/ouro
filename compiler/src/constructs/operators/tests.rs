@@ -1,6 +1,5 @@
 use crate::pipeline::parser::tests::expr_of;
 use crate::pipeline::sema::checker::tests::*;
-use crate::pipeline::sema::types::Type;
 
 #[test]
 fn precedence() {
@@ -74,7 +73,7 @@ fn narrowed_uses_are_recorded_as_unwraps() {
     let t = typed(src);
     let use_span = span_in(src, "return x", "x");
     assert!(t.unwraps.contains(&use_span));
-    assert_eq!(t.expr_types[&use_span], Type::Int);
+    assert_eq!(t.expr_types[&use_span], t.int());
     // The `x` in `x is None` is not narrowed.
     assert!(!t.unwraps.contains(&span_in(src, "if x", "x")));
 }
@@ -194,5 +193,39 @@ fn bitwise_operators_need_a_contract() {
     assert_eq!(
         diags("def f(a: bool) -> bool:\n    return ~a\n"),
         ["`~` doesn't work on a `bool`"]
+    );
+}
+
+#[test]
+fn arithmetic_goes_through_the_core_contracts() {
+    let money = "record Money implements Add[Money, Money], Neg[Money]:\n    cents: int\n\n    def add(self, other: Money) -> Money:\n        return Money(cents=self.cents + other.cents)\n\n    def neg(self) -> Money:\n        return Money(cents=-self.cents)\n\n\n";
+    ok(&format!(
+        "{money}def f(a: Money, b: Money) -> Money:\n    return -(a + b)\n"
+    ));
+    assert_eq!(
+        diags(&format!(
+            "{money}def f(a: Money) -> Money:\n    return a + 1\n"
+        )),
+        ["can't use `+` on `Money` and `int`"]
+    );
+    assert_eq!(
+        diags(&format!(
+            "{money}def f(a: Money) -> Money:\n    return a - a\n"
+        )),
+        ["`-` doesn't work on `Money`"]
+    );
+}
+
+#[test]
+fn int_methods_come_from_core() {
+    let src = "def f(a: int) -> None:\n    x = a.checked_add(1)\n";
+    let t = typed(src);
+    assert_eq!(
+        t.expr_types[&span_in(src, "x = a.checked_add(1)", "a.checked_add(1)")],
+        crate::pipeline::sema::types::optional(t.int())
+    );
+    assert_eq!(
+        diags("def f(a: int) -> None:\n    _ = a.checked_plus(1)\n"),
+        ["an `int` has no method `checked_plus`"]
     );
 }

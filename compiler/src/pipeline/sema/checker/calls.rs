@@ -163,10 +163,12 @@ impl Checker<'_> {
     pub(crate) fn with_value_note(&self, d: Diagnostic, e: v::Expr, t: &Type) -> Diagnostic {
         match t.without_none() {
             Type::Named(id, name, ..) => match self.typed.wrapped_base(*id) {
-                Some(base) if !base.is_error() => d.with_note(format!(
-                    "`{name}` is a distinct type; use its `{base}` with `{}.value`",
-                    self.short(e, "...")
-                )),
+                Some(base) if !base.is_error() && !self.typed.is_value_type(*id) => {
+                    d.with_note(format!(
+                        "`{name}` is a distinct type; use its `{base}` with `{}.value`",
+                        self.short(e, "...")
+                    ))
+                }
                 _ => d,
             },
             _ => d,
@@ -209,6 +211,21 @@ impl Checker<'_> {
     pub(crate) fn no_member(&mut self, name: v::Name, id: DefId, what: &str) {
         let info = &self.typed.types[id.0 as usize];
         let record = self.typed.any_record(id).expect("a record");
+        if self.typed.is_value_type(id) {
+            let t = Type::Named(id, info.name.as_str().into(), Vec::new());
+            let mut d = Diagnostic::error(
+                name.span(),
+                format!("{} has no {what} `{}`", article(&t), name.text()),
+            );
+            let methods = record.funcs.iter().map(|(n, _)| n.as_str());
+            if let Some(s) = did_you_mean(name.text(), methods) {
+                d = d.with_note(format!("did you mean `{s}`?"));
+            } else if matches!(name.text(), "join" | "split" | "strip" | "chars" | "len") {
+                d = d.with_note(builtin_method_note(&t, name.text()));
+            }
+            self.err(d);
+            return;
+        }
         let wrapped = record.base.as_ref().map(|_| "value");
         let candidates = record
             .fields
@@ -257,10 +274,11 @@ impl Checker<'_> {
                 self.synth_args(args);
                 return Type::Error;
             }
+            let int = self.typed.int();
             let part = |n: &str| ParamSig {
                 name: n.into(),
                 span: None,
-                ty: Type::Int,
+                ty: int.clone(),
             };
             self.typed.calls.insert(call.span(), CallKind::DateOf);
             self.args(
@@ -285,10 +303,11 @@ impl Checker<'_> {
                 self.synth_args(args);
                 return Type::Error;
             }
+            let int = self.typed.int();
             let part = |n: &str| ParamSig {
                 name: n.into(),
                 span: None,
-                ty: Type::Int,
+                ty: int.clone(),
             };
             self.typed.calls.insert(call.span(), CallKind::DateTimeOf);
             self.args(
@@ -410,10 +429,7 @@ impl Checker<'_> {
                         );
                         let builtin_type = matches!(
                             bt,
-                            Type::Int
-                                | Type::Float
-                                | Type::Bool
-                                | Type::Str
+                            Type::Str
                                 | Type::Date
                                 | Type::DateTime
                                 | Type::List(_)
@@ -625,6 +641,9 @@ impl Checker<'_> {
         hint: Option<Type>,
     ) -> Type {
         let info = self.typed.types[id.0 as usize].clone();
+        if self.typed.is_value_type(id) {
+            return self.convert_call(call, &info.name, Some(id), args);
+        }
         match &info.kind {
             TypeKind::Record(record @ RecordInfo { base: None, .. }) => {
                 self.typed

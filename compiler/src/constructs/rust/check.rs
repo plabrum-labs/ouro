@@ -65,7 +65,7 @@ impl Checker<'_> {
 }
 
 impl Checker<'_> {
-    fn in_library(&self, span: Span) -> bool {
+    pub(crate) fn in_library(&self, span: Span) -> bool {
         let m = self.typed.res.module_of_file(span.file);
         self.typed.res.modules[m].library
     }

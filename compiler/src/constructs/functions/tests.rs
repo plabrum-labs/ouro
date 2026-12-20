@@ -123,10 +123,6 @@ fn calls() {
         call("print(1, 2.0, True, \"s\", None)"),
         ["a `None` value can't be printed"]
     );
-    assert_eq!(
-        call("_ = checked_add(1, 2.0)"),
-        ["expected `int`, found `float`"]
-    );
 }
 
 #[test]
@@ -433,7 +429,7 @@ fn the_caller_evaluates_an_omitted_default() {
         "def f(a: int, b: int = 20 + 1) -> int:\n    return a + b\n\n\ndef main() -> None:\n    print(f(1))\n",
     );
     assert!(
-        rust.contains("f_f((1i64), ::ouro_rt::add((20i64), (1i64), "),
+        rust.contains("f_f((1i64), crate::m1__core_::r_int::f_add((20i64), (1i64), "),
         "{rust}"
     );
 }

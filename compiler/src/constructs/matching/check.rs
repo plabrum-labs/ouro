@@ -277,14 +277,18 @@ impl Checker<'_> {
             }
             v::Pattern::PLit(lit) => {
                 let (lt, ctor, what) = match lit.value() {
-                    v::Literal::Int(i) => (Type::Int, Some(Ctor::Int(int_value(i))), "an `int`"),
+                    v::Literal::Int(i) => {
+                        (self.typed.int(), Some(Ctor::Int(int_value(i))), "an `int`")
+                    }
                     v::Literal::Str(s) => {
                         (Type::Str, Some(Ctor::Str(s.text().to_string())), "a `str`")
                     }
-                    v::Literal::Bool(b) => {
-                        (Type::Bool, Some(Ctor::Bool(bool_value(b))), "a `bool`")
-                    }
-                    v::Literal::Float(_) => (Type::Float, None, "a `float`"),
+                    v::Literal::Bool(b) => (
+                        self.typed.bool(),
+                        Some(Ctor::Bool(bool_value(b))),
+                        "a `bool`",
+                    ),
+                    v::Literal::Float(_) => (self.typed.float(), None, "a `float`"),
                 };
                 let inner = ty.without_none();
                 if inner.is_error() {

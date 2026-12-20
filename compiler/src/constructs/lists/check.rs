@@ -18,12 +18,12 @@ impl Checker<'_> {
     /// those.
     pub(crate) fn is_ord(&self, t: &Type) -> bool {
         match t {
-            Type::Int | Type::Float | Type::Str | Type::Date | Type::DateTime | Type::Error => true,
+            Type::Str | Type::Date | Type::DateTime | Type::Error => true,
             Type::Tuple(ts) => ts.iter().all(|t| self.is_ord(t)),
-            Type::Named(..) => matches!(
-                self.typed.erase(t),
-                Type::Int | Type::Float | Type::Str | Type::Error
-            ),
+            Type::Named(..) => match self.typed.erase(t) {
+                Type::Rust(n, _) => crate::constructs::rust::is_ord(&n),
+                e => matches!(e, Type::Str | Type::Error),
+            },
             _ => false,
         }
     }
@@ -252,7 +252,7 @@ impl Checker<'_> {
                     n,
                     args[0].value(),
                     vec![elem.clone()],
-                    Some(Type::Bool),
+                    Some(self.typed.bool()),
                     None,
                 ) else {
                     return Type::Error;
@@ -264,7 +264,7 @@ impl Checker<'_> {
                 match method {
                     ListMethod::Filter => Type::List(Box::new(elem.clone())),
                     ListMethod::Find => optional(elem.clone()),
-                    _ => Type::Bool,
+                    _ => self.typed.bool(),
                 }
             }
             ListMethod::Fold => {
@@ -453,7 +453,7 @@ impl Checker<'_> {
                 "a comprehension's `for` goes through a list or an `Iterable`, but this is `{t}`"
             ),
         );
-        if *t == Type::Int {
+        if self.typed.is_int(t) {
             let n = self.short(iter, "n");
             d = d.with_note(format!(
                 "for the numbers from 0 up to {n}, write `range({n})`"
@@ -510,7 +510,7 @@ impl Checker<'_> {
     ) -> Type {
         let b = self.synth(base);
         for bound in lo.into_iter().chain(hi) {
-            self.check(bound, &Type::Int, &Ctx::Index);
+            self.check(bound, &self.typed.int(), &Ctx::Index);
             if let v::Expr::Unary(u) = strip_parens(bound) {
                 if unary_op(u) == UnaryOp::Neg
                     && matches!(strip_parens(u.operand()), v::Expr::Int(_))
@@ -545,7 +545,7 @@ impl Checker<'_> {
         let b = self.synth(base);
         match &b {
             Type::List(t) => {
-                self.check(index, &Type::Int, &Ctx::Index);
+                self.check(index, &self.typed.int(), &Ctx::Index);
                 optional((**t).clone())
             }
             Type::Dict(k, v) => self.dict_index(index, k, v),

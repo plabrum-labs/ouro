@@ -602,9 +602,8 @@ impl Checker<'_> {
                             .is_some()
                             || args.iter().all(|a| self.implements_contract(a, c)))
             }
-            Type::Int | Type::Float | Type::Str | Type::Bool | Type::Date | Type::DateTime => {
-                self.is_json_contract(c)
-            }
+            Type::Str | Type::Date | Type::DateTime => self.is_json_contract(c),
+            Type::Rust(n, _) if matches!(&**n, "i64" | "f64" | "bool") => self.is_json_contract(c),
             Type::List(x) | Type::Optional(x) => {
                 self.is_json_contract(c) && self.implements_contract(x, c)
             }

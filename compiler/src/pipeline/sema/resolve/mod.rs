@@ -61,18 +61,7 @@ pub const MACROS_HOST: &str = "ouro_macros";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Builtin {
     Print,
-    Int,
-    Float,
     Str,
-    /// `bool` is a type name. It is visible (so it can't be rebound) but
-    /// can't be called: Ouro has no truthiness.
-    Bool,
-    CheckedAdd,
-    CheckedSub,
-    CheckedMul,
-    CheckedDiv,
-    CheckedMod,
-    CheckedPow,
     Replace,
     /// `len(s: str) -> int` (the number of Unicode code points) and
     /// `len(xs: list[T]) -> int`.
@@ -109,18 +98,9 @@ pub enum Builtin {
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 21] = [
+    pub const ALL: [Builtin; 12] = [
         Builtin::Print,
-        Builtin::Int,
-        Builtin::Float,
         Builtin::Str,
-        Builtin::Bool,
-        Builtin::CheckedAdd,
-        Builtin::CheckedSub,
-        Builtin::CheckedMul,
-        Builtin::CheckedDiv,
-        Builtin::CheckedMod,
-        Builtin::CheckedPow,
         Builtin::Replace,
         Builtin::Len,
         Builtin::Sum,
@@ -162,16 +142,7 @@ impl Builtin {
     pub fn name(self) -> &'static str {
         match self {
             Builtin::Print => "print",
-            Builtin::Int => "int",
-            Builtin::Float => "float",
             Builtin::Str => "str",
-            Builtin::Bool => "bool",
-            Builtin::CheckedAdd => "checked_add",
-            Builtin::CheckedSub => "checked_sub",
-            Builtin::CheckedMul => "checked_mul",
-            Builtin::CheckedDiv => "checked_div",
-            Builtin::CheckedMod => "checked_mod",
-            Builtin::CheckedPow => "checked_pow",
             Builtin::Replace => "replace",
             Builtin::Len => "len",
             Builtin::Sum => "sum",
@@ -197,12 +168,7 @@ impl Builtin {
     /// How the built-in is described in messages.
     pub fn kind(self) -> &'static str {
         match self {
-            Builtin::Int
-            | Builtin::Float
-            | Builtin::Str
-            | Builtin::Bool
-            | Builtin::Date
-            | Builtin::DateTime => "built-in type",
+            Builtin::Str | Builtin::Date | Builtin::DateTime => "built-in type",
             _ => "built-in function",
         }
     }

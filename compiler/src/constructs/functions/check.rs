@@ -741,7 +741,7 @@ impl Checker<'_> {
                     p.name
                 ));
                 match t.without_none() {
-                    Type::Float => {
+                    f if self.typed.is_float(f) => {
                         d = d.with_note("`float` isn't `Eq`, because `nan == nan` is false");
                     }
                     _ if contains_fn(t) => {

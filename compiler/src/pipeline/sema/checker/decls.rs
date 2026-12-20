@@ -108,7 +108,10 @@ impl Checker<'_> {
             }
             self.tparams.truncate(tmark);
             self.check_params_used(i);
-            if decl.broken().is_none() && decl.kind() != Kind::Impl {
+            if decl.broken().is_none()
+                && decl.kind() != Kind::Impl
+                && !self.in_library(decl.name().span())
+            {
                 self.check_capitalized(decl.name(), "type name");
             }
         }

@@ -6,8 +6,27 @@ use crate::pipeline::sema::types::*;
 use crate::pipeline::tree::v;
 
 impl Gen<'_> {
-    /// An operator its left operand's type defines through a contract.
-    pub(crate) fn operator_call(&self, call: &OperatorCall, lt: Type, args: &[String]) -> String {
+    /// An operator its left operand's type defines through a contract. A
+    /// record that wraps a value is erased, so its method is called
+    /// directly, with the operator's location when it can trap.
+    pub(crate) fn operator_call(
+        &self,
+        call: &OperatorCall,
+        lt: Type,
+        args: &[String],
+        span: Span,
+    ) -> String {
+        if let Type::Named(id, ..) = &lt {
+            if let Some(f) = self.typed.member_func(*id, call.hook) {
+                if self.typed.wrapped_base(*id).is_some() {
+                    let mut args = args.to_vec();
+                    if self.needs_loc(f) {
+                        args.push(self.loc(span));
+                    }
+                    return format!("{}({})", self.method_path(f), args.join(", "));
+                }
+            }
+        }
         format!(
             "<{} as {}{}>::{}({})",
             rust_type(&lt, self.typed),
@@ -29,10 +48,8 @@ impl Gen<'_> {
         let b = self.expr(rhs);
         let lt = self.ty(lhs).clone();
         if let Some(call) = self.typed.operators.get(&op_span) {
-            return self.operator_call(call, lt, &[a, b]);
+            return self.operator_call(call, lt, &[a, b], op_span);
         }
-        let helper =
-            |name: &str, g: &Self| format!("::ouro_rt::{name}({a}, {b}, {})", g.loc(op_span));
         match op {
             BinOp::And => format!("({a} && {b})"),
             BinOp::Or => format!("({a} || {b})"),
@@ -58,26 +75,9 @@ impl Gen<'_> {
             BinOp::Gt => format!("({a} > {b})"),
             BinOp::GtEq => format!("({a} >= {b})"),
             _ => match lt {
-                Type::Int if op == BinOp::Mul && *self.ty(rhs) == Type::Str => {
+                _ if *self.ty(rhs) == Type::Str && op == BinOp::Mul => {
                     format!("::ouro_rt::str_repeat(&{b}, {a})")
                 }
-                Type::Int => match op {
-                    BinOp::Add => helper("add", self),
-                    BinOp::Sub => helper("sub", self),
-                    BinOp::Mul => helper("mul", self),
-                    BinOp::FloorDiv => helper("floordiv", self),
-                    BinOp::Mod => helper("modulo", self),
-                    BinOp::Pow => helper("pow", self),
-                    _ => unreachable!("`{}` on int reached codegen", op.as_str()),
-                },
-                Type::Float => match op {
-                    BinOp::Add => format!("({a} + {b})"),
-                    BinOp::Sub => format!("({a} - {b})"),
-                    BinOp::Mul => format!("({a} * {b})"),
-                    BinOp::Div => format!("({a} / {b})"),
-                    BinOp::Pow => format!("f64::powf({a}, {b})"),
-                    _ => unreachable!("`{}` on float reached codegen", op.as_str()),
-                },
                 Type::Str if op == BinOp::Mul => format!("::ouro_rt::str_repeat(&{a}, {b})"),
                 Type::Str => format!("::ouro_rt::str_concat(&{a}, &{b})"),
                 Type::List(_) => format!("::ouro_rt::List::concat(&{a}, &{b})"),

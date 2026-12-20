@@ -234,7 +234,7 @@ impl Checker<'_> {
                 }
             }
         }
-        if let Some(conv) = conversion(found, expected) {
+        if let Some(conv) = self.conversion(found, expected) {
             d = d.with_note(format!(
                 "Ouro doesn't convert between `int` and `float` automatically; write `{conv}({})`",
                 self.short(e, "...")
@@ -295,10 +295,10 @@ impl Checker<'_> {
 
     pub(crate) fn synth_inner(&mut self, e: v::Expr) -> Type {
         match e {
-            v::Expr::Int(_) => Type::Int,
-            v::Expr::Float(_) => Type::Float,
+            v::Expr::Int(_) => self.typed.int(),
+            v::Expr::Float(_) => self.typed.float(),
             v::Expr::Str(_) => Type::Str,
-            v::Expr::Bool(_) => Type::Bool,
+            v::Expr::Bool(_) => self.typed.bool(),
             v::Expr::NoneLit(_) => Type::None,
             v::Expr::ErrorExpr(_) => Type::Error,
             v::Expr::Spread(s) => {
@@ -452,6 +452,9 @@ impl Checker<'_> {
                         Diagnostic::error(span, format!("`{name}` is a contract, not a value"))
                             .with_note("a contract's hooks are called on an implementation (a `module`) or on a value of the contract's type")
                     }
+                    TypeKind::Record(_) if self.typed.is_value_type(id) => {
+                        Diagnostic::error(span, format!("`{name}` is a type, not a value"))
+                    }
                     TypeKind::Record(r) => {
                         let how = if r.base.is_some() {
                             format!("wrap a value with `{name}(...)`")
@@ -488,7 +491,7 @@ impl Checker<'_> {
                 );
                 Type::Error
             }
-            Some(Res::Builtin(b @ (Builtin::Bool | Builtin::Date | Builtin::DateTime))) => {
+            Some(Res::Builtin(b @ (Builtin::Date | Builtin::DateTime))) => {
                 self.err(Diagnostic::error(
                     span,
                     format!("`{}` is a type, not a value", b.name()),
@@ -642,7 +645,7 @@ impl Checker<'_> {
             }
         }
         for (side, t) in [(a, &at), (c, &ct)] {
-            if !matches!(t, Type::Int | Type::Float | Type::Str) {
+            if !(self.typed.is_int(t) || self.typed.is_float(t) || *t == Type::Str) {
                 self.err(
                     Diagnostic::error(
                         side.span(),
@@ -656,11 +659,12 @@ impl Checker<'_> {
         if at == ct {
             return at;
         }
-        if matches!(
-            (&at, &ct),
-            (Type::Int, Type::Float) | (Type::Float, Type::Int)
-        ) {
-            let (i, f) = if at == Type::Int { (a, c) } else { (c, a) };
+        if self.conversion(&at, &ct).is_some() {
+            let (i, f) = if self.typed.is_int(&at) {
+                (a, c)
+            } else {
+                (c, a)
+            };
             let (is, fs) = (self.short(i, "..."), self.short(f, "..."));
             self.err(
                 Diagnostic::error(i.span(), format!("can't mix `int` and `float` in `{name}`"))

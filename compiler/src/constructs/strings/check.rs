@@ -12,8 +12,9 @@ impl Checker<'_> {
     pub(crate) fn format_spec(&mut self, x: v::Expr, t: &Type, spec: &FormatSpec) {
         let text = self.snippet(spec.span).to_string();
         let shown = self.short(x, "x");
+        let (int, float) = (self.typed.is_int(t), self.typed.is_float(t));
         if let Some(n) = spec.precision {
-            if matches!(t, Type::Int | Type::Str) {
+            if int || *t == Type::Str {
                 let at = text.find('.').map_or(spec.span, |i| {
                     Span::new(spec.span.file, spec.span.start + i, spec.span.end)
                 });
@@ -21,7 +22,7 @@ impl Checker<'_> {
                     at,
                     format!("format spec `.{n}f` needs a `float`, but this is `{t}`"),
                 );
-                if *t == Type::Int {
+                if int {
                     d = d.with_note(format!("convert first, as in `{{float({shown}):.{n}f}}`"));
                 }
                 self.err(d);
@@ -29,8 +30,9 @@ impl Checker<'_> {
             }
         }
         match t {
-            Type::Int | Type::Error => {}
-            Type::Float | Type::Str => {
+            _ if int => {}
+            Type::Error => {}
+            _ if float || *t == Type::Str => {
                 let part = if spec.zero {
                     "0"
                 } else if spec.grouping {
@@ -62,7 +64,9 @@ impl Checker<'_> {
             }
             _ => {
                 let note = match t {
-                    Type::Bool => format!("use `str({shown})` to format `True`/`False`"),
+                    t if self.typed.is_bool(t) => {
+                        format!("use `str({shown})` to format `True`/`False`")
+                    }
                     Type::Optional(_) | Type::None => format!(
                         "check for `None` first, or format the text: `{{str({shown}):{text}}}`"
                     ),
@@ -100,7 +104,7 @@ impl Checker<'_> {
             self.synth_args(args);
             return Type::Error;
         };
-        let (names, ret) = method.signature();
+        let (names, ret) = method.signature(&self.typed);
         let want = names.len();
         let what = match want {
             0 => "no arguments".to_string(),

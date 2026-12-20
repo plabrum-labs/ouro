@@ -2,6 +2,8 @@
 
 use crate::List;
 
+pub use crate::arith::*;
+
 /// `enumerate(xs)`: each element with its index.
 pub fn enumerate<T: Clone>(xs: List<T>) -> List<(i64, T)> {
     xs.as_slice()

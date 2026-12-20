@@ -128,6 +128,7 @@ fn floats_like_python_repr() {
 
 #[test]
 fn floor_semantics() {
+    use crate::arith::*;
     assert_eq!(floor_div(7, 2), Some(3));
     assert_eq!(floor_div(-7, 2), Some(-4));
     assert_eq!(floor_div(7, -2), Some(-4));
@@ -140,15 +141,15 @@ fn floor_semantics() {
         line: 1,
         col: 1,
     };
-    assert_eq!(modulo(7, 3, &loc), 1);
-    assert_eq!(modulo(-7, 3, &loc), 2);
-    assert_eq!(modulo(7, -3, &loc), -2);
-    assert_eq!(modulo(-7, -3, &loc), -1);
-    assert_eq!(modulo(i64::MIN, -1, &loc), 0);
-    assert_eq!(pow(2, 10, &loc), 1024);
-    assert_eq!(pow(-1, 1 << 40, &loc), 1);
-    assert_eq!(pow(0, 0, &loc), 1);
-    assert_eq!(pow(-2, 63, &loc), i64::MIN);
+    assert_eq!(int_mod_at(7, 3, &loc), 1);
+    assert_eq!(int_mod_at(-7, 3, &loc), 2);
+    assert_eq!(int_mod_at(7, -3, &loc), -2);
+    assert_eq!(int_mod_at(-7, -3, &loc), -1);
+    assert_eq!(int_mod_at(i64::MIN, -1, &loc), 0);
+    assert_eq!(int_pow_at(2, 10, &loc), 1024);
+    assert_eq!(int_pow_at(-1, 1 << 40, &loc), 1);
+    assert_eq!(int_pow_at(0, 0, &loc), 1);
+    assert_eq!(int_pow_at(-2, 63, &loc), i64::MIN);
 }
 
 #[test]

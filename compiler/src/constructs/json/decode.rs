@@ -11,9 +11,9 @@ impl Gen<'_> {
     /// An `Option<t>` expression decoding `v` (a `&Value` expression).
     pub(crate) fn dec(&mut self, t: &Type, v: &str, depth: usize) -> String {
         match t {
-            Type::Int => format!("j::decode_int({v}, __p)"),
-            Type::Float => format!("j::decode_float({v}, __p)"),
-            Type::Bool => format!("j::decode_bool({v}, __p)"),
+            Type::Rust(n, _) if &**n == "i64" => format!("j::decode_int({v}, __p)"),
+            Type::Rust(n, _) if &**n == "f64" => format!("j::decode_float({v}, __p)"),
+            Type::Rust(n, _) if &**n == "bool" => format!("j::decode_bool({v}, __p)"),
             Type::Str => format!("j::decode_str({v}, __p)"),
             Type::Date => format!("j::decode_date({v}, __p)"),
             Type::DateTime => format!("j::decode_datetime({v}, __p)"),
@@ -46,6 +46,10 @@ impl Gen<'_> {
                 format!(
                     "match j::expect_object({v}, __p) {{ ::std::option::Option::None => ::std::option::Option::None, ::std::option::Option::Some(__items) => {{ let mut {out} = ::std::vec::Vec::new(); let mut {ok} = true; for ({k}, {x}) in __items.iter() {{ __p.push_field({k}); match {body} {{ ::std::option::Option::Some(__y) => {out}.push((::ouro_rt::Str::from({k}.as_str()), __y)), ::std::option::Option::None => {ok} = false }} __p.pop(); }} if {ok} {{ ::std::option::Option::Some(::ouro_rt::Dict::from_vec({out})) }} else {{ ::std::option::Option::None }} }} }}"
                 )
+            }
+            Type::Named(id, ..) if self.typed.is_value_type(*id) => {
+                let base = self.typed.erase(t);
+                self.dec(&base, v, depth)
             }
             Type::Named(..) => {
                 let n = self.json_type(t);

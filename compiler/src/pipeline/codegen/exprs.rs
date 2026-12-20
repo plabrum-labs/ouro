@@ -121,15 +121,11 @@ impl Gen<'_> {
                 }
                 let v = self.expr(operand);
                 if let Some(call) = self.typed.operators.get(&op_span) {
-                    return self.operator_call(call, self.ty(operand).clone(), &[v]);
+                    return self.operator_call(call, self.ty(operand).clone(), &[v], op_span);
                 }
-                match (op, self.ty(operand)) {
-                    (UnaryOp::Not, _) => format!("(!{v})"),
-                    (UnaryOp::Invert, _) => unreachable!("`~` reached codegen without a contract"),
-                    (UnaryOp::Neg, Type::Int) => {
-                        format!("::ouro_rt::neg({v}, {})", self.loc(op_span))
-                    }
-                    (UnaryOp::Neg, _) => format!("(-{v})"),
+                match op {
+                    UnaryOp::Not => format!("(!{v})"),
+                    _ => unreachable!("`{op:?}` reached codegen without a contract"),
                 }
             }
             v::Expr::Binary(b) => self.binary(bin_op(b), b.op().span(), b.lhs(), b.rhs()),
@@ -301,6 +297,11 @@ impl Gen<'_> {
             CallKind::Wrap(id) => {
                 let built = self.expr(args[0].value());
                 self.checked_value(id, span, built)
+            }
+            CallKind::Convert(call) => {
+                let x = args[0].value();
+                let v = self.expr(x);
+                self.operator_call(&call, self.ty(x).clone(), &[v], span)
             }
             CallKind::FnValue => {
                 let pass_with = std::mem::take(&mut self.pass_with);
@@ -573,28 +574,9 @@ impl Gen<'_> {
                     .collect();
                 format!("::ouro_rt::print(&[{}])", vals.join(", "))
             }
-            Builtin::Int => {
-                let v = self.expr(args[0].value());
-                format!("::ouro_rt::float_to_int({v}, {})", self.loc(call.span()))
-            }
-            Builtin::Float => {
-                let v = self.expr(args[0].value());
-                format!("({v} as f64)")
-            }
             Builtin::Str => {
                 let v = self.expr(args[0].value());
                 format!("::ouro_rt::to_str(&{v})")
-            }
-            Builtin::CheckedAdd
-            | Builtin::CheckedSub
-            | Builtin::CheckedMul
-            | Builtin::CheckedDiv
-            | Builtin::CheckedMod => {
-                let callee = format!("::ouro_rt::{}", b.name());
-                self.ordered_call(&callee, None, &["a", "b"], args, None)
-            }
-            Builtin::CheckedPow => {
-                self.ordered_call("::ouro_rt::checked_pow", None, &["base", "exp"], args, None)
             }
             Builtin::Exp => self.ordered_call("f64::exp", None, &["x"], args, None),
             Builtin::Log => self.ordered_call("f64::ln", None, &["x"], args, None),
@@ -634,7 +616,7 @@ impl Gen<'_> {
             Builtin::Sum => {
                 let v = self.expr(args[0].value());
                 match self.ty(call) {
-                    Type::Int => format!("::ouro_rt::sum_int(&{v}, {})", self.loc(call.span())),
+                    t if self.typed.is_int(t) => format!("::ouro_rt::sum_int(&{v}, {})", self.loc(call.span())),
                     _ => format!("::ouro_rt::sum_float(&{v})"),
                 }
             }
@@ -655,7 +637,6 @@ impl Gen<'_> {
                     _ => unreachable!("`range` with {} arguments reached codegen", vals.len()),
                 }
             }
-            Builtin::Bool => unreachable!("`bool(...)` reached codegen"),
             Builtin::Replace => unreachable!("`replace` is a special call"),
         }
     }

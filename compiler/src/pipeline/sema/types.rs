@@ -1,8 +1,8 @@
 //! The type representation, the flattening optional constructor, and the
 //! one subtyping relation.
 //!
-//! Reachable today: `int`, `float`, `bool`, `str`, `None`, `T | None`, and
-//! named types (records and enums). Type aliases are expanded when annotations are lowered
+//! Reachable today: `str`, `None`, `T | None`, and named types (records and
+//! enums, `int`, `float` and `bool` among them). Type aliases are expanded when annotations are lowered
 //! and never appear here.
 
 use std::cell::RefCell;
@@ -34,9 +34,6 @@ pub struct TypeParamId(pub u32);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Type {
-    Int,
-    Float,
-    Bool,
     Str,
     /// A calendar date.
     Date,
@@ -116,7 +113,7 @@ pub fn union_of(members: Vec<Type>) -> Type {
             _ => {}
         }
     }
-    out.sort_by_key(|t| (t.def_id(), t.to_string()));
+    out.sort_by_key(|t| (t.declared_id(), t.to_string()));
     let value = match out.len() {
         0 => {
             return if has_none {
@@ -322,6 +319,16 @@ impl Type {
     }
 
     /// The declaration of a named type.
+    /// The declaration that orders `self` in a union: none for the
+    /// language's own types (`int` and the other lowercase names), which
+    /// come first.
+    fn declared_id(&self) -> Option<DefId> {
+        match self {
+            Type::Named(_, n, _) if n.starts_with(|c: char| c.is_lowercase()) => None,
+            t => t.def_id(),
+        }
+    }
+
     pub fn def_id(&self) -> Option<DefId> {
         match self {
             Type::Named(id, _, _) => Some(*id),
@@ -341,8 +348,7 @@ impl Type {
         }
     }
 
-    /// Whether `==` is defined (the type is `Eq`). `float` is not `Eq`.
-    /// `named` says whether a named type is `Eq` (records opt in with
+    /// Whether `==` is defined (the type is `Eq`). `named` says whether a named type is `Eq` (records opt in with
     /// `implements Eq`; a record that wraps a value is `Eq` when its base
     /// is).
     pub fn is_eq(
@@ -351,14 +357,9 @@ impl Type {
         param: &dyn Fn(TypeParamId) -> bool,
     ) -> bool {
         match self {
-            Type::Int
-            | Type::Str
-            | Type::Bool
-            | Type::Date
-            | Type::DateTime
-            | Type::None
-            | Type::Error => true,
-            Type::Float | Type::Fn { .. } | Type::Rust(..) => false,
+            Type::Str | Type::Date | Type::DateTime | Type::None | Type::Error => true,
+            Type::Rust(n, _) => crate::constructs::rust::is_eq(n),
+            Type::Fn { .. } => false,
             Type::Optional(t) | Type::List(t) => t.is_eq(named, param),
             Type::Dict(k, v) => k.is_eq(named, param) && v.is_eq(named, param),
             Type::Tuple(ts) | Type::Union(ts) => ts.iter().all(|t| t.is_eq(named, param)),
@@ -369,11 +370,18 @@ impl Type {
         }
     }
 
-    /// Whether `<` is defined (the type is `Ord`): `int`, `float`, `str`,
-    /// `Date`, `DateTime`, and generic parameters declared `T: Ord`.
-    pub fn is_ord(&self, param: &dyn Fn(TypeParamId) -> bool) -> bool {
+    /// Whether `<` is defined (the type is `Ord`): `str`, `Date`,
+    /// `DateTime`, the Rust types that order, the named types `named`
+    /// accepts, and generic parameters declared `T: Ord`.
+    pub fn is_ord(
+        &self,
+        named: &dyn Fn(DefId) -> bool,
+        param: &dyn Fn(TypeParamId) -> bool,
+    ) -> bool {
         match self {
-            Type::Int | Type::Float | Type::Str | Type::Date | Type::DateTime | Type::Error => true,
+            Type::Str | Type::Date | Type::DateTime | Type::Error => true,
+            Type::Rust(n, _) => crate::constructs::rust::is_ord(n),
+            Type::Named(id, _, args) => args.is_empty() && named(*id),
             Type::Param(id, _) => param(*id),
             _ => false,
         }
@@ -579,24 +587,20 @@ impl Type {
         }
     }
 
-    /// Whether `print` and f-strings accept a value of this type.
-    pub fn is_printable(&self) -> bool {
-        self.is_printable_with(&|_| false)
-    }
-
-    /// [`Type::is_printable`], where `param` says which generic parameters
-    /// can be printed (those declared `T: Ord`).
-    pub fn is_printable_with(&self, param: &dyn Fn(TypeParamId) -> bool) -> bool {
+    /// Whether `print` and f-strings accept a value of this type: `named`
+    /// says which named types can be printed, `param` which generic
+    /// parameters (those declared `T: Ord`).
+    pub fn is_printable_with(
+        &self,
+        named: &dyn Fn(DefId) -> bool,
+        param: &dyn Fn(TypeParamId) -> bool,
+    ) -> bool {
         match self {
             Type::Param(id, _) => param(*id),
-            Type::Int
-            | Type::Float
-            | Type::Bool
-            | Type::Str
-            | Type::Date
-            | Type::DateTime
-            | Type::Error => true,
-            Type::Optional(t) => t.is_printable_with(param),
+            Type::Str | Type::Date | Type::DateTime | Type::Error => true,
+            Type::Rust(n, _) => crate::constructs::rust::is_printable(n),
+            Type::Named(id, _, args) => args.is_empty() && named(*id),
+            Type::Optional(t) => t.is_printable_with(named, param),
             _ => false,
         }
     }
@@ -716,9 +720,6 @@ pub fn join(a: &Type, b: &Type) -> Option<Type> {
 impl fmt::Display for Type {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Type::Int => f.write_str("int"),
-            Type::Float => f.write_str("float"),
-            Type::Bool => f.write_str("bool"),
             Type::Str => f.write_str("str"),
             Type::Date => f.write_str("Date"),
             Type::DateTime => f.write_str("DateTime"),

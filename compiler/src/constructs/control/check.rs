@@ -87,12 +87,12 @@ impl Checker<'_> {
 
     pub(crate) fn condition(&mut self, cond: v::Expr) {
         let t = self.synth(cond);
-        if t.is_error() || t == Type::Bool {
+        if t.is_error() || self.typed.is_bool(&t) {
             return;
         }
         let x = self.short(cond, "x");
         let suggestion = match &t {
-            Type::Int => format!("; compare explicitly, as in `{x} != 0`"),
+            t if self.typed.is_int(t) => format!("; compare explicitly, as in `{x} != 0`"),
             Type::Str => format!("; compare explicitly, as in `{x} != \"\"`"),
             Type::Optional(_) => format!("; test for a value with `{x} is not None`"),
             Type::List(_) => format!("; test for elements with `len({x}) > 0`"),

@@ -27,7 +27,7 @@ fn env() -> Vec<TypeInfo> {
         kind: TypeKind::Enum(EnumInfo {
             variants: vec![
                 v("A", vec![]),
-                v("B", vec![field("x", Type::Int)]),
+                v("B", vec![field("x", Type::Str)]),
                 v(
                     "C",
                     vec![field(
@@ -100,7 +100,7 @@ fn reachability() {
 fn ints_need_a_wildcard() {
     let types: Vec<TypeInfo> = Vec::new();
     let env = Env { types: &types };
-    let tys = [Type::Int];
+    let tys = [Type::Rust("i64".into(), Vec::new())];
     let rows = vec![
         vec![P::Ctor(Ctor::Int(0), vec![])],
         vec![P::Ctor(Ctor::Int(1), vec![])],
@@ -115,7 +115,10 @@ fn ints_need_a_wildcard() {
 fn bools_and_optionals() {
     let types: Vec<TypeInfo> = Vec::new();
     let env = Env { types: &types };
-    let tys = [Type::Optional(Box::new(Type::Bool))];
+    let tys = [Type::Optional(Box::new(Type::Rust(
+        "bool".into(),
+        Vec::new(),
+    )))];
     let some = |b| P::Ctor(Ctor::Some, vec![P::Ctor(Ctor::Bool(b), vec![])]);
     let rows = vec![vec![P::Ctor(Ctor::None, vec![])], vec![some(true)]];
     let w = missing(&env, &rows, &tys).unwrap();

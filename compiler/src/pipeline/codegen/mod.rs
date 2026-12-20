@@ -8,7 +8,7 @@
 //! the compiler introduces (`__FILE`, `__t0`, ...): functions become
 //! `f_<name>` and locals `v_<name>`. A name with non-ASCII letters is
 //! escaped (see [`mangle`]). Runtime items are always written with an
-//! absolute path (`::ouro_rt::add`), so no Ouro name can shadow them.
+//! absolute path (`::ouro_rt::sum_int`), so no Ouro name can shadow them.
 //!
 //! Enums become `e_<Name>`, a tuple struct around an `Rc` of the Rust enum
 //! `d_<Name>` whose variants are `c_<Case>`; the `Rc` makes recursive enums

@@ -55,9 +55,9 @@ impl Gen<'_> {
         let info = typed.contract(cid).expect("a contract");
         let trait_path = self.contract_trait(cid);
         let scalars = [
-            (Type::Bool, "bool"),
-            (Type::Int, "int"),
-            (Type::Float, "float"),
+            (typed.bool(), "bool"),
+            (typed.int(), "int"),
+            (typed.float(), "float"),
             (Type::Str, "str"),
             (Type::Date, "date"),
             (Type::DateTime, "datetime"),

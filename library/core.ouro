@@ -1,10 +1,165 @@
 # `core`: names that are in scope in every Ouro file, imported by none.
 #
-# It holds `Outcome`, `Show`, `Eq`, `Field`, `Iterable`, the operator
-# contracts, `enumerate` and `zip`. The compiler knows a few of these names
-# (`pipeline/sema/known.rs`), not how they work.
+# It holds `bool`, `int` and `float`, `Outcome`, `Show`, `Eq`, `Field`,
+# `Iterable`, the operator and conversion contracts, `enumerate` and `zip`.
+# The compiler knows a few of these names (`pipeline/sema/known.rs`), not how
+# they work.
 # (`Result`, `Ok` and `Err` don't exist in Ouro: a function lists what it
 # can raise with `raises`.)
+
+
+record bool(rust.bool) implements Eq:
+    """`True` or `False`. Conditions take a `bool`: there is no truthiness."""
+
+
+record int(rust.i64) implements Eq, Add[int, int], Sub[int, int], Mul[int, int], FloorDiv[int, int], Mod[int, int], Pow[int, int], Neg[int], ToFloat:
+    """
+    A whole number, 64 bits. Arithmetic traps on overflow and on division by
+    zero; `a.checked_add(b)` and the other `checked_` methods give `None`
+    instead.
+    """
+
+    def add(self, other: int) -> int:
+        return int_add_at(self, other)
+
+    def sub(self, other: int) -> int:
+        return int_sub_at(self, other)
+
+    def mul(self, other: int) -> int:
+        return int_mul_at(self, other)
+
+    # Rounds toward negative infinity, as in Python.
+    def floor_div(self, other: int) -> int:
+        return int_floor_div_at(self, other)
+
+    # Takes the sign of `other`, as in Python.
+    def mod(self, other: int) -> int:
+        return int_mod_at(self, other)
+
+    def pow(self, other: int) -> int:
+        return int_pow_at(self, other)
+
+    def neg(self) -> int:
+        return int_neg_at(self)
+
+    # `float(n)`: the nearest `float`.
+    def to_float(self) -> float:
+        return int_to_float(self)
+
+    # `self + other`, or `None` if it would overflow.
+    def checked_add(self, other: int) -> int | None:
+        return int_checked_add(self, other)
+
+    # `self - other`, or `None` on overflow.
+    def checked_sub(self, other: int) -> int | None:
+        return int_checked_sub(self, other)
+
+    # `self * other`, or `None` on overflow.
+    def checked_mul(self, other: int) -> int | None:
+        return int_checked_mul(self, other)
+
+    # `self // other`, or `None` if `other` is `0` or the result overflows.
+    def checked_div(self, other: int) -> int | None:
+        return int_checked_div(self, other)
+
+    # `self % other` with floor semantics, or `None` if `other` is `0`.
+    def checked_mod(self, other: int) -> int | None:
+        return int_checked_mod(self, other)
+
+    # `self ** exp`, or `None` if `exp < 0` or the result overflows.
+    def checked_pow(self, exp: int) -> int | None:
+        return int_checked_pow(self, exp)
+
+
+record float(rust.f64) implements Add[float, float], Sub[float, float], Mul[float, float], Div[float, float], Pow[float, float], Neg[float], ToInt:
+    """A 64-bit floating-point number. Not `Eq`: compare with a tolerance."""
+
+    def add(self, other: float) -> float:
+        return float_add(self, other)
+
+    def sub(self, other: float) -> float:
+        return float_sub(self, other)
+
+    def mul(self, other: float) -> float:
+        return float_mul(self, other)
+
+    # Division by zero gives `inf` or `nan`.
+    def div(self, other: float) -> float:
+        return float_div(self, other)
+
+    def pow(self, other: float) -> float:
+        return float_pow(self, other)
+
+    def neg(self) -> float:
+        return float_neg(self)
+
+    # Truncates toward zero. Traps on `nan` and outside the range of `int`.
+    def to_int(self) -> int:
+        return float_to_int_at(self)
+
+
+private extern def int_add_at(a: int, b: int) -> int
+
+
+private extern def int_sub_at(a: int, b: int) -> int
+
+
+private extern def int_mul_at(a: int, b: int) -> int
+
+
+private extern def int_floor_div_at(a: int, b: int) -> int
+
+
+private extern def int_mod_at(a: int, b: int) -> int
+
+
+private extern def int_pow_at(a: int, b: int) -> int
+
+
+private extern def int_neg_at(a: int) -> int
+
+
+private extern def int_to_float(a: int) -> float
+
+
+private extern def int_checked_add(a: int, b: int) -> int | None
+
+
+private extern def int_checked_sub(a: int, b: int) -> int | None
+
+
+private extern def int_checked_mul(a: int, b: int) -> int | None
+
+
+private extern def int_checked_div(a: int, b: int) -> int | None
+
+
+private extern def int_checked_mod(a: int, b: int) -> int | None
+
+
+private extern def int_checked_pow(a: int, b: int) -> int | None
+
+
+private extern def float_to_int_at(a: float) -> int
+
+
+private extern def float_add(a: float, b: float) -> float
+
+
+private extern def float_sub(a: float, b: float) -> float
+
+
+private extern def float_mul(a: float, b: float) -> float
+
+
+private extern def float_div(a: float, b: float) -> float
+
+
+private extern def float_pow(a: float, b: float) -> float
+
+
+private extern def float_neg(a: float) -> float
+
 
 # What a borrower did while a lending function had its value (see `lends`).
 enum Outcome:
@@ -49,6 +204,47 @@ extern def zip[A, B](xs: list[A], ys: list[B]) -> list[tuple[A, B]]
 # The operator contracts: a type that implements one defines the operator for
 # itself, with any result type `R` and right operand `O`. `Eq` is the one
 # whose `==` returns `bool`.
+contract Add[O, R]:
+    def add(self, other: O) -> R
+
+
+contract Sub[O, R]:
+    def sub(self, other: O) -> R
+
+
+contract Mul[O, R]:
+    def mul(self, other: O) -> R
+
+
+contract Div[O, R]:
+    def div(self, other: O) -> R
+
+
+contract FloorDiv[O, R]:
+    def floor_div(self, other: O) -> R
+
+
+contract Mod[O, R]:
+    def mod(self, other: O) -> R
+
+
+contract Pow[O, R]:
+    def pow(self, other: O) -> R
+
+
+contract Neg[R]:
+    def neg(self) -> R
+
+
+# `int(x)` and `float(x)`: a type that converts to `int` or `float`.
+contract ToInt:
+    def to_int(self) -> int
+
+
+contract ToFloat:
+    def to_float(self) -> float
+
+
 contract Equals[O, R]:
     def equals(self, other: O) -> R
 

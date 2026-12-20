@@ -23,7 +23,7 @@ impl Checker<'_> {
         if key.is_error() || self.typed.is_eq(key) {
             return;
         }
-        let note = if contains_float(key) {
+        let note = if self.contains_float(key) {
             "`float` values can't be compared for equality, because `nan == nan` is false, so they can't be keys".to_string()
         } else if matches!(key.without_none(), Type::Named(id, ..) if self.typed.record(*id).is_some() || self.typed.enum_info(*id).is_some())
         {

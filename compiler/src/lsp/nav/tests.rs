@@ -667,3 +667,12 @@ fn hover_on_a_stub_shows_its_dots() {
         Some("def later(x: int) -> int: ...")
     );
 }
+
+#[test]
+fn hover_on_a_value_type_reads_core_without_its_rust_value() {
+    let src = "def f(x: float) -> int:\n    return int(x)\n";
+    assert_eq!(
+        hover_at(src, "float", 0, 0).as_deref(),
+        Some("record float implements Add[float, float]\n\nA 64-bit floating-point number. Not `Eq`: compare with a tolerance.")
+    );
+}

@@ -3,11 +3,7 @@ use super::*;
 impl Checker<'_> {
     pub(crate) fn builtin_call(&mut self, call: v::Expr, b: Builtin, args: &[v::Arg]) -> Type {
         let name = b.name();
-        let checked = |n: &str| ParamSig {
-            name: n.into(),
-            span: None,
-            ty: Type::Int,
-        };
+        let (int, float, boolean) = (self.typed.int(), self.typed.float(), self.typed.bool());
         match b {
             Builtin::Replace => self.replace_call(call, args),
             Builtin::Date => {
@@ -26,27 +22,6 @@ impl Checker<'_> {
                 self.synth_args(args);
                 Type::Error
             }
-            Builtin::CheckedAdd
-            | Builtin::CheckedSub
-            | Builtin::CheckedMul
-            | Builtin::CheckedDiv
-            | Builtin::CheckedMod
-            | Builtin::CheckedPow => {
-                let names = if b == Builtin::CheckedPow {
-                    ["base", "exp"]
-                } else {
-                    ["a", "b"]
-                };
-                self.args(
-                    call,
-                    name,
-                    None,
-                    &[checked(names[0]), checked(names[1])],
-                    args,
-                    &mut None,
-                );
-                optional(Type::Int)
-            }
             Builtin::ParseInt => {
                 let param = ParamSig {
                     name: "s".into(),
@@ -54,7 +29,7 @@ impl Checker<'_> {
                     ty: Type::Str,
                 };
                 self.args(call, name, None, &[param], args, &mut None);
-                optional(Type::Int)
+                optional(int.clone())
             }
             Builtin::Now => {
                 self.args(call, name, None, &[], args, &mut None);
@@ -67,22 +42,22 @@ impl Checker<'_> {
                     ty: Type::Str,
                 });
                 self.args(call, name, None, &params, args, &mut None);
-                Type::Bool
+                boolean.clone()
             }
             Builtin::HostDefinition | Builtin::Collect => self.host_call(call, b, args),
             Builtin::Exp | Builtin::Log => {
                 let params = [ParamSig {
                     name: "x".into(),
                     span: None,
-                    ty: Type::Float,
+                    ty: float.clone(),
                 }];
                 self.args(call, name, None, &params, args, &mut None);
-                Type::Float
+                float.clone()
             }
             Builtin::Len => {
                 // Positional only, as in Python.
                 let Some(arg) = self.one_arg(call, name, args) else {
-                    return Type::Int;
+                    return int.clone();
                 };
                 let t = self.synth(arg);
                 match t.without_none() {
@@ -102,9 +77,9 @@ impl Checker<'_> {
                         .with_primary_label(format!("this is `{t}`")),
                     ),
                 }
-                Type::Int
+                int.clone()
             }
-            Builtin::Sum => match self.list_of(call, b, args, &[Type::Int, Type::Float]) {
+            Builtin::Sum => match self.list_of(call, b, args, &[int.clone(), float.clone()]) {
                 Type::Error => Type::Error,
                 t => t,
             },
@@ -127,7 +102,7 @@ impl Checker<'_> {
                     self.err(d);
                     return Type::Error;
                 }
-                match self.list_of(call, b, args, &[Type::Int, Type::Float, Type::Str]) {
+                match self.list_of(call, b, args, &[int.clone(), float.clone(), Type::Str]) {
                     Type::Error => Type::Error,
                     t => optional(t),
                 }
@@ -139,7 +114,7 @@ impl Checker<'_> {
                         kw.span(),
                         "`range(...)` doesn't take keyword arguments",
                     ));
-                    return Type::List(Box::new(Type::Int));
+                    return Type::List(Box::new(int.clone()));
                 }
                 let names: &[&str] = match args.len() {
                     1 => &["stop"],
@@ -154,25 +129,25 @@ impl Checker<'_> {
                             d = d.with_note("a step isn't supported; build the list with a comprehension, as in `[i * 2 for i in range(n)]`");
                         }
                         self.err(d);
-                        return Type::List(Box::new(Type::Int));
+                        return Type::List(Box::new(int.clone()));
                     }
                 };
                 for (a, n) in args.iter().zip(names) {
                     let param = ParamSig {
                         name: (*n).into(),
                         span: None,
-                        ty: Type::Int,
+                        ty: int.clone(),
                     };
                     self.check(
                         a.value(),
-                        &Type::Int,
+                        &int,
                         &Ctx::Arg {
                             func: name,
                             param: &param,
                         },
                     );
                 }
-                Type::List(Box::new(Type::Int))
+                Type::List(Box::new(int.clone()))
             }
             Builtin::Print => {
                 for a in args {
@@ -199,90 +174,7 @@ impl Checker<'_> {
                 }
                 Type::None
             }
-            Builtin::Bool => {
-                self.synth_args(args);
-                self.err(
-                    Diagnostic::error(call.span(), "`bool(...)` doesn't exist in Ouro").with_note(
-                        "Ouro has no truthiness; compare explicitly, as in `n != 0` or `s != \"\"`",
-                    ),
-                );
-                Type::Bool
-            }
-            Builtin::Int | Builtin::Float | Builtin::Str => {
-                let result = match b {
-                    Builtin::Int => Type::Int,
-                    Builtin::Float => Type::Float,
-                    _ => Type::Str,
-                };
-                let [arg] = args else {
-                    self.synth_args(args);
-                    self.err(Diagnostic::error(
-                        call.span(),
-                        format!("`{name}(...)` takes exactly one argument"),
-                    ));
-                    return result;
-                };
-                if let Some(kw) = arg.name() {
-                    self.synth(arg.value());
-                    self.err(Diagnostic::error(
-                        kw.span(),
-                        format!("`{name}(...)` doesn't take keyword arguments"),
-                    ));
-                    return result;
-                }
-                let t = self.synth(arg.value());
-                let accepted = match b {
-                    Builtin::Int => matches!(t, Type::Float),
-                    Builtin::Float => matches!(t, Type::Int),
-                    // Exactly what f-strings and `print` accept.
-                    _ => self.typed.is_printable(&t),
-                };
-                if accepted || t.is_error() {
-                    return result;
-                }
-                let what = self.describe(arg.value());
-                let d = if t.is_optional() {
-                    Diagnostic::error(arg.value().span(), format!("{what} might be `None`"))
-                        .with_primary_label(format!("this is `{t}`"))
-                        .with_note(self.maybe_none_note(arg.value()))
-                } else if t == result {
-                    Diagnostic::error(
-                        arg.value().span(),
-                        format!("{what} is already {}", article(&t)),
-                    )
-                    .with_note(format!(
-                        "`{name}(...)` is only needed to convert another type"
-                    ))
-                } else if b == Builtin::Int && t == Type::Str {
-                    Diagnostic::error(
-                        call.span(),
-                        "parsing a `str` with `int(...)` isn't supported yet",
-                    )
-                } else {
-                    let takes = match b {
-                        Builtin::Int => "`float`",
-                        Builtin::Float => "`int`",
-                        _ => {
-                            "`int`, `float`, `bool`, `str`, and optionals of those, like f-strings"
-                        }
-                    };
-                    let mut d = Diagnostic::error(
-                        arg.value().span(),
-                        format!("`{name}(...)` can't convert {}", article(&t)),
-                    )
-                    .with_primary_label(format!("this is `{t}`"))
-                    .with_note(format!("`{name}(...)` takes {takes}"));
-                    if t == Type::Bool && b == Builtin::Int {
-                        d = d.with_note(format!(
-                            "write `1 if {} else 0`",
-                            self.short(arg.value(), "b")
-                        ));
-                    }
-                    self.with_value_note(d, arg.value(), &t)
-                };
-                self.err(d);
-                result
-            }
+            Builtin::Str => self.convert_call(call, name, None, args),
         }
     }
 }

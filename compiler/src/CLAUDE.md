@@ -10,7 +10,7 @@
 
 Older code that mixes constructs is still in `pipeline/` (all of dates, for example). If a construct's folder doesn't have it, grep `pipeline/`.
 
-The shipped libraries (`orm`, `web`, `deps`, `regex`, ...) are Ouro in `library/` at the repo root; much of their API is `...` stubs still to be written. `library/core.ouro` is the implicit module every file sees (`Outcome`, `Show`, `Eq`, `Field`, `Iterable`, the operator contracts); the compiler finds the few names it relies on through `pipeline/sema/known.rs`. `library/next/` holds the next `core` (the built-in types as records) and `dates`, parsed but not registered until they replace the built-in types.
+The shipped libraries (`orm`, `web`, `deps`, `regex`, ...) are Ouro in `library/` at the repo root; much of their API is `...` stubs still to be written. `library/core.ouro` is the implicit module every file sees (`bool`, `int`, `float`, `Outcome`, `Show`, `Eq`, `Field`, `Iterable`, the operator and conversion contracts); the compiler finds the few names it relies on through `pipeline/sema/known.rs`. `library/next/` holds the rest of the next `core` (`str`, `list` and `dict` as records) and `dates`, parsed but not registered until they replace the built-in types.
 
 ## A construct folder
 
@@ -38,7 +38,7 @@ Every stage returns its output and its diagnostics, and keeps going after an err
 
 | Ouro | Rust |
 |---|---|
-| `int`, `float`, `bool` | `i64`, `f64`, `bool` |
+| `int`, `float`, `bool` (core records over `rust.i64`, ...) | `i64`, `f64`, `bool` |
 | `str` | `Rc<str>` |
 | `None`, `T \| None` | `()`, `Option<T>` |
 | `list[T]` | `ouro_rt::List<T>` over `Rc<[T]>` |
@@ -50,7 +50,7 @@ Every stage returns its output and its diagnostics, and keeps going after an err
 - Values are immutable, so sharing is free: a copy is an `Rc` increment. Ouro names get prefixes (`f_`, `v_`, `r_`), so they never clash with Rust keywords or the compiler's `__` names.
 - **Errors** are early returns; nothing unwinds. One crate-level `enum __Raised` has a variant per error type; a function that can raise returns `Result<T, __Raised>`. A failing call is a `match` that propagates with `return Err(e)` or `break 'label Err(e)` out of the innermost `try`. `main` can't raise.
 - **Tail calls**: a self call in return position makes the function a `loop` with `mut` parameters. The only mutation in generated code.
-- **Traps**: arithmetic goes through `ouro_rt` helpers that take a static `Loc` and print `runtime error: integer overflow at file.ouro:14:12`.
+- **Traps**: `int` arithmetic is core's methods over `ouro_rt` functions named `*_at`, which take a static `Loc` of the operator and print `runtime error: integer overflow at file.ouro:14:12`.
 - **Lending** (`-> T lends`, `yield`, `with`): the lender takes the borrower as a closure; cleanup is the code after `yield`. See `constructs/lending/`.
 
 ## Macros

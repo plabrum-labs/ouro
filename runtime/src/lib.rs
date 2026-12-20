@@ -32,7 +32,6 @@ mod strings;
 pub mod syntax;
 mod unions;
 
-pub use arith::*;
 pub use dates::*;
 pub use dicts::*;
 pub use lists::*;

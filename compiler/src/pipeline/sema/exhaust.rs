@@ -125,9 +125,9 @@ impl Env<'_> {
     /// Every constructor of `ty`, or `None` for a type whose values can't
     /// be listed (`int`, `str`, ...): there only a wildcard is exhaustive.
     fn all_ctors(&self, ty: &Type) -> Option<Vec<Ctor>> {
-        match ty {
+        match self.rust_value(ty) {
             Type::Optional(_) => Some(vec![Ctor::None, Ctor::Some]),
-            Type::Bool => Some(vec![Ctor::Bool(false), Ctor::Bool(true)]),
+            Type::Rust(n, _) if &**n == "bool" => Some(vec![Ctor::Bool(false), Ctor::Bool(true)]),
             Type::None => Some(vec![Ctor::None]),
             Type::List(_) => Some(vec![Ctor::Nil, Ctor::Cons]),
             Type::Tuple(ts) => Some(vec![Ctor::Tuple(ts.len())]),
@@ -142,6 +142,21 @@ impl Env<'_> {
                 _ => None,
             },
             _ => None,
+        }
+    }
+
+    /// The Rust value under `ty` when `ty` is a record over one (`bool` is
+    /// over `rust.bool`), else `ty`.
+    fn rust_value<'t>(&'t self, ty: &'t Type) -> &'t Type {
+        match ty {
+            Type::Named(id, ..) => match &self.types[id.0 as usize].kind {
+                TypeKind::Record(r) => match &r.base {
+                    Some(b @ Type::Rust(..)) => b,
+                    _ => ty,
+                },
+                _ => ty,
+            },
+            _ => ty,
         }
     }
 
@@ -350,8 +365,8 @@ pub fn missing(env: &Env, rows: &[Row], tys: &[Type]) -> Option<Vec<Ex>> {
             }
             None => Ex::Wild,
         },
-        None => match &tys[0] {
-            Type::Int => {
+        None => match env.rust_value(&tys[0]) {
+            Type::Rust(n, _) if &**n == "i64" => {
                 let mut n = 0i64;
                 while used.contains(&Ctor::Int(n)) {
                     n += 1;
