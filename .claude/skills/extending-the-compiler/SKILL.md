@@ -13,7 +13,7 @@ Principle 8 decides where code goes: a feature belongs in an Ouro library unless
 
 - A construct's code is in `compiler/src/constructs/<name>/`: `parse.rs`, `check.rs`, `codegen.rs`, `fmt.rs`, `lsp.rs`, `tests.rs`. Older code that mixes constructs is in `pipeline/`. If the folder doesn't have it, `grep -rn` for the error message or the node's `Kind`.
 - What the checker records for later stages is in `pipeline/sema/typed.rs`: `expr_types`, `calls` (a `CallKind` per call span: `Method`, `ListMethod`, `BoundHook`, ...), `coercions`, `loc_fns`. Names are in `typed.res.uses` (a span to a `Res`).
-- Shipped Ouro modules are `driver/source/library/*.ouro`, registered in `driver/source/library.rs` `MODULES`. The `ouro_testlib*` modules are test-only.
+- Shipped Ouro modules are `library/*.ouro` at the repo root, registered in `driver/source/library.rs` `MODULES`. The `ouro_testlib*` modules are test-only.
 - The runtime crate (`ouro_rt`) is `runtime/src/`. The `orm` feature (SQLite) is switched on when the generated Rust mentions an ORM path (`driver/build/mod.rs` `uses_orm`).
 
 ## A feature is done when
@@ -85,7 +85,7 @@ Useful shapes:
 
 ## Writing macros (shipped or user)
 
-What a macro gets is described in `driver/source/library/macros.ouro`: `Use` (`name`, `on`, `args`, `params`, `settings`, `functions`, `fields`, `returns`, `body`, `syntax`; a field is a `FieldDef`), `definition(name)`, `collect(target, item)` and `error(node, msg)`. A `Definition` has `implements`, `arguments("Model")` (the type arguments of one implemented contract), `wraps("int")`, `static_value("table")` (the `e` of `def table(): return e`), and a `FieldDef` has `declaration()`, the `Definition` its type names (`bare(t)` is `x` of `x | None`); all read syntax in the expand stage. Build code with `quote:`, using `{x}` and `{..xs}` holes. Read `orm.ouro` and `deps.ouro` for working macros, and `macros.ouro` (the `show`, `eq` and `json` derives) for the older hand-built style.
+What a macro gets is described in `library/macros.ouro`: `Use` (`name`, `on`, `args`, `params`, `settings`, `functions`, `fields`, `returns`, `body`, `syntax`; a field is a `FieldDef`), `definition(name)`, `collect(target, item)` and `error(node, msg)`. A `Definition` has `implements`, `arguments("Model")` (the type arguments of one implemented contract), `wraps("int")`, `static_value("table")` (the `e` of `def table(): return e`), and a `FieldDef` has `declaration()`, the `Definition` its type names (`bare(t)` is `x` of `x | None`); all read syntax in the expand stage. Build code with `quote:`, using `{x}` and `{..xs}` holes. Read `orm.ouro` and `deps.ouro` for working macros, and `macros.ouro` (the `show`, `eq` and `json` derives) for the older hand-built style.
 
 - **`Model[{x}]` in an expression quote is a type with arguments** where a type goes (`implements=[quote: Model[{id_name}]]`).
 - **Holes go anywhere a declaration has something to fill**: names (`def {n}()`, `record {n}`, `property {n}(self)`, `{n}: T = v` fields, `{n} = v` constants, `f({k}=v)`), parameter lists (`def f(self, {..ps})`), types, bases, `implements {..cs}`, a lone `{..members}` line in a record body or in a quote's declarations, and arguments (`f({..args})`). A hole of the wrong kind is an error at the hole.

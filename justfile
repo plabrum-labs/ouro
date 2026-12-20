@@ -46,7 +46,7 @@ snapshots:
 # Rewrite the section of macros.ouro made from the syntax schema (then run
 # `just builtins`)
 syntax:
-    cargo run -q -p ouro -- write-syntax compiler/src/driver/source/library/macros.ouro
+    cargo run -q -p ouro -- write-syntax library/macros.ouro
 
 # Build the Neovim parser (editors/tree-sitter-ouro/build/ouro.so)
 parser:

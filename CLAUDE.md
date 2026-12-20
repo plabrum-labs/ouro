@@ -1,6 +1,6 @@
 # Ouro
 
-A statically typed, functional language with Python's syntax. The compiler is Rust and generates Rust, which it builds into a native binary. To see the language, read the `writing-ouro` skill and the shipped libraries in `compiler/src/driver/source/library/`.
+A statically typed, functional language with Python's syntax. The compiler is Rust and generates Rust, which it builds into a native binary. To see the language, read the `writing-ouro` skill and the shipped libraries in `library/`.
 
 ## Principles
 
@@ -22,6 +22,7 @@ Finish what you start; never end with a list of follow-ups. A bug you find on th
 ## Layout
 
 - `compiler/src/`: the compiler. Read `compiler/src/CLAUDE.md` before changing it.
+- `library/`: the shipped Ouro modules (`core`, `orm`, `web`, `json`, `macros`, ...), embedded in the compiler. `next/` holds the next `core` and `dates`.
 - `runtime/`: `ouro_rt`, the crate linked into every program (arithmetic, strings, lists, dates, show, JSON, regex, SQLite and HTTP glue, macro support).
 - `builtins/`: the shipped macros compiled to Rust (`generated.rs`, written by `just builtins`).
 - `editors/tree-sitter-ouro/`: the grammar. After editing `grammar.js`, run `just grammar` and commit the generated `src/`. `editors/nvim/`: Neovim setup, not tested.

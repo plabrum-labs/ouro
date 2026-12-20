@@ -193,7 +193,7 @@ The only runtime traps are integer overflow, division by zero, stack exhaustion 
 
 ## Shipped modules
 
-Read the module's source in `compiler/src/driver/source/library/<name>.ouro` before using it:
+Read the module's source in `library/<name>.ouro` before using it:
 
 - `json`: `implements Json` on records and enums, `encode`/`decode`.
 - `checks`: validation rules that raise `Invalid`.

@@ -3,14 +3,14 @@
 ## Layout
 
 - `main.rs`: CLI entry only. `lib.rs`: crate map and the entry points (`check_file`, `compile_file`, `format_source`, `analyze_project`).
-- `driver/`: runs the pipeline and holds what every stage shares: `cli.rs`, `build/` (the generated Cargo project, rustc, the `Checked` probe), `source/` (files, module graph; `source/library/*.ouro` are the shipped Ouro modules), `diag/`, `span.rs`, `stack.rs`.
+- `driver/`: runs the pipeline and holds what every stage shares: `cli.rs`, `build/` (the generated Cargo project, rustc, the `Checked` probe), `source/` (files, module graph; `source/library.rs` embeds the shipped modules from `library/`), `diag/`, `span.rs`, `stack.rs`.
 - `pipeline/`: the stages, machinery and dispatch only: `lexer/`, `parser/`, `tree.rs` (reading the syntax tree), `sema/` (types, resolve, infer, checker, flow, exhaust, unused, `known.rs`), `codegen/`, `fmt/`.
 - `constructs/<name>/`: one folder per language construct, holding its parse, check, codegen, fmt and lsp code.
 - `lsp/`: the language server (`analysis`, `builtins`, `project`, `rpc`, `nav/`).
 
 Older code that mixes constructs is still in `pipeline/` (all of dates, for example). If a construct's folder doesn't have it, grep `pipeline/`.
 
-The shipped libraries (`orm`, `web`, `deps`, `regex`, ...) are Ouro in `driver/source/library/`; much of their API is `...` stubs still to be written. `library/core.ouro` is the implicit module every file sees (`Outcome`, `Show`, `Eq`, `Field`, `Iterable`, the operator contracts); the compiler finds the few names it relies on through `pipeline/sema/known.rs`. `library/next/` holds the next `core` (the built-in types as records) and `dates`, parsed but not registered until they replace the built-in types.
+The shipped libraries (`orm`, `web`, `deps`, `regex`, ...) are Ouro in `library/` at the repo root; much of their API is `...` stubs still to be written. `library/core.ouro` is the implicit module every file sees (`Outcome`, `Show`, `Eq`, `Field`, `Iterable`, the operator contracts); the compiler finds the few names it relies on through `pipeline/sema/known.rs`. `library/next/` holds the next `core` (the built-in types as records) and `dates`, parsed but not registered until they replace the built-in types.
 
 ## A construct folder
 
@@ -57,7 +57,7 @@ Every stage returns its output and its diagnostics, and keeps going after an err
 
 `constructs/macros/`. The expand stage runs on the linked program, module by module, until no macro use is left: top-level uses (`word name [on x] [(...)] [-> T] [: block]`, parsed in `macros/use_parse.rs`; a block whose first line is `name: T` is record fields), expression and method-position uses of imported macros, `and`/`or`/`elif` (shipped macros, no import needed), and `contract C(derive=m)`, which runs `m` for each type implementing `C` and splices the `def`s it returns as methods.
 
-- What a macro author sees is in `driver/source/library/macros.ouro`: `Syntax` (`kind`, `text`, `children`, `at`), `Use`, views (`Param`, `Setting`, `Def`, `FieldDef`, `Definition`), `error(node, msg)`, `definition(name)`, `collect(target, item)`. Code is built with `quote:` and `{x}` / `{..xs}` holes (in names, parameter lists, types, members, keyword arguments) and with builders (`Syntax.name`, `Syntax.call`, `use.as_def()`, `use.as_record(...)`), so a macro never touches a declaration's slot positions.
+- What a macro author sees is in `library/macros.ouro`: `Syntax` (`kind`, `text`, `children`, `at`), `Use`, views (`Param`, `Setting`, `Def`, `FieldDef`, `Definition`), `error(node, msg)`, `definition(name)`, `collect(target, item)`. Code is built with `quote:` and `{x}` / `{..xs}` holes (in names, parameter lists, types, members, keyword arguments) and with builders (`Syntax.name`, `Syntax.call`, `use.as_def()`, `use.as_record(...)`), so a macro never touches a declaration's slot positions.
 - One schema, `runtime/src/syntax/schema.rs`, defines every node kind and its parts (views, builders, `validate`); `just syntax` writes `Kind` and the part positions into `macros.ouro`. The parser builds that tree, expansion rewrites it, and every later stage reads it through the views. The boundary (`boundary.rs`) sends a use's nodes to the macro and checks what it returns against the schema. Received nodes get fresh span marks; the `expansions` table maps them back to the macro for messages.
 - Shipped macros are compiled into the compiler: `just builtins` writes `builtins/src/generated.rs`, and a unit test fails when it is stale. A user's macro library is built into its own program under `.ouro/macros/`, run as one process per compile talking JSON lines, with a 10 second limit. The language server builds it in the background.
 - Hygiene: locals a quote binds are renamed `name__N`; names it declares at the top level or as members keep their names. Free names in a library's quote resolve in the macro's module, and `Syntax.name(...)` and nodes taken from the use in the user's. The outermost expression an expression macro returns reports at the use.

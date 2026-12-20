@@ -481,7 +481,8 @@ impl Type {
             Type::Union(ts) => {
                 union_repeats(ts, false, map)
                     || (in_arg
-                        && Type::Union(ts.iter().map(|t| t.subst(map)).collect()) != self.subst(map))
+                        && Type::Union(ts.iter().map(|t| t.subst(map)).collect())
+                            != self.subst(map))
                     || ts.iter().any(|t| t.collapses_at(map, in_arg))
             }
             Type::Tuple(ts) => ts.iter().any(|t| t.collapses_at(map, in_arg)),
