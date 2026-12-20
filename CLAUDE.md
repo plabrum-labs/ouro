@@ -17,6 +17,8 @@ In order of priority when they conflict:
 
 Design decisions are Claude's to make, in planning, tickets and implementation: pick the option that best fits these principles, record why in a tt comment, and keep going. Ask only when no option fits them or the change is expensive to undo (removing user-facing features, changing the syntax).
 
+Finish what you start; never end with a list of follow-ups. A bug you find on the way, fix in the same piece of work, with its test. Only if it can't be fixed there, file one tt ticket and don't repeat it in your report. Don't report observations that need no action (a file still under its size limit).
+
 ## Layout
 
 - `compiler/src/`: the compiler. Read `compiler/src/CLAUDE.md` before changing it.

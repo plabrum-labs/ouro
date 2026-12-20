@@ -140,6 +140,8 @@ pub fn raising_callees(a: &Analysis, file: FileId) -> Vec<Span> {
         .copied()
         .collect();
     spans.sort_by_key(|s| (s.start, s.end));
+    // Copies of a default hook share a range and differ only in their mark.
+    spans.dedup_by_key(|s| (s.start, s.end));
     spans
 }
 

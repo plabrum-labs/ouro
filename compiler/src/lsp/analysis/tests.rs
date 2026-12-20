@@ -69,3 +69,42 @@ fn formatting_a_broken_file_gives_no_edits() {
         json!({ "line": 2, "character": 0 })
     );
 }
+
+#[test]
+fn a_raising_call_in_a_copied_default_hook_is_one_token() {
+    let src = "\
+record TooBig:
+    n: int
+
+
+def check(n: int) -> int raises TooBig:
+    if n > 10:
+        raise TooBig(n=n)
+    return n
+
+
+contract Sized:
+    def size(self) -> int
+
+    def checked(self) -> int raises TooBig:
+        return check(self.size())
+
+
+record A implements Sized:
+    n: int
+
+    def size(self) -> int:
+        return self.n
+
+
+record B implements Sized:
+    n: int
+
+    def size(self) -> int:
+        return self.n
+";
+    assert_eq!(
+        semantic_tokens(src)["data"],
+        serde_json::json!([14, 15, 5, 0, 1])
+    );
+}
