@@ -8,7 +8,7 @@
  *
  * Layout, so later forms slot in without a rewrite:
  * - `_declaration` lists the top-level forms: `def`, `record`, `type`;
- *   `enum`, `contract`, `module ... implements`, `posting`, and
+ *   `enum`, `contract`, `module ... implements`, and
  *   imports are added as further choices.
  * - The head words other than `def` (`record`, `type`, `enum`,
  *   `property`, `implements`) are soft keywords in the compiler; here they
@@ -116,7 +116,6 @@ module.exports = grammar({
       $.type_alias,
       $.contract_definition,
       $.module_definition,
-      $.posting_definition,
       $.implementation_definition,
       $.constant_definition,
       $.macro_definition,
@@ -187,7 +186,7 @@ module.exports = grammar({
       )),
     ),
 
-    /** `NAME = e` or `NAME: T = e`, at top level or in a module/posting. */
+    /** `NAME = e` or `NAME: T = e`, at top level or in a module. */
     constant_definition: $ => seq(
       optional('private'),
       field('name', $.identifier),
@@ -238,17 +237,6 @@ module.exports = grammar({
       'module',
       field('name', choice(alias($.identifier, $.type_identifier), $.hole)),
       field('relation', $.implements_clause),
-      ':',
-      field('body', $.implementation_body),
-    ),
-
-    /** `posting Name(Source):` + `id = "..."` and hooks. */
-    posting_definition: $ => seq(
-      'posting',
-      field('name', choice(alias($.identifier, $.type_identifier), $.hole)),
-      '(',
-      field('source', $._type),
-      ')',
       ':',
       field('body', $.implementation_body),
     ),

@@ -9,7 +9,7 @@ pub fn type_kind(kind: Kind) -> &'static str {
         Kind::Record => "record",
         Kind::Enum => "enum",
         Kind::Contract => "contract",
-        Kind::Module | Kind::Posting => "module",
+        Kind::Module => "module",
         Kind::Impl => "implementation",
         Kind::Type => "type alias",
         Kind::Def | Kind::Property => "function",

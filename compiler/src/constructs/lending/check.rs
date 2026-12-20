@@ -22,7 +22,7 @@ impl Checker<'_> {
             return Some(if self.typed.contract(o).is_some() {
                 "a contract hook"
             } else if self.typed.imp(o).is_some() {
-                "a hook of a module or posting"
+                "a hook of a module"
             } else {
                 "a method"
             });

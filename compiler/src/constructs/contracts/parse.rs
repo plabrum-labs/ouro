@@ -1,4 +1,3 @@
-use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use ouro_rt::syntax::{view as v, Kind, Node};
 
@@ -6,8 +5,7 @@ use crate::pipeline::lexer::TokenKind as T;
 use crate::pipeline::parser::{reserved_message, DeclDraft, HookCtx, PResult, Parser, Recover};
 
 impl Parser<'_> {
-    /// `contract C[T]:`, `module X implements C[A]:` or `posting X(Source):`,
-    /// then an indented body of constants and hooks.
+    /// `contract C[T]:` or `module X implements C[A]:`, then an indented body of constants and hooks.
     pub(crate) fn hook_decl(&mut self) -> Option<DeclDraft> {
         let head = self.bump();
         let start = head.span.start;
@@ -20,12 +18,7 @@ impl Parser<'_> {
                 HookCtx::Contract,
                 "a contract name after `contract`",
             ),
-            "module" => (Kind::Module, HookCtx::Impl, "a module name after `module`"),
-            _ => (
-                Kind::Posting,
-                HookCtx::Posting,
-                "a rule name after `posting`",
-            ),
+            _ => (Kind::Module, HookCtx::Impl, "a module name after `module`"),
         };
         let name = self.decl_name(what)?;
         let mut decl = DeclDraft::new(kind, head.span, name);
@@ -117,18 +110,11 @@ impl Parser<'_> {
                     ));
                 }
             }
-            Kind::Impl => {
+            _ => {
                 if matches!(self.peek(), T::Name(w) if w == "implements") {
                     decl.relation = Some(self.one_implements()?);
                 } else {
                     return Err(self.expected("`implements` and a contract after the type"));
-                }
-            }
-            _ => {
-                self.expect(&T::LParen, "`(` and the source type after the rule name")?;
-                decl.value = Some(self.type_expr()?);
-                if !self.eat(&T::RParen) {
-                    return Err(self.expected("`)` after the source type"));
                 }
             }
         }
@@ -156,21 +142,6 @@ impl Parser<'_> {
         });
         if nested.is_err() {
             self.skip_rest_of_block();
-        }
-        if let Some(base) = decl.value.as_ref().filter(|_| decl.kind == Kind::Posting) {
-            let base = &self.src[base.span.start..base.span.end];
-            for f in members.iter().filter(|m| m.kind == Kind::Field) {
-                {
-                    self.diags.push(
-                        Diagnostic::error(
-                            f.span,
-                            format!("`{}` wraps one `{base}`, so it can't declare fields", decl.name.text),
-                        )
-                        .with_note("the wrapped value is `.value`; for more fields, declare a record with its fields in the body"),
-                    );
-                }
-            }
-            members.retain(|m| m.kind != Kind::Field);
         }
         decl.members = members;
         Ok(())

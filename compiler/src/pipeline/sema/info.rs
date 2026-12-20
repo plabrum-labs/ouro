@@ -27,8 +27,6 @@ pub struct FuncSig {
     pub raises: Vec<Type>,
     pub raises_spans: Vec<Span>,
     pub raises_span: Option<Span>,
-    /// A posting hook that left its signature out: the contract's set.
-    pub raises_inherited: bool,
 }
 
 impl FuncSig {
@@ -42,7 +40,6 @@ impl FuncSig {
             raises: Vec::new(),
             raises_spans: Vec::new(),
             raises_span: None,
-            raises_inherited: false,
         }
     }
 }
@@ -93,7 +90,7 @@ pub enum TypeKind {
     },
     /// `contract C[T]:` ...
     Contract(ContractInfo),
-    /// `module X implements C[A]:` or `posting X(S):`: a named, stateless
+    /// `module X implements C[A]:`: a named, stateless
     /// implementation of a contract. Used as a value, it has the type
     /// `C[A]`.
     Impl(ImplInfo),
@@ -123,15 +120,13 @@ pub struct HookInfo {
     pub required: bool,
 }
 
-/// What an implementation (`module ... implements`, `posting`) supplies.
+/// What an implementation (`module ... implements`) supplies.
 #[derive(Clone, Debug, Default)]
 pub struct ImplInfo {
     /// The contract implemented; `None` after an error.
     pub contract: Option<DefId>,
     /// The contract's type arguments.
     pub args: Vec<Type>,
-    /// A `posting` declaration.
-    pub posting: bool,
     /// The hooks it defines, by name.
     pub funcs: Vec<(String, FuncId)>,
     /// The constants it defines: name, and the index of the member.

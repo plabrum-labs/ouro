@@ -386,7 +386,7 @@ impl<'a> Formatter<'a> {
             return Doc::Concat(out);
         }
         let has_body = match d.kind() {
-            Kind::Type | Kind::Posting => d.value().is_some(),
+            Kind::Type => d.value().is_some(),
             Kind::Value => d.init().is_some(),
             _ => true,
         };
@@ -408,7 +408,7 @@ impl<'a> Formatter<'a> {
 
     fn decl_inner(&mut self, d: v::DeclParts, limit: usize) -> Doc {
         match d.kind() {
-            Kind::Record | Kind::Contract | Kind::Module | Kind::Impl | Kind::Posting => {
+            Kind::Record | Kind::Contract | Kind::Module | Kind::Impl => {
                 return self.record(d, limit)
             }
             Kind::Enum => return self.enum_decl(d, limit),

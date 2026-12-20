@@ -1,12 +1,11 @@
 //! Contracts and their implementations: building [`ContractInfo`] and
 //! [`ImplInfo`], hook signatures, conformance checks, and hook calls.
 //!
-//! A `module X implements C[Arg]` or `posting X(Source)` is checked against
+//! A `module X implements C[Arg]` is checked against
 //! the contract: every required hook and constant is present, each hook's
 //! signature matches the contract's after substituting the type arguments,
 //! and no hook or constant is declared that the contract doesn't have.
-//! Errors point at the implementation's declaration or at the hook. A
-//! `posting` hook may leave its annotations out; they are the contract's.
+//! Errors point at the implementation's declaration or at the hook.
 
 use crate::pipeline::tree::{v, Kind};
 use std::collections::HashMap;
@@ -18,7 +17,7 @@ use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::*;
 use crate::pipeline::sema::typed::*;
-use crate::pipeline::sema::types::{subst_raises, DefId, Type};
+use crate::pipeline::sema::types::{DefId, Type};
 
 /// `def name(a: A, b: B) -> R`, for notes.
 fn hook_text(name: &str, params: &[ParamSig], ret: &Type) -> String {
@@ -87,7 +86,7 @@ impl Checker<'_> {
         info
     }
 
-    /// What `module X implements C[A]` / `posting X(S)` declares: the
+    /// What `module X implements C[A]` declares: the
     /// contract it implements, its hooks and its constants.
     pub(crate) fn impl_info(
         &mut self,
@@ -95,11 +94,7 @@ impl Checker<'_> {
         index: usize,
         members: &HashMap<(usize, usize), FuncId>,
     ) -> ImplInfo {
-        let posting = decl.kind() == Kind::Posting;
-        let mut info = ImplInfo {
-            posting,
-            ..ImplInfo::default()
-        };
+        let mut info = ImplInfo::default();
         let quiet = decl.broken().is_some();
         if decl.kind() == Kind::Impl {
             info.target = Some(match decl.value() {
@@ -107,61 +102,16 @@ impl Checker<'_> {
                 None => Type::Error,
             });
         }
-        let ty = if posting {
-            let m = self.typed.res.module_of_file(decl.name().span().file);
-            match self.typed.res.scopes[m].posting {
-                None => {
-                    if !quiet {
-                        self.err(
-                            Diagnostic::error(
-                                head_span(decl),
-                                "`posting` isn't available in this file",
-                            )
-                            .with_note("import it first: `from ledger import posting`"),
-                        );
-                    }
-                    Type::Error
+        let ty = match implemented(decl).next() {
+            Some(target) if decl.kind() == Kind::Impl => match self.type_contract_named(target) {
+                Some(c) => {
+                    let args = self.contract_args(target, c);
+                    self.contract_type(c, &args)
                 }
-                Some(cid) => {
-                    let source = match decl.value() {
-                        Some(v) => self.lower(v, quiet),
-                        None => Type::Error,
-                    };
-                    let nparams = self.typed.types[cid.0 as usize].params.len();
-                    if source.is_error() {
-                        Type::Error
-                    } else if nparams != 1 {
-                        let c = &self.typed.types[cid.0 as usize];
-                        let msg = format!(
-                            "`{}` must take exactly one type parameter (the source type) to be used by `posting`",
-                            c.name
-                        );
-                        let span = c.span;
-                        self.err(
-                            Diagnostic::error(head_span(decl), msg)
-                                .with_label(span, "the contract is declared here"),
-                        );
-                        Type::Error
-                    } else {
-                        let c = &self.typed.types[cid.0 as usize];
-                        Type::Named(cid, c.name.as_str().into(), vec![source])
-                    }
-                }
-            }
-        } else {
-            match implemented(decl).next() {
-                Some(target) if decl.kind() == Kind::Impl => {
-                    match self.type_contract_named(target) {
-                        Some(c) => {
-                            let args = self.contract_args(target, c);
-                            self.contract_type(c, &args)
-                        }
-                        None => self.lower(target, quiet),
-                    }
-                }
-                Some(target) => self.lower(target, quiet),
-                None => Type::Error,
-            }
+                None => self.lower(target, quiet),
+            },
+            Some(target) => self.lower(target, quiet),
+            None => Type::Error,
         };
         match ty {
             Type::Named(id, _, args)
@@ -255,7 +205,7 @@ impl Checker<'_> {
         let mut params: Vec<ParamSig> = Vec::new();
         let ret;
         let mut tparams = Vec::new();
-        let raises_out: (Vec<Type>, Vec<Span>, Option<Span>, bool);
+        let raises_out: (Vec<Type>, Vec<Span>, Option<Span>);
         if in_contract {
             tparams = self.typed.types[owner.0 as usize].params.clone();
             let mark = self.tparams.len();
@@ -282,8 +232,7 @@ impl Checker<'_> {
                 Some(t) => self.lower(t, quiet),
                 None => Type::Error,
             };
-            let (r, sp, whole) = self.hook_raises(decl, quiet);
-            raises_out = (r, sp, whole, false);
+            raises_out = self.hook_raises(decl, quiet);
             self.tparams.truncate(mark);
         } else {
             let imp = self.typed.imp(owner).cloned().unwrap_or_default();
@@ -349,7 +298,6 @@ impl Checker<'_> {
                     raises,
                     raises_spans,
                     raises_span,
-                    raises_inherited: false,
                 });
             };
             let hsig = self.typed.sigs[hook_func.0 as usize].clone()?;
@@ -429,18 +377,12 @@ impl Checker<'_> {
                 }
             }
             ret = want_ret;
-            raises_out = if decl.ret().is_none() {
-                (subst_raises(&hsig.raises, &map), Vec::new(), None, true)
-            } else {
-                let (r, sp, whole) = self.hook_raises(decl, quiet);
-                self.check_hook_raises(&cty, decl, hook_func, &map, &r, &sp);
-                (r, sp, whole, false)
-            };
+            let (r, sp, whole) = self.hook_raises(decl, quiet);
+            self.check_hook_raises(&cty, decl, hook_func, &map, &r, &sp);
+            raises_out = (r, sp, whole);
         }
         self.set_param_types(decl, &params);
-        // Posting hooks that left the return type out take the contract's
-        // `raises`; otherwise it is as written, within the contract's.
-        let (raises, raises_spans, raises_span, raises_inherited) = raises_out;
+        let (raises, raises_spans, raises_span) = raises_out;
         ok.then_some(FuncSig {
             params,
             ret,
@@ -449,7 +391,6 @@ impl Checker<'_> {
             raises,
             raises_spans,
             raises_span,
-            raises_inherited,
         })
     }
 
@@ -495,12 +436,11 @@ impl Checker<'_> {
         let cinfo = self.typed.contract(cid).cloned().expect("a contract");
         let cty = self.contract_type(cid, &imp.args);
         let map = self.typed.types[cid.0 as usize].instance(&imp.args);
-        let what = if imp.posting { "posting" } else { "module" };
         let me = decl.name().text();
         let called = if let Some(target) = &imp.target {
             format!("`{target} implements {cty}`")
         } else {
-            format!("`{what} {me}`")
+            format!("`module {me}`")
         };
         if imp.target.is_some() {
             self.check_coherence(id);
@@ -510,40 +450,22 @@ impl Checker<'_> {
         for c in &cinfo.consts {
             let ty = c.ty.subst(&map);
             let Some(&(_, m)) = imp.consts.iter().find(|(n, _)| *n == c.name) else {
-                let d = if imp.posting && c.name == "id" {
+                self.err(
                     Diagnostic::error(
                         decl.name().span(),
-                        format!("`posting {me}` needs an explicit `id`"),
-                    )
-                    .with_note("write `id = \"...\"` in the body; the rule's ledger identity stays the same if the name changes")
-                } else {
-                    Diagnostic::error(
-                        decl.name().span(),
-                        format!("`{what} {me}` doesn't define the constant `{}`", c.name),
+                        format!("`module {me}` doesn't define the constant `{}`", c.name),
                     )
                     .with_note(format!(
                         "`{cty}` requires `{}: {ty}`; write `{} = ...`",
                         c.name, c.name
-                    ))
-                };
-                self.err(d);
+                    )),
+                );
                 continue;
             };
             let Some(v::Member::Const(cn)) = decl.members().items().nth(m) else {
                 continue;
             };
-            if imp.posting && c.name == "id" {
-                if !matches!(cn.value(), v::Expr::Str(_) | v::Expr::ErrorExpr(_)) {
-                    self.err(
-                        Diagnostic::error(
-                            cn.value().span(),
-                            "the `id` of a `posting` must be a string literal",
-                        )
-                        .with_note("a literal keeps the rule's identity stable and searchable"),
-                    );
-                    continue;
-                }
-            } else if !is_constant(cn.value()) && !matches!(cn.value(), v::Expr::ErrorExpr(_)) {
+            if !is_constant(cn.value()) && !matches!(cn.value(), v::Expr::ErrorExpr(_)) {
                 self.err(
                     Diagnostic::error(
                         cn.value().span(),
@@ -604,66 +526,6 @@ impl Checker<'_> {
                 );
             }
         }
-
-        if imp.posting {
-            self.check_descriptor(id);
-        }
-    }
-
-    /// The `PostingDescriptor[S]` record that a `posting`'s `descriptor`
-    /// is built from: declared next to the `PostingRule` contract, with the
-    /// fields `id: str` and `rule: PostingRule[S]`. Reports a problem once,
-    /// at the posting, and returns the record and the descriptor's type.
-    pub(crate) fn descriptor_type(&mut self, imp_id: DefId) -> Option<(DefId, Type)> {
-        let imp = self.typed.imp(imp_id)?.clone();
-        let cid = imp.contract?;
-        let m = self.typed.res.type_module(cid);
-        let Some(Item::Type(did)) = self.typed.res.scopes[m]
-            .own
-            .get("PostingDescriptor")
-            .copied()
-        else {
-            return None;
-        };
-        let info = &self.typed.types[did.0 as usize];
-        let TypeKind::Record(r) = &info.kind else {
-            return None;
-        };
-        let shaped = info.params.len() == 1
-            && r.fields.len() == 2
-            && r.fields[0].name == "id"
-            && r.fields[0].ty == Type::Str
-            && r.fields[1].name == "rule"
-            && r.fields[1].ty
-                == Type::Named(
-                    cid,
-                    self.typed.types[cid.0 as usize].name.as_str().into(),
-                    vec![Type::Param(
-                        info.params[0].id,
-                        info.params[0].name.as_str().into(),
-                    )],
-                );
-        if !shaped {
-            return None;
-        }
-        Some((
-            did,
-            Type::Named(did, info.name.as_str().into(), imp.args.clone()),
-        ))
-    }
-
-    pub(crate) fn check_descriptor(&mut self, imp_id: DefId) {
-        if self.descriptor_type(imp_id).is_some() {
-            return;
-        }
-        let decl = self.typed.res.type_parts(self.tree, imp_id);
-        self.err(
-            Diagnostic::error(
-                head_span(decl),
-                "`posting` needs a `PostingDescriptor` record next to the `PostingRule` contract",
-            )
-            .with_note("declare `record PostingDescriptor[S]` with the fields `id: str` and `rule: PostingRule[S]`"),
-        );
     }
 
     /// The implementation a name or qualified name refers to (`X` in

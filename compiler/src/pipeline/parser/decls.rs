@@ -95,10 +95,7 @@ impl Parser<'_> {
                     self.error_at(span, reserved_message("for"));
                     self.skip_to_top_level();
                 }
-                T::Name(w)
-                    if matches!(w.as_str(), "contract" | "module" | "posting")
-                        && self.named_next() =>
-                {
+                T::Name(w) if matches!(w.as_str(), "contract" | "module") && self.named_next() => {
                     if let Some(d) = self.hook_decl() {
                         decls.push(d);
                     }

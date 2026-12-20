@@ -60,15 +60,6 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
     if let Some(&t) = a.typed.type_refs.get(&span) {
         return type_decl(a, t, span);
     }
-    if let Some(&crate::pipeline::sema::typed::Access::Descriptor(imp)) =
-        a.typed.accesses.get(&span)
-    {
-        let info = &a.typed.types[imp.0 as usize];
-        return found(
-            Some(format!("posting {}: its descriptor", info.name)),
-            Some(info.span),
-        );
-    }
     for (s, acc) in a.typed.accesses.iter() {
         if let Some((fs, name)) = date_field(*s, acc) {
             if fs == span {
@@ -176,7 +167,7 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
     found(None, None)
 }
 
-/// A hook defined in a `module` or `posting`: it goes to the hook declared
+/// A hook defined in a `module`: it goes to the hook declared
 /// in the contract, and hovers as the contract's signature with the
 /// contract's type parameters replaced by the implementation's arguments.
 pub(super) fn hook_of_contract(a: &Analysis, span: Span) -> Option<Found> {
@@ -361,14 +352,7 @@ pub(super) fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
             );
             match &i.target {
                 Some(target) => format!("{target} implements {ty}"),
-                None => {
-                    let word = if decl.kind() == crate::pipeline::tree::Kind::Posting {
-                        "posting"
-                    } else {
-                        "module"
-                    };
-                    format!("{word} {name} implements {ty}")
-                }
+                None => format!("module {name} implements {ty}"),
             }
         }),
     };

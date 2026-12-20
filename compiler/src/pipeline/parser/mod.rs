@@ -186,13 +186,11 @@ pub(crate) enum HookCtx {
     Impl,
     /// `Type implements C:` outside a declaration: its hooks are methods.
     Ext,
-    /// `posting`: parameter and return annotations may be left out.
-    Posting,
 }
 
 /// Top-level head words other than `def`. They are not reserved: they start
 /// a declaration only at the start of a top-level line, followed by a name.
-pub(super) const TYPE_HEADS: &[&str] = &["record", "type", "enum", "contract", "module", "posting"];
+pub(super) const TYPE_HEADS: &[&str] = &["record", "type", "enum", "contract", "module"];
 
 pub(crate) struct Parser<'a> {
     pub(crate) file: FileId,

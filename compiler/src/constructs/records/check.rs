@@ -256,19 +256,6 @@ impl Checker<'_> {
             self.typed.expr_types.insert(base.span(), Type::Error);
             return self.variant_value(e, id, name);
         }
-        // `X.descriptor` of a `posting X`.
-        if let Some(imp) = self.impl_name(base) {
-            if name.text() == "descriptor" && self.typed.imp(imp).is_some_and(|i| i.posting) {
-                self.typed.expr_types.insert(base.span(), Type::Error);
-                self.typed
-                    .accesses
-                    .insert(e.span(), Access::Descriptor(imp));
-                return match self.descriptor_type(imp) {
-                    Some((_, t)) => t,
-                    None => Type::Error,
-                };
-            }
-        }
         if let Some(t) = self.method_value(e, base, name) {
             return t;
         }

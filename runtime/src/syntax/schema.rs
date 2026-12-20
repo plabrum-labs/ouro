@@ -412,7 +412,7 @@ syntax! {
 
     decls [
         Def "def", Record "record", Property "property", Type "type", Value "value",
-        Enum "enum", Contract "contract", Module "module", Posting "posting",
+        Enum "enum", Contract "contract", Module "module",
         Use "use", Macro "macro", Impl "impl",
     ] {
         head: opt Keyword,
@@ -450,7 +450,7 @@ syntax! {
         Pattern "a pattern":
             PWild PBind PLit PNone PCtor POr PAs PParen PTuple PList PError;
         Decl "a declaration":
-            Def Record Property Type Value Enum Contract Module Posting Use Macro Impl;
+            Def Record Property Type Value Enum Contract Module Use Macro Impl;
         Member "a declaration or a field": [Decl] Field Const Hole;
         Target "a name, `_` or names to bind": Name Discard Targets;
         Arm "a `case`": Case Hole;

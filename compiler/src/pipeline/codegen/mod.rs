@@ -410,7 +410,7 @@ impl Gen<'_> {
                     self.line("");
                     self.ext_impl_decl(id);
                 }
-                Kind::Contract | Kind::Module | Kind::Posting => {
+                Kind::Contract | Kind::Module => {
                     let id = (0..res.type_decls.len())
                         .find(|&t| res.type_decls[t] == i)
                         .map(|t| DefId(t as u32))

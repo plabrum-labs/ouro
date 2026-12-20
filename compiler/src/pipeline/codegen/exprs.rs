@@ -55,11 +55,6 @@ impl Gen<'_> {
                     let targs = self.instance(e.span());
                     return self.build_variant(id, i, &[], &targs);
                 }
-                if let Access::Descriptor(imp) = self.typed.accesses[&e.span()] {
-                    let me = &self.typed.types[imp.0 as usize].name;
-                    let m = self.typed.res.type_module(imp);
-                    return format!("{}()", item_path(self.typed, m, &mangle("p", me)));
-                }
                 if let Access::Method(f) = self.typed.accesses[&e.span()] {
                     return self.func_value(f, self.method_path(f), e);
                 }
@@ -72,7 +67,6 @@ impl Gen<'_> {
                         let k = &self.typed.contract(cid).expect("a contract").consts[i];
                         format!("({b}).{}.clone()", mangle("v", &k.name))
                     }
-                    Access::Descriptor(_) => unreachable!("handled above"),
                     Access::Field(..) => {
                         let read = format!("({b}).0.{}.clone()", mangle("v", name.text()));
                         let bt = self.ty(base);

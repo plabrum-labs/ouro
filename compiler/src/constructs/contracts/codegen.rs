@@ -238,8 +238,7 @@ impl Gen<'_> {
     }
 
     /// An implementation: its hooks as functions taking the contract value
-    /// first, a function `i_X` that builds the contract value, and for a
-    /// `posting` the function `p_X` behind `X.descriptor`.
+    /// first, and a function `i_X` that builds the contract value.
     pub(crate) fn impl_decl(&mut self, id: DefId) {
         let typed = self.typed;
         let imp = typed.imp(id).expect("an implementation");
@@ -353,23 +352,6 @@ impl Gen<'_> {
         self.line("}");
         self.indent -= 1;
         self.line("}");
-        if imp.posting {
-            let (did, dty) = self.descriptor_of(id);
-            let i = mangle("i", me);
-            let fields = [
-                format!("{}: {i}().{}.clone()", mangle("v", "id"), mangle("v", "id")),
-                format!("{}: {i}()", mangle("v", "rule")),
-            ];
-            let built = self.build(did, &fields, &imp.args);
-            self.line("");
-            self.line(&format!(
-                "pub(crate) fn {}() -> {} {{",
-                mangle("p", me),
-                rust_type(&dty, typed)
-            ));
-            self.line(&format!("    {built}"));
-            self.line("}");
-        }
     }
 
     /// `T implements C:` outside `T`'s declaration: each hook as a generic
@@ -433,22 +415,5 @@ impl Gen<'_> {
         let name = &self.typed.types[id.0 as usize].name;
         let m = self.typed.res.type_module(id);
         format!("{}()", item_path(self.typed, m, &mangle("i", name)))
-    }
-
-    /// The `PostingDescriptor` record of a `posting` and its type.
-    pub(crate) fn descriptor_of(&self, imp: DefId) -> (DefId, Type) {
-        let typed = self.typed;
-        let info = typed.imp(imp).expect("an implementation");
-        let cm = typed.res.type_module(info.contract.expect("a contract"));
-        let Some(crate::pipeline::sema::resolve::Item::Type(did)) =
-            typed.res.scopes[cm].own.get("PostingDescriptor").copied()
-        else {
-            unreachable!("a checked posting has a descriptor record")
-        };
-        let name = &typed.types[did.0 as usize].name;
-        (
-            did,
-            Type::Named(did, name.as_str().into(), info.args.clone()),
-        )
     }
 }

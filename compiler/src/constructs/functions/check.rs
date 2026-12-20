@@ -139,7 +139,6 @@ impl Checker<'_> {
                 raises,
                 raises_spans,
                 raises_span,
-                raises_inherited: false,
             });
         }
         // `main`, if present, must be `def main() -> None`.
@@ -328,7 +327,7 @@ impl Checker<'_> {
             used: HashSet::new(),
             is_main: self.typed.res.main_func() == Some(id),
             unsure: false,
-            exempt: in_contract || sig.as_ref().is_some_and(|s| s.raises_inherited),
+            exempt: in_contract,
             lends: decl.lends().map(|_| sig.as_ref().is_some_and(|s| s.lends)),
         });
         self.frames.clear();

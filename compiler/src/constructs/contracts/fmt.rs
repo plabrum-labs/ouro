@@ -3,7 +3,7 @@ use crate::pipeline::fmt::Formatter;
 use crate::pipeline::tree::v;
 
 impl Formatter<'_> {
-    /// `name = value` in a `module` or `posting`.
+    /// `name = value` in a `module`.
     pub(crate) fn constant(&mut self, c: v::Const) -> Doc {
         let end = c.span().end;
         let mut out = vec![text(c.name().text()), text(" = ")];

@@ -166,7 +166,6 @@ pub fn head_word(k: Kind) -> &'static str {
         Kind::Enum => "enum",
         Kind::Contract => "contract",
         Kind::Module => "module",
-        Kind::Posting => "posting",
         Kind::Macro => "macro",
         Kind::Impl => "implements",
         Kind::Use => "form",

@@ -163,7 +163,6 @@ impl Checker<'_> {
                 | Access::Variant(..)
                 | Access::Date(_)
                 | Access::ContractConst(..)
-                | Access::Descriptor(_)
                 | Access::Method(_)
                 | Access::FieldRef(..) => None,
             },

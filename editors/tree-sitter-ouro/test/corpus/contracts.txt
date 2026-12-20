@@ -1,7 +1,7 @@
 ================
 contract and module
 ================
-from ledger import posting, Entry
+from ledger import Account, Entry
 import domain.invoices
 
 contract Greeter[T]:
@@ -15,14 +15,8 @@ contract Greeter[T]:
 module Friendly implements Greeter[Person]:
     id = "friendly"
 
-    def name(subject):
+    def name(subject: Person) -> str:
         return subject.first
-
-posting Rule(Invoice):
-    id = "rule"
-
-    def entries(invoice):
-        return []
 
 ---
 
@@ -83,28 +77,14 @@ posting Rule(Invoice):
         name: (identifier)
         parameters: (parameters
           (parameter
-            name: (identifier)))
+            name: (identifier)
+            type: (type_identifier)))
+        return_type: (type_identifier)
         body: (block
           (return_statement
             value: (attribute
               object: (identifier)
-              attribute: (identifier)))))))
-  (posting_definition
-    name: (type_identifier)
-    source: (type_identifier)
-    body: (implementation_body
-      (constant_definition
-        name: (identifier)
-        value: (string
-          (string_content)))
-      (function_definition
-        name: (identifier)
-        parameters: (parameters
-          (parameter
-            name: (identifier)))
-        body: (block
-          (return_statement
-            value: (list)))))))
+              attribute: (identifier))))))))
 
 ================================================================================
 Contract type parameters

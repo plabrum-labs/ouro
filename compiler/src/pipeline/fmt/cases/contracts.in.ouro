@@ -1,4 +1,4 @@
-from   ledger import posting,Entry
+from   ledger import Account,Entry
 import domain.invoices
 LIMIT=10
 private   RATE : int=3
@@ -11,10 +11,6 @@ module Friendly implements Greeter[Person]:
     id="friendly"
     def name(subject:Person)->str:
         return subject.first
-posting Rule( Invoice ):
-    id = "rule"
-    def entries(invoice):
-        return []
 
 
 contract Describe( derive = describe_derive ):

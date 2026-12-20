@@ -450,7 +450,7 @@ impl Checker<'_> {
                     }
                     TypeKind::Contract(_) => {
                         Diagnostic::error(span, format!("`{name}` is a contract, not a value"))
-                            .with_note("a contract's hooks are called on an implementation (`module` or `posting`) or on a value of the contract's type")
+                            .with_note("a contract's hooks are called on an implementation (a `module`) or on a value of the contract's type")
                     }
                     TypeKind::Record(r) => {
                         let how = if r.base.is_some() {

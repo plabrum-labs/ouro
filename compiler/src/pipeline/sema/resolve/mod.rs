@@ -253,9 +253,6 @@ pub struct ModScope {
     /// Imported names that couldn't be brought in (reported); uses of them
     /// are not reported again.
     pub poisoned: std::collections::HashSet<String>,
-    /// `from ledger import posting` brings the `posting` form into scope:
-    /// this is the `PostingRule` contract of the module it came from.
-    pub posting: Option<DefId>,
     /// `from checks import Checked` (the shipped `checks` module): the
     /// `Invalid` record of that module, which a checked record raises.
     pub checked: Option<DefId>,

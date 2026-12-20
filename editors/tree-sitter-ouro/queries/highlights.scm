@@ -137,7 +137,6 @@
 (type_parameter name: (type_identifier) @type.definition)
 (contract_definition name: (type_identifier) @type.definition)
 (module_definition name: (type_identifier) @type.definition)
-(posting_definition name: (type_identifier) @type.definition)
 (function_signature name: (identifier) @function.method)
 (implementation_body
   (function_definition name: (identifier) @function.method))
@@ -177,7 +176,6 @@
 "fn" @keyword.function
 "property" @keyword.function
 ["record" "type" "enum" "contract" "module"] @keyword.type
-"posting" @keyword
 "private" @keyword.modifier
 ["import" "from"] @keyword.import
 "implements" @keyword

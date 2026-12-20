@@ -145,7 +145,6 @@ enum Kind implements Eq:
     Enum
     Contract
     Module
-    Posting
     Use
     Macro
     Impl

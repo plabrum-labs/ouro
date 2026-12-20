@@ -42,14 +42,6 @@ impl<'a> Resolver<'a> {
                 ImportKind::From { path, names } => {
                     let target_name = path.dotted();
                     for name in names {
-                        // `from ledger import posting`: the `posting` form,
-                        // checked against the module's `PostingRule`.
-                        if name.name == "posting" {
-                            if let Some(contract) = self.posting_contract(target) {
-                                self.res.scopes[m].posting = Some(contract);
-                                continue;
-                            }
-                        }
                         if name.name == "collect" && self.is_library(target, "macros") {
                             if self.check_import_name(m, name, None) {
                                 self.res.scopes[m]
@@ -157,17 +149,6 @@ impl<'a> Resolver<'a> {
     fn is_library(&self, m: usize, name: &str) -> bool {
         let module = &self.program.modules[m];
         module.library && module.name == name
-    }
-
-    /// The contract `PostingRule` declared in module `m`, if it declares
-    /// one: what the `posting` form checks against.
-    pub(super) fn posting_contract(&self, m: usize) -> Option<DefId> {
-        match self.res.scopes[m].own.get("PostingRule")? {
-            Item::Type(id) if self.res.type_node(self.tree, *id).kind == Kind::Contract => {
-                Some(*id)
-            }
-            _ => None,
-        }
     }
 
     /// Whether `name` may be brought into module `m` (it is not already

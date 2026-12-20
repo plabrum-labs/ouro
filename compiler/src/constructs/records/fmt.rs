@@ -33,13 +33,6 @@ impl Formatter<'_> {
             }
             self.last_end = rel.span().end;
         }
-        if d.kind() == Kind::Posting {
-            let source = d.value().unwrap();
-            out.push(text("("));
-            out.push(self.type_expr(source));
-            out.push(text(")"));
-            self.last_end = self.last_end.max(source.span().end);
-        }
         // `record InvoiceId(str)`: no body.
         if d.kind() == Kind::Record && d.members().items().len() == 0 && d.doc().is_none() {
             self.last_end = d.span().end;

@@ -93,12 +93,6 @@ module Friendly implements Greeter[Person]:
     def name(subject: Person) -> str:
         return subject.first
 
-posting Rule(Invoice):
-    id = "rule"
-
-    def entries(invoice):
-        return []
-
 [T: Describe] T | None implements Describe:
     def describe(self) -> str:
         return "none"

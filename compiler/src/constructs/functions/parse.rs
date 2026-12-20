@@ -90,15 +90,6 @@ impl Parser<'_> {
             };
             let name_tok = self.bump();
             let name = Node::leaf(Kind::Name, &n, name_tok.span);
-            // A posting hook's parameter may be left without a type: it is
-            // the contract's.
-            if self.hooks == HookCtx::Posting && !self.at(&T::Colon) {
-                params.push(Self::param_node(name.span, name, None, None));
-                if !self.eat(&T::Comma) && !self.at(&T::RParen) {
-                    return Err(self.expected("`,` or `)` in the parameter list"));
-                }
-                continue;
-            }
             // A method's `self` is written without a type, in a quote too.
             if (member || !self.quotes.is_empty())
                 && matches!(self.hooks, HookCtx::None | HookCtx::Contract | HookCtx::Ext)
@@ -153,8 +144,6 @@ impl Parser<'_> {
             if self.at(&T::Raises) {
                 decl.raises = Some(self.raises_clause()?);
             }
-        } else if self.hooks == HookCtx::Posting {
-            // The return type is the contract's.
         } else if !decl.header_error {
             decl.header_error = true;
             let at = Span::point(self.file, rparen.span.end);

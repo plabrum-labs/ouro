@@ -3378,10 +3378,6 @@
           "named": true
         },
         {
-          "type": "posting_definition",
-          "named": true
-        },
-        {
           "type": "record_definition",
           "named": true
         },
@@ -3841,74 +3837,6 @@
           "named": true
         }
       ]
-    }
-  },
-  {
-    "type": "posting_definition",
-    "named": true,
-    "fields": {
-      "body": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "implementation_body",
-            "named": true
-          }
-        ]
-      },
-      "name": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "hole",
-            "named": true
-          },
-          {
-            "type": "type_identifier",
-            "named": true
-          }
-        ]
-      },
-      "source": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "function_type",
-            "named": true
-          },
-          {
-            "type": "generic_type",
-            "named": true
-          },
-          {
-            "type": "hole",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "rust_type",
-            "named": true
-          },
-          {
-            "type": "type_identifier",
-            "named": true
-          },
-          {
-            "type": "union_type",
-            "named": true
-          }
-        ]
-      }
     }
   },
   {
@@ -5221,10 +5149,6 @@
   {
     "type": "pass_statement",
     "named": true
-  },
-  {
-    "type": "posting",
-    "named": false
   },
   {
     "type": "private",

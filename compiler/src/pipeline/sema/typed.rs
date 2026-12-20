@@ -25,8 +25,6 @@ pub enum Access {
     /// A constant of a contract (`rule.id`, `X.id`, `Self.id`): the
     /// contract and the constant's index.
     ContractConst(DefId, usize),
-    /// `X.descriptor` of a `posting X`.
-    Descriptor(DefId),
     /// `Record.method` used as a function value: the method.
     Method(FuncId),
     /// `Record.field` outside a call: a `Field[Record, T]` for the field's

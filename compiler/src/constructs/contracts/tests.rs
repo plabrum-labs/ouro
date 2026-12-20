@@ -1,12 +1,12 @@
 use crate::pipeline::parser::tests::{messages, parse_ok};
 use crate::pipeline::sema::checker::tests::{errs, errs_ok};
-use crate::pipeline::tree::{params, relation, v, Kind};
+use crate::pipeline::tree::{relation, v, Kind};
 
 #[test]
-fn contracts_modules_and_postings() {
-    let src = "contract C[T]:\n    id: str\n    def req(x: T) -> str\n    def dflt(x: T) -> str:\n        return Self.req(x)\n\nmodule M implements C[int]:\n    id = \"m\"\n\n    def req(x: int) -> str:\n        return \"\"\n\nposting P(int):\n    id = \"p\"\n\n    def req(x):\n        return \"\"\n";
+fn contracts_and_modules() {
+    let src = "contract C[T]:\n    id: str\n    def req(x: T) -> str\n    def dflt(x: T) -> str:\n        return Self.req(x)\n\nmodule M implements C[int]:\n    id = \"m\"\n\n    def req(x: int) -> str:\n        return \"\"\n";
     let m = parse_ok(src);
-    assert_eq!(m.len(), 3);
+    assert_eq!(m.len(), 2);
     let c = v::DeclParts(&m[0]);
     assert_eq!(c.kind(), Kind::Contract);
     assert_eq!(c.tparams().items().len(), 1);
@@ -26,20 +26,11 @@ fn contracts_modules_and_postings() {
         imp.members().items().next(),
         Some(v::Member::Const(_))
     ));
-    let p = v::DeclParts(&m[2]);
-    assert_eq!(p.kind(), Kind::Posting);
-    assert!(p.value().is_some());
-    let Some(v::Member::Decl(hook)) = p.members().items().nth(1) else {
-        panic!("a hook")
-    };
-    let hook = hook.parts();
-    assert!(params(hook).unwrap()[0].ty().is_none());
-    assert!(hook.ret().is_none());
 }
 
 #[test]
 fn hook_errors() {
-    // Annotations are required outside a posting.
+    // Hook annotations are required.
     assert!(!messages("module M implements C[int]:\n    def f(x):\n        return 1\n").is_empty());
     // A hook without a body is only for contracts.
     assert!(!messages("module M implements C[int]:\n    def f(x: int) -> int\n").is_empty());

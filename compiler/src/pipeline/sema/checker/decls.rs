@@ -14,7 +14,7 @@ impl Checker<'_> {
                 Kind::Record => TypeKind::Record(RecordInfo::default()),
                 Kind::Enum => TypeKind::Enum(EnumInfo::default()),
                 Kind::Contract => TypeKind::Contract(ContractInfo::default()),
-                Kind::Module | Kind::Posting | Kind::Impl => TypeKind::Impl(ImplInfo::default()),
+                Kind::Module | Kind::Impl => TypeKind::Impl(ImplInfo::default()),
                 _ => TypeKind::Alias {
                     target: Type::Error,
                 },
@@ -102,7 +102,7 @@ impl Checker<'_> {
             } else if decl.kind() == Kind::Contract {
                 let info = self.contract_info(decl, self.typed.res.type_decls[i], &members);
                 self.typed.types[i].kind = TypeKind::Contract(info);
-            } else if matches!(decl.kind(), Kind::Module | Kind::Posting | Kind::Impl) {
+            } else if matches!(decl.kind(), Kind::Module | Kind::Impl) {
                 let info = self.impl_info(decl, self.typed.res.type_decls[i], &members);
                 self.typed.types[i].kind = TypeKind::Impl(info);
             }
