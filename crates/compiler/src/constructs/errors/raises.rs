@@ -588,6 +588,7 @@ impl Checker<'_> {
             _ => match self.typed.calls.get(&call.span()) {
                 Some(CallKind::Method { func, .. }) => Some(*func),
                 Some(CallKind::ImplHook(f)) => Some(*f),
+                Some(CallKind::BoundHook { hook, .. }) => Some(*hook),
                 Some(CallKind::Hook) => match func {
                     v::Expr::Attr(a) => match self.typed.member_refs.get(&a.name().span()) {
                         Some(MemberRef::Func(f)) => Some(*f),

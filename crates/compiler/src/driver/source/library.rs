@@ -27,6 +27,26 @@ const MODULES: &[(&str, &str)] = &[
     ),
     ("regex", include_str!("../../../../../library/regex.ouro")),
     ("web", include_str!("../../../../../library/web.ouro")),
+    (
+        "web_actions",
+        include_str!("../../../../../library/web_actions.ouro"),
+    ),
+    (
+        "web_listing",
+        include_str!("../../../../../library/web_listing.ouro"),
+    ),
+    (
+        "web_pages",
+        include_str!("../../../../../library/web_pages.ouro"),
+    ),
+    (
+        "web_routes",
+        include_str!("../../../../../library/web_routes.ouro"),
+    ),
+    (
+        "web_syntax",
+        include_str!("../../../../../library/web_syntax.ouro"),
+    ),
 ];
 
 /// Whether the test-only modules can be imported.

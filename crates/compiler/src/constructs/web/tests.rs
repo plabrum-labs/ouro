@@ -5,7 +5,7 @@ use crate::{check_project, ProjectSpec, SourceMap};
 
 fn errors(body: &str) -> Vec<String> {
     let src = format!(
-        "from deps import Scope, dependency\nfrom json import Json, Names\nfrom web import Route, Request, Response, detail, router\n\n\nrecord Post implements Json:\n    id: int\n\n\nrecord Gone:\n    status: int = 410\n\n\n{body}"
+        "from deps import Scope, dependency\nfrom json import Json, Names\nfrom web import ActionGroup, ActionResult, Route, Request, Response, action, detail, router\n\n\nrecord Post implements Json:\n    id: int\n\n\nrecord Gone:\n    status: int = 410\n\n\n{body}"
     );
     let main = PathBuf::from("/proj/main.ouro");
     let texts = HashMap::from([(main.clone(), src)]);
@@ -74,9 +74,29 @@ fn run_needs_a_return_type() {
 }
 
 #[test]
-fn a_detail_has_no_settings_yet() {
+fn a_detail_takes_only_actions() {
     let src = "detail get_post(limit=3):\n    def run(post: Post) -> Post:\n        return post\n";
-    assert_eq!(errors(src), ["`detail` has no settings yet"]);
+    assert_eq!(
+        errors(src),
+        ["`detail` has no setting `limit`; it takes actions"]
+    );
+}
+
+const DETAIL_ACTIONS: &str = "post_actions: ActionGroup[Post] = ActionGroup()\n\n\n";
+
+#[test]
+fn a_detail_with_actions_checks() {
+    let src = format!("{DETAIL_ACTIONS}detail get_post(actions=post_actions):\n    def run(post: Post) -> Post:\n        return post\n");
+    assert_eq!(errors(&src), Vec::<String>::new());
+}
+
+#[test]
+fn a_detail_with_actions_needs_the_object() {
+    let src = format!("{DETAIL_ACTIONS}detail get_post(actions=post_actions):\n    def run(request: Request) -> Post:\n        return Post(id=1)\n");
+    assert_eq!(
+        errors(&src),
+        ["`actions=` offers actions on a `Post`: `run` needs a parameter of that type"]
+    );
 }
 
 #[test]
@@ -264,4 +284,217 @@ fn an_app_scoped_dependency_needs_something_provided() {
         router_errors(src),
         ["nothing provides `x` to the app-scoped `config`: add a dependency named `x` to a router"]
     );
+}
+
+#[test]
+fn an_action_group_names_its_model_in_its_declared_type() {
+    let src = "from web import ActionGroup\n\n\npost_actions: ActionGroup[Post] = ActionGroup()\n\n\ndef main() -> None:\n    a: list[Route] = post_actions.routes\n    n: int = post_actions.routes\n";
+    assert_eq!(errors(src), ["expected `int`, found `list[Route]`"]);
+}
+
+const ACTIONS: &str = "record NewPost implements Json:\n    title: str\n\n\npost_actions: ActionGroup[Post] = ActionGroup()\n\n\naction delete on post_actions(label=\"Delete\"):\n    def run(post: Post) -> ActionResult:\n        return ActionResult()\n\n\naction create on post_actions(label=\"Create\"):\n    def run(input: NewPost) -> ActionResult:\n        return ActionResult()\n\n\n";
+
+fn action_errors(body: &str) -> Vec<String> {
+    errors(&format!("{ACTIONS}{body}\n"))
+}
+
+#[test]
+fn actions_on_a_group_are_post_routes_a_row_action_on_the_id() {
+    let src = format!(
+        "from json import Json\nfrom web import ActionGroup, ActionResult, action\n\n\nrecord Post implements Json:\n    id: int\n\n\n{ACTIONS}def main() -> None:\n    pass\n"
+    );
+    let rust = crate::constructs::lending::tests::generated(&src);
+    assert!(rust.contains("\"/{id}/delete\""), "{rust}");
+    assert!(rust.contains("\"/create\""), "{rust}");
+}
+
+#[test]
+fn an_action_needs_a_label() {
+    assert_eq!(
+        action_errors("action hide on post_actions:\n    def run(post: Post) -> ActionResult:\n        return ActionResult()\n"),
+        ["`action` needs a `label=`, as in `action delete on post_actions(label=\"Delete\"):`"]
+    );
+}
+
+#[test]
+fn an_action_needs_run() {
+    assert_eq!(
+        action_errors("action hide on post_actions(label=\"Hide\"):\n    pass\n"),
+        ["`action` needs a `def run(...)`"]
+    );
+}
+
+#[test]
+fn an_action_has_only_the_known_hooks() {
+    let src = "action hide on post_actions(label=\"Hide\"):\n    def check(post: Post) -> bool:\n        return True\n\n    def run(post: Post) -> ActionResult:\n        return ActionResult()\n";
+    assert_eq!(
+        action_errors(src),
+        ["`action` has no hook `check`; it takes available, disabled, run"]
+    );
+}
+
+#[test]
+fn an_action_has_only_the_known_settings() {
+    let src = "action hide on post_actions(label=\"Hide\", color=\"red\"):\n    def run(post: Post) -> ActionResult:\n        return ActionResult()\n";
+    assert_eq!(
+        action_errors(src),
+        ["`action` has no setting `color`; it takes label, icon, confirm, priority, tool"]
+    );
+}
+
+#[test]
+fn an_action_goes_on_an_action_group() {
+    let src = "plain: int = 3\n\n\naction hide on plain(label=\"Hide\"):\n    def run(post: Post) -> ActionResult:\n        return ActionResult()\n";
+    assert_eq!(
+        errors(src),
+        ["`plain` isn't an `ActionGroup`: declare it as `plain: ActionGroup[Post] = ActionGroup()`"]
+    );
+}
+
+#[test]
+fn a_router_takes_the_routes_of_an_action_group_and_rejects_a_duplicate() {
+    assert_eq!(
+        action_errors(
+            "router posts(path=\"/posts\", routes=[*post_actions.routes, *post_actions.routes])"
+        ),
+        ["`POST /posts/{id}/delete` is already routed by `post_actions.delete`"]
+    );
+}
+
+#[test]
+fn the_app_router_checks_the_needs_of_an_action() {
+    assert_eq!(
+        action_errors("router app(routes=[*post_actions.routes])"),
+        ["nothing provides `post` to `POST /{id}/delete`: add a dependency named `post` to a router"]
+    );
+}
+
+fn listing_errors(body: &str) -> Vec<String> {
+    errors(&format!(
+        "from orm import Session, model, query\nfrom web import listing\n\n\nmodel Author(table=\"authors\"):\n    id: AuthorId\n    handle: str\n\n\nmodel Note(table=\"notes\"):\n    id: NoteId\n    author: Author\n    text: str\n\n\nrecord Item implements Json:\n    id: int\n\n\ndef item(p: Note) -> Item:\n    return Item(id=p.id.value)\n\n\n{body}"
+    ))
+}
+
+#[test]
+fn a_listing_over_a_query_is_a_post_route_under_lists() {
+    let src = "listing notes(session: Session, sort=[Note.id.desc], search=[Note.text], filters=[Note.author_id]) -> list[Item]:\n    return session.query(Note).map(item)\n\n\ndef main() -> None:\n    n: int = notes.path\n";
+    assert_eq!(listing_errors(src), ["expected `int`, found `str`"]);
+}
+
+#[test]
+fn a_listing_over_a_list_is_a_route_too() {
+    let src = "listing words() -> list[Item]:\n    return [Item(id=1)]\n\n\ndef main() -> None:\n    n: int = words.path\n";
+    assert_eq!(listing_errors(src), ["expected `int`, found `str`"]);
+}
+
+#[test]
+fn a_listing_may_return_an_empty_list_literal() {
+    let src = "listing words() -> list[Item]:\n    return []\n\n\ndef main() -> None:\n    pass\n";
+    assert_eq!(listing_errors(src), Vec::<String>::new());
+}
+
+#[test]
+fn a_listing_needs_a_return_type() {
+    assert_eq!(
+        listing_errors("listing words():\n    return [Item(id=1)]\n"),
+        ["`listing` needs a return type: `-> list[PostItem]`"]
+    );
+}
+
+#[test]
+fn a_listing_returns_a_list() {
+    assert_eq!(
+        listing_errors("listing words() -> Item:\n    return Item(id=1)\n"),
+        ["a listing returns `list[T]`, not `Item`: write `-> list[PostItem]`"]
+    );
+}
+
+#[test]
+fn a_listing_column_is_a_column_of_the_model() {
+    assert_eq!(
+        listing_errors("listing notes(session: Session, sort=[Note.nope]) -> list[Item]:\n    return session.query(Note).map(item)\n"),
+        ["`Note` has no column `nope`"]
+    );
+}
+
+#[test]
+fn a_listing_column_is_not_a_relationship() {
+    assert_eq!(
+        listing_errors("listing notes(session: Session, filters=[Note.author]) -> list[Item]:\n    return session.query(Note).map(item)\n"),
+        ["`Note.author` is a relationship, not a column; use `Note.author_id`"]
+    );
+}
+
+#[test]
+fn a_listing_column_is_not_a_related_rows() {
+    assert_eq!(
+        listing_errors("listing notes(session: Session, search=[Note.author.handle]) -> list[Item]:\n    return session.query(Note).map(item)\n"),
+        ["`search=` can't read a related row's column yet; list a column of the model itself, such as its id"]
+    );
+}
+
+#[test]
+fn only_a_sort_has_a_direction() {
+    assert_eq!(
+        listing_errors("listing notes(session: Session, search=[Note.text.desc]) -> list[Item]:\n    return session.query(Note).map(item)\n"),
+        ["`search=` takes plain columns: drop `.desc`"]
+    );
+}
+
+const NOTE_ACTIONS: &str = "note_actions: ActionGroup[Note] = ActionGroup()\n\n\n";
+
+#[test]
+fn a_listing_with_actions_checks() {
+    let src = format!("{NOTE_ACTIONS}listing notes(session: Session, actions=note_actions) -> list[Item]:\n    return session.query(Note).map(item)\n");
+    assert_eq!(listing_errors(&src), Vec::<String>::new());
+}
+
+#[test]
+fn a_listings_actions_name_an_action_group() {
+    assert_eq!(
+        listing_errors("listing words(actions=[]) -> list[Item]:\n    return [Item(id=1)]\n"),
+        ["`actions=` names an `ActionGroup`, as in `actions=post_actions`"]
+    );
+}
+
+#[test]
+fn a_listings_actions_are_those_of_the_columns_model() {
+    let src = "author_actions: ActionGroup[Author] = ActionGroup()\n\n\nlisting notes(session: Session, sort=[Note.id.desc], actions=author_actions) -> list[Item]:\n    return session.query(Note).map(item)\n";
+    assert_eq!(
+        listing_errors(src),
+        ["`actions=` offers actions on `Author` rows, but this listing's columns are `Note`'s"]
+    );
+}
+
+#[test]
+fn a_listing_with_actions_lists_rows_of_a_query() {
+    let src = format!("{NOTE_ACTIONS}listing words(actions=note_actions) -> list[Item]:\n    return [Item(id=1)]\n");
+    assert_eq!(
+        listing_errors(&src),
+        ["`list[Item]` can't be used for `S`, which must implement `ActedSource[Item, Note]`"]
+    );
+}
+
+#[test]
+fn a_listing_column_of_another_model_than_the_query_is_rejected() {
+    assert_eq!(
+        listing_errors("listing notes(session: Session, sort=[Author.handle]) -> list[Item]:\n    return session.query(Note).map(item)\n"),
+        ["`MappedQuery[Note, Item]` can't be used for `S`, which must implement `Listable[Item, Author]`"]
+    );
+}
+
+#[test]
+fn a_listing_over_a_list_takes_no_columns() {
+    assert_eq!(
+        listing_errors("listing words(sort=[Note.text]) -> list[Item]:\n    return [Item(id=1)]\n"),
+        ["`list[Item]` can't be used for `S`, which must implement `Listable[Item, Note]`"]
+    );
+}
+
+#[test]
+fn a_listing_route_answers_post_on_lists() {
+    let src = "from json import Json\nfrom orm import Session, model, query\nfrom web import listing\n\n\nmodel Note(table=\"notes\"):\n    id: NoteId\n    text: str\n\n\nrecord Item implements Json:\n    id: int\n\n\ndef item(n: Note) -> Item:\n    return Item(id=n.id.value)\n\n\nlisting notes(session: Session, search=[Note.text]) -> list[Item]:\n    return session.query(Note).map(item)\n\n\ndef main() -> None:\n    pass\n";
+    let rust = crate::constructs::lending::tests::generated(src);
+    assert!(rust.contains("\"POST\""), "{rust}");
+    assert!(rust.contains("\"/lists/notes\""), "{rust}");
 }

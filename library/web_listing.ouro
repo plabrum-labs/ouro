@@ -1,0 +1,539 @@
+# The request a listing decodes (limit, offset, search, sorts, filters) and what
+# the `listing` macro checks about its columns.
+
+from json import (
+    Json,
+    JsonValue,
+    Names,
+    Problems,
+    ValidationError,
+    parse,
+    problems_at,
+    unknown_keys,
+    wire,
+    wrong_kind,
+    at_index,
+    key_path,
+    render,
+)
+from macros import (
+    ATTR_BASE,
+    ATTR_NAME,
+    CALL_ARGS,
+    CALL_FUNC,
+    Def,
+    Kind,
+    Param,
+    Syntax,
+    Setting,
+    Use,
+    definition,
+    part,
+    type_args,
+    type_name,
+)
+from orm import Condition, Order, SqlValue, never
+from web_actions import ActionsOf, actions_of
+from web_syntax import Problem, dotted, no_syntax, type_text
+
+
+LISTING_SETTINGS = ["sort", "search", "filters", "actions"]
+
+
+record Col:
+    model: Syntax
+    field: str
+    direction: str
+    node: Syntax
+
+
+private def unknown_listing_setting(name: str) -> str:
+    return "`listing` has no setting `" + name + "`; it takes " + ", ".join(LISTING_SETTINGS)
+
+
+# The `T` of the declared `-> list[T]`.
+private def listed_item(use: Use) -> Syntax raises Problem:
+    returned = use.returns
+    if returned is None:
+        raise Problem(
+            node=use.syntax,
+            message="`listing` needs a return type: `-> list[PostItem]`",
+        )
+    args = type_args(returned)
+    if type_name(returned) != "list" or len(args) != 1:
+        raise Problem(
+            node=returned,
+            message="a listing returns `list[T]`, not `" + type_text(returned) + "`: write `-> list[PostItem]`",
+        )
+    first = args[0] except: raise Problem(node=returned, message="a listing returns `list[T]`")
+    return first
+
+
+private def is_query(p: Param) -> bool:
+    t = p.type
+    if p.name != "input" or t is None or t.kind != Kind.TName:
+        return False
+    d = definition(Syntax.name(type_name(t)))
+    return d.implements.any(fn(c) => type_name(c) == "Json")
+
+
+private def columns_of(use: Use, name: str) -> list[Col] raises Problem:
+    given = use.setting(name)
+    if given is None:
+        return []
+    if given.value.kind != Kind.List:
+        raise Problem(
+            node=given.value,
+            message="`" + name + "=` must be a list of columns, as in `" + name + "=[" + column_example(name) + "]`",
+        )
+    return [column_of(name, e) for e in given.value.children]
+
+
+private def column_example(setting: str) -> str:
+    return "Post.id.desc" if setting == "sort" else "Post.text"
+
+
+private def direction_of(e: Syntax) -> str:
+    if e.kind == Kind.Call and len(e.children[CALL_ARGS:]) == 0:
+        f = part(e, CALL_FUNC)
+        return part(f, ATTR_NAME).text if f.kind == Kind.Attr and part(f, ATTR_NAME).text in ["asc", "desc"] else ""
+    if e.kind == Kind.Attr and part(e, ATTR_NAME).text in ["asc", "desc"] and part(e, ATTR_BASE).kind == Kind.Attr:
+        return part(e, ATTR_NAME).text
+    return ""
+
+
+private def column_of(setting: str, e: Syntax) -> Col raises Problem:
+    direction = direction_of(e)
+    unwrapped = part(e, ATTR_BASE) if direction != "" and e.kind == Kind.Attr else (
+        part(part(e, CALL_FUNC), ATTR_BASE) if direction != "" else e
+    )
+    if direction != "" and setting != "sort":
+        raise Problem(
+            node=e,
+            message="`" + setting + "=` takes plain columns: drop `." + direction + "`",
+        )
+    if unwrapped.kind != Kind.Attr:
+        raise Problem(
+            node=e,
+            message="`" + setting + "=` takes columns of the listed model, as in `" + setting + "=[" + column_example(setting) + "]`",
+        )
+    base = part(unwrapped, ATTR_BASE)
+    field = part(unwrapped, ATTR_NAME).text
+    if base.kind == Kind.Attr:
+        raise Problem(
+            node=e,
+            message="`" + setting + "=` can't read a related row's column yet; list a column of the model itself, such as its id",
+        )
+    if base.kind != Kind.Name or len(definition(base).arguments("Model")) == 0:
+        raise Problem(
+            node=e,
+            message="`" + setting + "=` takes columns of a model: `" + dotted(unwrapped) + "` isn't one",
+        )
+    fields = definition(base).fields
+    known = fields if fields is not None else []
+    if len([f for f in known if f.name == "_" + field]) > 0:
+        raise Problem(
+            node=e,
+            message="`" + base.text + "." + field + "` is a relationship, not a column; use `" + base.text + "." + field + "_id`",
+        )
+    if len([f for f in known if f.name == field]) == 0:
+        raise Problem(node=e, message="`" + base.text + "` has no column `" + field + "`")
+    return Col(model=base, field=field, direction=direction, node=unwrapped)
+
+
+private def check_one_model(cols: list[Col]) -> None raises Problem:
+    first = cols[0] except: return None
+    other = cols.find(fn(c) => c.model.text != first.model.text)
+    if other is not None:
+        raise Problem(
+            node=other.node,
+            message="a listing's columns must all belong to one model: `" + first.model.text + "` and `" + other.model.text + "`",
+        )
+    return None
+
+
+private def spec_of(spec_syntax: Syntax, sorts: list[Col], searches: list[Col], filters: list[Col]) -> Syntax:
+    sortable = [sort_expr(c) for c in sorts]
+    declared = [declared_expr(c) for c in sorts]
+    searched = [c.node for c in searches]
+    filterable = [filter_expr(c) for c in filters]
+    return Syntax.call(
+        quote: Spec,
+        [],
+        [
+            Setting(name="sorts", value=quote: [{..sortable}], syntax=spec_syntax),
+            Setting(name="declared", value=quote: [{..declared}], syntax=spec_syntax),
+            Setting(name="search", value=quote: [{..searched}], syntax=spec_syntax),
+            Setting(name="filters", value=quote: [{..filterable}], syntax=spec_syntax),
+        ],
+    )
+
+
+private def sort_expr(c: Col) -> Syntax:
+    return quote: sort_column({Syntax.str(c.field)}, {c.node})
+
+
+private def declared_expr(c: Col) -> Syntax:
+    if c.direction == "desc":
+        return quote: descending({c.node})
+    return quote: ascending({c.node})
+
+
+private def filter_expr(c: Col) -> Syntax:
+    return quote: filter_column({Syntax.str(c.field)}, {c.node}, json_reader({c.node}))
+
+
+# What a listing's request may sort, search and filter by: its columns, the
+# `sort=` order every listing ends with, and how a filter value becomes a
+# condition. `M` is the listed model.
+record SortColumn[M]:
+    name: str
+    asc: Order[M]
+    desc: Order[M]
+
+
+record FilterColumn[M]:
+    name: str
+    matching: fn(JsonValue, Names) -> Condition[M] raises ValidationError
+
+
+record Spec[M]:
+    sorts: list[SortColumn[M]]
+    declared: list[Order[M]]
+    search: list[Field[M, str]]
+    filters: list[FilterColumn[M]]
+
+
+# The model of a listing that returns a plain list.
+record NoModel(int)
+
+
+# A listing's request after decoding: the page and what narrows and orders it.
+record PageRequest[M]:
+    limit: int
+    offset: int
+    orders: list[Order[M]]
+    conditions: list[Condition[M]]
+
+
+def sort_column[M, V: SqlValue](name: str, f: Field[M, V]) -> SortColumn[M]:
+    return SortColumn(name=name, asc=f.asc(), desc=f.desc())
+
+
+def ascending[M, V: SqlValue](f: Field[M, V]) -> Order[M]:
+    return f.asc()
+
+
+def descending[M, V: SqlValue](f: Field[M, V]) -> Order[M]:
+    return f.desc()
+
+
+def json_reader[M, V: Json](f: Field[M, V]) -> fn(JsonValue, Names) -> V raises ValidationError:
+    return fn(value, names) => decoded_value(f, value, names)
+
+
+private def decoded_value[M, V: Json](f: Field[M, V], value: JsonValue, names: Names) -> V raises ValidationError:
+    return V.decode(render(value), names=names)
+
+
+def filter_column[M, V: SqlValue](
+    name: str,
+    f: Field[M, V],
+    decode: fn(JsonValue, Names) -> V raises ValidationError,
+) -> FilterColumn[M]:
+    return FilterColumn(
+        name=name,
+        matching=fn(value, names) => equal_to(f, value, names, decode),
+    )
+
+
+private def equal_to[M, V: SqlValue](
+    f: Field[M, V],
+    value: JsonValue,
+    names: Names,
+    decode: fn(JsonValue, Names) -> V raises ValidationError,
+) -> Condition[M] raises ValidationError:
+    v = decode(value, names)
+    return f.is_null() if value.is_null() else f == v
+
+
+# The request body as JSON; an empty one is `{}`.
+def body_of(text: str) -> JsonValue raises ValidationError:
+    if text.strip() == "":
+        return JsonValue.Object({})
+    return parse(text)
+
+
+# The member `key` of the request body.
+def member_of(body: JsonValue, key: str) -> JsonValue raises ValidationError:
+    members = body.as_object()
+    if members is None:
+        raise ValidationError(problems=wrong_kind("", "an object", body).items)
+    found = members.get(key)
+    if found is None:
+        raise ValidationError(problems=problems_at(key, "missing").items)
+    return found
+
+
+# What a member decoded to, or the validation error of its problems.
+def checked_member[T](decoded: T | Problems) -> T raises ValidationError:
+    match decoded:
+        case Problems as bad:
+            raise ValidationError(problems=bad.items)
+        case value:
+            return value
+
+
+private LIMIT_MAX = 200
+private OFFSET_MAX = 1000000000000
+
+
+private def int_member(
+    members: dict[str, JsonValue],
+    key: str,
+    default: int,
+    low: int,
+    high: int,
+    message: str,
+) -> tuple[int, list[Problems]]:
+    none: list[Problems] = []
+    found = members.get(key)
+    if found is None:
+        return (default, none)
+    if found.is_null():
+        return (default, none)
+    n = found.as_int()
+    if n is None:
+        return (default, [wrong_kind(key, "an integer", found)])
+    if n < low or n > high:
+        return (default, [problems_at(key, message)])
+    return (n, none)
+
+
+private def text_member(
+    members: dict[str, JsonValue],
+    key: str,
+    path: str,
+    required: bool,
+) -> tuple[str | None, list[Problems]]:
+    none: list[Problems] = []
+    where = key_path(path, key)
+    found = members.get(key)
+    if found is None:
+        return (None, [problems_at(where, "missing")] if required else none)
+    if found.is_null() and not required:
+        return (None, none)
+    text = found.as_str()
+    if text is None:
+        return (None, [wrong_kind(where, "a string", found)])
+    return (text, none)
+
+
+private def unknown_of(members: dict[str, JsonValue], known: list[str], path: str) -> list[Problems]:
+    found = unknown_keys(members, known, path)
+    if found is None:
+        return []
+    return [found]
+
+
+private def unknown_column(path: str, text: str, allowed: list[str]) -> Problems:
+    return problems_at(
+        key_path(path, "column"),
+        "unknown column \"" + text + "\", expected one of " + ", ".join(allowed),
+    )
+
+
+private def sort_item[M](
+    item: JsonValue,
+    spec: Spec[M],
+    names: Names,
+    path: str,
+) -> tuple[list[Order[M]], list[Problems]]:
+    none: list[Order[M]] = []
+    members = item.as_object()
+    if members is None:
+        return (none, [wrong_kind(path, "an object", item)])
+    column, bad_column = text_member(members, "column", path, True)
+    direction, bad_direction = text_member(members, "direction", path, False)
+    problems = unknown_of(members, ["column", "direction"], path) + bad_column + bad_direction
+    wrong_direction = direction is not None and direction != "asc" and direction != "desc"
+    shown = "" if direction is None else direction
+    more = [problems_at(key_path(path, "direction"), "unknown direction \"" + shown + "\", expected \"asc\" or \"desc\"")] if wrong_direction else []
+    if column is None:
+        return (none, problems + more)
+    chosen = spec.sorts.find(fn(c) => wire(names, c.name) == column)
+    if chosen is None:
+        allowed = [wire(names, c.name) for c in spec.sorts]
+        return (none, problems + more + [unknown_column(path, column, allowed)])
+    return ([chosen.desc if direction == "desc" else chosen.asc], problems + more)
+
+
+private def sorts_of[M](
+    members: dict[str, JsonValue],
+    spec: Spec[M],
+    names: Names,
+) -> tuple[list[Order[M]], list[Problems]]:
+    none: list[Order[M]] = []
+    found = members.get("sorts")
+    if found is None:
+        return (none, [])
+    if found.is_null():
+        return (none, [])
+    items = found.as_array()
+    if items is None:
+        return (none, [wrong_kind("sorts", "an array", found)])
+    results = [sort_item(item, spec, names, at_index("sorts", i)) for i, item in enumerate(items)]
+    return ([o for os, _ in results for o in os], [p for _, ps in results for p in ps])
+
+
+private def filter_item[M](
+    item: JsonValue,
+    spec: Spec[M],
+    names: Names,
+    path: str,
+) -> tuple[list[Condition[M]], list[Problems]]:
+    none: list[Condition[M]] = []
+    members = item.as_object()
+    if members is None:
+        return (none, [wrong_kind(path, "an object", item)])
+    column, bad_column = text_member(members, "column", path, True)
+    problems = unknown_of(members, ["column", "value"], path) + bad_column
+    value = members.get("value")
+    if value is None:
+        return (none, problems + [problems_at(key_path(path, "value"), "missing")])
+    if column is None:
+        return (none, problems)
+    chosen = spec.filters.find(fn(c) => wire(names, c.name) == column)
+    if chosen is None:
+        allowed = [wire(names, c.name) for c in spec.filters]
+        return (none, problems + [unknown_column(path, column, allowed)])
+    try:
+        made = chosen.matching(value, names)
+        return ([made], problems)
+    except ValidationError as bad:
+        where = key_path(path, "value")
+        moved = [problems_at(where if p.path == "" else key_path(where, p.path), p.message) for p in bad.problems]
+        return (none, problems + moved)
+
+
+private def filters_of[M](
+    members: dict[str, JsonValue],
+    spec: Spec[M],
+    names: Names,
+) -> tuple[list[Condition[M]], list[Problems]]:
+    none: list[Condition[M]] = []
+    found = members.get("filters")
+    if found is None:
+        return (none, [])
+    if found.is_null():
+        return (none, [])
+    items = found.as_array()
+    if items is None:
+        return (none, [wrong_kind("filters", "an array", found)])
+    results = [filter_item(item, spec, names, at_index("filters", i)) for i, item in enumerate(items)]
+    return ([c for cs, _ in results for c in cs], [p for _, ps in results for p in ps])
+
+
+private def any_of[M](conditions: list[Condition[M]]) -> Condition[M]:
+    match conditions:
+        case []:
+            return never()
+        case [first, *rest]:
+            return first | any_of(rest)
+
+
+private def search_of[M](
+    members: dict[str, JsonValue],
+    spec: Spec[M],
+) -> tuple[list[Condition[M]], list[Problems]]:
+    none: list[Condition[M]] = []
+    text, bad = text_member(members, "search", "", False)
+    if text is None:
+        return (none, bad)
+    wanted = text.strip().lower()
+    if wanted == "":
+        return (none, bad)
+    if len(spec.search) == 0:
+        return (none, [problems_at("search", "this listing has no search columns")])
+    return ([any_of([f.lower().contains(wanted) for f in spec.search])], bad)
+
+
+# `body` decoded for a listing: `limit` (1 to 200, default 25), `offset`, the
+# `search` text, `sorts` and `filters`, each problem at its path; `extra` are
+# the other members the body may have.
+def decode_listing[M](
+    body: JsonValue,
+    spec: Spec[M],
+    names: Names,
+    extra: list[str],
+) -> PageRequest[M] raises ValidationError:
+    members = body.as_object()
+    if members is None:
+        raise ValidationError(problems=wrong_kind("", "an object", body).items)
+    known = ["limit", "offset", "search", "sorts", "filters"] + extra
+    limit, bad_limit = int_member(members, "limit", 25, 1, LIMIT_MAX, "must be between 1 and 200")
+    offset, bad_offset = int_member(members, "offset", 0, 0, OFFSET_MAX, "must be 0 or more")
+    searched, bad_search = search_of(members, spec)
+    orders, bad_sorts = sorts_of(members, spec, names)
+    narrowed, bad_filters = filters_of(members, spec, names)
+    problems = unknown_of(members, known, "") + bad_limit + bad_offset + bad_search + bad_sorts + bad_filters
+    items = [i for p in problems for i in p.items]
+    if len(items) > 0:
+        raise ValidationError(problems=items)
+    return PageRequest(
+        limit=limit,
+        offset=offset,
+        orders=orders,
+        conditions=searched + narrowed,
+    )
+
+
+record ListingPlan:
+    item: Syntax
+    run: Def
+    spec: Syntax
+    typed: list[Param]
+    deps: list[Param]
+    inputs: list[Param]
+    actions: ActionsOf | None
+
+
+# The checked parts of a `listing` use: the listed item, the column spec and
+# which parameters are dependencies and which the request's `input`.
+def plan_listing(use: Use) -> ListingPlan raises Problem:
+    if use.on is not None:
+        raise Problem(node=use.syntax, message="`listing` doesn't take `on`")
+    match [s for s in use.settings if s.name not in LISTING_SETTINGS]:
+        case [s, *_]:
+            raise Problem(node=s.syntax, message=unknown_listing_setting(s.name))
+        case []:
+            pass
+    item = listed_item(use)
+    run = use.as_def()
+    sorts = columns_of(use, "sort")
+    searches = columns_of(use, "search")
+    filters = columns_of(use, "filters")
+    check_one_model(sorts + searches + filters)
+    actions = actions_of(use)
+    check_actions_model(actions, sorts + searches + filters)
+    spec = spec_of(use.syntax, sorts, searches, filters) if len(sorts + searches + filters) > 0 else no_syntax()
+    typed = [p for p in run.params if p.type is not None]
+    return ListingPlan(
+        item=item,
+        run=run,
+        spec=spec,
+        typed=typed,
+        deps=[p for p in typed if not is_query(p)],
+        inputs=[p for p in typed if is_query(p)],
+        actions=actions,
+    )
+
+
+private def check_actions_model(actions: ActionsOf | None, cols: list[Col]) -> None raises Problem:
+    first = cols[0] except: return None
+    if actions is None or type_text(actions.model) == first.model.text:
+        return None
+    raise Problem(
+        node=actions.setting.syntax,
+        message="`actions=` offers actions on `" + type_text(actions.model) + "` rows, but this listing's columns are `" + first.model.text + "`'s",
+    )

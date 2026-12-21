@@ -68,6 +68,7 @@ pub(crate) fn expand_with(
         macro_uses: std::mem::take(&mut program.macro_uses),
         derive_failed: HashSet::new(),
         pending: HashSet::new(),
+        own_on: None,
         unexpanded: HashSet::new(),
         reading_deferred: false,
         spill: Vec::new(),
@@ -129,6 +130,8 @@ pub(crate) struct Expander<'a> {
     pub derive_failed: HashSet<String>,
     /// Values some unexpanded top-level use is `on`.
     pub pending: HashSet<String>,
+    /// The value the use being expanded is `on`.
+    pub own_on: Option<String>,
     /// Names of the current module's declarations not yet expanded.
     pub unexpanded: HashSet<String>,
     pub reading_deferred: bool,
@@ -196,6 +199,7 @@ impl Expander<'_> {
                     .chain(&waiting)
                     .map(|x| name_of(x).to_string())
                     .collect();
+                self.own_on = on_name(d.part("on"));
                 let mut out = Vec::new();
                 if let Some(d) = self.top(d, &mut out, 0) {
                     waiting.push(d);
@@ -305,12 +309,14 @@ impl Expander<'_> {
                 cur,
                 contributions,
                 pending,
+                own_on,
                 unexpanded,
                 ..
             } = self;
             let mut reading = super::collect::Reading {
                 contributions,
                 pending,
+                own_on: own_on.clone(),
                 unexpanded,
                 deferred: false,
             };
@@ -340,12 +346,14 @@ impl Expander<'_> {
             cur,
             contributions,
             pending,
+            own_on,
             unexpanded,
             ..
         } = self;
         let mut reading = super::collect::Reading {
             contributions,
             pending,
+            own_on: own_on.clone(),
             unexpanded,
             deferred: false,
         };

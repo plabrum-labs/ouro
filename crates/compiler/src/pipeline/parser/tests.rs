@@ -483,3 +483,11 @@ fn deepest_programs_pass_every_entry_point_on_a_small_stack() {
         assert_eq!(crate::format_source(&once).as_ref(), Ok(&once), "{shape}");
     }
 }
+
+#[test]
+fn a_qualified_type_says_to_import_the_name() {
+    assert_eq!(
+        messages("def f(m: auth.Me) -> None:\n    pass\n"),
+        ["a type is written by its name: import it with `from auth import Me` and write `Me`"]
+    );
+}

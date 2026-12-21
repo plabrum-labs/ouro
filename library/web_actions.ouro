@@ -1,0 +1,162 @@
+# What the `action` macro checks and reads from its hooks.
+
+from macros import (
+    ARG_NAME,
+    ARG_VALUE,
+    CALL_ARGS,
+    DECL_RAISES,
+    RAISES_TYPES,
+    Def,
+    Kind,
+    Param,
+    Setting,
+    Syntax,
+    Use,
+    definition,
+    part,
+    type_args,
+    type_name,
+)
+from web_syntax import Problem, alongside, last_name, literal_arg, local, type_text
+
+
+ACTION_SETTINGS = ["label", "icon", "confirm", "priority", "tool"]
+ACTION_HOOKS = ["available", "disabled", "run"]
+
+
+def present(d: Def | None) -> list[Def]:
+    if d is None:
+        return []
+    return [d]
+
+
+def action_model(group: Syntax) -> Syntax raises Problem:
+    if group.kind != Kind.Name:
+        raise Problem(node=group, message="`on` names an `ActionGroup` declared in this module")
+    d = definition(group)
+    declared = d.returns
+    ok = d.kind == Kind.Value and declared is not None and type_name(declared) == "ActionGroup"
+    if not ok or declared is None:
+        raise Problem(
+            node=group,
+            message="`" + group.text + "` isn't an `ActionGroup`: declare it as `" + group.text + ": ActionGroup[Post] = ActionGroup()`",
+        )
+    model = type_args(declared)[0] except: raise Problem(
+        node=group,
+        message="`" + group.text + "` needs its model: `" + group.text + ": ActionGroup[Post] = ActionGroup()`",
+    )
+    return model
+
+
+def check_action(use: Use) -> None raises Problem:
+    match [s for s in use.settings if s.name not in ACTION_SETTINGS]:
+        case [s, *_]:
+            raise Problem(
+                node=s.syntax,
+                message="`action` has no setting `" + s.name + "`; it takes " + ", ".join(ACTION_SETTINGS),
+            )
+        case []:
+            pass
+    match [f for f in use.functions if f.name not in ACTION_HOOKS]:
+        case [f, *_]:
+            raise Problem(
+                node=f.syntax,
+                message="`action` has no hook `" + f.name + "`; it takes " + ", ".join(ACTION_HOOKS),
+            )
+        case []:
+            pass
+    if use.setting("label") is None:
+        raise Problem(
+            node=use.syntax,
+            message="`action` needs a `label=`, as in `action delete on post_actions(label=\"Delete\"):`",
+        )
+    return None
+
+
+def check_hook(h: Def, returns: str) -> None raises Problem:
+    declared = h.returns
+    if declared is None or type_text(declared) != returns:
+        raise Problem(node=h.syntax, message="`" + h.name + "` must return `" + returns + "`")
+    return None
+
+
+def is_body(h: Def, p: Param) -> bool:
+    t = p.type
+    if h.name != "run" or p.name != "input" or t is None or t.kind != Kind.TName:
+        return False
+    d = definition(Syntax.name(type_name(t)))
+    return d.implements.any(fn(c) => type_name(c) == "Json")
+
+
+def dependency_params(h: Def) -> list[Param]:
+    return [p for p in h.params if p.type is not None and not is_body(h, p)]
+
+
+def distinct_params(ps: list[Param]) -> list[Param]:
+    none: list[Param] = []
+    return ps.fold(none, fn(acc, p) => acc if acc.any(fn(q) => q.name == p.name) else acc + [p])
+
+
+def is_model(p: Param, model: Syntax) -> bool:
+    t = p.type
+    return t is not None and type_text(t) == type_text(model)
+
+
+def hook_call(name: str, h: Def, model: Syntax | None) -> Syntax:
+    kwargs = [
+        Setting(
+            name=p.name,
+            value=Syntax.name("row") if model is not None and is_model(p, model) else Syntax.name(local(p.name)),
+            syntax=p.syntax,
+        )
+        for p in h.params
+        if p.type is not None
+    ]
+    return Syntax.call(Syntax.name(name), [], kwargs)
+
+
+def raised_types(hooks: list[Def]) -> list[Syntax]:
+    all = [t for h in hooks for t in part(h.syntax, DECL_RAISES).children[RAISES_TYPES:]]
+    none: list[Syntax] = []
+    return all.fold(none, fn(acc, t) => acc if acc.any(fn(o) => type_name(o) == type_name(t)) else acc + [t])
+
+
+# The group an `actions=` setting names and the model of its rows.
+record ActionsOf:
+    setting: Setting
+    group: Syntax
+    model: Syntax
+
+
+def actions_of(use: Use) -> ActionsOf | None raises Problem:
+    given = use.setting("actions")
+    if given is None:
+        return None
+    group = given.value
+    if group.kind != Kind.Name:
+        raise Problem(node=group, message="`actions=` names an `ActionGroup`, as in `actions=post_actions`")
+    return ActionsOf(setting=given, group=group, model=action_model(group))
+
+
+# The parameters of the group's actions that their `state` reads besides the
+# row, as the actions' stubs declare them.
+def group_state_params(group: Syntax) -> list[Param]:
+    init = definition(group).init
+    if init is None:
+        return []
+    found = [part(a, ARG_VALUE) for a in init.children[CALL_ARGS:] if part(a, ARG_NAME).text == "actions"]
+    listed = found[0] except: return []
+    none: list[Param] = []
+    return listed.children.fold(none, fn(acc, made) => acc + state_params_of(group, made))
+
+
+private def state_params_of(group: Syntax, made: Syntax) -> list[Param]:
+    name = literal_arg(made, "name")
+    given = [part(a, ARG_VALUE) for a in made.children[CALL_ARGS:] if part(a, ARG_NAME).text == "needs"]
+    needs = given[0] except: return []
+    if name is None:
+        return []
+    stub = definition(alongside(group, "needs_of_" + last_name(group) + "__" + name))
+    if stub.kind != Kind.Def:
+        return []
+    return [p for p in stub.params if p.name in [n.text for n in needs.children]]

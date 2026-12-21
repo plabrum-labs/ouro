@@ -1,0 +1,179 @@
+# What a listing answers: pages of rows from a list or a query, optionally with
+# the actions offered on each row.
+
+from json import Json, JsonValue, Names, ValidationError
+from orm import MappedQuery, Query
+from web_listing import NoModel, PageRequest, Spec, decode_listing
+
+
+# One page of a listing.
+record Page[T] implements Json:
+    items: list[T]
+    total: int
+    limit: int
+    offset: int
+    has_more: bool
+
+
+# The rows `offset` to `offset + limit` of `items`; a negative `limit` or
+# `offset` counts as 0.
+def page_of[T: Json](items: list[T], limit: int, offset: int) -> Page[T]:
+    lim = limit if limit > 0 else 0
+    off = offset if offset > 0 else 0
+    shown = items[off:off + lim]
+    return Page(
+        items=shown,
+        total=len(items),
+        limit=lim,
+        offset=off,
+        has_more=off + len(shown) < len(items),
+    )
+
+
+# The same for a query: COUNT for the total, then LIMIT and OFFSET.
+def page_of_query[T: Json](q: Query[T], limit: int, offset: int) -> Page[T]:
+    lim = limit if limit > 0 else 0
+    off = offset if offset > 0 else 0
+    total = q.count()
+    shown = q.limit(lim).offset(off).all()
+    return Page(
+        items=shown,
+        total=total,
+        limit=lim,
+        offset=off,
+        has_more=off + len(shown) < total,
+    )
+
+
+# The same for a mapped query (`session.query(Post).map(f)`): the page is
+# counted and cut in SQL, then mapped.
+def page_of_mapped[T, U: Json](q: MappedQuery[T, U], limit: int, offset: int) -> Page[U]:
+    lim = limit if limit > 0 else 0
+    off = offset if offset > 0 else 0
+    total = q.count()
+    shown = q.limit(lim).offset(off).all()
+    return Page(
+        items=shown,
+        total=total,
+        limit=lim,
+        offset=off,
+        has_more=off + len(shown) < total,
+    )
+
+
+# Where a listing's rows come from: a list, a query, or a mapped query.
+# `I` is the item and `M` the model its columns belong to.
+contract Listable[I, M]:
+    def page_of_source(self, spec: Spec[M], request: PageRequest[M]) -> Page[I]
+
+
+[T: Json] list[T] implements Listable[T, NoModel]:
+    def page_of_source(self, spec: Spec[NoModel], request: PageRequest[NoModel]) -> Page[T]:
+        return page_of(self, request.limit, request.offset)
+
+
+private def restricted[M](q: Query[M], spec: Spec[M], request: PageRequest[M]) -> Query[M]:
+    narrowed = request.conditions.fold(q, fn(acc, c) => acc.filter(c))
+    return replace(narrowed, orders=request.orders + spec.declared + narrowed.orders)
+
+
+[T: Json] Query[T] implements Listable[T, T]:
+    def page_of_source(self, spec: Spec[T], request: PageRequest[T]) -> Page[T]:
+        return page_of_query(restricted(self, spec, request), request.limit, request.offset)
+
+
+[T, U: Json] MappedQuery[T, U] implements Listable[U, T]:
+    def page_of_source(self, spec: Spec[T], request: PageRequest[T]) -> Page[U]:
+        narrowed = MappedQuery(query=restricted(self.query, spec, request), f=self.f)
+        return page_of_mapped(narrowed, request.limit, request.offset)
+
+
+# What a listing's body gives: its page, once the request is known.
+record Listed[I]:
+    page: fn(JsonValue, Names, list[str]) -> Page[I] raises ValidationError
+
+
+# A list literal takes its element type from the declared return type.
+def rows_of_list[I: Json](source: list[I]) -> Listed[I]:
+    return rows_of_plain(source)
+
+
+def rows_of_plain[I, M, S: Listable[I, M]](source: S) -> Listed[I]:
+    empty: Spec[M] = Spec(sorts=[], declared=[], search=[], filters=[])
+    return rows_of(source, empty)
+
+
+def rows_of[I, M, S: Listable[I, M]](source: S, spec: Spec[M]) -> Listed[I]:
+    return Listed(
+        page=fn(body, names, extra) => source.page_of_source(spec, decode_listing(body, spec, names, extra)),
+    )
+
+
+# An action as a client sees it; `disabled` is the reason, `None` when offered.
+# Actions are ordered by priority, then declaration; hidden ones are left out.
+record ActionView implements Json:
+    name: str
+    label: str
+    icon: str | None
+    confirm: str | None
+    priority: int
+    tool: bool
+    disabled: str | None
+
+
+# A row of a listing, or a detail, with the actions offered on it:
+# `{"item": ..., "actions": [...]}`.
+record Acted[T] implements Json:
+    item: T
+    actions: list[ActionView]
+
+
+# Where an acted listing's rows come from: a query of the model `M`, which
+# gives the actions the model row before it is mapped to the item `I`.
+contract ActedSource[I, M]:
+    def acted_page_of_source(self, spec: Spec[M], request: PageRequest[M], views: fn(M) -> list[ActionView]) -> Page[Acted[I]]
+
+
+private def acted_page[T, U: Json](rows: list[T], f: fn(T) -> U, views: fn(T) -> list[ActionView], total: int, limit: int, offset: int) -> Page[Acted[U]]:
+    lim = limit if limit > 0 else 0
+    off = offset if offset > 0 else 0
+    return Page(
+        items=[Acted(item=f(r), actions=views(r)) for r in rows],
+        total=total,
+        limit=lim,
+        offset=off,
+        has_more=off + len(rows) < total,
+    )
+
+
+[T: Json] Query[T] implements ActedSource[T, T]:
+    def acted_page_of_source(self, spec: Spec[T], request: PageRequest[T], views: fn(T) -> list[ActionView]) -> Page[Acted[T]]:
+        q = restricted(self, spec, request)
+        lim = request.limit if request.limit > 0 else 0
+        off = request.offset if request.offset > 0 else 0
+        return acted_page(q.limit(lim).offset(off).all(), fn(r) => r, views, q.count(), lim, off)
+
+
+[T, U: Json] MappedQuery[T, U] implements ActedSource[U, T]:
+    def acted_page_of_source(self, spec: Spec[T], request: PageRequest[T], views: fn(T) -> list[ActionView]) -> Page[Acted[U]]:
+        q = restricted(self.query, spec, request)
+        lim = request.limit if request.limit > 0 else 0
+        off = request.offset if request.offset > 0 else 0
+        return acted_page(q.limit(lim).offset(off).all(), self.f, views, q.count(), lim, off)
+
+
+# What an acted listing's body gives: its page, once the request and the
+# actions of a row are known.
+record ActedRows[I, M]:
+    page: fn(JsonValue, Names, list[str], fn(M) -> list[ActionView]) -> Page[Acted[I]] raises ValidationError
+
+
+def acted_rows_of_plain[I, M, S: ActedSource[I, M]](source: S) -> ActedRows[I, M]:
+    empty: Spec[M] = Spec(sorts=[], declared=[], search=[], filters=[])
+    return acted_rows_of(source, empty)
+
+
+def acted_rows_of[I, M, S: ActedSource[I, M]](source: S, spec: Spec[M]) -> ActedRows[I, M]:
+    return ActedRows(
+        page=fn(body, names, extra, views) => source.acted_page_of_source(spec, decode_listing(body, spec, names, extra), views),
+    )

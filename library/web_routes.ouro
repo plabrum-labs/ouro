@@ -1,0 +1,431 @@
+# What the `router` macro checks: its dependencies, the routes it mounts and
+# what each needs, read from the declarations the other web macros emitted.
+
+from macros import (
+    ARG_NAME,
+    ARG_VALUE,
+    ATTR_BASE,
+    ATTR_NAME,
+    CALL_ARGS,
+    CALL_FUNC,
+    SPREAD_INNER,
+    USER,
+    Kind,
+    Param,
+    Setting,
+    Syntax,
+    Use,
+    definition,
+    part,
+)
+from web_syntax import Problem, alongside, dotted, is_name, last_name, literal_arg, type_text
+
+
+record Dep:
+    item: Syntax
+    name: str
+    app: bool
+    returns: str
+    needs: list[str]
+    provider: Syntax
+
+
+record Entry:
+    item: Syntax
+    label: str
+    method: str
+    path: str
+    own: list[str]
+    needs: list[str]
+
+
+record Expected:
+    text: str
+    why: str
+
+
+ROUTES_HELP = "a route is the name of a `detail`, `listing` or `action`, or `*router.routes`"
+
+
+private def reject_unknown(use: Use) -> None raises Problem:
+    allowed = ["path", "routes", "dependencies", "guards", "names"]
+    match [s for s in use.settings if s.name not in allowed]:
+        case []:
+            return None
+        case [s, *_]:
+            raise Problem(
+                node=s.syntax,
+                message="`router` has no setting `" + s.name + "`; it takes " + ", ".join(allowed),
+            )
+
+
+private def prefix_of(path: Setting | None) -> str raises Problem:
+    if path is None:
+        return ""
+    if path.value.kind != Kind.Str:
+        raise Problem(node=path.value, message="`path=` must be a string literal")
+    return path.value.text
+
+
+private def items_of(use: Use, name: str) -> list[Syntax] raises Problem:
+    given = use.setting(name)
+    if given is None:
+        return []
+    if given.value.kind != Kind.List:
+        raise Problem(node=given.value, message="`" + name + "=` must be a list")
+    return given.value.children
+
+
+private def reject_app_scoped(deps: list[Dep], guards: list[Dep], mounted: bool) -> None raises Problem:
+    for_guards = [g for g in guards if g.app]
+    match for_guards:
+        case [g, *_]:
+            raise Problem(
+                node=g.item,
+                message="a guard runs on every request, so it can't be app-scoped",
+            )
+        case []:
+            pass
+    if not mounted:
+        return None
+    match [d for d in deps if d.app]:
+        case [d, *_]:
+            raise Problem(
+                node=d.item,
+                message="app-scoped dependencies go on the app router, the `router` without `path`",
+            )
+        case []:
+            return None
+
+
+# The name `s` names with `head` before its last segment: `auth.me` is `auth.provider_of_me`.
+private def prefixed(s: Syntax, head: str) -> Syntax:
+    if s.kind == Kind.Attr:
+        last = Syntax.name(head + part(s, ATTR_NAME).text)
+        return Syntax(kind=Kind.Attr, text="", children=[part(s, ATTR_BASE), last], at=USER)
+    return Syntax(kind=Kind.Name, text=head + s.text, children=[], at=s.at)
+
+
+# `head` + the name of `s`, read where `s` is declared or imported from.
+private def companion(s: Syntax, head: str) -> Syntax:
+    if s.kind == Kind.Attr:
+        return prefixed(s, head)
+    return Syntax(kind=Kind.Attr, text="", children=[s, Syntax.name(head + s.text)], at=s.at)
+
+
+private def need_text(p: Param) -> str:
+    if p.type is None:
+        return ""
+    return p.name + ": " + type_text(p.type)
+
+
+private def needs_of(params: list[Param]) -> list[str]:
+    return [t for t in [need_text(p) for p in params] if t != ""]
+
+
+private def need_name(need: str) -> str:
+    first = need.split(":")[0] except: return need
+    return first
+
+
+private def dependency_of(item: Syntax) -> Dep raises Problem:
+    if not is_name(item):
+        raise Problem(node=item, message="name a dependency as it was declared, as in `auth.me`")
+    help = "`" + dotted(item) + "` isn't a dependency: declare it with `dependency " + last_name(item) + "(...) -> T:`"
+    scope = definition(prefixed(item, "scope_of_"))
+    provide = definition(prefixed(item, "provide_"))
+    provider = definition(prefixed(item, "provider_of_"))
+    ok = scope.kind == Kind.Value and provide.kind == Kind.Def and provider.kind == Kind.Value
+    if not ok:
+        raise Problem(node=item, message=help)
+    chosen = scope.init
+    app = chosen is not None and part(chosen, ATTR_NAME).text == "App"
+    returned = provide.returns
+    return Dep(
+        item=item,
+        name=last_name(item),
+        app=app,
+        returns="?" if returned is None else type_text(returned),
+        needs=needs_of(provide.params),
+        provider=prefixed(item, "provider_of_"),
+    )
+
+
+# `needs` and, through the providers in `deps`, what those need: the ones nothing in `deps` provides.
+private def unresolved(needs: list[str], deps: list[Dep], guards: list[Dep]) -> list[str]:
+    none: list[str] = []
+    start = [n for g in guards for n in g.needs] + needs
+    reached = reach(start, deps, none)
+    return reached.filter(fn(n) => not deps.any(fn(d) => d.name == need_name(n)))
+
+
+private def reach(needs: list[str], deps: list[Dep], seen: list[str]) -> list[str]:
+    return needs.fold(seen, fn(acc, n) => reach_one(n, deps, acc))
+
+
+private def reach_one(need: str, deps: list[Dep], seen: list[str]) -> list[str]:
+    if seen.any(fn(s) => need_name(s) == need_name(need)):
+        return seen
+    found = deps.find(fn(d) => d.name == need_name(need))
+    if found is None:
+        return seen + [need]
+    return reach(found.needs, deps, seen + [need])
+
+
+private def need_type(need: str) -> str:
+    space = need.find(": ")
+    start = 0 if space is None else space + 2
+    return need[start:]
+
+
+private def expected(name: str, deps: list[Dep]) -> Expected | None:
+    found = deps.find(fn(d) => d.name == name)
+    if found is not None:
+        why = "the dependency `" + name + "` returns `" + found.returns + "`"
+        return Expected(text=found.returns, why=why)
+    if name == "request":
+        return Expected(text="Request", why="`request` is always a `Request`")
+    if name == "id":
+        return Expected(text="int", why="`id` is always an `int`")
+    return None
+
+
+private def check_need(need: str, deps: list[Dep], where: str, node: Syntax) -> None raises Problem:
+    name = need_name(need)
+    have = need_type(need)
+    want = expected(name, deps)
+    if want is None:
+        return None
+    if have == want.text or "?" in have or "?" in want.text:
+        return None
+    raise Problem(
+        node=node,
+        message="`" + name + "` is a `" + have + "` in " + where + ", but " + want.why,
+    )
+
+
+private def check_dep_types(d: Dep, deps: list[Dep]) -> None raises Problem:
+    where = "the dependency `" + d.name + "`"
+    own = [n for n in d.needs if need_name(n) != d.name]
+    _ = [check_need(n, deps, where, d.item) for n in own]
+    return None
+
+
+private def check_cycle(d: Dep, deps: list[Dep]) -> None raises Problem:
+    none: list[str] = []
+    others = [n for n in d.needs if need_name(n) != d.name]
+    back = [n for n in others if d.name in [need_name(r) for r in reach([n], deps, none)]]
+    first = back[0] except: return None
+    raise Problem(
+        node=d.item,
+        message="`" + d.name + "` needs itself through `" + need_name(first) + "`",
+    )
+
+
+private def check_app_dep(d: Dep, deps: list[Dep]) -> None raises Problem:
+    if not d.app:
+        return None
+    names = [need_name(n) for n in d.needs if need_name(n) != d.name]
+    _ = [check_app_need(d, n, deps) for n in names]
+    return None
+
+
+private def check_app_need(d: Dep, name: str, deps: list[Dep]) -> None raises Problem:
+    app = "the app-scoped `" + d.name + "`"
+    if name == "request" or name == "id":
+        raise Problem(node=d.item, message=app + " can't need `" + name + "`, which exists only while a request is handled")
+    found = deps.find(fn(o) => o.name == name)
+    if found is None:
+        raise Problem(node=d.item, message="nothing provides `" + name + "` to " + app + ": add a dependency named `" + name + "` to a router")
+    if not found.app:
+        raise Problem(node=d.item, message=app + " can't need the request-scoped `" + name + "`")
+    return None
+
+
+private def check_entry(e: Entry, deps: list[Dep], app: bool) -> None raises Problem:
+    where = "`" + e.method + " " + e.path + "`"
+    _ = [check_need(n, deps, where, e.item) for n in e.own]
+    if not app:
+        return None
+    _ = [check_missing(need_name(n), e, where) for n in e.needs]
+    return None
+
+
+private def check_missing(name: str, e: Entry, where: str) -> None raises Problem:
+    if name == "request":
+        return None
+    if name == "id":
+        if "{id}" in e.path:
+            return None
+        raise Problem(
+            node=e.item,
+            message="`id` exists only in a route whose path has `{id}`, but " + where + " needs it",
+        )
+    raise Problem(
+        node=e.item,
+        message="nothing provides `" + name + "` to " + where + ": add a dependency named `" + name + "` to a router",
+    )
+
+
+private def entries_of(item: Syntax, prefix: str, deps: list[Dep], guards: list[Dep]) -> list[Entry] raises Problem:
+    if item.kind == Kind.Spread:
+        return nested_entries(item, prefix, deps, guards)
+    if not is_name(item):
+        raise Problem(node=item, message=ROUTES_HELP)
+    route = definition(item)
+    init = route.init
+    if route.kind != Kind.Value or init is None or part(init, CALL_FUNC).text != "Route":
+        raise Problem(node=item, message="`" + dotted(item) + "` isn't a route: " + ROUTES_HELP)
+    method = literal_arg(init, "method")
+    path = literal_arg(init, "path")
+    if method is None or path is None:
+        raise Problem(node=item, message="`" + dotted(item) + "` has no fixed method and path")
+    stub = definition(companion(item, "needs_of_"))
+    own = needs_of(stub.params) if stub.kind == Kind.Def else []
+    return [
+        Entry(
+            item=item,
+            label=dotted(item),
+            method=method,
+            path=prefix + path,
+            own=own,
+            needs=unresolved(own, deps, guards),
+        ),
+    ]
+
+
+private def nested_entries(item: Syntax, prefix: str, deps: list[Dep], guards: list[Dep]) -> list[Entry] raises Problem:
+    inner = part(item, SPREAD_INNER)
+    ok = inner.kind == Kind.Attr and is_name(part(inner, ATTR_BASE)) and part(inner, ATTR_NAME).text == "routes"
+    if not ok:
+        raise Problem(node=item, message=ROUTES_HELP)
+    base = part(inner, ATTR_BASE)
+    group = definition(base)
+    group_init = group.init
+    if group.kind == Kind.Value and group_init is not None and part(group_init, CALL_FUNC).text == "ActionGroup":
+        return action_entries(item, base, group_init, prefix, deps, guards)
+    keys = definition(companion(base, "routes_of_"))
+    needs = definition(companion(base, "needs_of_"))
+    keys_init = keys.init
+    needs_init = needs.init
+    if keys.kind != Kind.Value or needs.kind != Kind.Value or keys_init is None or needs_init is None:
+        raise Problem(node=item, message="`" + dotted(base) + "` isn't a router: " + ROUTES_HELP)
+    listed = [(k.text, n.text) for k, n in zip(keys_init.children, needs_init.children)]
+    return [nested_entry(item, prefix, deps, guards, k, n) for k, n in listed]
+
+
+# The routes of the actions collected into the group `base`, with the needs
+# each declared in its `needs_of_<group>__<action>` stub.
+private def action_entries(item: Syntax, base: Syntax, init: Syntax, prefix: str, deps: list[Dep], guards: list[Dep]) -> list[Entry]:
+    found = [part(a, ARG_VALUE) for a in init.children[CALL_ARGS:] if part(a, ARG_NAME).text == "actions"]
+    listed = found[0] except: return []
+    return [action_entry(item, base, a, prefix, deps, guards) for a in listed.children]
+
+
+private def action_entry(item: Syntax, base: Syntax, made: Syntax, prefix: str, deps: list[Dep], guards: list[Dep]) -> Entry:
+    name = text_or(literal_arg(made, "name"), "?")
+    routes = [part(a, ARG_VALUE) for a in made.children[CALL_ARGS:] if part(a, ARG_NAME).text == "route"]
+    route = routes[0] except: return Entry(item=item, label=dotted(base), method="POST", path=prefix, own=[], needs=[])
+    stub = definition(alongside(base, "needs_of_" + last_name(base) + "__" + name))
+    own = needs_of(stub.params) if stub.kind == Kind.Def else []
+    return Entry(
+        item=item,
+        label=dotted(base) + "." + name,
+        method=text_or(literal_arg(route, "method"), "POST"),
+        path=prefix + (text_or(literal_arg(route, "path"), "")),
+        own=own,
+        needs=unresolved(own, deps, guards),
+    )
+
+
+private def text_or(s: str | None, otherwise: str) -> str:
+    if s is None:
+        return otherwise
+    return s
+
+
+private def nested_entry(item: Syntax, prefix: str, deps: list[Dep], guards: list[Dep], key: str, needs: str) -> Entry:
+    space = key.find(" ")
+    cut = 0 if space is None else space
+    own = [n for n in needs.split("; ") if n != ""]
+    return Entry(
+        item=item,
+        label=dotted(item),
+        method=key[:cut],
+        path=prefix + key[cut + 1:],
+        own=own,
+        needs=unresolved(own, deps, guards),
+    )
+
+
+private def unique(seen: list[Entry], e: Entry) -> list[Entry] raises Problem:
+    same = seen.find(fn(s) => s.method == e.method and s.path == e.path)
+    if same is not None:
+        raise Problem(
+            node=e.item,
+            message="`" + e.method + " " + e.path + "` is already routed by `" + same.label + "`",
+        )
+    return seen + [e]
+
+
+private def piece_of(item: Syntax) -> Syntax:
+    if item.kind == Kind.Spread:
+        return part(item, SPREAD_INNER)
+    return quote: [{item}]
+
+
+private def joined(pieces: list[Syntax]) -> Syntax:
+    match pieces:
+        case [first, *rest]:
+            return rest.fold(first, fn(acc, p) => plus(acc, p))
+        case []:
+            return quote: []
+
+
+private def plus(a: Syntax, b: Syntax) -> Syntax:
+    return quote: {a} + {b}
+
+
+record RouterPlan:
+    routes: Syntax
+    prefix: str
+    requests: list[Syntax]
+    startup: list[Syntax]
+    chosen: list[Syntax]
+    keys: list[Syntax]
+    need_strs: list[Syntax]
+    names: Setting | None
+
+
+# The checked routes and providers of a `router` use.
+def plan_router(use: Use) -> RouterPlan raises Problem:
+    reject_unknown(use)
+    path = use.setting("path")
+    prefix = prefix_of(path)
+    names = use.setting("names")
+    if path is not None and names is not None:
+        raise Problem(node=names.syntax, message="only the app router's `names=` applies")
+    deps = [dependency_of(i) for i in items_of(use, "dependencies")]
+    guards = [dependency_of(i) for i in items_of(use, "guards")]
+    reject_app_scoped(deps, guards, path is not None)
+    _ = [check_cycle(d, deps) for d in deps]
+    _ = [check_app_dep(d, deps) for d in deps]
+    _ = [check_dep_types(d, deps) for d in deps + guards]
+    items = items_of(use, "routes")
+    if len(items) == 0:
+        raise Problem(node=use.syntax, message="`routes=` needs at least one route")
+    found = [entries_of(i, prefix, deps, guards) for i in items]
+    entries = [e for es in found for e in es]
+    _ = [check_entry(e, deps, path is None) for e in entries]
+    none: list[Entry] = []
+    _ = entries.fold(none, fn(seen, e) => unique(seen, e))
+    return RouterPlan(
+        routes=joined([piece_of(i) for i in items]),
+        prefix=prefix,
+        requests=[d.provider for d in deps if not d.app],
+        startup=[d.provider for d in deps if d.app],
+        chosen=[g.provider for g in guards],
+        keys=[Syntax.str(e.method + " " + e.path) for e in entries],
+        need_strs=[Syntax.str("; ".join(e.needs)) for e in entries],
+        names=names,
+    )

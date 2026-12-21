@@ -43,6 +43,13 @@ impl Parser<'_> {
             }
             T::Name(n) => {
                 let t = self.bump();
+                if self.at(&T::Dot) {
+                    if let T::Name(member) = self.peek_nth(1).clone() {
+                        return Err(self.error_here(format!(
+                            "a type is written by its name: import it with `from {n} import {member}` and write `{member}`"
+                        )));
+                    }
+                }
                 let name = Node::leaf(Kind::Name, &n, t.span);
                 let mut args = Vec::new();
                 if self.eat(&T::LBracket) {

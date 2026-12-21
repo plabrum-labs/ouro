@@ -1,37 +1,74 @@
 # The web library: requests, responses, the dependencies in scope for a request
-# (`Deps`, `Provider`, `layer`), routers (`Router.find`, `handle`), and the
-# `router`, `detail`, `listing` and `action` macros.
-# TODO(OURO-43) every `...` and every macro that returns "isn't implemented yet".
+# (`Deps`, `Provider`, `layer`), routers (`Router.find`, `handle`), action
+# groups, and the `router`, `detail`, `listing` and `action` macros. Pages
+# and their rows are in `web_pages`, the macros' checks in `web_*`.
 
-from json import Json, Names
+
+from json import Json, JsonValue, Names, ValidationError
 from macros import (
-    ARG_NAME,
-    ARG_VALUE,
-    ATTR_BASE,
-    ATTR_NAME,
-    CALL_ARGS,
-    CALL_FUNC,
-    SPREAD_INNER,
-    T_NAME_NAME,
-    USER,
-    Def,
-    Param,
-    Setting,
-    DECL_LENDS,
+    DECL_BODY,
     DECL_NAME,
     DECL_RAISES,
+    DECL_RET,
     RAISES_TYPES,
+    RETURN_VALUE,
+    Def,
     Kind,
+    Param,
+    Setting,
     Syntax,
     Use,
+    collect,
     definition,
     error,
     optional,
     part,
-    type_args,
     type_name,
 )
-from orm import Query
+from orm import MappedQuery, Query
+from web_actions import (
+    ActionsOf,
+    actions_of,
+    group_state_params,
+    action_model,
+    check_action,
+    check_hook,
+    dependency_params,
+    distinct_params,
+    hook_call,
+    is_body,
+    is_model,
+    present,
+    raised_types,
+)
+from web_listing import (
+    NoModel,
+    PageRequest,
+    Spec,
+    ascending,
+    body_of,
+    checked_member,
+    decode_listing,
+    descending,
+    filter_column,
+    json_reader,
+    member_of,
+    plan_listing,
+    sort_column,
+)
+from web_pages import (
+    Acted,
+    ActedRows,
+    ActionView,
+    Listed,
+    acted_rows_of,
+    acted_rows_of_plain,
+    rows_of,
+    rows_of_list,
+    rows_of_plain,
+)
+from web_routes import plan_router
+from web_syntax import Problem, let_of, local, named, no_syntax, type_expr, type_text
 
 
 record Request:
@@ -351,67 +388,17 @@ macro router(use: Use) -> Syntax:
         return error(p.node, p.message)
 
 
-record Problem:
-    node: Syntax
-    message: str
-
-
-record Dep:
-    item: Syntax
-    name: str
-    app: bool
-    returns: str
-    needs: list[str]
-    provider: Syntax
-
-
-record Entry:
-    item: Syntax
-    label: str
-    method: str
-    path: str
-    own: list[str]
-    needs: list[str]
-
-
-record Expected:
-    text: str
-    why: str
-
-
-ROUTES_HELP = "a route is the name of a `detail`, `listing` or `action`, or `*router.routes`"
-
-
 private def build_router(use: Use) -> Syntax raises Problem:
-    reject_unknown(use)
-    path = use.setting("path")
-    prefix = prefix_of(path)
-    names = use.setting("names")
-    if path is not None and names is not None:
-        raise Problem(node=names.syntax, message="only the app router's `names=` applies")
-    deps = [dependency_of(i) for i in items_of(use, "dependencies")]
-    guards = [dependency_of(i) for i in items_of(use, "guards")]
-    reject_app_scoped(deps, guards, path is not None)
-    _ = [check_cycle(d, deps) for d in deps]
-    _ = [check_app_dep(d, deps) for d in deps]
-    _ = [check_dep_types(d, deps) for d in deps + guards]
-    items = items_of(use, "routes")
-    if len(items) == 0:
-        raise Problem(node=use.syntax, message="`routes=` needs at least one route")
-    found = [entries_of(i, prefix, deps, guards) for i in items]
-    entries = [e for es in found for e in es]
-    _ = [check_entry(e, deps, path is None) for e in entries]
-    none: list[Entry] = []
-    _ = entries.fold(none, fn(seen, e) => unique(seen, e))
-    routes = joined([piece_of(i) for i in items])
-    keys = [Syntax.str(e.method + " " + e.path) for e in entries]
-    need_strs = [Syntax.str("; ".join(e.needs)) for e in entries]
-    requests = [d.provider for d in deps if not d.app]
-    startup = [d.provider for d in deps if d.app]
-    chosen = [g.provider for g in guards]
-    layered = quote: layer({routes}, {Syntax.str(prefix)}, [{..requests}], [{..chosen}])
+    plan = plan_router(use)
+    routes = plan.routes
+    requests = plan.requests
+    startup = plan.startup
+    chosen = plan.chosen
+    keys = plan.keys
+    need_strs = plan.need_strs
+    layered = quote: layer({routes}, {Syntax.str(plan.prefix)}, [{..requests}], [{..chosen}])
     started = quote: [{..startup}]
-    built = router_value(layered, started, names)
+    built = router_value(layered, started, plan.names)
     return quote:
         {use.name} = {built}
         {"routes_of_" + use.name} = [{..keys}]
@@ -424,353 +411,21 @@ private def router_value(routes: Syntax, startup: Syntax, names: Setting | None)
     return quote: Router(routes={routes}, names={names.value}, startup={startup})
 
 
-private def reject_unknown(use: Use) -> None raises Problem:
-    allowed = ["path", "routes", "dependencies", "guards", "names"]
-    match [s for s in use.settings if s.name not in allowed]:
-        case []:
-            return None
-        case [s, *_]:
-            raise Problem(
-                node=s.syntax,
-                message="`router` has no setting `" + s.name + "`; it takes " + ", ".join(allowed),
-            )
-
-
-private def prefix_of(path: Setting | None) -> str raises Problem:
-    if path is None:
-        return ""
-    if path.value.kind != Kind.Str:
-        raise Problem(node=path.value, message="`path=` must be a string literal")
-    return path.value.text
-
-
-private def items_of(use: Use, name: str) -> list[Syntax] raises Problem:
-    given = use.setting(name)
-    if given is None:
-        return []
-    if given.value.kind != Kind.List:
-        raise Problem(node=given.value, message="`" + name + "=` must be a list")
-    return given.value.children
-
-
-private def reject_app_scoped(deps: list[Dep], guards: list[Dep], mounted: bool) -> None raises Problem:
-    for_guards = [g for g in guards if g.app]
-    match for_guards:
-        case [g, *_]:
-            raise Problem(
-                node=g.item,
-                message="a guard runs on every request, so it can't be app-scoped",
-            )
-        case []:
-            pass
-    if not mounted:
-        return None
-    match [d for d in deps if d.app]:
-        case [d, *_]:
-            raise Problem(
-                node=d.item,
-                message="app-scoped dependencies go on the app router, the `router` without `path`",
-            )
-        case []:
-            return None
-
-
-# `a`, `m.a`
-private def is_name(s: Syntax) -> bool:
-    if s.kind == Kind.Attr:
-        return part(s, ATTR_BASE).kind == Kind.Name and part(s, ATTR_NAME).kind == Kind.Name
-    return s.kind == Kind.Name
-
-
-private def dotted(s: Syntax) -> str:
-    if s.kind == Kind.Attr:
-        return dotted(part(s, ATTR_BASE)) + "." + part(s, ATTR_NAME).text
-    if s.kind == Kind.Spread:
-        return "*" + dotted(part(s, SPREAD_INNER))
-    return s.text
-
-
-# The name `s` names with `head` before its last segment: `auth.me` is `auth.provider_of_me`.
-private def prefixed(s: Syntax, head: str) -> Syntax:
-    if s.kind == Kind.Attr:
-        last = Syntax.name(head + part(s, ATTR_NAME).text)
-        return Syntax(kind=Kind.Attr, text="", children=[part(s, ATTR_BASE), last], at=USER)
-    return Syntax(kind=Kind.Name, text=head + s.text, children=[], at=s.at)
-
-
-# `head` + the name of `s`, read where `s` is declared or imported from.
-private def companion(s: Syntax, head: str) -> Syntax:
-    if s.kind == Kind.Attr:
-        return prefixed(s, head)
-    return Syntax(kind=Kind.Attr, text="", children=[s, Syntax.name(head + s.text)], at=s.at)
-
-
-private def type_text(t: Syntax) -> str:
-    if t.kind == Kind.TUnion:
-        return " | ".join([type_text(c) for c in t.children])
-    if t.kind == Kind.TNone:
-        return "None"
-    if t.kind != Kind.TName:
-        return "?"
-    parts = type_name(t).split(".")
-    last = parts[len(parts) - 1] except: return "?"
-    args = type_args(t)
-    if len(args) == 0:
-        return last
-    return last + "[" + ", ".join([type_text(a) for a in args]) + "]"
-
-
-private def need_text(p: Param) -> str:
-    if p.type is None:
-        return ""
-    return p.name + ": " + type_text(p.type)
-
-
-private def needs_of(params: list[Param]) -> list[str]:
-    return [t for t in [need_text(p) for p in params] if t != ""]
-
-
-private def need_name(need: str) -> str:
-    first = need.split(":")[0] except: return need
-    return first
-
-
-private def dependency_of(item: Syntax) -> Dep raises Problem:
-    if not is_name(item):
-        raise Problem(node=item, message="name a dependency as it was declared, as in `auth.me`")
-    help = "`" + dotted(item) + "` isn't a dependency: declare it with `dependency " + last_name(item) + "(...) -> T:`"
-    scope = definition(prefixed(item, "scope_of_"))
-    provide = definition(prefixed(item, "provide_"))
-    provider = definition(prefixed(item, "provider_of_"))
-    ok = scope.kind == Kind.Value and provide.kind == Kind.Def and provider.kind == Kind.Value
-    if not ok:
-        raise Problem(node=item, message=help)
-    chosen = scope.init
-    app = chosen is not None and part(chosen, ATTR_NAME).text == "App"
-    returned = provide.returns
-    return Dep(
-        item=item,
-        name=last_name(item),
-        app=app,
-        returns="?" if returned is None else type_text(returned),
-        needs=needs_of(provide.params),
-        provider=prefixed(item, "provider_of_"),
-    )
-
-
-private def last_name(s: Syntax) -> str:
-    if s.kind == Kind.Attr:
-        return part(s, ATTR_NAME).text
-    return s.text
-
-
-# `needs` and, through the providers in `deps`, what those need: the ones nothing in `deps` provides.
-private def unresolved(needs: list[str], deps: list[Dep], guards: list[Dep]) -> list[str]:
-    none: list[str] = []
-    start = [n for g in guards for n in g.needs] + needs
-    reached = reach(start, deps, none)
-    return reached.filter(fn(n) => not deps.any(fn(d) => d.name == need_name(n)))
-
-
-private def reach(needs: list[str], deps: list[Dep], seen: list[str]) -> list[str]:
-    return needs.fold(seen, fn(acc, n) => reach_one(n, deps, acc))
-
-
-private def reach_one(need: str, deps: list[Dep], seen: list[str]) -> list[str]:
-    if seen.any(fn(s) => need_name(s) == need_name(need)):
-        return seen
-    found = deps.find(fn(d) => d.name == need_name(need))
-    if found is None:
-        return seen + [need]
-    return reach(found.needs, deps, seen + [need])
-
-
-private def need_type(need: str) -> str:
-    space = need.find(": ")
-    start = 0 if space is None else space + 2
-    return need[start:]
-
-
-private def expected(name: str, deps: list[Dep]) -> Expected | None:
-    found = deps.find(fn(d) => d.name == name)
-    if found is not None:
-        why = "the dependency `" + name + "` returns `" + found.returns + "`"
-        return Expected(text=found.returns, why=why)
-    if name == "request":
-        return Expected(text="Request", why="`request` is always a `Request`")
-    if name == "id":
-        return Expected(text="int", why="`id` is always an `int`")
-    return None
-
-
-private def check_need(need: str, deps: list[Dep], where: str, node: Syntax) -> None raises Problem:
-    name = need_name(need)
-    have = need_type(need)
-    want = expected(name, deps)
-    if want is None:
-        return None
-    if have == want.text or "?" in have or "?" in want.text:
-        return None
-    raise Problem(
-        node=node,
-        message="`" + name + "` is a `" + have + "` in " + where + ", but " + want.why,
-    )
-
-
-private def check_dep_types(d: Dep, deps: list[Dep]) -> None raises Problem:
-    where = "the dependency `" + d.name + "`"
-    own = [n for n in d.needs if need_name(n) != d.name]
-    _ = [check_need(n, deps, where, d.item) for n in own]
-    return None
-
-
-private def check_cycle(d: Dep, deps: list[Dep]) -> None raises Problem:
-    none: list[str] = []
-    others = [n for n in d.needs if need_name(n) != d.name]
-    back = [n for n in others if d.name in [need_name(r) for r in reach([n], deps, none)]]
-    first = back[0] except: return None
-    raise Problem(
-        node=d.item,
-        message="`" + d.name + "` needs itself through `" + need_name(first) + "`",
-    )
-
-
-private def check_app_dep(d: Dep, deps: list[Dep]) -> None raises Problem:
-    if not d.app:
-        return None
-    names = [need_name(n) for n in d.needs if need_name(n) != d.name]
-    _ = [check_app_need(d, n, deps) for n in names]
-    return None
-
-
-private def check_app_need(d: Dep, name: str, deps: list[Dep]) -> None raises Problem:
-    app = "the app-scoped `" + d.name + "`"
-    if name == "request" or name == "id":
-        raise Problem(node=d.item, message=app + " can't need `" + name + "`, which exists only while a request is handled")
-    found = deps.find(fn(o) => o.name == name)
-    if found is None:
-        raise Problem(node=d.item, message="nothing provides `" + name + "` to " + app + ": add a dependency named `" + name + "` to a router")
-    if not found.app:
-        raise Problem(node=d.item, message=app + " can't need the request-scoped `" + name + "`")
-    return None
-
-
-private def check_entry(e: Entry, deps: list[Dep], app: bool) -> None raises Problem:
-    where = "`" + e.method + " " + e.path + "`"
-    _ = [check_need(n, deps, where, e.item) for n in e.own]
-    if not app:
-        return None
-    _ = [check_missing(need_name(n), e, where) for n in e.needs]
-    return None
-
-
-private def check_missing(name: str, e: Entry, where: str) -> None raises Problem:
-    if name == "request":
-        return None
-    if name == "id":
-        if "{id}" in e.path:
-            return None
-        raise Problem(
-            node=e.item,
-            message="`id` exists only in a route whose path has `{id}`, but " + where + " needs it",
-        )
-    raise Problem(
-        node=e.item,
-        message="nothing provides `" + name + "` to " + where + ": add a dependency named `" + name + "` to a router",
-    )
-
-
-private def entries_of(item: Syntax, prefix: str, deps: list[Dep], guards: list[Dep]) -> list[Entry] raises Problem:
-    if item.kind == Kind.Spread:
-        return nested_entries(item, prefix, deps, guards)
-    if not is_name(item):
-        raise Problem(node=item, message=ROUTES_HELP)
-    route = definition(item)
-    init = route.init
-    if route.kind != Kind.Value or init is None or part(init, CALL_FUNC).text != "Route":
-        raise Problem(node=item, message="`" + dotted(item) + "` isn't a route: " + ROUTES_HELP)
-    method = literal_arg(init, "method")
-    path = literal_arg(init, "path")
-    if method is None or path is None:
-        raise Problem(node=item, message="`" + dotted(item) + "` has no fixed method and path")
-    stub = definition(companion(item, "needs_of_"))
-    own = needs_of(stub.params) if stub.kind == Kind.Def else []
-    return [
-        Entry(
-            item=item,
-            label=dotted(item),
-            method=method,
-            path=prefix + path,
-            own=own,
-            needs=unresolved(own, deps, guards),
-        ),
-    ]
-
-
-private def literal_arg(call: Syntax, name: str) -> str | None:
-    found = [part(a, ARG_VALUE) for a in call.children[CALL_ARGS:] if part(a, ARG_NAME).text == name]
-    value = found[0] except: return None
-    if value.kind != Kind.Str:
-        return None
-    return value.text
-
-
-private def nested_entries(item: Syntax, prefix: str, deps: list[Dep], guards: list[Dep]) -> list[Entry] raises Problem:
-    inner = part(item, SPREAD_INNER)
-    ok = inner.kind == Kind.Attr and is_name(part(inner, ATTR_BASE)) and part(inner, ATTR_NAME).text == "routes"
-    if not ok:
-        raise Problem(node=item, message=ROUTES_HELP)
-    base = part(inner, ATTR_BASE)
-    keys = definition(companion(base, "routes_of_"))
-    needs = definition(companion(base, "needs_of_"))
-    keys_init = keys.init
-    needs_init = needs.init
-    if keys.kind != Kind.Value or needs.kind != Kind.Value or keys_init is None or needs_init is None:
-        raise Problem(node=item, message="`" + dotted(base) + "` isn't a router: " + ROUTES_HELP)
-    listed = [(k.text, n.text) for k, n in zip(keys_init.children, needs_init.children)]
-    return [nested_entry(item, prefix, deps, guards, k, n) for k, n in listed]
-
-
-private def nested_entry(item: Syntax, prefix: str, deps: list[Dep], guards: list[Dep], key: str, needs: str) -> Entry:
-    space = key.find(" ")
-    cut = 0 if space is None else space
-    own = [n for n in needs.split("; ") if n != ""]
-    return Entry(
-        item=item,
-        label=dotted(item),
-        method=key[:cut],
-        path=prefix + key[cut + 1:],
-        own=own,
-        needs=unresolved(own, deps, guards),
-    )
-
-
-private def unique(seen: list[Entry], e: Entry) -> list[Entry] raises Problem:
-    same = seen.find(fn(s) => s.method == e.method and s.path == e.path)
-    if same is not None:
-        raise Problem(
-            node=e.item,
-            message="`" + e.method + " " + e.path + "` is already routed by `" + same.label + "`",
-        )
-    return seen + [e]
-
-
-private def piece_of(item: Syntax) -> Syntax:
-    if item.kind == Kind.Spread:
-        return part(item, SPREAD_INNER)
-    return quote: [{item}]
-
-
-private def joined(pieces: list[Syntax]) -> Syntax:
-    match pieces:
-        case [first, *rest]:
-            return rest.fold(first, fn(acc, p) => plus(acc, p))
-        case []:
-            return quote: []
-
-
-private def plus(a: Syntax, b: Syntax) -> Syntax:
-    return quote: {a} + {b}
+private def plain_answer(value: Syntax) -> Syntax:
+    return quote:
+        return Response.json({value}, deps.names)
+
+
+private def detail_answer(value: Syntax, typed: list[Param], acts: ActionsOf | None) -> Syntax:
+    if acts is None:
+        return plain_answer(value)
+    model = acts.model
+    row = typed.find(fn(p) => is_model(p, model))
+    if row is None:
+        return plain_answer(value)
+    object = Syntax.name(local(row.name))
+    return quote:
+        return Response.json(Acted(item={value}, actions=action_views({acts.group}, deps, {object})), deps.names)
 
 
 # `detail get_post:` with `def run(post: Post, session: Session) -> PostSchema:`
@@ -786,20 +441,34 @@ macro detail(use: Use) -> Syntax:
             use.on,
             "`detail` doesn't take `on`: write the loader as a dependency named like the parameter of `run`",
         )
-    extra = use.settings[0] except: return detail_run(use)
-    return error(extra.syntax, "`detail` has no settings yet")
+    try:
+        return detail_run(use)
+    except Problem as p:
+        return error(p.node, p.message)
 
 
-private def detail_run(use: Use) -> Syntax:
+private def detail_run(use: Use) -> Syntax raises Problem:
+    extra = [s for s in use.settings if s.name != "actions"]
+    match extra:
+        case [s, *_]:
+            raise Problem(node=s.syntax, message="`detail` has no setting `" + s.name + "`; it takes actions")
+        case []:
+            pass
     run = use.function("run")
     if run is None:
-        return error(use.syntax, "`detail` needs a `def run(...)`")
+        raise Problem(node=use.syntax, message="`detail` needs a `def run(...)`")
     if run.returns is None:
-        return error(run.syntax, "`run` needs a return type")
-    return build_detail(use, run)
+        raise Problem(node=run.syntax, message="`run` needs a return type")
+    acts = actions_of(use)
+    if acts is not None and not run.params.any(fn(p) => is_model(p, acts.model)):
+        raise Problem(
+            node=acts.setting.syntax,
+            message="`actions=` offers actions on a `" + type_text(acts.model) + "`: `run` needs a parameter of that type",
+        )
+    return build_detail(use, run, acts)
 
 
-private def build_detail(use: Use, run: Def) -> Syntax:
+private def build_detail(use: Use, run: Def, acts: ActionsOf | None) -> Syntax:
     typed = [p for p in run.params if p.type is not None]
     reads = [stmt for p in typed for stmt in read_param(p.name, p.type)]
     kwargs = [
@@ -815,19 +484,19 @@ private def build_detail(use: Use, run: Def) -> Syntax:
         children=[value, absent, call, absent],
         at=call.at,
     )
-    answered = quote:
-        return Response.json({value}, deps.names)
+    answered = detail_answer(value, typed, acts)
     raised = part(run.syntax, DECL_RAISES).children[RAISES_TYPES:]
     body = raised.fold([made, answered], fn(stmts, t) => handled(stmts, t))
     renamed = named(run.syntax, hook)
     adapter = "adapt_" + use.name
-    needs = [Syntax.str(p.name) for p in typed]
-    stub_params = [p.syntax for p in typed]
+    needs = needs_value(typed, acts)
+    group_params = [] if acts is None else group_state_params(acts.group)
+    stub_params = [p.syntax for p in distinct_params(typed + group_params)]
     return quote:
         {use.name} = Route(
             method="GET",
             path="/{id}",
-            needs=[{..needs}],
+            needs={needs},
             handle={Syntax.name(adapter)},
         )
         {renamed}
@@ -838,35 +507,220 @@ private def build_detail(use: Use, run: Def) -> Syntax:
             {..body}
 
 
-# One page of a listing.
-record Page[T] implements Json:
-    items: list[T]
-    total: int
-    limit: int
-    offset: int
-    has_more: bool
-
-
-# TODO(OURO-43) a page of a list held in memory.
-def page_of[T](items: list[T], limit: int, offset: int) -> Page[T]: ...
-
-
-# TODO(OURO-43) a page of a query: COUNT for the total, then LIMIT and OFFSET.
-def page_of_query[T](q: Query[T], limit: int, offset: int) -> Page[T]: ...
-
-
-# TODO(OURO-43) `listing posts(sort=[...], search=[...], filters=[...], actions=...)
-# -> list[PostItem]:` + body returning a `Query` or a list: a `POST
-# /lists/posts` route; sort, search and filters run in SQL for a query.
+# `listing posts(session: Session, sort=[Post.id.desc], search=[Post.text],
+# filters=[Post.author_id]) -> list[PostItem]:` + a body returning a list or a
+# query (`Query`, `MappedQuery`): a `POST /lists/posts` route whose body is
+# `{"limit", "offset", "search", "sorts": [{"column", "direction"}],
+# "filters": [{"column", "value"}]}` and whose answer is a `Page`. The typed
+# parameters are dependencies by name; one named `input` whose type implements
+# Json is the request member `input` instead. Emits `run_posts` (the body,
+# each `return e` becoming `return rows_of(e, <columns>)`), `needs_of_posts`,
+# the adapter and the `Route`.
 macro listing(use: Use) -> Syntax:
-    return error(use.syntax, "`listing` isn't implemented yet")
+    try:
+        return build_listing(use)
+    except Problem as p:
+        return error(p.node, p.message)
 
 
-# The actions on rows of one model, and how to load a row by id. The `action`
-# macro adds routes to it.
+private def build_listing(use: Use) -> Syntax raises Problem:
+    plan = plan_listing(use)
+    run = plan.run
+    spec = plan.spec
+    typed = plan.typed
+    deps = plan.deps
+    inputs = plan.inputs
+    hook = "run_" + use.name
+    adapter = "adapt_" + use.name
+    acts = plan.actions
+    group_params = [] if acts is None else group_state_params(acts.group)
+    stub_params = [p.syntax for p in distinct_params(deps + group_params)]
+    item = plan.item
+    probe = listed_probe(item, acts)
+    needs = needs_value(deps, acts)
+    returned = part(probe, DECL_RET)
+    kids = [
+        Syntax.name(hook) if i == DECL_NAME else (
+            returned if i == DECL_RET else (
+                wrap_returns(c, spec, acts is not None) if i == DECL_BODY else c
+            )
+        )
+        for i, c in enumerate(run.syntax.children)
+    ]
+    renamed = Syntax(kind=run.syntax.kind, text="", children=kids, at=run.syntax.at)
+    raised = part(run.syntax, DECL_RAISES).children[RAISES_TYPES:]
+    return quote:
+        {use.name} = Route(
+            method="POST",
+            path={Syntax.str("/lists/" + use.name)},
+            needs={needs},
+            handle={Syntax.name(adapter)},
+        )
+        {renamed}
+        def {"needs_of_" + use.name}({..stub_params}) -> None:
+            return None
+        {listing_adapter(adapter, hook, typed, deps, inputs, raised, acts)}
+
+
+private def listed_probe(item: Syntax, acts: ActionsOf | None) -> Syntax:
+    if acts is None:
+        plain = quote:
+            def probe() -> Listed[{item}]: ...
+        return plain
+    model = acts.model
+    acted = quote:
+        def probe() -> ActedRows[{item}, {model}]: ...
+    return acted
+
+
+# The route's needs: the dependencies it reads and, with `actions=`, those of the group's actions.
+private def needs_value(deps: list[Param], acts: ActionsOf | None) -> Syntax:
+    names = [Syntax.str(p.name) for p in deps]
+    if acts is None:
+        return quote: [{..names}]
+    return quote: with_action_needs([{..names}], {acts.group})
+
+
+private def rows_call(value: Syntax, spec: Syntax, acted: bool) -> Syntax:
+    if acted and spec.kind == Kind.Absent:
+        return quote: acted_rows_of_plain({value})
+    if acted:
+        return quote: acted_rows_of({value}, {spec})
+    if spec.kind == Kind.Absent and value.kind == Kind.List:
+        return quote: rows_of_list({value})
+    if spec.kind == Kind.Absent:
+        return quote: rows_of_plain({value})
+    return quote: rows_of({value}, {spec})
+
+
+# `n` with each `return e` (outside nested functions) as `return rows_of(e, spec)`.
+private def wrap_returns(n: Syntax, spec: Syntax, acted: bool) -> Syntax:
+    if n.kind == Kind.Return:
+        value = part(n, RETURN_VALUE)
+        if value.kind == Kind.Absent:
+            return n
+        paged = rows_call(value, spec, acted)
+        return Syntax(kind=Kind.Return, text=n.text, children=[paged], at=n.at)
+    if n.kind == Kind.Def or len(n.children) == 0:
+        return n
+    return Syntax(
+        kind=n.kind,
+        text=n.text,
+        children=[wrap_returns(c, spec, acted) for c in n.children],
+        at=n.at,
+    )
+
+
+private def listing_adapter(adapter: str, hook: str, typed: list[Param], deps: list[Param], inputs: list[Param], raised: list[Syntax], acts: ActionsOf | None) -> Syntax:
+    reads = [stmt for p in deps for stmt in read_param(p.name, p.type)]
+    kwargs = [Setting(name=p.name, value=Syntax.name(local(p.name)), syntax=p.syntax) for p in typed]
+    body_name = Syntax.name(local("list_body"))
+    extra = [Syntax.str(p.name) for p in inputs]
+    made = let_of("list_value", Syntax.call(Syntax.name(hook), [], kwargs))
+    value_name = Syntax.name(local("list_value"))
+    plain = quote: {value_name}.page({body_name}, deps.names, [{..extra}])
+    paged = let_of("list_page", plain if acts is None else acted_page_call(value_name, body_name, extra, acts))
+    answered = quote:
+        return Response.json({Syntax.name(local("list_page"))}, deps.names)
+    inner = raised.fold([made, paged, answered], fn(stmts, t) => handled(stmts, t))
+    got_body = let_of("list_body", quote: body_of(request.body))
+    decoded = [query_input(p, body_name) for p in inputs]
+    return quote:
+        private def {adapter}(deps: Deps, request: Request) -> Response:
+            {..reads}
+            try:
+                {got_body}
+                {..decoded}
+                {..inner}
+            except ValidationError as invalid:
+                return Response.json(invalid, deps.names, status=invalid.status)
+
+
+private def acted_page_call(value: Syntax, body: Syntax, extra: list[Syntax], acts: ActionsOf) -> Syntax:
+    return quote: {value}.page({body}, deps.names, [{..extra}], fn(row) => action_views({acts.group}, deps, row))
+
+
+private def query_input(p: Param, body_name: Syntax) -> Syntax:
+    t = p.type
+    if t is None:
+        return no_syntax()
+    member = quote: member_of({body_name}, {Syntax.str(p.name)})
+    decoded = quote: {type_expr(t)}.from_json({member}, {Syntax.str(p.name)}, deps.names)
+    decode = quote: checked_member({decoded})
+    return let_of(p.name, decode)
+
+
+# Whether an action is offered on one row.
+enum ActionState:
+    Offered
+    Disabled(reason: str)
+    Hidden
+
+
+# One action of a group: its settings, its route, and `state`, which asks the
+# hooks `available` and `disabled` about a row with the request's `Deps`; `needs`
+# are the dependency names `state` reads besides the row.
+# `state` is typed by the row, so an action is `Action[T]`, and a group of `T`
+# holds `Action[T]`s.
+record Action[T]:
+    name: str
+    label: str
+    icon: str | None = None
+    confirm: str | None = None
+    priority: int = 0
+    tool: bool = False
+    route: Route
+    needs: list[str] = []
+    state: fn(Deps, T) -> ActionState
+
+
+# The actions on rows of the model `T`, which the `action` macro (reading `T`
+# from the declared type of `post_actions: ActionGroup[Post] = ActionGroup()`)
+# fills with `collect`.
 record ActionGroup[T]:
-    path: str
-    routes: list[Route] = []
+    actions: list[Action[T]] = collected()
+
+    property routes(self) -> list[Route]:
+        return [a.route for a in self.actions]
+
+
+record Ranked[T]:
+    rank: int
+    action: Action[T]
+
+
+# What `row` is offered, in order of priority (lowest first), then declaration.
+def action_views[T](group: ActionGroup[T], deps: Deps, row: T) -> list[ActionView]:
+    ranked = [Ranked(rank=a.priority * 100000 + i, action=a) for i, a in enumerate(group.actions)]
+    ordered = ranked.sorted_by(fn(r) => r.rank)
+    return [v for r in ordered for v in view_of(r.action, r.action.state(deps, row))]
+
+
+private def view_of[T](a: Action[T], state: ActionState) -> list[ActionView]:
+    match state:
+        case Offered:
+            return [view_with(a, None)]
+        case Disabled(reason):
+            return [view_with(a, reason)]
+        case Hidden:
+            return []
+
+
+private def view_with[T](a: Action[T], disabled: str | None) -> ActionView:
+    return ActionView(
+        name=a.name,
+        label=a.label,
+        icon=a.icon,
+        confirm=a.confirm,
+        priority=a.priority,
+        tool=a.tool,
+        disabled=disabled,
+    )
+
+
+# `needs` and the dependencies the group's actions read besides the row.
+def with_action_needs[T](needs: list[str], group: ActionGroup[T]) -> list[str]:
+    return group.actions.fold(needs, fn(acc, a) => acc + [n for n in a.needs if n not in acc])
 
 
 # What an action's `run` returns.
@@ -887,27 +741,174 @@ record ActionDisabled implements Json:
     status: int = 409
 
 
-# TODO(OURO-43) `action delete on post_actions(label="Delete", confirm=..., ...):`
-# with hooks `available`, `disabled` and `run`: a `POST /{id}/delete` route that
-# checks `available` (403), then `disabled` (409), then runs `run`; an error
-# `run` returns is a response, one it raises is a 500.
+# `action delete on post_actions(label="Delete", ...):` with the hooks
+# `available`, `disabled` and `run`. Every hook parameter is a dependency by
+# name; one typed like the group's model is the object, and a `run` parameter
+# `input` whose type implements Json is the decoded request body. A `run` that
+# takes the object is a row action at `POST /{id}/<name>`, else `POST /<name>`.
+# Emits the hooks as `available_<group>_<name>` and so on,
+# `needs_of_<group>__<name>` (a stub whose parameters are the route's needs, for
+# the router), `adapt_<group>_<name>` (403 `ActionUnavailable` if `available` is
+# false, 409 `ActionDisabled` if `disabled` gives a reason, else `run`'s 200
+# result; raised errors become responses as in `detail`), `state_<group>_<name>`
+# (what a row is offered: a missing dependency or a raised error hides the
+# action, so it can't fail) and the `Action` collected into the group.
 macro action(use: Use) -> Syntax:
-    return error(use.syntax, "`action` isn't implemented yet")
+    try:
+        return build_action(use)
+    except Problem as p:
+        return error(p.node, p.message)
 
 
-# Shared by the `dependency` and `detail` adapters.
-# The declaration `d` under another name.
-def named(d: Syntax, name: str) -> Syntax:
-    kids = [Syntax.name(name) if i == DECL_NAME else c for i, c in enumerate(d.children)]
-    return Syntax(kind=d.kind, text="", children=kids, at=d.at)
+private def build_action(use: Use) -> Syntax raises Problem:
+    group = use.on
+    if group is None:
+        raise Problem(
+            node=use.syntax,
+            message="`action` goes on a group: `action delete on post_actions(label=\"Delete\"):`",
+        )
+    model = action_model(group)
+    check_action(use)
+    run = use.function("run") except: raise Problem(node=use.syntax, message="`action` needs a `def run(...)`")
+    available = use.function("available")
+    disabled = use.function("disabled")
+    _ = [check_hook(h, "bool") for h in present(available)]
+    _ = [check_hook(h, "str | None") for h in present(disabled)]
+    check_hook(run, "ActionResult")
+    asked = present(available) + present(disabled)
+    hooks = asked + [run]
+    row = dependency_params(run).any(fn(p) => is_model(p, model))
+    tail = group.text + "_" + use.name
+    route_params = distinct_params([p for h in hooks for p in dependency_params(h)])
+    state_params = distinct_params([p for h in asked for p in dependency_params(h) if not is_model(p, model)])
+    route_needs = [Syntax.str(p.name) for p in route_params]
+    state_needs = [Syntax.str(p.name) for p in state_params]
+    renamed = [named(h.syntax, h.name + "_" + tail) for h in hooks]
+    stub = "needs_of_" + group.text + "__" + use.name
+    stub_params = [p.syntax for p in route_params]
+    adapter = adapt_action(use, tail, hooks, run, route_params)
+    state = state_action(tail, asked, model, state_params)
+    path = "/{id}/" + use.name if row else "/" + use.name
+    given = Setting(name="name", value=Syntax.str(use.name), syntax=use.syntax)
+    routed = Syntax.call(
+        quote: Route,
+        [],
+        [
+            Setting(name="method", value=Syntax.str("POST"), syntax=use.syntax),
+            Setting(name="path", value=Syntax.str(path), syntax=use.syntax),
+            Setting(name="needs", value=quote: [{..route_needs}], syntax=use.syntax),
+            Setting(name="handle", value=Syntax.name("adapt_" + tail), syntax=use.syntax),
+        ],
+    )
+    item = Syntax.call(
+        quote: Action,
+        [],
+        [given]
+        + use.settings
+        + [
+            Setting(name="route", value=routed, syntax=use.syntax),
+            Setting(name="needs", value=quote: [{..state_needs}], syntax=use.syntax),
+            Setting(name="state", value=Syntax.name("state_" + tail), syntax=use.syntax),
+        ],
+    )
+    collect(group, item)
+    return quote:
+        def {stub}({..stub_params}) -> None:
+            return None
+        {..renamed}
+        {adapter}
+        {state}
 
 
-# The adapter's local for a parameter; the bare name may be the dependency's own.
-def local(name: str) -> str:
-    return "given_" + name
+private def adapt_action(use: Use, tail: str, hooks: list[Def], run: Def, params: list[Param]) -> Syntax:
+    reads = [stmt for p in params for stmt in read_param(p.name, p.type)]
+    available = [h for h in hooks if h.name == "available"]
+    disabled = [h for h in hooks if h.name == "disabled"]
+    refusals = [refusal_available(h, tail) for h in available] + [
+        stmt for h in disabled for stmt in refusal_disabled(h, tail)
+    ]
+    call = hook_call("run_" + tail, run, None)
+    made = let_of("value", call)
+    answered = quote:
+        return Response.json({Syntax.name(local("value"))}, deps.names)
+    inputs = [p for p in run.params if is_body(run, p)]
+    finish = [made, answered]
+    for_run = [with_input(i, finish) for i in inputs] if len(inputs) > 0 else finish
+    core = refusals + for_run
+    body = raised_types(hooks).fold(core, fn(stmts, t) => handled(stmts, t))
+    return quote:
+        private def {"adapt_" + tail}(deps: Deps, request: Request) -> Response:
+            {..reads}
+            {..body}
+
+
+private def refusal_available(h: Def, tail: str) -> Syntax:
+    call = hook_call("available_" + tail, h, None)
+    return quote:
+        if not {call}:
+            return Response.json(ActionUnavailable(), deps.names, status=403)
+
+
+private def refusal_disabled(h: Def, tail: str) -> list[Syntax]:
+    call = hook_call("disabled_" + tail, h, None)
+    reason = Syntax.name(local("reason"))
+    refused = quote:
+        if {reason} is not None:
+            return Response.json(ActionDisabled(reason={reason}), deps.names, status=409)
+    return [let_of("reason", call), refused]
+
+
+# `stmts` after decoding the body into the local `input`; a decode failure is its response.
+private def with_input(input: Param, stmts: list[Syntax]) -> Syntax:
+    t = input.type
+    if t is None:
+        return no_syntax()
+    decode = quote: {type_expr(t)}.decode(request.body, names=deps.names)
+    got = let_of("input", decode)
+    return quote:
+        try:
+            {got}
+            {..stmts}
+        except ValidationError as invalid:
+            return Response.json(invalid, deps.names, status=invalid.status)
+
+
+private def state_action(tail: str, asked: list[Def], model: Syntax, params: list[Param]) -> Syntax:
+    hide = quote:
+        return ActionState.Hidden
+    reads = [stmt for p in params for stmt in read_or(p.name, p.type, hide)]
+    checks = [stmt for h in asked for stmt in state_check(h, tail, model)]
+    offered = quote:
+        return ActionState.Offered
+    body = raised_types(asked).fold(checks + [offered], fn(stmts, t) => hidden(stmts, t))
+    return quote:
+        private def {"state_" + tail}(deps: Deps, row: {model}) -> ActionState:
+            {..reads}
+            {..body}
+
+
+private def state_check(h: Def, tail: str, model: Syntax) -> list[Syntax]:
+    call = hook_call(h.name + "_" + tail, h, model)
+    if h.name == "available":
+        hidden_if = quote:
+            if not {call}:
+                return ActionState.Hidden
+        return [hidden_if]
+    reason = Syntax.name(local("reason"))
+    shown = quote:
+        if {reason} is not None:
+            return ActionState.Disabled(reason={reason})
+    return [let_of("reason", call), shown]
 
 
 def read_param(name: str, type: Syntax | None) -> list[Syntax]:
+    failed = quote:
+        return Response(status=500, body="")
+    return read_or(name, type, failed)
+
+
+# The read of a parameter from the deps; `missing` is what to do without it.
+def read_or(name: str, type: Syntax | None, missing: Syntax) -> list[Syntax]:
     if type is None:
         return []
     absent = Syntax(kind=Kind.Absent, text="", children=[], at=-1)
@@ -920,7 +921,7 @@ def read_param(name: str, type: Syntax | None) -> list[Syntax]:
     )
     check = quote:
         if {Syntax.name(local(name))} is None:
-            return Response(status=500, body="")
+            {missing}
     return [got, check]
 
 
@@ -936,15 +937,7 @@ def handled(stmts: list[Syntax], error_type: Syntax) -> list[Syntax]:
         fn(f) => f.name == "status" and type_name(f.type) == "int",
     )
     json = d.implements.any(fn(c) => type_name(c) == "Json")
-    absent = Syntax(kind=Kind.Absent, text="", children=[], at=-1)
     bound = Syntax.name(local("err"))
-    caught = Syntax(
-        kind=Kind.PCtor,
-        text="",
-        children=[Syntax.name(name), absent, absent],
-        at=error_type.at,
-    )
-    pattern = Syntax(kind=Kind.PAs, text="", children=[caught, bound], at=error_type.at)
     status_only = quote:
         return Response(status={bound}.status, body="")
     as_json = quote:
@@ -953,6 +946,27 @@ def handled(stmts: list[Syntax], error_type: Syntax) -> list[Syntax]:
         return Response(status=500, body="")
     with_body = as_json if json else status_only
     reply = with_body if has_status else unknown
+    return caught(stmts, error_type, reply)
+
+
+# An action's state can't fail: an error its hooks raise hides the action.
+def hidden(stmts: list[Syntax], error_type: Syntax) -> list[Syntax]:
+    reply = quote:
+        return ActionState.Hidden
+    return caught(stmts, error_type, reply)
+
+
+private def caught(stmts: list[Syntax], error_type: Syntax, reply: Syntax) -> list[Syntax]:
+    name = type_name(error_type)
+    absent = Syntax(kind=Kind.Absent, text="", children=[], at=-1)
+    named_err = Syntax.name(local("err"))
+    ctor = Syntax(
+        kind=Kind.PCtor,
+        text="",
+        children=[Syntax.name(name), absent, absent],
+        at=error_type.at,
+    )
+    pattern = Syntax(kind=Kind.PAs, text="", children=[ctor, named_err], at=error_type.at)
     body = Syntax(kind=Kind.Block, text="", children=stmts, at=error_type.at)
     arm_body = Syntax(kind=Kind.Block, text="", children=[reply], at=error_type.at)
     arm = Syntax(kind=Kind.ExceptArm, text="", children=[pattern, absent, arm_body], at=error_type.at)

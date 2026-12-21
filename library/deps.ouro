@@ -17,7 +17,8 @@ from macros import (
     part,
     type_name,
 )
-from web import Aborted, Deps, Provider, Request, Response, handled, local, named, read_param
+from web import Aborted, Deps, Provider, Request, Response, handled, read_param
+from web_syntax import local, named
 
 
 enum Scope implements Eq:

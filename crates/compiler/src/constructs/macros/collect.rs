@@ -40,6 +40,7 @@ pub(crate) struct Reading<'a> {
     pub contributions: &'a [Contribution],
     pub pending: &'a std::collections::HashSet<String>,
     pub unexpanded: &'a std::collections::HashSet<String>,
+    pub own_on: Option<String>,
     pub deferred: bool,
 }
 
@@ -189,6 +190,9 @@ pub(crate) fn definition(
     let Some(field) = field else {
         return enc.wire(d);
     };
+    if reading.own_on.as_deref() == Some(&name) {
+        return enc.wire(d);
+    }
     if reading.pending.contains(&name) {
         reading.deferred = true;
         return error(format!("`{name}` is still being collected into"));

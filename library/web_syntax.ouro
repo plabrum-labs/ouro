@@ -1,0 +1,106 @@
+# Helpers the web macros share: the error a macro reports, names of the
+# adapters' locals, type text and small builders over `Syntax`.
+
+from macros import (
+    ATTR_BASE,
+    ARG_NAME,
+    ARG_VALUE,
+    ATTR_NAME,
+    CALL_ARGS,
+    DECL_NAME,
+    SPREAD_INNER,
+    USER,
+    Kind,
+    Syntax,
+    part,
+    type_args,
+    type_name,
+)
+
+
+record Problem:
+    node: Syntax
+    message: str
+
+
+def no_syntax() -> Syntax:
+    return Syntax(kind=Kind.Absent, text="", children=[], at=-1)
+
+
+def let_of(name: str, value: Syntax) -> Syntax:
+    return Syntax(
+        kind=Kind.Let,
+        text="",
+        children=[Syntax.name(local(name)), no_syntax(), value, no_syntax()],
+        at=value.at,
+    )
+
+
+# The adapter's local for a parameter; the bare name may be the dependency's own.
+def local(name: str) -> str:
+    return "given_" + name
+
+
+# Shared by the `dependency` and `detail` adapters.
+# The declaration `d` under another name.
+def named(d: Syntax, name: str) -> Syntax:
+    kids = [Syntax.name(name) if i == DECL_NAME else c for i, c in enumerate(d.children)]
+    return Syntax(kind=d.kind, text="", children=kids, at=d.at)
+
+
+def type_text(t: Syntax) -> str:
+    if t.kind == Kind.TUnion:
+        return " | ".join([type_text(c) for c in t.children])
+    if t.kind == Kind.TNone:
+        return "None"
+    if t.kind != Kind.TName:
+        return "?"
+    parts = type_name(t).split(".")
+    last = parts[len(parts) - 1] except: return "?"
+    args = type_args(t)
+    if len(args) == 0:
+        return last
+    return last + "[" + ", ".join([type_text(a) for a in args]) + "]"
+
+
+# The type `t` as an expression: `Post`, `m.Post`.
+def type_expr(t: Syntax) -> Syntax:
+    parts = type_name(t).split(".")
+    head = parts[0] except: return Syntax.name(type_name(t))
+    return parts[1:].fold(Syntax.name(head), fn(base, n) => Syntax(kind=Kind.Attr, text="", children=[base, Syntax.name(n)], at=USER))
+
+
+def dotted(s: Syntax) -> str:
+    if s.kind == Kind.Attr:
+        return dotted(part(s, ATTR_BASE)) + "." + part(s, ATTR_NAME).text
+    if s.kind == Kind.Spread:
+        return "*" + dotted(part(s, SPREAD_INNER))
+    return s.text
+
+
+# `a`, `m.a`
+def is_name(s: Syntax) -> bool:
+    if s.kind == Kind.Attr:
+        return part(s, ATTR_BASE).kind == Kind.Name and part(s, ATTR_NAME).kind == Kind.Name
+    return s.kind == Kind.Name
+
+
+def last_name(s: Syntax) -> str:
+    if s.kind == Kind.Attr:
+        return part(s, ATTR_NAME).text
+    return s.text
+
+
+# The name `full` declared next to the value `s`: in its module, or the one it is imported from.
+def alongside(s: Syntax, full: str) -> Syntax:
+    if s.kind == Kind.Attr:
+        return Syntax(kind=Kind.Attr, text="", children=[part(s, ATTR_BASE), Syntax.name(full)], at=s.at)
+    return Syntax(kind=Kind.Attr, text="", children=[s, Syntax.name(full)], at=s.at)
+
+
+def literal_arg(call: Syntax, name: str) -> str | None:
+    found = [part(a, ARG_VALUE) for a in call.children[CALL_ARGS:] if part(a, ARG_NAME).text == name]
+    value = found[0] except: return None
+    if value.kind != Kind.Str:
+        return None
+    return value.text

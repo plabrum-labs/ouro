@@ -316,3 +316,12 @@ fn generic_error_type_listed_twice() {
     // Different instantiations are different types.
     errs_ok("record P[T]:\n    v: T\ndef f(b: bool) -> int raises P[int] | P[str]:\n    if b:\n        raise P(v=1)\n    raise P(v=\"x\")\n");
 }
+
+#[test]
+fn call_on_type_parameter_raises_what_the_hook_raises() {
+    let src = "record Bad:\n    n: int\n\ncontract Dec:\n    def dec(text: str) -> Self raises Bad\n\ndef f[V: Dec](t: str) -> V:\n    return V.dec(t)\n";
+    assert_eq!(
+        diags(src),
+        ["`V.dec` can raise `Bad`, which `f` doesn't declare"]
+    );
+}

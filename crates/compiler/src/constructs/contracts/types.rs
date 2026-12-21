@@ -605,6 +605,7 @@ impl Checker<'_> {
             })
             .collect();
         self.typed.calls.insert(call.span(), kind);
+        self.hook_maps.insert(call.span(), cmap.clone());
         self.note_hook_call(call.span(), cid, n);
         let fname = format!("{pname}.{n}");
         let rest = if receiver { &params[1..] } else { &params[..] };
