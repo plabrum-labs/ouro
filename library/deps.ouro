@@ -17,7 +17,7 @@ from macros import (
     part,
     type_name,
 )
-from web import Aborted, Deps, Provider, Request, Response, handled, read_param
+from web import Aborted, Deps, Request, Response, handled, read_param
 from web_syntax import fresh_locals, fresh_of
 
 
@@ -26,15 +26,14 @@ enum Scope implements Eq:
     Request
 
 
-# `dependency user(session: Session) -> User lends raises E:` becomes the
-# function `provide_user(session: Session) -> User lends raises E` (nothing is
-# called `user`: a parameter may be), the constant
-# `scope_of_user = Scope.Request`, which other macros read with `definition`,
-# and `provider_of_user`, the `Provider` a router runs: it reads the parameters
-# from the `Deps` by name, binds the value as `user` (a lender's cleanup sees
-# `Outcome.Failed` when the rest answered with status 400 or more), and turns
-# each error in `raises` into a response: its `status` field if it has one
-# (the body is the error as JSON when it implements `Json`), else 500.
+# `dependency user(session: Session) -> User lends raises E:` becomes the user's
+# function under a fresh name (nothing is called `user`: a parameter may be) and
+# `adapt_user`, which a router runs as the dependency's `Provider`: it reads the
+# parameters from the `Deps` by name, binds the value as `user` (a lender's
+# cleanup sees `Outcome.Failed` when the rest answered with status 400 or more),
+# and turns each error in `raises` into a response: its `status` field if it has
+# one (the body is the error as JSON when it implements `Json`), else 500. A
+# router reads the scope, needs and type with `definition(user).use`.
 macro dependency(use: Use) -> Syntax:
     if use.returns is None:
         return error(use.syntax, "a dependency needs a return type")
@@ -46,7 +45,7 @@ macro dependency(use: Use) -> Syntax:
             "`scope=` must be `Scope.App` or `Scope.Request`",
         )
     untyped = [p for p in use.params if p.type is None]
-    first = untyped[0] except: return build(use, which)
+    first = untyped[0] except: return build(use)
     return error(first.syntax, "the parameter `" + first.name + "` needs a type")
 
 
@@ -60,37 +59,28 @@ private def scope_name(v: Syntax) -> str | None:
     return None
 
 
-private def build(use: Use, which: str) -> Syntax:
-    function = use.as_def().renamed("provide_" + use.name).syntax
+private def build(use: Use) -> Syntax:
+    inner = Syntax.fresh(use.name).text
+    function = use.as_def().renamed(inner).syntax
     raised = part(use.syntax, DECL_RAISES).children[RAISES_TYPES:]
     typed = [p for p in use.params if p.type is not None]
     locals = fresh_locals(typed)
     reads = [stmt for p in typed for stmt in read_param(p.name, p.type, locals)]
     kwargs = [Setting(name=p.name, value=fresh_of(locals, p.name), syntax=p.syntax) for p in typed]
-    call = Syntax.call(Syntax.name("provide_" + use.name), [], kwargs)
+    call = Syntax.call(Syntax.name(inner), [], kwargs)
     lends = part(use.syntax, DECL_LENDS).kind != Kind.Absent
     core = lent(call, use.name) if lends else plain(call, use.name)
     body = raised.fold(core, fn(stmts, t) => handled(stmts, t))
     adapter = "adapt_" + use.name
-    needs = [Syntax.str(p.name) for p in typed]
-    is_app = quote: True
-    not_app = quote: False
     quote built:
-        {"scope_of_" + use.name} = Scope.{which}
-        {function}
-        private def {adapter}(
+        def {adapter}(
             deps: Deps,
             request: Request,
             rest: fn(Deps) -> Response,
         ) -> Response:
             {..reads}
             {..body}
-        {"provider_of_" + use.name} = Provider(
-            name={Syntax.str(use.name)},
-            needs=[{..needs}],
-            app={is_app if which == "App" else not_app},
-            run={Syntax.name(adapter)},
-        )
+        {function}
     return built
 
 

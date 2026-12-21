@@ -57,6 +57,7 @@ pub(crate) fn expand_with(
         runner,
         type_contracts: super::unroll::type_contracts(&infos, &originals),
         done: Vec::new(),
+        made_by: Vec::new(),
         originals,
         infos,
         expansions: std::mem::take(&mut program.expansions),
@@ -76,6 +77,7 @@ pub(crate) fn expand_with(
     for m in 0..x.infos.len() {
         x.cur = m;
         x.done.push(Vec::new());
+        x.made_by.push(HashMap::new());
         x.tops(m);
         let mut out = x.done.pop().unwrap_or_default();
         x.derive(&mut out);
@@ -117,6 +119,8 @@ pub(crate) struct Expander<'a> {
     pub infos: Vec<ModuleInfo>,
     pub originals: Vec<Vec<Node>>,
     pub done: Vec<Vec<Node>>,
+    /// Per module: the top-level names macro uses made, and the use (as written) that made each.
+    pub made_by: Vec<HashMap<String, Node>>,
     pub type_contracts: HashMap<(usize, String), Node>,
     pub expansions: HashMap<Span, Expansion>,
     pub next_mark: u32,
@@ -260,6 +264,11 @@ impl Expander<'_> {
                 contract: false,
             };
             let made = self.decode(&enc, d.span, x, Some(lib.file), ran, |dec, n| dec.decls(n));
+            let made_by = &mut self.made_by[self.cur];
+            made_by.insert(name_of(&d).to_string(), d.clone());
+            for nd in made.iter().filter(|nd| !name_of(nd).is_empty()) {
+                made_by.insert(name_of(nd).to_string(), d.clone());
+            }
             for nd in made {
                 if let Some(nd) = self.top(nd, out, depth + 1) {
                     self.spill.push(nd);
@@ -311,6 +320,7 @@ impl Expander<'_> {
                 pending,
                 own_on,
                 unexpanded,
+                made_by,
                 ..
             } = self;
             let mut reading = super::collect::Reading {
@@ -318,6 +328,7 @@ impl Expander<'_> {
                 pending,
                 own_on: own_on.clone(),
                 unexpanded,
+                made_by,
                 deferred: false,
             };
             let mut definition = |asked: Wire| {
@@ -348,6 +359,7 @@ impl Expander<'_> {
             pending,
             own_on,
             unexpanded,
+            made_by,
             ..
         } = self;
         let mut reading = super::collect::Reading {
@@ -355,6 +367,7 @@ impl Expander<'_> {
             pending,
             own_on: own_on.clone(),
             unexpanded,
+            made_by,
             deferred: false,
         };
         let mut definition =
@@ -432,6 +445,7 @@ impl Expander<'_> {
         let contributions = &mut self.contributions;
         let mut dec = Dec {
             spans,
+            own: enc.own,
             used: HashSet::new(),
             use_span,
             next_mark: &mut self.next_mark,

@@ -92,7 +92,8 @@ pub fn unused(tree: &[Node], res: &Resolution, syntax_errors: &[Span]) -> Vec<Di
             let is_first = res.scopes[m].own.get(name) == Some(&Item::Func(id));
             // A public function of another module is for others to use.
             let library = Some(m) != res.entry && decl.private().is_none();
-            let is_macro = decl.kind() == Kind::Macro || decl.name().span().mark != 0;
+            let is_macro =
+                decl.kind() == Kind::Macro || res.expansions.contains_key(&decl.name().span());
             let stub = decl.stub().is_some();
             if used
                 || name == "main"

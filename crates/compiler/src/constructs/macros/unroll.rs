@@ -166,6 +166,7 @@ impl Expander<'_> {
         }
         let mut dec = Dec {
             spans: &spans,
+            own: usize::MAX,
             used: HashSet::new(),
             use_span: at,
             next_mark: &mut self.next_mark,

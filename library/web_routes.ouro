@@ -18,7 +18,9 @@ from macros import (
     definition,
     part,
 )
-from web_syntax import Problem, alongside, dotted, is_name, last_name, literal_arg, type_text
+from web_actions import action_params, action_use, actions_of, distinct_params, group_state_params
+from web_listing import plan_listing
+from web_syntax import Problem, dotted, is_name, last_name, literal_arg, type_text
 
 
 record Dep:
@@ -98,18 +100,11 @@ private def reject_app_scoped(deps: list[Dep], guards: list[Dep], mounted: bool)
             return None
 
 
-# The name `s` names with `head` before its last segment: `auth.me` is `auth.provider_of_me`.
-private def prefixed(s: Syntax, head: str) -> Syntax:
+# The name of the public adapter of the dependency `s`: `auth.me` is `auth.adapt_me`.
+private def adapter_of(s: Syntax) -> Syntax:
     if s.kind == Kind.Attr:
-        return Syntax.dotted(dotted(part(s, ATTR_BASE)) + "." + head + part(s, ATTR_NAME).text)
-    return Syntax.name(head + s.text)
-
-
-# `head` + the name of `s`, read where `s` is declared or imported from.
-private def companion(s: Syntax, head: str) -> Syntax:
-    if s.kind == Kind.Attr:
-        return prefixed(s, head)
-    return Syntax.dotted(dotted(s) + "." + head + s.text)
+        return Syntax.dotted(dotted(part(s, ATTR_BASE)) + ".adapt_" + part(s, ATTR_NAME).text)
+    return Syntax.name("adapt_" + s.text)
 
 
 private def need_text(p: Param) -> str:
@@ -131,23 +126,30 @@ private def dependency_of(item: Syntax) -> Dep raises Problem:
     if not is_name(item):
         raise Problem(node=item, message="name a dependency as it was declared, as in `auth.me`")
     help = "`" + dotted(item) + "` isn't a dependency: declare it with `dependency " + last_name(item) + "(...) -> T:`"
-    scope = definition(prefixed(item, "scope_of_"))
-    provide = definition(prefixed(item, "provide_"))
-    provider = definition(prefixed(item, "provider_of_"))
-    ok = scope.kind == Kind.Value and provide.kind == Kind.Def and provider.kind == Kind.Value
-    if not ok:
+    made = definition(item).use
+    if made is None or made.word != "dependency":
         raise Problem(node=item, message=help)
-    chosen = scope.init
-    app = chosen is not None and part(chosen, ATTR_NAME).text == "App"
-    returned = provide.returns
+    scope = made.setting("scope")
+    app = scope is not None and part(scope.value, ATTR_NAME).text == "App"
+    returned = made.returns
+    needs = needs_of(made.params)
     return Dep(
         item=item,
         name=last_name(item),
         app=app,
         returns="?" if returned is None else type_text(returned),
-        needs=needs_of(provide.params),
-        provider=prefixed(item, "provider_of_"),
+        needs=needs,
+        provider=provider_of(item, needs, app),
     )
+
+
+private def provider_of(item: Syntax, needs: list[str], app: bool) -> Syntax:
+    names = [Syntax.str(need_name(n)) for n in needs]
+    flag = quote: True
+    off = quote: False
+    name = Syntax.str(last_name(item))
+    run = adapter_of(item)
+    return quote: Provider(name={name}, needs=[{..names}], app={flag if app else off}, run={run})
 
 
 # `needs` and, through the providers in `deps`, what those need: the ones nothing in `deps` provides.
@@ -266,6 +268,21 @@ private def check_missing(name: str, e: Entry, where: str) -> None raises Proble
     )
 
 
+private def route_needs(made: Use | None) -> list[Param] raises Problem:
+    if made is None:
+        return []
+    if made.word == "detail":
+        run = made.function("run") except: return []
+        acts = actions_of(made)
+        group = [] if acts is None else group_state_params(acts.group)
+        return distinct_params([p for p in run.params if p.type is not None] + group)
+    if made.word == "listing":
+        plan = plan_listing(made)
+        group = [] if plan.actions is None else group_state_params(plan.actions.group)
+        return distinct_params(plan.deps + group)
+    return []
+
+
 private def entries_of(item: Syntax, prefix: str, deps: list[Dep], guards: list[Dep]) -> list[Entry] raises Problem:
     if item.kind == Kind.Spread:
         return nested_entries(item, prefix, deps, guards)
@@ -279,8 +296,7 @@ private def entries_of(item: Syntax, prefix: str, deps: list[Dep], guards: list[
     path = literal_arg(init, "path")
     if method is None or path is None:
         raise Problem(node=item, message="`" + dotted(item) + "` has no fixed method and path")
-    stub = definition(companion(item, "needs_of_"))
-    own = needs_of(stub.params) if stub.kind == Kind.Def else []
+    own = needs_of(route_needs(route.use))
     return [
         Entry(
             item=item,
@@ -303,18 +319,18 @@ private def nested_entries(item: Syntax, prefix: str, deps: list[Dep], guards: l
     group_init = group.init
     if group.kind == Kind.Value and group_init is not None and part(group_init, CALL_FUNC).text == "ActionGroup":
         return action_entries(item, base, group_init, prefix, deps, guards)
-    keys = definition(companion(base, "routes_of_"))
-    needs = definition(companion(base, "needs_of_"))
-    keys_init = keys.init
-    needs_init = needs.init
-    if keys.kind != Kind.Value or needs.kind != Kind.Value or keys_init is None or needs_init is None:
+    made = group.use
+    if made is None or made.word != "router":
         raise Problem(node=item, message="`" + dotted(base) + "` isn't a router: " + ROUTES_HELP)
-    listed = [(k.text, n.text) for k, n in zip(keys_init.children, needs_init.children)]
-    return [nested_entry(item, prefix, deps, guards, k, n) for k, n in listed]
+    mounted = prefix + prefix_of(made.setting("path"))
+    own_deps = [dependency_of(i) for i in items_of(made, "dependencies")]
+    own_guards = [dependency_of(i) for i in items_of(made, "guards")]
+    found = [entries_of(i, mounted, own_deps + deps, own_guards + guards) for i in items_of(made, "routes")]
+    return [e for es in found for e in es]
 
 
 # The routes of the actions collected into the group `base`, with the needs
-# each declared in its `needs_of_<group>__<action>` stub.
+# each read from its hooks.
 private def action_entries(item: Syntax, base: Syntax, init: Syntax, prefix: str, deps: list[Dep], guards: list[Dep]) -> list[Entry]:
     found = [part(a, ARG_VALUE) for a in init.children[CALL_ARGS:] if part(a, ARG_NAME).text == "actions"]
     listed = found[0] except: return []
@@ -325,8 +341,7 @@ private def action_entry(item: Syntax, base: Syntax, made: Syntax, prefix: str, 
     name = text_or(literal_arg(made, "name"), "?")
     routes = [part(a, ARG_VALUE) for a in made.children[CALL_ARGS:] if part(a, ARG_NAME).text == "route"]
     route = routes[0] except: return Entry(item=item, label=dotted(base), method="POST", path=prefix, own=[], needs=[])
-    stub = definition(alongside(base, "needs_of_" + last_name(base) + "__" + name))
-    own = needs_of(stub.params) if stub.kind == Kind.Def else []
+    own = needs_of(action_params(action_use(made)))
     return Entry(
         item=item,
         label=dotted(base) + "." + name,
@@ -342,19 +357,6 @@ private def text_or(s: str | None, otherwise: str) -> str:
         return otherwise
     return s
 
-
-private def nested_entry(item: Syntax, prefix: str, deps: list[Dep], guards: list[Dep], key: str, needs: str) -> Entry:
-    space = key.find(" ")
-    cut = 0 if space is None else space
-    own = [n for n in needs.split("; ") if n != ""]
-    return Entry(
-        item=item,
-        label=dotted(item),
-        method=key[:cut],
-        path=prefix + key[cut + 1:],
-        own=own,
-        needs=unresolved(own, deps, guards),
-    )
 
 
 private def unique(seen: list[Entry], e: Entry) -> list[Entry] raises Problem:
@@ -391,8 +393,6 @@ record RouterPlan:
     requests: list[Syntax]
     startup: list[Syntax]
     chosen: list[Syntax]
-    keys: list[Syntax]
-    need_strs: list[Syntax]
     names: Setting | None
 
 
@@ -424,7 +424,5 @@ def plan_router(use: Use) -> RouterPlan raises Problem:
         requests=[d.provider for d in deps if not d.app],
         startup=[d.provider for d in deps if d.app],
         chosen=[g.provider for g in guards],
-        keys=[Syntax.str(e.method + " " + e.path) for e in entries],
-        need_strs=[Syntax.str("; ".join(e.needs)) for e in entries],
         names=names,
     )

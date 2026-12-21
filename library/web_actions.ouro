@@ -17,7 +17,7 @@ from macros import (
     type_args,
     type_name,
 )
-from web_syntax import Problem, alongside, last_name, literal_arg, fresh_of, type_text
+from web_syntax import Problem, last_name, literal_arg, fresh_of, type_text
 
 
 ACTION_SETTINGS = ["label", "icon", "confirm", "priority", "tool"]
@@ -139,7 +139,7 @@ def actions_of(use: Use) -> ActionsOf | None raises Problem:
 
 
 # The parameters of the group's actions that their `state` reads besides the
-# row, as the actions' stubs declare them.
+# row, as the actions' hooks declare them.
 def group_state_params(group: Syntax) -> list[Param]:
     init = definition(group).init
     if init is None:
@@ -147,16 +147,25 @@ def group_state_params(group: Syntax) -> list[Param]:
     found = [part(a, ARG_VALUE) for a in init.children[CALL_ARGS:] if part(a, ARG_NAME).text == "actions"]
     listed = found[0] except: return []
     none: list[Param] = []
-    return listed.children.fold(none, fn(acc, made) => acc + state_params_of(group, made))
+    return listed.children.fold(none, fn(acc, made) => acc + state_params_of(made))
 
 
-private def state_params_of(group: Syntax, made: Syntax) -> list[Param]:
-    name = literal_arg(made, "name")
+private def state_params_of(made: Syntax) -> list[Param]:
     given = [part(a, ARG_VALUE) for a in made.children[CALL_ARGS:] if part(a, ARG_NAME).text == "needs"]
     needs = given[0] except: return []
-    if name is None:
+    return [p for p in action_params(action_use(made)) if p.name in [n.text for n in needs.children]]
+
+
+# The `action` use that made the collected `Action(...)` item, read through its `state=` name.
+def action_use(made: Syntax) -> Use | None:
+    states = [part(a, ARG_VALUE) for a in made.children[CALL_ARGS:] if part(a, ARG_NAME).text == "state"]
+    state = states[0] except: return None
+    return definition(state).use
+
+
+# What the route of an `action` use needs: the dependency parameters of its hooks.
+def action_params(u: Use | None) -> list[Param]:
+    if u is None:
         return []
-    stub = definition(alongside(group, "needs_of_" + last_name(group) + "__" + name))
-    if stub.kind != Kind.Def:
-        return []
-    return [p for p in stub.params if p.name in [n.text for n in needs.children]]
+    hooks = present(u.function("available")) + present(u.function("disabled")) + present(u.function("run"))
+    return distinct_params([p for h in hooks for p in dependency_params(h)])

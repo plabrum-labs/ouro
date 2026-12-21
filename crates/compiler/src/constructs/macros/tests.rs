@@ -160,6 +160,7 @@ fn receive<T>(spans: &[Span], use_span: Span, take: impl FnOnce(&mut Dec) -> T) 
     let mut expansions: HashMap<Span, Expansion> = HashMap::new();
     let mut dec = Dec {
         spans,
+        own: usize::MAX,
         used: HashSet::new(),
         use_span,
         next_mark: &mut mark,
@@ -470,6 +471,7 @@ fn nodes_built_for_the_user_stand_at_the_use() {
     let mut expansions: HashMap<Span, Expansion> = HashMap::new();
     let mut dec = Dec {
         spans: &[],
+        own: usize::MAX,
         used: HashSet::new(),
         use_span,
         next_mark: &mut mark,
@@ -548,4 +550,107 @@ fn quote_statement_needs_a_block() {
         out.diagnostics[0].message,
         "expected an indented block after `quote name:`, found `1`"
     );
+}
+
+fn module(name: &str, file: u32) -> crate::driver::source::ModuleInfo {
+    crate::driver::source::ModuleInfo {
+        name: name.into(),
+        file: FileId(file),
+        decls: 0..0,
+        imports: Vec::new(),
+        library: false,
+    }
+}
+
+fn parsed(file: u32, src: &str) -> Vec<ouro_syntax::Node> {
+    let out = parse(FileId(file), src);
+    assert!(out.diagnostics.is_empty(), "{:#?}", out.diagnostics);
+    out.tree
+}
+
+fn read(
+    done: &[Vec<ouro_syntax::Node>],
+    made_by: &[HashMap<String, ouro_syntax::Node>],
+    m: usize,
+    enc: &mut Enc,
+    asked: &Node,
+) -> Node {
+    let pending = HashSet::new();
+    let unexpanded = HashSet::new();
+    let mut reading = super::collect::Reading {
+        contributions: &[],
+        pending: &pending,
+        unexpanded: &unexpanded,
+        made_by,
+        own_on: None,
+        deferred: false,
+    };
+    let infos = [module("a", 0), module("b", 1)];
+    super::collect::definition(done, &infos, m, enc, asked, &mut reading)
+}
+
+#[test]
+fn a_definition_made_by_a_use_comes_with_the_use() {
+    let made = parsed(0, "def post() -> int:\n    return 1\n");
+    let used = parsed(0, "route post:\n    pass\n");
+    assert_eq!(used[0].kind, Kind::Use);
+    let made_by = [HashMap::from([("post".to_string(), used[0].clone())])];
+    let mut enc = Enc::user();
+    let asked = Node::leaf(Kind::Name, "post", -1);
+    let reply = read(&[made], &made_by, 0, &mut enc, &asked);
+    assert_eq!(reply.kind, Kind::Pair);
+    assert_eq!(reply.children[0].kind, Kind::Def);
+    assert_eq!(reply.children[1].kind, Kind::Use);
+
+    let reply = read(&[Vec::new()], &made_by, 0, &mut enc, &asked);
+    assert_eq!(reply.children[0].kind, Kind::Absent);
+    assert_eq!(reply.children[1].kind, Kind::Use);
+}
+
+#[test]
+fn a_name_is_looked_up_in_the_module_it_was_written_in() {
+    let written_in_a = parsed(0, "def a() -> int:\n    return 1\n");
+    let other = parsed(1, "def b() -> int:\n    return 2\n");
+    let mut enc = Enc::user();
+    let asked = enc.wire(&ouro_syntax::Node::leaf(
+        Kind::Name,
+        "a",
+        written_in_a[0].span,
+    ));
+    let reply = read(
+        &[written_in_a, other],
+        &[HashMap::new(), HashMap::new()],
+        1,
+        &mut enc,
+        &asked,
+    );
+    assert_eq!(reply.kind, Kind::Def);
+}
+
+#[test]
+fn spans_of_a_definition_are_copied_each_time_they_come_back() {
+    let spans = [Span::new(FileId(0), 0, 3), Span::new(FileId(0), 4, 9)];
+    let mut mark = 0;
+    let mut expansions: HashMap<Span, Expansion> = HashMap::new();
+    let mut dec = Dec {
+        spans: &spans,
+        own: 1,
+        used: HashSet::new(),
+        use_span: spans[0],
+        next_mark: &mut mark,
+        expansions: &mut expansions,
+        expansion: Expansion {
+            macro_name: "test".into(),
+            code: None,
+            at_use: None,
+            op_span: None,
+            contract: false,
+        },
+        macro_src: None,
+        diags: Vec::new(),
+    };
+    assert_eq!(dec.span(0), spans[0]);
+    assert_ne!(dec.span(0), spans[0]);
+    assert_eq!(dec.span(1).mark, 2);
+    assert_eq!(dec.span(1).mark, 3);
 }

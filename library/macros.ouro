@@ -485,6 +485,7 @@ record TypeParam:
 # it in `rest`.
 record Use:
     name: str
+    word: str
     on: Syntax | None
     args: list[Syntax]
     params: list[Param]
@@ -561,6 +562,9 @@ record Definition:
     returns: Syntax | None
     body: list[Syntax]
     init: Syntax | None
+    # The macro use that made this name, as written, if one did; then `kind`
+    # is `Kind.Use` when only the use declares it.
+    use: Use | None
     syntax: Syntax
 
     # The type arguments of `implements contract[...]`; empty if the
@@ -764,7 +768,17 @@ private def block_of(s: Syntax) -> list[Syntax] | None:
     return s.children
 
 
-private def definition_of(d: Syntax) -> Definition:
+private def definition_of(reply: Syntax) -> Definition:
+    if reply.kind != Kind.Pair:
+        return definition_in(reply, None)
+    written = part(reply, 1)
+    declared = part(reply, 0)
+    if declared.kind == Kind.Absent:
+        return definition_in(written, use_of(written))
+    return definition_in(declared, use_of(written))
+
+
+private def definition_in(d: Syntax, made_by: Use | None) -> Definition:
     return Definition(
         name=name_of(d),
         kind=d.kind,
@@ -778,6 +792,7 @@ private def definition_of(d: Syntax) -> Definition:
         returns=given(part(d, DECL_RET)),
         body=statements(part(d, DECL_BODY)),
         init=given(part(d, DECL_INIT)),
+        use=made_by,
         syntax=d,
     )
 
@@ -797,8 +812,10 @@ def use_of(u: Syntax) -> Use:
         if s.kind == Kind.Let and part(s, LET_TARGET).kind == Kind.Name
     ]
     members = part(u, DECL_MEMBERS).children
+    form = part(u, DECL_FORM)
     return Use(
         name=name_of(u),
+        word=part(form, FORM_HEAD_WORD).text if form.kind == Kind.FormHead else name_of(u),
         on=given(part(u, DECL_ON)),
         args=part(u, DECL_ARGS).children,
         params=[p for p in params if p.default is None],

@@ -35,7 +35,7 @@ fn a_detail_is_a_get_route_on_the_id() {
 #[test]
 fn a_detail_keeps_the_hook_and_lists_its_parameters_as_needs() {
     let src = format!(
-        "{DETAIL}def main() -> None:\n    a: None = needs_of_get_post(Post(id=1), Request(method=\"GET\", path=\"/\", body=\"\", headers=[]))\n    b: Post = run_get_post(Post(id=1), Request(method=\"GET\", path=\"/\", body=\"\", headers=[]))\n"
+        "{DETAIL}def main() -> None:\n    b: Post = run_get_post(Post(id=1), Request(method=\"GET\", path=\"/\", body=\"\", headers=[]))\n"
     );
     assert_eq!(
         errors(&src),
@@ -131,13 +131,11 @@ fn project(files: &[(&str, &str)]) -> (crate::SourceMap, crate::ProjectAnalysis)
 }
 
 #[test]
-fn a_router_prefixes_its_routes_and_lists_what_they_still_need() {
-    let src = format!(
-        "from deps import dependency\nfrom json import Json\nfrom web import Request, detail, router\n\n\nrecord Post implements Json:\n    id: int\n\n\n{ROUTER_PRELUDE}router posts(path=\"/posts\", routes=[get_post], dependencies=[me], guards=[signed_in])\n\n\ndef main() -> None:\n    pass\n"
+fn a_router_prefixes_its_routes_and_a_parent_reports_what_they_still_need() {
+    assert_eq!(
+        router_errors("router posts(path=\"/posts\", routes=[get_post], dependencies=[me])\n\n\nrouter app(routes=[*posts.routes])"),
+        ["nothing provides `post` to `GET /posts/{id}`: add a dependency named `post` to a router"]
     );
-    let rust = crate::constructs::lending::tests::generated(&src);
-    assert!(rust.contains("\"GET /posts/{id}\""), "{rust}");
-    assert!(rust.contains("\"request: Request; post: Post\""), "{rust}");
 }
 
 #[test]
@@ -149,7 +147,10 @@ fn a_router_nests_another_routers_routes_and_names_a_dependency_by_module() {
     let bad: Vec<_> = a.diagnostics.iter().filter(|d| d.is_error()).collect();
     assert!(bad.is_empty(), "{bad:?}");
     let rust = crate::pipeline::codegen::generate(&a.program.tree, &a.typed, &map);
-    assert!(rust.contains("\"GET /users/{id}\""), "{rust}");
+    assert!(
+        rust.contains("\"/users\"") && rust.contains("\"/{id}\""),
+        "{rust}"
+    );
 }
 
 #[test]
@@ -206,7 +207,7 @@ fn a_route_item_must_be_a_route() {
     );
 }
 
-const PING: &str = "def needs_of_ping(me: Gone) -> None: ...\n\n\nping = Route(method=\"GET\", path=\"/ping\", needs=[], handle=fn(d, r) => Response(status=200, body=\"\"))\n\n\n";
+const PING: &str = "detail ping:\n    def run(me: Gone) -> Post:\n        return Post(id=1)\n\n\n";
 
 #[test]
 fn the_app_needs_a_provider_for_a_nested_routes_names() {
@@ -228,10 +229,10 @@ fn the_app_needs_a_provider_for_its_own_routes_names() {
 
 #[test]
 fn id_exists_only_in_a_route_with_an_id_segment() {
-    let src = "def needs_of_ping(id: int) -> None: ...\n\n\nping = Route(method=\"GET\", path=\"/ping\", needs=[], handle=fn(d, r) => Response(status=200, body=\"\"))\n\n\nrouter app(routes=[ping])";
+    let src = "from web import listing\n\n\nrecord Item implements Json:\n    id: int\n\n\nlisting ping(id: int) -> list[Item]:\n    return []\n\n\nrouter app(routes=[ping])";
     assert_eq!(
         router_errors(src),
-        ["`id` exists only in a route whose path has `{id}`, but `GET /ping` needs it"]
+        ["`id` exists only in a route whose path has `{id}`, but `POST /lists/ping` needs it"]
     );
 }
 
@@ -240,7 +241,7 @@ fn a_need_must_have_the_type_its_dependency_returns() {
     let src = format!("{PING}router app(routes=[ping], dependencies=[me])");
     assert_eq!(
         router_errors(&src),
-        ["`me` is a `Gone` in `GET /ping`, but the dependency `me` returns `Post`"]
+        ["`me` is a `Gone` in `GET /{id}`, but the dependency `me` returns `Post`"]
     );
 }
 
@@ -249,7 +250,7 @@ fn a_mounted_router_checks_the_types_of_its_own_names() {
     let src = format!("{PING}router posts(path=\"/p\", routes=[ping], dependencies=[me])");
     assert_eq!(
         router_errors(&src),
-        ["`me` is a `Gone` in `GET /p/ping`, but the dependency `me` returns `Post`"]
+        ["`me` is a `Gone` in `GET /p/{id}`, but the dependency `me` returns `Post`"]
     );
 }
 
@@ -352,7 +353,7 @@ fn an_action_goes_on_an_action_group() {
 }
 
 #[test]
-fn a_router_takes_the_routes_of_an_action_group_and_rejects_a_duplicate() {
+fn a_router_takes_the_routes_from_an_action_group_and_rejects_a_duplicate() {
     assert_eq!(
         action_errors(
             "router posts(path=\"/posts\", routes=[*post_actions.routes, *post_actions.routes])"
@@ -362,7 +363,7 @@ fn a_router_takes_the_routes_of_an_action_group_and_rejects_a_duplicate() {
 }
 
 #[test]
-fn the_app_router_checks_the_needs_of_an_action() {
+fn the_app_router_checks_what_an_action_needs() {
     assert_eq!(
         action_errors("router app(routes=[*post_actions.routes])"),
         ["nothing provides `post` to `POST /{id}/delete`: add a dependency named `post` to a router"]

@@ -40,6 +40,7 @@ pub(crate) struct Reading<'a> {
     pub contributions: &'a [Contribution],
     pub pending: &'a std::collections::HashSet<String>,
     pub unexpanded: &'a std::collections::HashSet<String>,
+    pub made_by: &'a [HashMap<String, Node>],
     pub own_on: Option<String>,
     pub deferred: bool,
 }
@@ -55,6 +56,7 @@ fn attr_parts(asked: &Wire) -> Option<(&Wire, &Wire)> {
 
 fn locate(
     done: &[Vec<Node>],
+    made_by: &[HashMap<String, Node>],
     infos: &[ModuleInfo],
     m: usize,
     asked: &Wire,
@@ -62,16 +64,17 @@ fn locate(
     let found = match asked.kind {
         Kind::Name => imported(infos, m, &asked.text)
             .or_else(|| {
-                done.get(m)
-                    .filter(|ds| ds.iter().any(|d| name_of(d) == asked.text))
-                    .map(|_| m)
+                let declared = done.get(m)?.iter().any(|d| name_of(d) == asked.text)
+                    || made_by.get(m)?.contains_key(&asked.text);
+                declared.then_some(m)
             })
             .map(|t| (t, asked.text.clone())),
         Kind::Attr => attr_parts(asked).and_then(|(b, n)| {
             let module = module_imported(infos, m, &b.text)
                 .or_else(|| imported(infos, m, &b.text))
                 .or_else(|| {
-                    let declared = done.get(m)?.iter().any(|d| name_of(d) == b.text);
+                    let declared = done.get(m)?.iter().any(|d| name_of(d) == b.text)
+                        || made_by.get(m)?.contains_key(&b.text);
                     declared.then_some(m)
                 })?;
             Some((module, n.text.clone()))
@@ -150,7 +153,10 @@ fn value_in(
 /// The code of the declaration `asked` names, as module `m` sees it: one of
 /// `m`'s already expanded, or one of a module it imports. A
 /// value whose record has a `collected()` field comes with what was
-/// collected into it so far, unless uses `on` it are still unexpanded.
+/// collected into it so far, unless uses `on` it are still unexpanded. A
+/// name a macro use made is answered as a pair: the declaration (absent
+/// when only the use declares it) and the use as written. `m` is the module
+/// of the use, unless `asked` was written in another file's code.
 pub(crate) fn definition(
     done: &[Vec<Node>],
     infos: &[ModuleInfo],
@@ -159,19 +165,34 @@ pub(crate) fn definition(
     asked: &Wire,
     reading: &mut Reading,
 ) -> Wire {
+    enc.claim_own();
+    let m = enc
+        .file_of(asked.at)
+        .and_then(|f| infos.iter().position(|i| i.file == f))
+        .unwrap_or(m);
     let error = |msg: String| Wire::new(Kind::Error, &msg, vec![asked.clone()], asked.at);
     if asked.kind == Kind::Name && reading.unexpanded.contains(&asked.text) {
         reading.deferred = true;
         return error(format!("`{}` isn't expanded yet", asked.text));
     }
-    let (t, name) = match locate(done, infos, m, asked) {
+    let (t, name) = match locate(done, reading.made_by, infos, m, asked) {
         Ok(found) => found,
         Err(msg) => return error(msg),
+    };
+    let made_by = reading.made_by.get(t).and_then(|b| b.get(&name));
+    let paired = |enc: &mut Enc, decl: Option<&Node>| {
+        let decl = decl.map_or_else(|| Wire::leaf(Kind::Absent, "", -1), |d| enc.wire(d));
+        let Some(u) = made_by else { return decl };
+        let used = enc.wire(u);
+        Wire::new(Kind::Pair, "", vec![decl, used], asked.at)
     };
     let Some(i) = done
         .get(t)
         .and_then(|ds| ds.iter().position(|d| name_of(d) == name))
     else {
+        if made_by.is_some() {
+            return paired(enc, None);
+        }
         return error(format!(
             "module `{}` has no declaration `{name}`",
             infos[t].name
@@ -188,10 +209,10 @@ pub(crate) fn definition(
             },
         );
     let Some(field) = field else {
-        return enc.wire(d);
+        return paired(enc, Some(d));
     };
     if reading.own_on.as_deref() == Some(&name) {
-        return enc.wire(d);
+        return paired(enc, Some(d));
     }
     if reading.pending.contains(&name) {
         reading.deferred = true;
@@ -212,7 +233,7 @@ pub(crate) fn definition(
         args.push(v::Arg::new(span, Some(name), v::List::new(span, items)));
         init.set_parts("args", args);
     }
-    enc.wire(&d)
+    paired(enc, Some(&d))
 }
 
 fn is_collected(e: &Node) -> bool {

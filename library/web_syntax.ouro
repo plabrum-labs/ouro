@@ -80,12 +80,6 @@ def last_name(s: Syntax) -> str:
     return s.text
 
 
-# The name `full` declared next to the value `s`: in its module, or the one it is imported from.
-def alongside(s: Syntax, full: str) -> Syntax:
-    parent = part(s, ATTR_BASE) if s.kind == Kind.Attr else s
-    return Syntax.dotted(dotted(parent) + "." + full)
-
-
 def literal_arg(call: Syntax, name: str) -> str | None:
     found = [part(a, ARG_VALUE) for a in call.children[CALL_ARGS:] if part(a, ARG_NAME).text == name]
     value = found[0] except: return None

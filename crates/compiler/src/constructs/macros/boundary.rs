@@ -20,18 +20,37 @@ pub(crate) enum Origin {
 
 pub(crate) struct Enc {
     pub origin: Origin,
+    /// How many spans belong to the use itself; later ones are copied on the way back.
+    pub own: usize,
 }
 
 impl Enc {
     pub(crate) fn user() -> Enc {
         Enc {
             origin: Origin::User { spans: Vec::new() },
+            own: usize::MAX,
         }
     }
 
     pub(crate) fn template() -> Enc {
         Enc {
             origin: Origin::Template,
+            own: usize::MAX,
+        }
+    }
+
+    /// Everything sent so far is the use's; what comes later is a definition's.
+    pub(crate) fn claim_own(&mut self) {
+        if let (Origin::User { spans }, usize::MAX) = (&self.origin, self.own) {
+            self.own = spans.len();
+        }
+    }
+
+    /// The file a node sent to the macro was written in.
+    pub(crate) fn file_of(&self, at: i64) -> Option<FileId> {
+        match &self.origin {
+            Origin::User { spans } => spans.get(usize::try_from(at).ok()?).map(|s| s.file),
+            Origin::Template => None,
         }
     }
 
@@ -157,6 +176,7 @@ pub struct Expansion {
 
 pub(crate) struct Dec<'a> {
     pub spans: &'a [Span],
+    pub own: usize,
     pub used: HashSet<usize>,
     pub use_span: Span,
     pub next_mark: &'a mut u32,
@@ -238,7 +258,7 @@ impl Dec<'_> {
         }
         if at >= 0 && (at as usize) < self.spans.len() {
             let s = self.spans[at as usize];
-            if self.used.insert(at as usize) {
+            if (at as usize) < self.own && self.used.insert(at as usize) {
                 return s;
             }
             let copy = self.fresh(s);

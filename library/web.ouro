@@ -29,7 +29,6 @@ from orm import MappedQuery, Query
 from web_actions import (
     ActionsOf,
     actions_of,
-    group_state_params,
     action_model,
     check_action,
     check_hook,
@@ -373,10 +372,9 @@ private def answer(response: Response) -> tuple[int, str]:
 
 # `router posts(path="/posts", routes=[get_post, *users.routes], dependencies=[auth.me],
 # guards=[auth.signed_in], names=Names.Camel)` becomes `posts`, a `Router` of the
-# routes under `path`, and two lists other routers read with `definition`:
-# `routes_of_posts`, the `"METHOD /path"` of each route (prefixed), and
-# `needs_of_posts`, for each route the `"name: Type"` needs nothing here provides,
-# joined by "; ". A router with `path` is mounted; one without is the app, which
+# routes under `path`. A router that mounts it (`*posts.routes`) reads its `use`
+# with `definition` for the prefix, routes and dependencies. A router with `path`
+# is mounted; one without is the app, which
 # alone takes app-scoped dependencies (its `startup`) and `names=`.
 # Checked here: a need's type matches what its dependency (or `request`, `id`)
 # provides; dependencies don't need each other in a cycle; an app-scoped one
@@ -394,15 +392,11 @@ private def build_router(use: Use) -> Syntax raises Problem:
     requests = plan.requests
     startup = plan.startup
     chosen = plan.chosen
-    keys = plan.keys
-    need_strs = plan.need_strs
     layered = quote: layer({routes}, {Syntax.str(plan.prefix)}, [{..requests}], [{..chosen}])
     started = quote: [{..startup}]
     built = router_value(layered, started, plan.names)
     quote template:
         {use.name} = {built}
-        {"routes_of_" + use.name} = [{..keys}]
-        {"needs_of_" + use.name} = [{..need_strs}]
     return template
 
 
@@ -437,9 +431,7 @@ private def detail_answer(
 
 
 # `detail get_post:` with `def run(post: Post, session: Session) -> PostSchema:`
-# becomes `run_get_post` (the hook), `needs_of_get_post(post: Post, session:
-# Session)` (a stub whose parameters are the route's needs, which the router
-# reads with `definition`) and `get_post`, a `GET /{id}` `Route` whose adapter
+# becomes `run_get_post` (the hook) and `get_post`, a `GET /{id}` `Route` whose adapter
 # reads each parameter of `run` from the `Deps` by name, calls it and answers
 # with the result as JSON; the errors `run` raises become responses as a
 # dependency's do.
@@ -493,8 +485,6 @@ private def build_detail(use: Use, run: Def, acts: ActionsOf | None) -> Syntax:
     renamed = run.renamed(hook).syntax
     adapter = "adapt_" + use.name
     needs = needs_value(typed, acts)
-    group_params = [] if acts is None else group_state_params(acts.group)
-    stub_params = [p.syntax for p in distinct_params(typed + group_params)]
     quote built:
         {use.name} = Route(
             method="GET",
@@ -503,8 +493,6 @@ private def build_detail(use: Use, run: Def, acts: ActionsOf | None) -> Syntax:
             handle={Syntax.name(adapter)},
         )
         {renamed}
-        def {"needs_of_" + use.name}({..stub_params}) -> None:
-            return None
         private def {adapter}(deps: Deps, request: Request) -> Response:
             {..reads}
             {..body}
@@ -518,8 +506,7 @@ private def build_detail(use: Use, run: Def, acts: ActionsOf | None) -> Syntax:
 # "filters": [{"column", "value"}]}` and whose answer is a `Page`. The typed
 # parameters are dependencies by name; one named `input` whose type implements
 # Json is the request member `input` instead. Emits `run_posts` (the body,
-# each `return e` becoming `return rows_of(e, <columns>)`), `needs_of_posts`,
-# the adapter and the `Route`.
+# each `return e` becoming `return rows_of(e, <columns>)`), the adapter and the `Route`.
 macro listing(use: Use) -> Syntax:
     try:
         return build_listing(use)
@@ -537,8 +524,6 @@ private def build_listing(use: Use) -> Syntax raises Problem:
     hook = "run_" + use.name
     adapter = "adapt_" + use.name
     acts = plan.actions
-    group_params = [] if acts is None else group_state_params(acts.group)
-    stub_params = [p.syntax for p in distinct_params(deps + group_params)]
     item = plan.item
     probe = listed_probe(item, acts)
     needs = needs_value(deps, acts)
@@ -553,8 +538,6 @@ private def build_listing(use: Use) -> Syntax raises Problem:
             handle={Syntax.name(adapter)},
         )
         {renamed}
-        def {"needs_of_" + use.name}({..stub_params}) -> None:
-            return None
         {listing_adapter(adapter, hook, typed, deps, inputs, raised, acts)}
     return built
 
@@ -756,8 +739,7 @@ record ActionDisabled implements Json:
 # `input` whose type implements Json is the decoded request body. A `run` that
 # takes the object is a row action at `POST /{id}/<name>`, else `POST /<name>`.
 # Emits the hooks as `available_<group>_<name>` and so on,
-# `needs_of_<group>__<name>` (a stub whose parameters are the route's needs, for
-# the router), `adapt_<group>_<name>` (403 `ActionUnavailable` if `available` is
+# `adapt_<group>_<name>` (403 `ActionUnavailable` if `available` is
 # false, 409 `ActionDisabled` if `disabled` gives a reason, else `run`'s 200
 # result; raised errors become responses as in `detail`), `state_<group>_<name>`
 # (what a row is offered: a missing dependency or a raised error hides the
@@ -793,8 +775,6 @@ private def build_action(use: Use) -> Syntax raises Problem:
     route_needs = [Syntax.str(p.name) for p in route_params]
     state_needs = [Syntax.str(p.name) for p in state_params]
     renamed = [h.renamed(h.name + "_" + tail).syntax for h in hooks]
-    stub = "needs_of_" + group.text + "__" + use.name
-    stub_params = [p.syntax for p in route_params]
     adapter = adapt_action(use, tail, hooks, run, route_params)
     state = state_action(tail, asked, model, state_params)
     path = "/{id}/" + use.name if row else "/" + use.name
@@ -821,13 +801,7 @@ private def build_action(use: Use) -> Syntax raises Problem:
         ],
     )
     collect(group, item)
-    quote built:
-        def {stub}({..stub_params}) -> None:
-            return None
-        {..renamed}
-        {adapter}
-        {state}
-    return built
+    return Syntax(kind=Kind.Decls, text="", children=renamed + [adapter, state], at=use.syntax.at)
 
 
 private def adapt_action(use: Use, tail: str, hooks: list[Def], run: Def, params: list[Param]) -> Syntax:
