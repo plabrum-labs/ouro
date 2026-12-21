@@ -13,7 +13,6 @@
   (function_definition)
   (form_declaration)
   (macro_definition)
-  (quote_block)
   (record_definition)
   (enum_definition)
   (contract_definition)

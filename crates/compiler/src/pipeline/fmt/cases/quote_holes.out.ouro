@@ -4,7 +4,7 @@ from macros import Syntax, Use
 macro shapes(use: Use) -> Syntax:
     ms = []
     ps = []
-    return quote:
+    quote q:
         {"limit"} = 3
         record {use.name} implements {..cs}:
             {"id"}: {t} = 0
@@ -18,10 +18,12 @@ macro shapes(use: Use) -> Syntax:
                 g({..kw}, {n}={v})
         record Id({base})
         {rec}
+    return q
 
 
 macro fields_only(use: Use) -> Syntax:
-    return quote:
+    quote q:
         {"a"}: int
         {"b"}: {t} = None
         {..more}
+    return q

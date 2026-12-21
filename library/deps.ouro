@@ -76,7 +76,7 @@ private def build(use: Use, which: str) -> Syntax:
     needs = [Syntax.str(p.name) for p in typed]
     is_app = quote: True
     not_app = quote: False
-    return quote:
+    quote built:
         {"scope_of_" + use.name} = Scope.{which}
         {function}
         private def {adapter}(
@@ -92,6 +92,7 @@ private def build(use: Use, which: str) -> Syntax:
             app={is_app if which == "App" else not_app},
             run={Syntax.name(adapter)},
         )
+    return built
 
 
 private def plain(call: Syntax, name: str) -> list[Syntax]:
@@ -102,13 +103,13 @@ private def plain(call: Syntax, name: str) -> list[Syntax]:
         children=[Syntax.name(local("value")), absent, call, absent],
         at=call.at,
     )
-    bound = quote:
+    quote bound:
         return rest(deps.with_value({Syntax.str(name)}, {Syntax.name(local("value"))}))
     return [value, bound]
 
 
 private def lent(call: Syntax, name: str) -> list[Syntax]:
-    guarded = quote:
+    quote guarded:
         try:
             with {call} as value:
                 response = rest(deps.with_value({Syntax.str(name)}, value))

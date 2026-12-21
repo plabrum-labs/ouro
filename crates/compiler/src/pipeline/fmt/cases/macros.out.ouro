@@ -9,9 +9,10 @@ macro twice(use: Use) -> Syntax:
 
 macro getter(use: Use) -> Syntax:
     names = [use.name]
-    return quote:
+    quote q:
         def {use.name}() -> list[str]:
             return [{..names}]
+    return q
 
 
 field_names point_fields on Point
@@ -30,7 +31,7 @@ record P implements Show, Eq:
 
 macro typed(use: Use) -> Syntax:
     t = use.args[0]
-    return quote:
+    quote q:
         record Holder:
             item: {t}
             all: list[{t}]
@@ -38,6 +39,7 @@ macro typed(use: Use) -> Syntax:
         def get(x: {t}) -> {t}:
             y: {t} = x
             return y
+    return q
 
 
 macro rebuild(use: Use) -> Syntax:
@@ -45,3 +47,12 @@ macro rebuild(use: Use) -> Syntax:
     pairs = [quote: ({f.name}, x.{f.name}) for f in fields]
     pick = (quote: x.{f.name}) if c else (quote: 0)
     return quote: {use.on}({..args})
+
+
+macro stmt_quotes(use: Use) -> Syntax:
+    quote getter:
+        def {use.name}() -> int:
+            return 1
+    quote call:
+        {use.on}({..args})
+    return getter

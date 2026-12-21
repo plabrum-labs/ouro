@@ -114,17 +114,17 @@ action posts.delete(id: int) -> None raises E:
 macro shapes(use: Use) -> Syntax:
     a = quote: {x} + f({..args}, k={v})
     b = quote: key={v}
-    c = quote:
+    quote c:
         case Some(v):
             pass
-    d = quote:
+    quote d:
         x = {y}
         {..rest}
         match x:
             {..arms}
             case {p}:
                 pass
-    return quote:
+    quote e:
         {"limit"} = 3
         record {use.name} implements {..cs}:
             {"id"}: {t} = 0
@@ -138,6 +138,7 @@ macro shapes(use: Use) -> Syntax:
                 g({..kw}, {n}={v})
         record Id({base})
         {rec}
+    return e
 "#;
 
 /// `{:#?}` of a node without where its spans are: decoding keeps the
@@ -197,10 +198,23 @@ fn declarations_survive_a_trip_through_the_boundary() {
 }
 
 #[test]
+fn a_quote_with_a_block_is_a_statement() {
+    let out = parse(
+        FileId(0),
+        "macro m(use: Use) -> Syntax:\n    return quote:\n        x = 1\n",
+    );
+    let messages: Vec<_> = out.diagnostics.iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(
+        messages,
+        ["a quote with a block is a statement: write `quote name:` and the block, then use `name`"]
+    );
+}
+
+#[test]
 fn a_stub_a_macro_returns_keeps_its_ellipsis() {
     use crate::pipeline::tree::v;
     let t = template_of(
-        "macro m(use: Use) -> Syntax:\n    return quote:\n        def later(x: int) -> int: ...\n",
+        "macro m(use: Use) -> Syntax:\n    quote q:\n        def later(x: int) -> int: ...\n    return q\n",
     );
     let filled = fill(t, Vec::new());
     let back = receive(&[], Span::new(FileId(0), 0, 0), |dec| dec.decls(&filled));
@@ -212,7 +226,7 @@ fn a_stub_a_macro_returns_keeps_its_ellipsis() {
 fn quotes_rename_what_they_bind() {
     set_counter(7);
     let t = template_of(
-        "macro m(use: Use) -> Syntax:\n    return quote:\n        x = {v}\n        return x\n",
+        "macro m(use: Use) -> Syntax:\n    quote q:\n        x = {v}\n        return x\n    return q\n",
     );
     let filled = fill(t, vec![Hole::One(Node::leaf(Kind::Name, "x", 3))]);
     // The hole is the user's `x`, which the quote's `x` doesn't capture.
@@ -274,7 +288,7 @@ fn library_builds_are_named_apart_and_cleanup_skips_ones_in_use() {
 #[test]
 fn quotes_rename_each_name_only_in_its_scope() {
     set_counter(1);
-    let t = template_of("macro m(use: Use) -> Syntax:\n    return quote:\n        total = limit + 1\n        ys = [limit for limit in items]\n        return total\n");
+    let t = template_of("macro m(use: Use) -> Syntax:\n    quote q:\n        total = limit + 1\n        ys = [limit for limit in items]\n        return total\n    return q\n");
     assert_eq!(
         shape_of(&fill(t, Vec::new())),
         "stmts:(let:(name:total__1 absent: binary:(name:limit op:+ int:1) absent:) \
@@ -283,7 +297,7 @@ fn quotes_rename_each_name_only_in_its_scope() {
     );
 }
 
-/// The node a macro's `return quote:` makes, as the compiled macro builds it.
+/// The node a macro's `quote q:` statement makes, as the compiled macro builds it.
 fn template_of(src: &str) -> Node {
     let out = parse(FileId(0), src);
     assert!(out.diagnostics.is_empty(), "{:#?}", out.diagnostics);
@@ -291,10 +305,12 @@ fn template_of(src: &str) -> Node {
     let decl = v::DeclParts(&out.tree[0]);
     assert_eq!(decl.kind(), Kind::Macro, "a macro first");
     let body = decl.body().expect("a body");
-    let Some(v::Stmt::Return(r)) = body.stmts().next() else {
-        panic!("a return first");
+    let value = match body.stmts().next() {
+        Some(v::Stmt::Let(l)) => Some(l.value()),
+        Some(v::Stmt::Return(r)) => r.value(),
+        _ => None,
     };
-    let Some(v::Expr::Quote(q)) = r.value() else {
+    let Some(v::Expr::Quote(q)) = value else {
         panic!("a quote");
     };
     super::codegen::template(q)
@@ -311,7 +327,7 @@ fn shape_of(n: &Node) -> String {
 #[test]
 fn a_quote_can_hold_a_hole_where_a_declaration_has_a_name() {
     let t = template_of(
-        "macro m(use: Use) -> Syntax:\n    return quote:\n        {\"k\"} = 1\n        {more}\n        def f(self, {..ps}) -> None:\n            pass\n",
+        "macro m(use: Use) -> Syntax:\n    quote q:\n        {\"k\"} = 1\n        {more}\n        def f(self, {..ps}) -> None:\n            pass\n    return q\n",
     );
     let shape = shape_of(&t);
     assert!(
@@ -328,7 +344,7 @@ fn a_quote_can_hold_a_hole_where_a_declaration_has_a_name() {
 #[test]
 fn a_quote_can_hold_fields_and_properties_named_by_holes() {
     let t = template_of(
-        "macro m(use: Use) -> Syntax:\n    return quote:\n        {n}: int = 1\n        property {p}(self) -> int:\n            return 1\n",
+        "macro m(use: Use) -> Syntax:\n    quote q:\n        {n}: int = 1\n        property {p}(self) -> int:\n            return 1\n    return q\n",
     );
     let kinds: Vec<(&str, &str)> = t
         .children
@@ -353,7 +369,7 @@ fn a_hole_names_a_keyword_argument() {
 #[test]
 fn a_quote_keeps_the_names_it_declares_and_renames_its_locals() {
     set_counter(5);
-    let t = template_of("macro m(use: Use) -> Syntax:\n    return quote:\n        def table() -> int:\n            x = 1\n            return x\n        limit = 1\n");
+    let t = template_of("macro m(use: Use) -> Syntax:\n    quote q:\n        def table() -> int:\n            x = 1\n            return x\n        limit = 1\n    return q\n");
     let filled = fill(t, Vec::new());
     let shape = shape_of(&filled);
     assert!(
@@ -426,7 +442,7 @@ fn settings_splice_into_a_call_as_keyword_arguments() {
 
 #[test]
 fn a_hole_of_the_wrong_kind_in_a_name_is_an_error_at_the_hole() {
-    let t = template_of("macro m(use: Use) -> Syntax:\n    return quote:\n        def {n}() -> None:\n            pass\n");
+    let t = template_of("macro m(use: Use) -> Syntax:\n    quote q:\n        def {n}() -> None:\n            pass\n    return q\n");
     let call = Node::new(Kind::Call, "", vec![Node::leaf(Kind::Name, "f", -1)], 9);
     let out = fill(t, vec![Hole::One(call)]);
     assert_eq!(out.kind, Kind::Error);
@@ -480,4 +496,42 @@ fn a_use_of_a_word_that_isnt_a_macro_is_an_error() {
     let a = crate::analyze_project(&mut map, &spec, &read);
     let found: Vec<&str> = a.diagnostics.iter().map(|d| d.message.as_str()).collect();
     assert_eq!(found, ["`frob` isn't a macro"]);
+}
+
+#[test]
+fn quote_statement_binds_the_quote_like_a_let() {
+    set_counter(7);
+    let src = "macro m(use: Use) -> Syntax:\n    quote body:\n        x = {v}\n        return x\n    return body\n";
+    let out = parse(FileId(0), src);
+    assert!(out.diagnostics.is_empty(), "{:#?}", out.diagnostics);
+    use crate::pipeline::tree::v;
+    let body = v::DeclParts(&out.tree[0]).body().expect("a body");
+    let stmts: Vec<_> = body.stmts().collect();
+    let v::Stmt::Let(l) = stmts[0] else {
+        panic!("a let first");
+    };
+    assert!(matches!(l.target(), v::Target::Name(n) if n.text() == "body"));
+    let v::Expr::Quote(q) = l.value() else {
+        panic!("a quote value");
+    };
+    let filled = fill(
+        super::codegen::template(q),
+        vec![Hole::One(Node::leaf(Kind::Name, "x", 3))],
+    );
+    assert_eq!(
+        shape_of(&filled),
+        "stmts:(let:(name:x__7 absent: name:x absent:) return:(name:x__7))"
+    );
+}
+
+#[test]
+fn quote_statement_needs_a_block() {
+    let out = parse(
+        FileId(0),
+        "macro m(use: Use) -> Syntax:\n    quote body: 1\n    return body\n",
+    );
+    assert_eq!(
+        out.diagnostics[0].message,
+        "expected an indented block after `quote name:`, found `1`"
+    );
 }

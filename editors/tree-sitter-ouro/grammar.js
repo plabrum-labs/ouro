@@ -69,7 +69,7 @@ module.exports = grammar({
     $._string_end,
     $.docstring,
     $.quote_start,
-    $._quote_block_start,
+    $._quote_stmt_start,
   ],
 
   extras: $ => [$.comment, /[ \t\f\r\n]/],
@@ -471,8 +471,7 @@ module.exports = grammar({
     ),
 
     _compound_statement: $ => choice(
-      $.return_quote,
-      $.quote_binding,
+      $.quote_statement,
       $.if_statement,
       $.match_statement,
       $.try_statement,
@@ -512,19 +511,11 @@ module.exports = grammar({
 
     return_statement: $ => seq('return', optional(field('value', $.expression))),
 
-    /** `return quote:` + a block of statements or declarations. */
-    return_quote: $ => seq('return', field('value', $.quote_block)),
-
-    /** `q = quote:` + a block. */
-    quote_binding: $ => seq(
+    /** `quote name:` + a block: binds `name` to the quoted code. */
+    quote_statement: $ => seq(
+      alias($._quote_stmt_start, $.quote_start),
       field('name', $.identifier),
-      optional(seq(':', field('type', $._type))),
-      '=',
-      field('value', $.quote_block),
-    ),
-
-    quote_block: $ => seq(
-      alias($._quote_block_start, $.quote_start),
+      ':',
       field('body', choice($.block, alias($.quote_declarations, $.block), alias($.quote_arm, $.block))),
     ),
 

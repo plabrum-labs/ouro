@@ -142,6 +142,7 @@ impl Parser<'_> {
                 self.stmt_error()
             }
             T::If => self.if_stmt(),
+            T::Name(w) if w == "quote" && self.at_quote_stmt() => self.quote_stmt(),
             T::Name(w) if w == "match" && self.at_match_stmt() => self.match_stmt(),
             T::Name(w)
                 if w == "match"

@@ -5,6 +5,24 @@ use crate::pipeline::tree::{head_word, kw_span, v, View};
 
 impl Formatter<'_> {
     pub(crate) fn quote(&mut self, q: v::Quote, end: usize) -> Doc {
+        self.quote_headed(q, end, "quote:".to_string())
+    }
+
+    /// `quote name:` and its block, when the `let` is the statement form.
+    pub(crate) fn quote_stmt(&mut self, l: v::Let, end: usize) -> Option<Doc> {
+        let v::Expr::Quote(q) = l.value() else {
+            return None;
+        };
+        let block = matches!(q.body(), v::QuoteBody::Stmts(_) | v::QuoteBody::Decls(_));
+        let is_stmt = block
+            && l.ty().is_none()
+            && l.except().is_none()
+            && kw_span(q.kw(), q.span()).start < l.target().span().start;
+        let name = self.target_text(l.target());
+        is_stmt.then(|| self.quote_headed(q, end, format!("quote {name}:")))
+    }
+
+    fn quote_headed(&mut self, q: v::Quote, end: usize, header: String) -> Doc {
         self.quote_holes
             .push(q.holes().map(|h| h.node().clone()).collect());
         let doc = match q.body() {
@@ -24,14 +42,14 @@ impl Formatter<'_> {
                 Doc::Concat(vec![text("quote:"), Doc::Indent(vec![Doc::HardLine, arm])])
             }
             v::QuoteBody::Stmts(stmts) => {
-                let mut out = vec![text("quote:")];
+                let mut out = vec![text(&header)];
                 let stmts: Vec<v::Stmt> = stmts.items().collect();
                 let col = self.line_indent(kw_span(q.kw(), q.span()).start);
                 self.body_stmts(&stmts, col, end, &mut out);
                 Doc::Concat(out)
             }
             v::QuoteBody::Decls(decls) => {
-                let mut out = vec![text("quote:")];
+                let mut out = vec![text(&header)];
                 let members: Vec<v::Member> = decls.items().collect();
                 if let Some(first) = members.first() {
                     self.eol_before(first.span().start, &mut out);

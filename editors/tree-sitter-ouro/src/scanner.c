@@ -35,7 +35,7 @@ enum TokenType {
   STRING_END,
   DOCSTRING,
   QUOTE_START,
-  QUOTE_BLOCK_START,
+  QUOTE_STMT_START,
 };
 
 /* A string delimiter: the quote character, plus a flag for f-strings. */
@@ -190,9 +190,58 @@ static bool binds_on_line(TSLexer *lexer) {
   return false;
 }
 
-/* `quote:`. A block quote (`quote:` ending the line) only goes after
- * `return` or `x =`, so in `if price > quote:` neither token is valid and
- * `quote` is a name. */
+/* `quote name:` ending the line, after the word `quote` (already marked as
+ * the token's end): the statement form of `name = quote:`. */
+static bool scan_quote_stmt(TSLexer *lexer, const bool *valid_symbols) {
+  if (!valid_symbols[QUOTE_STMT_START]) {
+    return false;
+  }
+  int32_t c = lexer->lookahead;
+  if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_')) {
+    return false;
+  }
+  while ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_') {
+    advance(lexer);
+    c = lexer->lookahead;
+  }
+  while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+    advance(lexer);
+  }
+  if (lexer->lookahead != ':') {
+    return false;
+  }
+  advance(lexer);
+  while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+    advance(lexer);
+  }
+  if (!(lexer->lookahead == '\n' || lexer->lookahead == '\r' || lexer->lookahead == '#' || lexer->eof(lexer))) {
+    return false;
+  }
+  lexer->result_symbol = QUOTE_STMT_START;
+  return true;
+}
+
+/* `quote name:` at the start of a line, after the line break. */
+static bool scan_quote_stmt_line(TSLexer *lexer, const bool *valid_symbols) {
+  const char *word = "quote";
+  for (const char *c = word; *c; c++) {
+    if (lexer->lookahead != *c) {
+      return false;
+    }
+    advance(lexer);
+  }
+  if (lexer->lookahead != ' ' && lexer->lookahead != '\t') {
+    return false;
+  }
+  lexer->mark_end(lexer);
+  while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+    advance(lexer);
+  }
+  return scan_quote_stmt(lexer, valid_symbols);
+}
+
+/* `quote:` and an expression on the line; in `if price > quote:` no token
+ * is valid and `quote` is a name. */
 static bool scan_quote(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
   uint32_t indent = scanner->indents.size > 0 ? *array_back(&scanner->indents) : 0;
   bool starts_line = lexer->get_column(lexer) <= indent;
@@ -208,11 +257,12 @@ static bool scan_quote(Scanner *scanner, TSLexer *lexer, const bool *valid_symbo
       (next >= '0' && next <= '9') || next == '_') {
     return false;
   }
+  lexer->mark_end(lexer);
   while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
     advance(lexer);
   }
   if (lexer->lookahead != ':') {
-    return false;
+    return scan_quote_stmt(lexer, valid_symbols);
   }
   advance(lexer);
   lexer->mark_end(lexer);
@@ -221,10 +271,6 @@ static bool scan_quote(Scanner *scanner, TSLexer *lexer, const bool *valid_symbo
   }
   bool ends_line = lexer->lookahead == '\n' || lexer->lookahead == '\r' ||
                    lexer->lookahead == '#' || lexer->eof(lexer);
-  if (ends_line && valid_symbols[QUOTE_BLOCK_START]) {
-    lexer->result_symbol = QUOTE_BLOCK_START;
-    return true;
-  }
   if (!ends_line && valid_symbols[QUOTE_START] && !(starts_line && binds_on_line(lexer))) {
     lexer->result_symbol = QUOTE_START;
     return true;
@@ -310,9 +356,14 @@ bool tree_sitter_ouro_external_scanner_scan(void *payload, TSLexer *lexer,
     }
   }
 
-  if (!found_end_of_line && !error_recovery_mode &&
-      (valid_symbols[QUOTE_START] || valid_symbols[QUOTE_BLOCK_START]) && lexer->lookahead == 'q') {
-    return scan_quote(scanner, lexer, valid_symbols);
+  if (!error_recovery_mode && lexer->lookahead == 'q') {
+    if (!found_end_of_line &&
+        (valid_symbols[QUOTE_START] || valid_symbols[QUOTE_STMT_START])) {
+      return scan_quote(scanner, lexer, valid_symbols);
+    }
+    if (found_end_of_line && valid_symbols[QUOTE_STMT_START]) {
+      return scan_quote_stmt_line(lexer, valid_symbols);
+    }
   }
 
   if (first_comment_indent_length == -1 && !error_recovery_mode && valid_symbols[DOCSTRING] &&

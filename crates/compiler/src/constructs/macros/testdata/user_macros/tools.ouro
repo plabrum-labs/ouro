@@ -13,9 +13,10 @@ macro field_names(use: Use) -> Syntax:
     fields = rec.fields
     if fields is None:
         return error(use.on, "`field_names` needs a record")
-    return quote:
+    quote built:
         def {use.name}() -> list[str]:
             return [{..[f.name for f in fields]}]
+    return built
 
 
 # `route path on routes`: adds `path` to the list `routes` keeps.

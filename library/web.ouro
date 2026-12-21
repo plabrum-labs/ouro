@@ -399,10 +399,11 @@ private def build_router(use: Use) -> Syntax raises Problem:
     layered = quote: layer({routes}, {Syntax.str(plan.prefix)}, [{..requests}], [{..chosen}])
     started = quote: [{..startup}]
     built = router_value(layered, started, plan.names)
-    return quote:
+    quote template:
         {use.name} = {built}
         {"routes_of_" + use.name} = [{..keys}]
         {"needs_of_" + use.name} = [{..need_strs}]
+    return template
 
 
 private def router_value(routes: Syntax, startup: Syntax, names: Setting | None) -> Syntax:
@@ -412,8 +413,9 @@ private def router_value(routes: Syntax, startup: Syntax, names: Setting | None)
 
 
 private def plain_answer(value: Syntax) -> Syntax:
-    return quote:
+    quote built:
         return Response.json({value}, deps.names)
+    return built
 
 
 private def detail_answer(value: Syntax, typed: list[Param], acts: ActionsOf | None) -> Syntax:
@@ -424,8 +426,9 @@ private def detail_answer(value: Syntax, typed: list[Param], acts: ActionsOf | N
     if row is None:
         return plain_answer(value)
     object = Syntax.name(local(row.name))
-    return quote:
+    quote built:
         return Response.json(Acted(item={value}, actions=action_views({acts.group}, deps, {object})), deps.names)
+    return built
 
 
 # `detail get_post:` with `def run(post: Post, session: Session) -> PostSchema:`
@@ -492,7 +495,7 @@ private def build_detail(use: Use, run: Def, acts: ActionsOf | None) -> Syntax:
     needs = needs_value(typed, acts)
     group_params = [] if acts is None else group_state_params(acts.group)
     stub_params = [p.syntax for p in distinct_params(typed + group_params)]
-    return quote:
+    quote built:
         {use.name} = Route(
             method="GET",
             path="/{id}",
@@ -505,6 +508,7 @@ private def build_detail(use: Use, run: Def, acts: ActionsOf | None) -> Syntax:
         private def {adapter}(deps: Deps, request: Request) -> Response:
             {..reads}
             {..body}
+    return built
 
 
 # `listing posts(session: Session, sort=[Post.id.desc], search=[Post.text],
@@ -549,7 +553,7 @@ private def build_listing(use: Use) -> Syntax raises Problem:
     ]
     renamed = Syntax(kind=run.syntax.kind, text="", children=kids, at=run.syntax.at)
     raised = part(run.syntax, DECL_RAISES).children[RAISES_TYPES:]
-    return quote:
+    quote built:
         {use.name} = Route(
             method="POST",
             path={Syntax.str("/lists/" + use.name)},
@@ -560,15 +564,16 @@ private def build_listing(use: Use) -> Syntax raises Problem:
         def {"needs_of_" + use.name}({..stub_params}) -> None:
             return None
         {listing_adapter(adapter, hook, typed, deps, inputs, raised, acts)}
+    return built
 
 
 private def listed_probe(item: Syntax, acts: ActionsOf | None) -> Syntax:
     if acts is None:
-        plain = quote:
+        quote plain:
             def probe() -> Listed[{item}]: ...
         return plain
     model = acts.model
-    acted = quote:
+    quote acted:
         def probe() -> ActedRows[{item}, {model}]: ...
     return acted
 
@@ -620,12 +625,12 @@ private def listing_adapter(adapter: str, hook: str, typed: list[Param], deps: l
     value_name = Syntax.name(local("list_value"))
     plain = quote: {value_name}.page({body_name}, deps.names, [{..extra}])
     paged = let_of("list_page", plain if acts is None else acted_page_call(value_name, body_name, extra, acts))
-    answered = quote:
+    quote answered:
         return Response.json({Syntax.name(local("list_page"))}, deps.names)
     inner = raised.fold([made, paged, answered], fn(stmts, t) => handled(stmts, t))
     got_body = let_of("list_body", quote: body_of(request.body))
     decoded = [query_input(p, body_name) for p in inputs]
-    return quote:
+    quote built:
         private def {adapter}(deps: Deps, request: Request) -> Response:
             {..reads}
             try:
@@ -634,6 +639,7 @@ private def listing_adapter(adapter: str, hook: str, typed: list[Param], deps: l
                 {..inner}
             except ValidationError as invalid:
                 return Response.json(invalid, deps.names, status=invalid.status)
+    return built
 
 
 private def acted_page_call(value: Syntax, body: Syntax, extra: list[Syntax], acts: ActionsOf) -> Syntax:
@@ -812,12 +818,13 @@ private def build_action(use: Use) -> Syntax raises Problem:
         ],
     )
     collect(group, item)
-    return quote:
+    quote built:
         def {stub}({..stub_params}) -> None:
             return None
         {..renamed}
         {adapter}
         {state}
+    return built
 
 
 private def adapt_action(use: Use, tail: str, hooks: list[Def], run: Def, params: list[Param]) -> Syntax:
@@ -829,30 +836,32 @@ private def adapt_action(use: Use, tail: str, hooks: list[Def], run: Def, params
     ]
     call = hook_call("run_" + tail, run, None)
     made = let_of("value", call)
-    answered = quote:
+    quote answered:
         return Response.json({Syntax.name(local("value"))}, deps.names)
     inputs = [p for p in run.params if is_body(run, p)]
     finish = [made, answered]
     for_run = [with_input(i, finish) for i in inputs] if len(inputs) > 0 else finish
     core = refusals + for_run
     body = raised_types(hooks).fold(core, fn(stmts, t) => handled(stmts, t))
-    return quote:
+    quote built:
         private def {"adapt_" + tail}(deps: Deps, request: Request) -> Response:
             {..reads}
             {..body}
+    return built
 
 
 private def refusal_available(h: Def, tail: str) -> Syntax:
     call = hook_call("available_" + tail, h, None)
-    return quote:
+    quote built:
         if not {call}:
             return Response.json(ActionUnavailable(), deps.names, status=403)
+    return built
 
 
 private def refusal_disabled(h: Def, tail: str) -> list[Syntax]:
     call = hook_call("disabled_" + tail, h, None)
     reason = Syntax.name(local("reason"))
-    refused = quote:
+    quote refused:
         if {reason} is not None:
             return Response.json(ActionDisabled(reason={reason}), deps.names, status=409)
     return [let_of("reason", call), refused]
@@ -865,44 +874,46 @@ private def with_input(input: Param, stmts: list[Syntax]) -> Syntax:
         return no_syntax()
     decode = quote: {type_expr(t)}.decode(request.body, names=deps.names)
     got = let_of("input", decode)
-    return quote:
+    quote built:
         try:
             {got}
             {..stmts}
         except ValidationError as invalid:
             return Response.json(invalid, deps.names, status=invalid.status)
+    return built
 
 
 private def state_action(tail: str, asked: list[Def], model: Syntax, params: list[Param]) -> Syntax:
-    hide = quote:
+    quote hide:
         return ActionState.Hidden
     reads = [stmt for p in params for stmt in read_or(p.name, p.type, hide)]
     checks = [stmt for h in asked for stmt in state_check(h, tail, model)]
-    offered = quote:
+    quote offered:
         return ActionState.Offered
     body = raised_types(asked).fold(checks + [offered], fn(stmts, t) => hidden(stmts, t))
-    return quote:
+    quote built:
         private def {"state_" + tail}(deps: Deps, row: {model}) -> ActionState:
             {..reads}
             {..body}
+    return built
 
 
 private def state_check(h: Def, tail: str, model: Syntax) -> list[Syntax]:
     call = hook_call(h.name + "_" + tail, h, model)
     if h.name == "available":
-        hidden_if = quote:
+        quote hidden_if:
             if not {call}:
                 return ActionState.Hidden
         return [hidden_if]
     reason = Syntax.name(local("reason"))
-    shown = quote:
+    quote shown:
         if {reason} is not None:
             return ActionState.Disabled(reason={reason})
     return [let_of("reason", call), shown]
 
 
 def read_param(name: str, type: Syntax | None) -> list[Syntax]:
-    failed = quote:
+    quote failed:
         return Response(status=500, body="")
     return read_or(name, type, failed)
 
@@ -919,7 +930,7 @@ def read_or(name: str, type: Syntax | None, missing: Syntax) -> list[Syntax]:
         children=[Syntax.name(local(name)), optional(type), fetched, absent],
         at=type.at,
     )
-    check = quote:
+    quote check:
         if {Syntax.name(local(name))} is None:
             {missing}
     return [got, check]
@@ -938,11 +949,11 @@ def handled(stmts: list[Syntax], error_type: Syntax) -> list[Syntax]:
     )
     json = d.implements.any(fn(c) => type_name(c) == "Json")
     bound = Syntax.name(local("err"))
-    status_only = quote:
+    quote status_only:
         return Response(status={bound}.status, body="")
-    as_json = quote:
+    quote as_json:
         return Response.json({bound}, deps.names, status={bound}.status)
-    unknown = quote:
+    quote unknown:
         return Response(status=500, body="")
     with_body = as_json if json else status_only
     reply = with_body if has_status else unknown
@@ -951,7 +962,7 @@ def handled(stmts: list[Syntax], error_type: Syntax) -> list[Syntax]:
 
 # An action's state can't fail: an error its hooks raise hides the action.
 def hidden(stmts: list[Syntax], error_type: Syntax) -> list[Syntax]:
-    reply = quote:
+    quote reply:
         return ActionState.Hidden
     return caught(stmts, error_type, reply)
 

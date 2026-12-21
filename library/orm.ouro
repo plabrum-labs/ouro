@@ -390,7 +390,7 @@ private def members_of(c: Column, owner: str, table: str) -> list[Syntax]:
         return [c.field.syntax]
     me = Syntax.name(owner)
     hidden = "_" + f.name
-    quoted = quote:
+    quote quoted:
         {c.name}: {c.type}
         {hidden}: {f.type} | None = None
         property {f.name}(self) -> {f.type} | None:
@@ -431,7 +431,7 @@ private def methods(
     ) + " RETURNING " + returning
     inserted = [quote: self.{c.name}.sql_value() for c in columns]
     updated = inserted + [quote: self.id.sql_value()]
-    fixed = quote:
+    quote fixed:
         def table() -> str:
             return {table}
 
@@ -454,7 +454,7 @@ private def methods(
                 columns={me}.columns(),
                 read={me}.from_row,
             )
-    saved = quote:
+    quote saved:
         def saved(self, tx: Session) -> {me}:
             return {me}.from_row(update_at(tx, {update_sql}, [{..updated}]), 0)
     return fixed.children + ([] if len(names) == 0 else [saved])
@@ -492,7 +492,7 @@ macro model(use: Use) -> Syntax:
         return Syntax(kind=Kind.Decls, text="", children=problems, at=use.syntax.at)
     collect(quote: tables, ddl(table, columns))
     id_name = Syntax.name(id_type)
-    id_member = quote:
+    quote id_member:
         {id_field.name}: {id_field.type} = {id_name}.unsaved()
     members = [id_member] + [
         m
@@ -500,12 +500,13 @@ macro model(use: Use) -> Syntax:
         for m in members_of(c, use.name, table)
     ] + methods(use, table, id_type, columns)
     record = use.as_record(members=members, implements=[quote: Model[{id_name}]])
-    return quote:
+    quote built:
         record {id_name}(int) implements SqlValue:
             def unsaved() -> {id_name}:
                 return {id_name}(0)
 
         {record}
+    return built
 
 
 # `session.add(User, name="Ann")`: builds the record (its id defaults to a

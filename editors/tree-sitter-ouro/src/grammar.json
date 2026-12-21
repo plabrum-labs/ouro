@@ -2825,11 +2825,7 @@
       "members": [
         {
           "type": "SYMBOL",
-          "name": "return_quote"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "quote_binding"
+          "name": "quote_statement"
         },
         {
           "type": "SYMBOL",
@@ -3059,26 +3055,18 @@
         }
       ]
     },
-    "return_quote": {
+    "quote_statement": {
       "type": "SEQ",
       "members": [
         {
-          "type": "STRING",
-          "value": "return"
-        },
-        {
-          "type": "FIELD",
-          "name": "value",
+          "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
-            "name": "quote_block"
-          }
-        }
-      ]
-    },
-    "quote_binding": {
-      "type": "SEQ",
-      "members": [
+            "name": "_quote_stmt_start"
+          },
+          "named": true,
+          "value": "quote_start"
+        },
         {
           "type": "FIELD",
           "name": "name",
@@ -3088,55 +3076,8 @@
           }
         },
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "SEQ",
-              "members": [
-                {
-                  "type": "STRING",
-                  "value": ":"
-                },
-                {
-                  "type": "FIELD",
-                  "name": "type",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_type"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "BLANK"
-            }
-          ]
-        },
-        {
           "type": "STRING",
-          "value": "="
-        },
-        {
-          "type": "FIELD",
-          "name": "value",
-          "content": {
-            "type": "SYMBOL",
-            "name": "quote_block"
-          }
-        }
-      ]
-    },
-    "quote_block": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "ALIAS",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_quote_block_start"
-          },
-          "named": true,
-          "value": "quote_start"
+          "value": ":"
         },
         {
           "type": "FIELD",
@@ -6110,7 +6051,7 @@
     },
     {
       "type": "SYMBOL",
-      "name": "_quote_block_start"
+      "name": "_quote_stmt_start"
     }
   ],
   "inline": [],

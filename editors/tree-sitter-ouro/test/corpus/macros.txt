@@ -39,47 +39,9 @@ Quoted declarations with a name hole and a splice
 ================================================================================
 
 macro field_names(use: Use) -> Syntax:
-    return quote:
+    quote q:
         def {func}() -> list[str]:
             return [{..names}]
-
---------------------------------------------------------------------------------
-
-(module
-  (macro_definition
-    (identifier)
-    (parameters
-      (parameter
-        (identifier)
-        (type_identifier)))
-    (type_identifier)
-    (block
-      (return_quote
-        (quote_block
-          (quote_start)
-          (block
-            (function_definition
-              (hole
-                (identifier))
-              (parameters)
-              (generic_type
-                (type_identifier)
-                (type_arguments
-                  (type_identifier)))
-              (block
-                (return_statement
-                  (list
-                    (hole
-                      (identifier))))))))))))
-
-================================================================================
-Quoted statements bound to a name
-================================================================================
-
-macro elif(use: Use) -> Syntax:
-    q = quote:
-        if {cond}:
-            {..body}
     return q
 
 --------------------------------------------------------------------------------
@@ -93,16 +55,21 @@ macro elif(use: Use) -> Syntax:
         (type_identifier)))
     (type_identifier)
     (block
-      (quote_binding
+      (quote_statement
+        (quote_start)
         (identifier)
-        (quote_block
-          (quote_start)
-          (block
-            (if_statement
-              (hole
-                (identifier))
-              (block
-                (expression_statement
+        (block
+          (function_definition
+            (hole
+              (identifier))
+            (parameters)
+            (generic_type
+              (type_identifier)
+              (type_arguments
+                (type_identifier)))
+            (block
+              (return_statement
+                (list
                   (hole
                     (identifier))))))))
       (return_statement
@@ -214,11 +181,12 @@ Quoted record and type with a hole for the name
 ================================================================================
 
 macro box(use: Use) -> Syntax:
-    return quote:
+    quote q:
         record {use.name}:
             x: int
 
         type {use.name + "s"} = list[int]
+    return q
 
 --------------------------------------------------------------------------------
 
@@ -231,31 +199,33 @@ macro box(use: Use) -> Syntax:
         type: (type_identifier)))
     return_type: (type_identifier)
     body: (block
-      (return_quote
-        value: (quote_block
-          (quote_start)
-          body: (block
-            (record_definition
-              name: (hole
-                value: (attribute
+      (quote_statement
+        (quote_start)
+        name: (identifier)
+        body: (block
+          (record_definition
+            name: (hole
+              value: (attribute
+                object: (identifier)
+                attribute: (identifier)))
+            body: (record_body
+              (field_declaration
+                name: (identifier)
+                type: (type_identifier))))
+          (type_alias
+            name: (hole
+              value: (binary_operator
+                left: (attribute
                   object: (identifier)
-                  attribute: (identifier)))
-              body: (record_body
-                (field_declaration
-                  name: (identifier)
-                  type: (type_identifier))))
-            (type_alias
-              name: (hole
-                value: (binary_operator
-                  left: (attribute
-                    object: (identifier)
-                    attribute: (identifier))
-                  right: (string
-                    (string_content))))
-              value: (generic_type
-                name: (type_identifier)
-                arguments: (type_arguments
-                  (type_identifier))))))))))
+                  attribute: (identifier))
+                right: (string
+                  (string_content))))
+            value: (generic_type
+              name: (type_identifier)
+              arguments: (type_arguments
+                (type_identifier))))))
+      (return_statement
+        value: (identifier)))))
 
 ================================================================================
 `quote` as an annotated name
@@ -375,15 +345,17 @@ enum Light:
         return Light.Red
 
 def arm(v: Variant) -> Syntax:
-    return quote:
+    quote q:
         case {v.name}:
             return 1
+    return q
 
 def whole(arms: list[Syntax]) -> Syntax:
-    return quote:
+    quote q:
         def describe(self) -> str:
             match self:
                 {..arms}
+    return q
 
 --------------------------------------------------------------------------------
 
@@ -412,18 +384,20 @@ def whole(arms: list[Syntax]) -> Syntax:
         (type_identifier)))
     (type_identifier)
     (block
-      (return_quote
-        (quote_block
-          (quote_start)
-          (block
-            (case_clause
-              (hole
-                (attribute
-                  (identifier)
-                  (identifier)))
-              (block
-                (return_statement
-                  (integer)))))))))
+      (quote_statement
+        (quote_start)
+        (identifier)
+        (block
+          (case_clause
+            (hole
+              (attribute
+                (identifier)
+                (identifier)))
+            (block
+              (return_statement
+                (integer))))))
+      (return_statement
+        (identifier))))
   (function_definition
     (identifier)
     (parameters
@@ -435,29 +409,31 @@ def whole(arms: list[Syntax]) -> Syntax:
             (type_identifier)))))
     (type_identifier)
     (block
-      (return_quote
-        (quote_block
-          (quote_start)
-          (block
-            (function_definition
-              (identifier)
-              (parameters
-                (parameter
-                  (identifier)))
-              (type_identifier)
-              (block
-                (match_statement
-                  (identifier)
-                  (match_body
-                    (hole
-                      (identifier))))))))))))
+      (quote_statement
+        (quote_start)
+        (identifier)
+        (block
+          (function_definition
+            (identifier)
+            (parameters
+              (parameter
+                (identifier)))
+            (type_identifier)
+            (block
+              (match_statement
+                (identifier)
+                (match_body
+                  (hole
+                    (identifier))))))))
+      (return_statement
+        (identifier)))))
 
 ================================================================================
 Quoted members, parameters and arguments named or filled by holes
 ================================================================================
 
 macro shapes(use: Use) -> Syntax:
-    return quote:
+    quote q:
         {"limit"} = 3
         record {use.name} implements {..cs}:
             {"id"}: {t} = 0
@@ -467,6 +443,7 @@ macro shapes(use: Use) -> Syntax:
             def f(self, {..ps}) -> None:
                 g({..kw}, {n}={v})
         {rec}
+    return q
 
 --------------------------------------------------------------------------------
 
@@ -479,68 +456,101 @@ macro shapes(use: Use) -> Syntax:
         (type_identifier)))
     (type_identifier)
     (block
-      (return_quote
-        (quote_block
-          (quote_start)
-          (block
-            (constant_definition
+      (quote_statement
+        (quote_start)
+        (identifier)
+        (block
+          (constant_definition
+            (hole
+              (string
+                (string_content)))
+            (integer))
+          (record_definition
+            (hole
+              (attribute
+                (identifier)
+                (identifier)))
+            (implements_clause
               (hole
-                (string
-                  (string_content)))
-              (integer))
-            (record_definition
-              (hole
-                (attribute
-                  (identifier)
-                  (identifier)))
-              (implements_clause
+                (identifier)))
+            (record_body
+              (field_declaration
                 (hole
-                  (identifier)))
-              (record_body
-                (field_declaration
-                  (hole
-                    (string
-                      (string_content)))
-                  (hole
-                    (identifier))
-                  (integer))
-                (property_definition
-                  (hole
-                    (attribute
-                      (identifier)
-                      (identifier)))
-                  (parameters
-                    (parameter
-                      (identifier)))
-                  (hole
-                    (identifier))
-                  (block
-                    (return_statement
-                      (attribute
-                        (identifier)
-                        (identifier)))))
+                  (string
+                    (string_content)))
                 (hole
                   (identifier))
-                (function_definition
-                  (identifier)
-                  (parameters
-                    (parameter
-                      (identifier))
-                    (parameter
-                      (hole
-                        (identifier))))
-                  (none)
-                  (block
-                    (expression_statement
-                      (call
-                        (identifier)
-                        (argument_list
+                (integer))
+              (property_definition
+                (hole
+                  (attribute
+                    (identifier)
+                    (identifier)))
+                (parameters
+                  (parameter
+                    (identifier)))
+                (hole
+                  (identifier))
+                (block
+                  (return_statement
+                    (attribute
+                      (identifier)
+                      (identifier)))))
+              (hole
+                (identifier))
+              (function_definition
+                (identifier)
+                (parameters
+                  (parameter
+                    (identifier))
+                  (parameter
+                    (hole
+                      (identifier))))
+                (none)
+                (block
+                  (expression_statement
+                    (call
+                      (identifier)
+                      (argument_list
+                        (hole
+                          (identifier))
+                        (keyword_argument
                           (hole
                             (identifier))
-                          (keyword_argument
-                            (hole
-                              (identifier))
-                            (hole
-                              (identifier))))))))))
+                          (hole
+                            (identifier))))))))))
+          (hole
+            (identifier))))
+      (return_statement
+        (identifier)))))
+
+================================================================================
+Quote statement
+================================================================================
+
+macro m(use: Use) -> Syntax:
+    quote body:
+        x = {v}
+    return body
+
+--------------------------------------------------------------------------------
+
+(module
+  (macro_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (quote_statement
+        (quote_start)
+        (identifier)
+        (block
+          (binding
+            (identifier)
             (hole
-              (identifier))))))))
+              (identifier)))))
+      (return_statement
+        (identifier)))))

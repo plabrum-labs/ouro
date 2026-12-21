@@ -666,6 +666,10 @@ impl<'a> Formatter<'a> {
             }
             v::Stmt::With(w) => return self.with_stmt(s, w.call(), w.target(), w.body(), limit),
             v::Stmt::Let(l) => {
+                if let Some(doc) = self.quote_stmt(l, end) {
+                    self.last_end = end;
+                    return doc;
+                }
                 out.push(text(self.target_text(l.target())));
                 if let Some(ty) = l.ty() {
                     out.push(text(": "));

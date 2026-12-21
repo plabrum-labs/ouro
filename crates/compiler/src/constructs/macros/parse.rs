@@ -57,11 +57,49 @@ impl Parser<'_> {
         Ok(e)
     }
 
-    /// `quote:` and an expression on the same line, or an indented block of
-    /// statements or of declarations.
+    /// `quote:` and an expression; a block is only the `quote name:` statement.
     pub(crate) fn quote(&mut self) -> PResult<Node> {
         let kw = self.bump();
         self.bump();
+        if self.at(&T::Newline) && self.peek_nth(1) == &T::Indent {
+            self.error_at(
+                kw.span,
+                "a quote with a block is a statement: write `quote name:` and the block, then use `name`",
+            );
+        }
+        self.quote_after(kw)
+    }
+
+    /// `quote name:` and an indented block: the statement form of
+    /// `name = quote:`, parsed to the same `let`.
+    pub(crate) fn quote_stmt(&mut self) -> Node {
+        let kw = self.bump();
+        let name = self.bump();
+        self.bump();
+        let T::Name(n) = &name.kind else {
+            unreachable!("checked by at_quote_stmt")
+        };
+        let target = Node::leaf(Kind::Name, n, name.span);
+        if !(self.at(&T::Newline) && self.peek_nth(1) == &T::Indent) {
+            let _ = self.expected("an indented block after `quote name:`");
+            self.skip_stmt();
+            return self.stmt_error();
+        }
+        match self.quote_after(kw) {
+            Ok(q) => v::Let::new(q.span, target, None, q, None),
+            Err(Recover) => {
+                self.skip_stmt();
+                self.stmt_error()
+            }
+        }
+    }
+
+    /// `quote name:` at the start of a statement.
+    pub(crate) fn at_quote_stmt(&self) -> bool {
+        matches!(self.peek_nth(1), T::Name(_)) && self.peek_nth(2) == &T::Colon && !self.in_header
+    }
+
+    fn quote_after(&mut self, kw: crate::pipeline::lexer::Token) -> PResult<Node> {
         self.quotes.push(Vec::new());
         let body = self.quote_body();
         let holes = self.quotes.pop().unwrap_or_default();

@@ -786,14 +786,16 @@ macro or(use: Use) -> Syntax:
 # `elif c: body` and what follows it, as the `else` of the `if` before.
 macro elif(use: Use) -> Syntax:
     if use.rest is None:
-        return quote:
+        quote expansion:
             if {use.args[0]}:
                 {..use.body}
-    return quote:
+        return expansion
+    quote template:
         if {use.args[0]}:
             {..use.body}
         else:
             {..use.rest}
+    return template
 
 
 private def record_slot(
@@ -899,11 +901,12 @@ private def ctor_pattern(v: Variant, prefix: str) -> Syntax:
 
 private def show_arm(v: Variant) -> Syntax:
     if len(v.fields) == 0:
-        return quote:
+        quote expansion:
             case {v.name}:
                 return {v.name}
+        return expansion
     text = shown(v.name, v.fields, "v_")
-    arm = quote:
+    quote arm:
         case {v.name}:
             return {text}
     return with_pattern(arm, ctor_pattern(v, "v_"))
@@ -917,15 +920,17 @@ macro show_derive(use: Use) -> Syntax | None:
         return None
     if d.variants is not None:
         arms = [show_arm(v) for v in d.variants]
-        return quote:
+        quote expansion:
             def show(self) -> str:
                 match self:
                     {..arms}
+        return expansion
     fields = d.fields except: return error(use.on, "`Show` is for records and enums")
     text = shown(d.name, fields, "")
-    return quote:
+    quote template:
         def show(self) -> str:
             return {text}
+    return template
 
 
 private def name_node(text: str) -> Syntax:
@@ -945,22 +950,24 @@ private def conj(es: list[Syntax], i: int) -> Syntax:
 
 
 private def otherwise() -> Syntax:
-    return quote:
+    quote expansion:
         case _:
             return False
+    return expansion
 
 
 private def eq_arm(v: Variant, several: bool) -> Syntax:
     other = otherwise()
     if len(v.fields) == 0:
-        same = quote:
+        quote same:
             case {v.name}:
                 return True
         inner = [same, other] if several else [same]
-        return quote:
+        quote expansion:
             case {v.name}:
                 match other:
                     {..inner}
+        return expansion
     conds = [
         located(
             quote: {name_node("a_" + f.name)} == {name_node("b_" + f.name)},
@@ -969,12 +976,12 @@ private def eq_arm(v: Variant, several: bool) -> Syntax:
         for f in v.fields
     ]
     all_same = conj(conds, 0)
-    body = quote:
+    quote body:
         case _:
             return {all_same}
     same = with_pattern(body, ctor_pattern(v, "b_"))
     inner = [same, other] if several else [same]
-    outer = quote:
+    quote outer:
         case _:
             match other:
                 {..inner}
@@ -990,24 +997,27 @@ macro eq_derive(use: Use) -> Syntax | None:
     if d.variants is not None:
         several = len(d.variants) > 1
         arms = [eq_arm(v, several) for v in d.variants]
-        return quote:
+        quote expansion:
             def eq(self, other: Self) -> bool:
                 match self:
                     {..arms}
+        return expansion
     if d.base is not None:
         same = located(quote: self.value == other.value, d.base.at)
-        return quote:
+        quote template:
             def eq(self, other: Self) -> bool:
                 return {same}
+        return template
     fields = d.fields except: return error(use.on, "`Eq` is for records and enums")
     conds = [
         located(quote: self.{f.name} == other.{f.name}, f.syntax.at)
         for f in fields
     ]
     all_same = conj(conds, 0)
-    return quote:
+    quote produced:
         def eq(self, other: Self) -> bool:
             return {all_same}
+    return produced
 
 
 private def let_plain(name: str, value: Syntax) -> Syntax:
@@ -1062,7 +1072,7 @@ private def field_read(f: FieldDef) -> Syntax:
 private def decoded_let(f: FieldDef) -> Syntax:
     path = name_node("path")
     key = wire_key(f)
-    template = quote:
+    quote template:
         d: {f.type} | Problems = 0
     read = field_read(f)
     value = located(quote: checked_at({read}, key_path({path}, {key})), f.syntax.at)
@@ -1099,13 +1109,13 @@ private def built(callee: Syntax, fields: list[FieldDef]) -> Syntax:
 private def finished(made: Syntax, checked: bool) -> list[Syntax]:
     path = name_node("path")
     if checked:
-        guarded = quote:
+        quote guarded:
             try:
                 return {made}
             except Invalid as e:
                 return problems_at({path}, e.message)
         return [guarded]
-    plain = quote:
+    quote plain:
         return {made}
     return [plain]
 
@@ -1118,15 +1128,15 @@ private def unwrapped(
 ) -> list[Syntax]:
     f = fields[i] except: return finished(made, checked)
     inner = unwrapped(fields, i + 1, made, checked)
-    arm = quote:
+    quote arm:
         case _:
             {..inner}
     ok = with_pattern(arm, bind_pattern("v_" + f.name))
-    other_arm = quote:
+    quote other_arm:
         case _:
             return {name_node("p_" + f.name)}
     other = with_pattern(other_arm, problems_as("p_" + f.name))
-    chosen = quote:
+    quote chosen:
         match {name_node("d_" + f.name)}:
             {other}
             {ok}
@@ -1148,7 +1158,7 @@ private def object_block(
     joined = quote: join_problems(
         [unknown_keys({obj}, [{..extras}, {..known}], {path}), {..parts}],
     )
-    found = quote:
+    quote found:
         if {name_node("problems")} is not None:
             return {name_node("problems")}
     return lets + [let_plain("problems", joined), found] + unwrapped(
@@ -1164,7 +1174,7 @@ private def object_start() -> list[Syntax]:
     obj = name_node("obj")
     path = name_node("path")
     members = quote: {value}.as_object()
-    none = quote:
+    quote none:
         if {obj} is None:
             return problems_at({path}, "expected an object, got " + {value}.kind())
     return [let_plain("obj", members), none]
@@ -1178,12 +1188,13 @@ private def json_record(
     made = built(type_node, fields)
     body = object_start() + object_block(fields, [], made, checked)
     members = [self_member(f) for f in fields]
-    return quote:
+    quote template:
         def to_json(self, names: Names) -> JsonValue:
             return JsonValue.of_members([{..members}])
 
         def from_json(value: JsonValue, path: str, names: Names) -> Self | Problems:
             {..body}
+    return template
 
 
 private def json_wrapper(type_node: Syntax, base: Syntax, checked: bool) -> Syntax:
@@ -1196,17 +1207,17 @@ private def json_wrapper(type_node: Syntax, base: Syntax, checked: bool) -> Synt
         ],
         at=-1,
     )
-    ok = quote:
+    quote ok:
         case _:
             {..finished(made, checked)}
-    failed = quote:
+    quote failed:
         case _:
             return {name_node("found")}
-    template = quote:
+    quote template:
         d: {base} | Problems = 0
     decoded = quote: checked_at(from_json_of(value, path, names), path)
     inner = let_typed(template, "inner", decoded)
-    return quote:
+    quote expansion:
         def to_json(self, names: Names) -> JsonValue:
             return to_json_of(self.value, names)
 
@@ -1215,21 +1226,24 @@ private def json_wrapper(type_node: Syntax, base: Syntax, checked: bool) -> Synt
             match {name_node("inner")}:
                 {with_pattern(failed, problems_as("found"))}
                 {with_pattern(ok, bind_pattern("b"))}
+    return expansion
 
 
 private def plain_to_json(v: Variant) -> Syntax:
-    return quote:
+    quote expansion:
         case {v.name}:
             return JsonValue.Text({v.name})
+    return expansion
 
 
 private def payload_to_json(v: Variant) -> Syntax:
     if len(v.fields) == 0:
-        return quote:
+        quote expansion:
             case {v.name}:
                 return JsonValue.of_members([("type", JsonValue.Text({v.name}))])
+        return expansion
     members = [bound_member(f) for f in v.fields]
-    arm = quote:
+    quote arm:
         case _:
             return JsonValue.of_members(
                 [("type", JsonValue.Text({v.name})), {..members}],
@@ -1244,16 +1258,18 @@ private def variant_made(type_node: Syntax, v: Variant) -> Syntax:
 
 
 private def plain_from_json(type_node: Syntax, v: Variant) -> Syntax:
-    return quote:
+    quote expansion:
         if {name_node("text")} == {v.name}:
             return {type_node}.{v.name}
+    return expansion
 
 
 private def payload_from_json(type_node: Syntax, v: Variant) -> Syntax:
     block = object_block(v.fields, ["type"], variant_made(type_node, v), False)
-    return quote:
+    quote expansion:
         if {name_node("kind")} == {v.name}:
             {..block}
+    return expansion
 
 
 private def json_enum(type_node: Syntax, variants: list[Variant]) -> Syntax:
@@ -1263,7 +1279,7 @@ private def json_enum(type_node: Syntax, variants: list[Variant]) -> Syntax:
         arms = [plain_to_json(v) for v in variants]
         tests = [plain_from_json(type_node, v) for v in variants]
         as_text = let_plain("text", quote: {name_node("value")}.as_str())
-        return quote:
+        quote expansion:
             def to_json(self, names: Names) -> JsonValue:
                 match self:
                     {..arms}
@@ -1274,10 +1290,11 @@ private def json_enum(type_node: Syntax, variants: list[Variant]) -> Syntax:
                     return problems_at(path, "expected a string, got " + value.kind())
                 {..tests}
                 return unknown_case(path, {text})
+        return expansion
     arms = [payload_to_json(v) for v in variants]
     tests = [payload_from_json(type_node, v) for v in variants]
     start = object_start()
-    template = quote:
+    quote template:
         d: str | Problems = 0
     tag = let_typed(
         template,
@@ -1286,7 +1303,7 @@ private def json_enum(type_node: Syntax, variants: list[Variant]) -> Syntax:
     )
     tag_problems = let_plain("tag_problems", quote: problems_of({name_node("tag")}))
     kind = let_plain("kind", quote: text_of({name_node("tag")}))
-    return quote:
+    quote produced:
         def to_json(self, names: Names) -> JsonValue:
             match self:
                 {..arms}
@@ -1300,6 +1317,7 @@ private def json_enum(type_node: Syntax, variants: list[Variant]) -> Syntax:
             {kind}
             {..tests}
             return unknown_case(key_path(path, "type"), {name_node("kind")})
+    return produced
 
 
 # `contract Json(derive=json_derive)`: `to_json` and `from_json` from the

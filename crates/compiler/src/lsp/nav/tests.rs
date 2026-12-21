@@ -705,3 +705,17 @@ fn hover_on_date_reads_the_dates_module() {
         "{h}"
     );
 }
+
+#[test]
+fn a_quote_statement_name_is_a_local_binding() {
+    let src = "\
+from macros import Syntax, Use
+macro m(use: Use) -> Syntax:
+    quote body:
+        x = 1
+        return x
+    return body
+";
+    let name = src.find("body").unwrap();
+    assert_eq!(def_at(src, "body", 1), Some((name, "body".into())));
+}
