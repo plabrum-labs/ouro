@@ -401,10 +401,6 @@ fn type_parameters() {
         messages("type N[T] = int\n"),
         ["generic type declarations aren't supported yet"]
     );
-    assert_eq!(
-        messages("record N[T](int)\n"),
-        ["a generic record can't wrap a value yet"]
-    );
 }
 
 /// A leading `.` on a continuation line inside brackets parses the same as

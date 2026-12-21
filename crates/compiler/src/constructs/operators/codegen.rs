@@ -16,16 +16,31 @@ impl Gen<'_> {
         args: &[String],
         span: Span,
     ) -> String {
-        if let Type::Named(id, ..) = &lt {
-            if let Some(f) = self.typed.member_func(*id, call.hook) {
-                if self.typed.wrapped_base(*id).is_some() {
+        if let Some((id, _)) = self.typed.decl_of(&lt) {
+            let declared = self
+                .typed
+                .type_impls
+                .get(&id)
+                .is_some_and(|is| is.iter().any(|(c, _)| *c == call.contract));
+            if let Some(f) = self.typed.member_func(id, call.hook).filter(|_| declared) {
+                if self.typed.wrapped_base(id).is_some() {
                     let mut args = args.to_vec();
                     if self.needs_loc(f) {
                         args.push(self.loc(span));
                     }
-                    return format!("{}({})", self.method_path(f), args.join(", "));
+                    let call = format!("{}({})", self.method_path(f), args.join(", "));
+                    let sig = self.typed.sigs[f.0 as usize].as_ref().expect("a signature");
+                    return conv(call, &sig.ret, &self.owner_instance(&lt), false, 0);
                 }
             }
+        }
+        let mut args = args.to_vec();
+        if self.typed.is_loc_hook(call.contract, call.hook) {
+            args.push(if self.needs_loc(self.func) {
+                "__loc".to_string()
+            } else {
+                self.loc(span)
+            });
         }
         format!(
             "<{} as {}{}>::{}({})",
@@ -47,6 +62,20 @@ impl Gen<'_> {
         let a = self.expr(lhs);
         let b = self.expr(rhs);
         let lt = self.ty(lhs).clone();
+        if matches!(op, BinOp::In | BinOp::NotIn) {
+            if let Some(call) = self.typed.operators.get(&op_span) {
+                // The hook takes the container first; `a` still runs before `b`.
+                let t = self.fresh();
+                let found =
+                    self.operator_call(call, self.ty(rhs).clone(), &[b, t.clone()], op_span);
+                let found = format!("{{ let {t} = {a}; {found} }}");
+                return if op == BinOp::In {
+                    found
+                } else {
+                    format!("(!{found})")
+                };
+            }
+        }
         if let Some(call) = self.typed.operators.get(&op_span) {
             return self.operator_call(call, lt, &[a, b], op_span);
         }
@@ -58,31 +87,11 @@ impl Gen<'_> {
             BinOp::IsNot => format!("{a}.is_some()"),
             BinOp::Eq => format!("({a} == {b})"),
             BinOp::NotEq => format!("({a} != {b})"),
-            BinOp::In | BinOp::NotIn => {
-                let found = match self.ty(rhs) {
-                    Type::Dict(..) => format!("::ouro_rt::Dict::contains(&{b}, &{a})"),
-                    _ => format!("::ouro_rt::member(&{a}, &{b})"),
-                };
-                if op == BinOp::In {
-                    found
-                } else {
-                    format!("(!{found})")
-                }
-            }
-            BinOp::BitOr => format!("::ouro_rt::Dict::merge(&{a}, &{b})"),
             BinOp::Lt => format!("({a} < {b})"),
             BinOp::LtEq => format!("({a} <= {b})"),
             BinOp::Gt => format!("({a} > {b})"),
             BinOp::GtEq => format!("({a} >= {b})"),
-            _ => match lt {
-                _ if *self.ty(rhs) == Type::Str && op == BinOp::Mul => {
-                    format!("::ouro_rt::str_repeat(&{b}, {a})")
-                }
-                Type::Str if op == BinOp::Mul => format!("::ouro_rt::str_repeat(&{a}, {b})"),
-                Type::Str => format!("::ouro_rt::str_concat(&{a}, &{b})"),
-                Type::List(_) => format!("::ouro_rt::List::concat(&{a}, &{b})"),
-                _ => unreachable!("arithmetic on `{lt}` reached codegen"),
-            },
+            _ => unreachable!("arithmetic on `{lt}` reached codegen"),
         }
     }
 }

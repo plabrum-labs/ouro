@@ -27,7 +27,7 @@ fn env() -> Vec<TypeInfo> {
         kind: TypeKind::Enum(EnumInfo {
             variants: vec![
                 v("A", vec![]),
-                v("B", vec![field("x", Type::Str)]),
+                v("B", vec![field("x", Type::Rust("Str".into(), Vec::new()))]),
                 v(
                     "C",
                     vec![field(

@@ -49,6 +49,34 @@ impl<T: Show> Show for Option<T> {
     }
 }
 
+macro_rules! show_tuples {
+    ($(($($t:ident $i:tt),+))+) => {
+        $(impl<$($t: Show),+> Show for ($($t,)+) {
+            fn show(&self, out: &mut String) {
+                out.push('(');
+                let mut first = true;
+                $(
+                    if !std::mem::take(&mut first) {
+                        out.push_str(", ");
+                    }
+                    self.$i.show(out);
+                )+
+                out.push(')');
+            }
+        })+
+    };
+}
+show_tuples! {
+    (A 0)
+    (A 0, B 1)
+    (A 0, B 1, C 2)
+    (A 0, B 1, C 2, D 3)
+    (A 0, B 1, C 2, D 3, E 4)
+    (A 0, B 1, C 2, D 3, E 4, F 5)
+    (A 0, B 1, C 2, D 3, E 4, F 5, G 6)
+    (A 0, B 1, C 2, D 3, E 4, F 5, G 6, H 7)
+}
+
 impl Show for Date {
     fn show(&self, out: &mut String) {
         let _ = write!(out, "{:04}-{:02}-{:02}", self.year, self.month, self.day);

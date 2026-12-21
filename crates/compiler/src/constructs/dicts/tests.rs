@@ -68,3 +68,46 @@ fn mutating_methods_say_what_to_write() {
     let d = diags("def f(d: dict[str, int]) -> None:\n    _ = d.update(d)\n");
     assert_eq!(d, ["a `dict[str, int]` has no method `update`"]);
 }
+
+#[test]
+fn get_takes_no_default() {
+    assert_eq!(
+        diags("def f(d: dict[str, int]) -> None:\n    _ = d.get(\"a\", 0)\n"),
+        ["`get` takes 1 argument, but 2 were given"]
+    );
+}
+
+#[test]
+fn merging_and_membership_need_eq_keys() {
+    assert_eq!(
+        diags("record P:\n    x: int\n\n\ndef f(a: dict[P, int], p: P) -> None:\n    _ = a | a\n    _ = p in a\n"),
+        [
+            "dict keys must be `Eq`, but `P` isn't",
+            "dict keys must be `Eq`, but `P` isn't"
+        ]
+    );
+}
+
+#[test]
+fn a_generic_function_infers_the_parameters_of_a_dict() {
+    let t = typed(
+        "def vals[K: Eq, V](d: dict[K, V]) -> list[V]:\n    return d.values()\n\n\ndef f(d: dict[str, int]) -> None:\n    a = vals(d)\n    b = [k for k in d]\n    print(len(a) + len(b))\n",
+    );
+    let ty = |name: &str| {
+        let i = t.res.locals.iter().position(|l| l.name == name).unwrap();
+        t.local_types[i].to_string()
+    };
+    assert_eq!(ty("a"), "list[int]");
+    assert_eq!(ty("b"), "list[str]");
+}
+
+#[test]
+fn iterating_a_dict_goes_through_its_iterable_hook_not_its_items_method() {
+    let rust = crate::constructs::lending::tests::generated(
+        "def main() -> None:\n    d = {\"a\": 1}\n    print(len([k for k in d]))\n",
+    );
+    assert!(
+        rust.contains("as crate::m1__core_::k_Iterable<::ouro_rt::Str>>::f_items(v_d.clone())"),
+        "{rust}"
+    );
+}

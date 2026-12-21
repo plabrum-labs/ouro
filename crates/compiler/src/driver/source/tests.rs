@@ -72,17 +72,7 @@ fn library_modules_check_cleanly() {
 
 #[test]
 fn staged_modules_parse_and_are_formatted() {
-    for (n, src) in [
-        (
-            "core",
-            include_str!("../../../../../library/next/core.ouro"),
-        ),
-        (
-            "dates",
-            include_str!("../../../../../library/next/dates.ouro"),
-        ),
-    ] {
-        let formatted = crate::format_source(src).unwrap_or_else(|d| panic!("{n}: {d:?}"));
-        assert_eq!(formatted, src, "{n} is formatted");
-    }
+    let src = include_str!("../../../../../library/next/dates.ouro");
+    let formatted = crate::format_source(src).unwrap_or_else(|d| panic!("{d:?}"));
+    assert_eq!(formatted, src, "dates is formatted");
 }

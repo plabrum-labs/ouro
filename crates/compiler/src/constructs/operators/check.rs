@@ -118,13 +118,14 @@ impl Checker<'_> {
     /// The result of the unary operator `known` on `t`, if `t` defines it.
     fn unary_contract(&mut self, known: Known, op_span: Span, t: &Type) -> Option<Type> {
         let (c, args) = self.known_impl(known, t)?;
-        self.typed.operators.insert(
+        self.insert_operator(
             op_span,
             OperatorCall {
                 contract: c,
                 args: args.clone(),
                 hook: known.hook(),
             },
+            t,
         );
         Some(args.into_iter().next().unwrap_or(Type::Error))
     }
@@ -225,83 +226,32 @@ impl Checker<'_> {
             BinOp::In | BinOp::NotIn => {
                 let lt = self.synth(lhs);
                 let rt = self.synth(rhs);
-                let elem = match &rt {
-                    Type::Error => return self.typed.bool(),
-                    Type::List(elem) => (**elem).clone(),
-                    Type::Dict(k, _) => (**k).clone(),
-                    Type::Optional(inner) if matches!(**inner, Type::List(_) | Type::Dict(..)) => {
-                        self.might_be_none(rhs, &rt);
+                if !rt.is_error() && !rt.is_optional() {
+                    if let Some(args) = self.record_operator(Known::Contains, op_span, &rt) {
+                        if let Type::Dict(k, _) = &rt {
+                            self.require_key(rhs.span(), k);
+                        }
+                        if self.contains_bounds_hold(op, op_span, &rt) {
+                            self.contained(op, op_span, (lhs, &lt), (rhs, &rt), args.first());
+                        }
                         return self.typed.bool();
                     }
-                    _ => {
-                        let mut d = Diagnostic::error(
+                }
+                match &rt {
+                    Type::Error => {}
+                    Type::Optional(inner) if matches!(**inner, Type::List(_) | Type::Dict(..)) => {
+                        self.might_be_none(rhs, &rt);
+                    }
+                    _ => self.err(
+                        Diagnostic::error(
                             rhs.span(),
                             format!(
                                 "`{}` needs a list or a dict on the right, found `{rt}`",
                                 op.as_str()
                             ),
                         )
-                        .with_primary_label(format!("this is `{rt}`"));
-                        if rt == Type::Str {
-                            d = d.with_note("for a substring test, use `s.contains(x)`");
-                        }
-                        self.err(d);
-                        return self.typed.bool();
-                    }
-                };
-                if lt.is_error() || elem.is_error() {
-                    return self.typed.bool();
-                }
-                if join(&lt, &elem).as_ref() != Some(&elem) {
-                    self.err(
-                        Diagnostic::error(
-                            op_span,
-                            format!("can't test `{lt}` against `{rt}` using `{}`", op.as_str()),
-                        )
-                        .with_label(lhs.span(), format!("this is `{lt}`"))
-                        .with_label(rhs.span(), format!("this is `{rt}`"))
-                        .with_note(format!("the list holds `{elem}` values")),
-                    );
-                    return self.typed.bool();
-                }
-                let float = self.typed.is_float(elem.without_none());
-                if float || !self.typed.is_eq(&elem) {
-                    let mut d = Diagnostic::error(
-                        op_span,
-                        format!(
-                            "`{}` needs an `Eq` element type, but `{rt}` isn't `Eq`",
-                            op.as_str()
-                        ),
-                    );
-                    if float {
-                        d = d.with_note("`float` values can't be compared for equality, because `nan == nan` is false");
-                    } else if self.contains_float(&elem) {
-                        d = d.with_note("`float` values can't be compared for equality, because `nan == nan` is false, so lists and tuples holding them can't be either");
-                    } else if contains_fn(&elem) {
-                        d = d.with_note(FN_EQ_NOTE);
-                    } else if matches!(elem.without_none(), Type::Named(id, ..) if self.typed.contract(*id).is_some())
-                    {
-                        d = d.with_note(
-                            "contract values are never `Eq`; compare their `id`s instead",
-                        );
-                    } else if elem.has_params() {
-                        d = d.with_note("a generic type can only be compared when it is declared `Eq`; write the bound on the parameter, as in `def f[T: Eq](...)`");
-                    } else if let Type::Named(id, name, ..) = elem.without_none() {
-                        if self.typed.record(*id).is_some() {
-                            d = d.with_note(format!(
-                                "`{name}` doesn't implement `Eq`; declare it as `record {name} implements Eq:` to compare its values field by field"
-                            ));
-                        } else if self.typed.enum_info(*id).is_some() {
-                            d = d.with_note(format!(
-                                "`{name}` doesn't implement `Eq`; declare it as `enum {name} implements Eq:` to compare its values, or use `match` to inspect one"
-                            ));
-                        }
-                    }
-                    self.err(d);
-                    return self.typed.bool();
-                }
-                if lt != elem {
-                    self.typed.coercions.insert(lhs.span(), elem);
+                        .with_primary_label(format!("this is `{rt}`")),
+                    ),
                 }
                 self.typed.bool()
             }
@@ -400,10 +350,7 @@ impl Checker<'_> {
                     }
                 }
                 match (&lt, &rt) {
-                    // `Ord` types, and a record that wraps one orders like it.
-                    _ if lt == rt
-                        && (self.typed.is_ord(&lt)
-                            || self.typed.is_ord(&self.typed.erase(&lt))) => {}
+                    _ if lt == rt && self.typed.is_ord(&lt) => {}
                     _ if self.conversion(&lt, &rt).is_some() => {
                         self.mixed(op, lhs, &lt, rhs);
                     }
@@ -423,8 +370,12 @@ impl Checker<'_> {
                 self.typed.bool()
             }
             BinOp::BitAnd | BinOp::BitOr => match self.operator_operands(op, op_span, lhs, rhs) {
-                Operands::Defined(t) => t,
-                Operands::Builtin(lt @ Type::Dict(..), rt) if op == BinOp::BitOr && lt == rt => lt,
+                Operands::Defined(t) => {
+                    if let Type::Dict(k, _) = &t {
+                        self.require_key(op_span, k);
+                    }
+                    t
+                }
                 Operands::Builtin(lt, rt) => {
                     if !lt.is_error() && !rt.is_error() {
                         self.err(
@@ -439,6 +390,92 @@ impl Checker<'_> {
                 }
             },
             _ => self.arith(op, op_span, lhs, rhs),
+        }
+    }
+
+    /// Whether the implementation of `Contains` that `rt` gets has its
+    /// bounds met; an element that isn't `Eq` says why.
+    fn contains_bounds_hold(&mut self, op: BinOp, op_span: Span, rt: &Type) -> bool {
+        let Some(c) = self.typed.res.known(Known::Contains) else {
+            return true;
+        };
+        let Some(m) = self.typed.ext_matches(rt, c).into_iter().next() else {
+            return true;
+        };
+        match self.ext_bounds(&m) {
+            Ok(()) => true,
+            Err(failed) if failed.2 == crate::constructs::contracts::Bound::Eq => {
+                self.eq_element_error(op, op_span, rt, &failed.0);
+                false
+            }
+            Err(_) => {
+                self.report_ext_bounds(&m, op_span, rt);
+                false
+            }
+        }
+    }
+
+    /// `in` on a container whose element type `elem` isn't `Eq`.
+    fn eq_element_error(&mut self, op: BinOp, op_span: Span, rt: &Type, elem: &Type) {
+        let float = self.typed.is_float(elem.without_none());
+        let mut d = Diagnostic::error(
+            op_span,
+            format!(
+                "`{}` needs an `Eq` element type, but `{rt}` isn't `Eq`",
+                op.as_str()
+            ),
+        );
+        if float {
+            d = d.with_note(
+                "`float` values can't be compared for equality, because `nan == nan` is false",
+            );
+        } else if self.contains_float(elem) {
+            d = d.with_note("`float` values can't be compared for equality, because `nan == nan` is false, so lists and tuples holding them can't be either");
+        } else if contains_fn(elem) {
+            d = d.with_note(FN_EQ_NOTE);
+        } else if matches!(elem.without_none(), Type::Named(id, ..) if self.typed.contract(*id).is_some())
+        {
+            d = d.with_note("contract values are never `Eq`; compare their `id`s instead");
+        } else if elem.has_params() {
+            d = d.with_note("a generic type can only be compared when it is declared `Eq`; write the bound on the parameter, as in `def f[T: Eq](...)`");
+        } else if let Type::Named(id, name, ..) = elem.without_none() {
+            if self.typed.record(*id).is_some() {
+                d = d.with_note(format!(
+                    "`{name}` doesn't implement `Eq`; declare it as `record {name} implements Eq:` to compare its values field by field"
+                ));
+            } else if self.typed.enum_info(*id).is_some() {
+                d = d.with_note(format!(
+                    "`{name}` doesn't implement `Eq`; declare it as `enum {name} implements Eq:` to compare its values, or use `match` to inspect one"
+                ));
+            }
+        }
+        self.err(d);
+    }
+
+    /// `x in c` where `c`'s type implements `Contains[I]`: `x` must fit `I`.
+    fn contained(
+        &mut self,
+        op: BinOp,
+        op_span: Span,
+        (lhs, lt): (v::Expr, &Type),
+        (rhs, rt): (v::Expr, &Type),
+        operand: Option<&Type>,
+    ) {
+        let Some(operand) = operand.filter(|o| !o.is_error() && !lt.is_error()) else {
+            return;
+        };
+        if !is_subtype(lt, operand) {
+            self.err(
+                Diagnostic::error(
+                    op_span,
+                    format!("can't test `{lt}` against `{rt}` using `{}`", op.as_str()),
+                )
+                .with_label(lhs.span(), format!("this is `{lt}`"))
+                .with_label(rhs.span(), format!("this is `{rt}`"))
+                .with_note(format!("`{rt}` contains `{operand}` values")),
+            );
+        } else if lt != operand {
+            self.typed.coercions.insert(lhs.span(), operand.clone());
         }
     }
 
@@ -468,10 +505,7 @@ impl Checker<'_> {
             return Operands::Builtin(lt, rt);
         };
         if let Some(m) = self.typed.ext_matches(&lt, c).into_iter().next() {
-            if let Err(failed) = self.ext_bounds(&m) {
-                let (t, param, bound, want) = *failed;
-                self.contract_bound_error(op_span, &t, &param, &lt.to_string(), bound, &want);
-            }
+            self.report_ext_bounds(&m, op_span, &lt);
         }
         let [operand, result] = &args[..] else {
             self.synth(rhs);
@@ -498,13 +532,14 @@ impl Checker<'_> {
                 );
             }
         }
-        self.typed.operators.insert(
+        self.insert_operator(
             op_span,
             OperatorCall {
                 contract: c,
                 args: args.clone(),
                 hook,
             },
+            &lt,
         );
         Operands::Defined(result.clone())
     }
@@ -568,71 +603,50 @@ impl Checker<'_> {
                 return Type::Error;
             }
         }
-        if let Some(t) = self.str_list_arith(op, op_span, (lhs, &lt), (rhs, &rt)) {
-            return t;
-        }
         let known = operator_contract(op).expect("an arithmetic operator has a contract");
         let Some((c, args)) = self.known_impl(known, &lt) else {
             self.arith_error(op, op_span, (lhs, &lt), (rhs, &rt), None);
             return Type::Error;
         };
-        let [operand, result] = &args[..] else {
+        let [operand, _] = &args[..] else {
             return Type::Error;
         };
         if operand.is_error() {
             return Type::Error;
         }
-        if !is_subtype(&rt, operand) {
-            self.arith_error(op, op_span, (lhs, &lt), (rhs, &rt), Some(operand));
+        let (c, args) = if is_subtype(&rt, operand) {
+            (c, args)
+        } else if let Some((wide, c, args)) = self.widened_left(known, &lt, &rt) {
+            self.typed.coercions.insert(lhs.span(), wide);
+            (c, args)
+        } else {
+            let operand = operand.clone();
+            self.arith_error(op, op_span, (lhs, &lt), (rhs, &rt), Some(&operand));
             return Type::Error;
+        };
+        if rt != args[0] {
+            self.typed.coercions.insert(rhs.span(), args[0].clone());
         }
-        if rt != *operand {
-            self.typed.coercions.insert(rhs.span(), operand.clone());
-        }
-        self.typed.operators.insert(
+        let result = args[1].clone();
+        self.insert_operator(
             op_span,
             OperatorCall {
                 contract: c,
-                args: args.clone(),
+                args,
                 hook: known.hook(),
             },
+            &lt,
         );
-        result.clone()
+        result
     }
 
-    /// `+` on two `str`s or two lists, and `*` repeating a `str`.
-    fn str_list_arith(
-        &mut self,
-        op: BinOp,
-        op_span: Span,
-        (lhs, lt): (v::Expr, &Type),
-        (rhs, rt): (v::Expr, &Type),
-    ) -> Option<Type> {
-        let int = |t: &Type| self.typed.is_int(t);
-        Some(match (lt, rt) {
-            (Type::Str, Type::Str) if op == BinOp::Add => Type::Str,
-            (Type::Str, n) | (n, Type::Str) if op == BinOp::Mul && int(n) => Type::Str,
-            (Type::List(_), Type::List(_)) if op == BinOp::Add => match join(lt, rt) {
-                Some(j) => {
-                    for (side, t) in [(lhs, lt), (rhs, rt)] {
-                        if *t != j {
-                            self.typed.coercions.insert(side.span(), j.clone());
-                        }
-                    }
-                    j
-                }
-                None => {
-                    self.err(
-                        Diagnostic::error(op_span, format!("can't use `+` on `{lt}` and `{rt}`"))
-                            .with_label(lhs.span(), format!("this is `{lt}`"))
-                            .with_label(rhs.span(), format!("this is `{rt}`"))
-                            .with_note("`+` joins two lists whose elements have the same type"),
-                    );
-                    Type::Error
-                }
-            },
-            _ => return None,
-        })
+    /// The left operand widened to the join of both types, when that type
+    /// defines the operator for the right one: `xs + ys` with `list[int]`
+    /// and `list[int | None]`.
+    fn widened_left(&self, known: Known, lt: &Type, rt: &Type) -> Option<(Type, DefId, Vec<Type>)> {
+        let wide = join(lt, rt).filter(|j| j != lt)?;
+        let (c, args) = self.known_impl(known, &wide)?;
+        is_subtype(rt, args.first()?).then_some((wide, c, args))
     }
 
     /// Why `op` doesn't work on `lt` and `rt`: `operand` is what `lt`
@@ -675,11 +689,11 @@ impl Checker<'_> {
             self.mixed(op, lhs, lt, rhs);
             return;
         }
-        let printable = |t: &Type| *t != Type::Str && self.typed.is_printable(t);
+        let printable = |t: &Type| !self.typed.is_str(t) && self.typed.is_printable(t);
         if op == BinOp::Add
-            && (*lt == Type::Str && printable(rt) || *rt == Type::Str && printable(lt))
+            && (self.typed.is_str(lt) && printable(rt) || self.typed.is_str(rt) && printable(lt))
         {
-            let other = if *lt == Type::Str { rhs } else { lhs };
+            let other = if self.typed.is_str(lt) { rhs } else { lhs };
             let o = self.short(other, "...");
             self.err(
                 Diagnostic::error(op_span, format!("can't use `+` on `{lt}` and `{rt}`"))
@@ -689,7 +703,7 @@ impl Checker<'_> {
             );
             return;
         }
-        if lt == rt && operand.is_none() && !(op == BinOp::Mul && *lt == Type::Str) {
+        if lt == rt && operand.is_none() && !(op == BinOp::Mul && self.typed.is_str(lt)) {
             self.err(Diagnostic::error(
                 op_span,
                 format!("`{sym}` doesn't work on `{lt}`"),
@@ -702,13 +716,22 @@ impl Checker<'_> {
         if let Some(o) = operand {
             d = d.with_note(format!("`{sym}` on `{lt}` takes `{o}` on the right"));
         }
-        let str_or_float = |t: &Type| *t == Type::Str || self.typed.is_float(t);
+        if op == BinOp::Add && matches!((lt, rt), (Type::List(_), Type::List(_))) {
+            d = d.with_note("`+` joins two lists whose elements have the same type");
+        }
+        let str_or_float = |t: &Type| self.typed.is_str(t) || self.typed.is_float(t);
         if op == BinOp::Mul
-            && (*lt == Type::Str || *rt == Type::Str)
+            && (self.typed.is_str(lt) || self.typed.is_str(rt))
             && str_or_float(lt)
             && str_or_float(rt)
         {
             d = d.with_note(REPEAT_NOTE);
+        }
+        if op == BinOp::Mul && self.typed.is_int(lt) && self.typed.is_str(rt) {
+            let (s, n) = (self.short(rhs, "s"), self.short(lhs, "n"));
+            d = d.with_note(format!(
+                "to repeat a string, write the string first: `{s} * {n}`"
+            ));
         }
         self.err(d);
     }

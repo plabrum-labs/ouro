@@ -63,8 +63,10 @@ pub(super) fn raises_text(a: &Analysis, raises: &[Type]) -> String {
 pub(super) fn signature(a: &Analysis, f: FuncId, at: Option<Span>) -> Option<String> {
     let sig = a.typed.sigs[f.0 as usize].as_ref()?;
     let method = !a.typed.res.is_top_level(f);
-    let map = at.map_or_else(Vec::new, |s| instance_map(a, s, &sig.tparams));
-    let generics = if map.is_empty() && !sig.tparams.is_empty() {
+    let own = at.map_or_else(Vec::new, |s| instance_map(a, s, &sig.tparams));
+    let owner = at.and_then(|s| a.typed.owner_instances.get(&s));
+    let map = [own.clone(), owner.cloned().unwrap_or_default()].concat();
+    let generics = if own.is_empty() && !sig.tparams.is_empty() {
         let ps: Vec<String> = sig
             .tparams
             .iter()
@@ -112,7 +114,10 @@ pub(super) fn signature(a: &Analysis, f: FuncId, at: Option<Span>) -> Option<Str
         "{extern_}{head} {name}{generics}({params}) -> {}{}{}{}",
         sig.ret.subst(&map),
         if sig.lends { " lends" } else { "" },
-        raises_text(a, &sig.raises),
+        raises_text(
+            a,
+            &crate::pipeline::sema::types::subst_raises(&sig.raises, &map)
+        ),
         if decl.stub().is_some() { ": ..." } else { "" }
     ))
 }

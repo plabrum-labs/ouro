@@ -12,6 +12,10 @@ fn float() -> Type {
     Type::Named(DefId(101), "float".into(), Vec::new())
 }
 
+fn string() -> Type {
+    Type::Named(DefId(102), "str".into(), Vec::new())
+}
+
 fn rust(name: &str) -> Type {
     Type::Rust(name.into(), Vec::new())
 }
@@ -36,7 +40,7 @@ fn optional_flattens() {
     let int_opt = opt(int());
     assert_eq!(int_opt, Type::Optional(Box::new(int())));
     assert_eq!(opt(int_opt.clone()), int_opt);
-    assert_eq!(opt(opt(opt(Type::Str))), opt(Type::Str));
+    assert_eq!(opt(opt(opt(string()))), opt(string()));
     assert_eq!(opt(Type::None), Type::None);
     assert_eq!(opt(Type::Error), Type::Error);
     // A list of optionals is not itself optional.
@@ -66,7 +70,7 @@ fn optional_subtyping() {
     ));
     // Error is compatible both ways.
     assert!(is_subtype(&Type::Error, &int()));
-    assert!(is_subtype(&Type::Str, &Type::Error));
+    assert!(is_subtype(&string(), &Type::Error));
 }
 
 #[test]
@@ -78,7 +82,7 @@ fn join_widens_with_none() {
     assert_eq!(join(&int_opt, &Type::None), Some(int_opt.clone()));
     assert_eq!(join(&Type::None, &Type::None), Some(Type::None));
     assert_eq!(join(&int(), &float()), None);
-    assert_eq!(join(&int(), &opt(Type::Str)), None);
+    assert_eq!(join(&int(), &opt(string())), None);
     let list = |t: Type| Type::List(Box::new(t));
     assert_eq!(
         join(&list(int()), &list(Type::None)),
@@ -88,13 +92,13 @@ fn join_widens_with_none() {
         join(&opt(list(int())), &list(Type::None)),
         Some(opt(list(int_opt.clone())))
     );
-    assert_eq!(join(&list(int()), &list(Type::Str)), None);
+    assert_eq!(join(&list(int()), &list(string())), None);
     assert_eq!(
         join(
             &Type::Tuple(vec![int(), Type::None]),
-            &Type::Tuple(vec![Type::None, Type::Str])
+            &Type::Tuple(vec![Type::None, string()])
         ),
-        Some(Type::Tuple(vec![int_opt.clone(), opt(Type::Str)]))
+        Some(Type::Tuple(vec![int_opt.clone(), opt(string())]))
     );
 }
 
@@ -103,7 +107,7 @@ fn eq_and_printable() {
     let no = |_: DefId| false;
     let np = |_: TypeParamId| false;
     assert!(
-        rust("i64").is_eq(&no, &np) && Type::Str.is_eq(&no, &np) && rust("bool").is_eq(&no, &np)
+        rust("i64").is_eq(&no, &np) && rust("Str").is_eq(&no, &np) && rust("bool").is_eq(&no, &np)
     );
     assert!(Type::None.is_eq(&no, &np) && opt(rust("i64")).is_eq(&no, &np));
     assert!(!rust("f64").is_eq(&no, &np) && !opt(rust("f64")).is_eq(&no, &np));
@@ -122,7 +126,7 @@ fn eq_and_printable() {
 fn function_types() {
     let e1 = Type::Named(DefId(1), "E1".into(), Vec::new());
     let e2 = Type::Named(DefId(2), "E2".into(), Vec::new());
-    let f = |raises: Vec<Type>| Type::func(vec![int()], Type::Str, raises);
+    let f = |raises: Vec<Type>| Type::func(vec![int()], string(), raises);
     // Raising less is fine; parameters and results are invariant.
     assert!(is_subtype(&f(vec![]), &f(vec![e1.clone()])));
     assert!(is_subtype(
@@ -132,7 +136,7 @@ fn function_types() {
     assert!(!is_subtype(&f(vec![e1.clone()]), &f(vec![])));
     assert!(!is_subtype(&f(vec![e1.clone()]), &f(vec![e2.clone()])));
     assert!(is_subtype(&f(vec![e1.clone()]), &f(vec![Type::Error])));
-    let g = Type::func(vec![int()], opt(Type::Str), vec![]);
+    let g = Type::func(vec![int()], opt(string()), vec![]);
     assert!(!is_subtype(&f(vec![]), &g));
     assert!(!is_subtype(&g, &f(vec![])));
     // `None` drops out and order doesn't matter.

@@ -337,6 +337,7 @@ impl<'a> Resolver<'a> {
         if self.lookup_local(root).is_some() || self.res.item_named(self.cur, root).is_some() {
             return false;
         }
+        let whole = span;
         let imports = self.res.scopes[self.cur].mod_imports.clone();
         let names: Vec<&str> = parts.iter().map(|p| p.0).collect();
         if let [module, member] = names[..] {
@@ -353,7 +354,7 @@ impl<'a> Resolver<'a> {
                             parts[1].1,
                             format!("module `{module}` has no name `{member}`"),
                         );
-                        let all = Builtin::MATH.iter().map(|b| b.name());
+                        let all = ["full_match", "host_definition"];
                         if let Some(s) = did_you_mean(member, all) {
                             d = d.with_note(format!("did you mean `{s}`?"));
                         }
@@ -399,6 +400,9 @@ impl<'a> Resolver<'a> {
                         );
                     } else {
                         self.record_use(span, item.res());
+                        if matches!(item.res(), Res::Func(_)) {
+                            self.record_use(whole, item.res());
+                        }
                     }
                 }
             }
@@ -449,9 +453,7 @@ impl<'a> Resolver<'a> {
             return;
         }
         let mut d = Diagnostic::error(span, format!("unknown name `{name}`"));
-        let math = [MATH_MODULE]
-            .into_iter()
-            .find(|m| Builtin::in_module(m, name).is_some());
+        let math = matches!(name, "exp" | "log").then_some("math");
         let removed = match name {
             "Ok" => Some("return the value itself: `return x`"),
             "Err" => Some("raise the error: `raise e`"),

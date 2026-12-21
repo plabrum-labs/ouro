@@ -97,7 +97,7 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    /// An import of a built-in module (`math`): bring its names in. Returns
+    /// An import of an internal module: bring its names in. Returns
     /// whether the import named one.
     pub(super) fn builtin_import(&mut self, m: usize, import: &Import) -> bool {
         let (ImportKind::Module(path) | ImportKind::From { path, .. }) = &import.kind;
@@ -105,7 +105,7 @@ impl<'a> Resolver<'a> {
         let is_regex = dotted == REGEX_MODULE || dotted == MACROS_HOST;
         // `ouro_regex` and `ouro_macros` are internal: only library modules
         // can import them.
-        if dotted != MATH_MODULE && !(is_regex && self.program.modules[m].library) {
+        if !(is_regex && self.program.modules[m].library) {
             return false;
         }
         match &import.kind {
@@ -122,10 +122,8 @@ impl<'a> Resolver<'a> {
                         );
                         let all = if dotted == MACROS_HOST {
                             vec!["host_definition"]
-                        } else if is_regex {
-                            vec!["full_match"]
                         } else {
-                            Builtin::MATH.iter().map(|b| b.name()).collect()
+                            vec!["full_match"]
                         };
                         if let Some(s) = did_you_mean(&name.name, all) {
                             d = d.with_note(format!("did you mean `{s}`?"));

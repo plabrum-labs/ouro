@@ -185,6 +185,19 @@ fn an_operator_contract_checks_the_right_operand() {
 }
 
 #[test]
+fn repeating_a_string_takes_the_string_first() {
+    let src = "def f(s: str) -> str:\n    return 3 * s\n";
+    assert_eq!(diags(src), ["can't use `*` on `int` and `str`"]);
+    assert_eq!(
+        notes(src),
+        [
+            "`*` on `int` takes `int` on the right",
+            "to repeat a string, write the string first: `s * 3`"
+        ]
+    );
+}
+
+#[test]
 fn bitwise_operators_need_a_contract() {
     assert_eq!(
         diags("def f(a: int, b: int) -> int:\n    return a & b\n"),
@@ -227,5 +240,108 @@ fn int_methods_come_from_core() {
     assert_eq!(
         diags("def f(a: int) -> None:\n    _ = a.checked_plus(1)\n"),
         ["an `int` has no method `checked_plus`"]
+    );
+}
+
+const BAG: &str = "record Bag implements Index[int, str | None], Slice[Bag], Contains[int], Display:\n    n: int\n\n    def at(self, i: int) -> str | None:\n        return None\n\n    def slice(self, start: int | None, stop: int | None) -> Bag:\n        return self\n\n    def contains(self, item: int) -> bool:\n        return True\n\n    def display(self) -> str:\n        return \"bag\"\n\n\n";
+
+#[test]
+fn indexing_goes_through_the_index_contract() {
+    ok(&format!(
+        "{BAG}def f(b: Bag) -> str | None:\n    return b[1]\n"
+    ));
+    assert_eq!(
+        diags(&format!("{BAG}def f(b: Bag) -> int:\n    return b[1]\n")),
+        ["expected `int`, found `str | None`"]
+    );
+    assert_eq!(
+        diags(&format!(
+            "{BAG}def f(b: Bag) -> str | None:\n    return b[\"a\"]\n"
+        )),
+        ["expected `int`, found `str`"]
+    );
+}
+
+#[test]
+fn slicing_goes_through_the_slice_contract() {
+    ok(&format!("{BAG}def f(b: Bag) -> Bag:\n    return b[1:]\n"));
+}
+
+#[test]
+fn in_goes_through_the_contains_contract_of_the_right_operand() {
+    ok(&format!("{BAG}def f(b: Bag) -> bool:\n    return 1 in b\n"));
+    assert_eq!(
+        diags(&format!(
+            "{BAG}def f(b: Bag) -> bool:\n    return \"a\" not in b\n"
+        )),
+        ["can't test `str` against `Bag` using `not in`"]
+    );
+}
+
+#[test]
+fn a_type_that_implements_display_can_be_printed() {
+    ok(&format!(
+        "{BAG}def f(b: Bag) -> str:\n    print(b)\n    return f\"{{b}} {{str(b)}}\"\n"
+    ));
+    assert_eq!(
+        diags("record P:\n    n: int\n\n\ndef f(p: P) -> None:\n    print(p)\n"),
+        ["a `P` value can't be printed"]
+    );
+}
+
+fn generated(src: &str) -> String {
+    use std::path::{Path, PathBuf};
+    let main = PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let text = src.to_string();
+    let read = |p: &Path| -> Result<String, String> {
+        (p == Path::new("/proj/main.ouro"))
+            .then(|| text.clone())
+            .ok_or_else(|| "missing".to_string())
+    };
+    let mut map = crate::SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read);
+    assert!(
+        a.diagnostics.iter().all(|d| !d.is_error()),
+        "{:?}",
+        a.diagnostics
+    );
+    crate::pipeline::codegen::generate(&a.program.tree, &a.typed, &map)
+}
+
+#[test]
+fn in_evaluates_the_left_operand_first() {
+    let rust = generated(&format!(
+        "{BAG}def key() -> int:\n    return 1\n\n\ndef f(b: Bag) -> bool:\n    return key() in b\n"
+    ));
+    assert!(
+        rust.contains(" = crate::m0_main::f_key(); <crate::m0_main::r_Bag as"),
+        "{rust}"
+    );
+}
+
+#[test]
+fn printing_an_erased_record_calls_its_display() {
+    let rust = generated(
+        "record Meters(int) implements Display:\n    def display(self) -> str:\n        return \"m\"\n\n\ndef f(m: Meters, o: Meters | None) -> None:\n    print(m)\n    print(o)\n    print(f\"{m}\")\n    print(str(m))\n",
+    );
+    assert!(
+        rust.contains("&crate::m0_main::r_Meters::f_display(v_m.clone()) as &dyn"),
+        "{rust}"
+    );
+    assert!(rust.contains("v_o.clone().map(|__t"), "{rust}");
+    assert!(
+        rust.contains(
+            "::ouro_rt::Show::show(&crate::m0_main::r_Meters::f_display(v_m.clone()), &mut __s)"
+        ),
+        "{rust}"
+    );
+    assert!(
+        rust.contains("::ouro_rt::to_str(&crate::m0_main::r_Meters::f_display(v_m.clone()))"),
+        "{rust}"
     );
 }

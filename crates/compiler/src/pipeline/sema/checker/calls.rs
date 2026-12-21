@@ -1,4 +1,6 @@
 use super::*;
+use crate::constructs::strings::habits;
+use crate::pipeline::sema::known::Known;
 
 impl Checker<'_> {
     // ----- calls ----------------------------------------------------------
@@ -162,7 +164,7 @@ impl Checker<'_> {
     /// only its base would do.
     pub(crate) fn with_value_note(&self, d: Diagnostic, e: v::Expr, t: &Type) -> Diagnostic {
         match t.without_none() {
-            Type::Named(id, name, ..) => match self.typed.wrapped_base(*id) {
+            Type::Named(id, name, args) => match self.typed.base_at(*id, args) {
                 Some(base) if !base.is_error() && !self.typed.is_value_type(*id) => {
                     d.with_note(format!(
                         "`{name}` is a distinct type; use its `{base}` with `{}.value`",
@@ -220,7 +222,11 @@ impl Checker<'_> {
             let methods = record.funcs.iter().map(|(n, _)| n.as_str());
             if let Some(s) = did_you_mean(name.text(), methods) {
                 d = d.with_note(format!("did you mean `{s}`?"));
-            } else if matches!(name.text(), "join" | "split" | "strip" | "chars" | "len") {
+            } else if let Some(note) =
+                habits::member_note(self.typed.is_str(&t).then_some(Known::Str), name.text())
+            {
+                d = d.with_note(note);
+            } else if name.text() == "len" {
                 d = d.with_note(builtin_method_note(&t, name.text()));
             }
             self.err(d);
@@ -365,8 +371,17 @@ impl Checker<'_> {
             }
             None => {
                 let bt = self.synth(base);
-                let own =
-                    matches!(&bt, Type::Named(id, ..) if self.typed.member_func(*id, n).is_some());
+                if matches!(bt, Type::List(_)) && n == "sorted" && self.sorted_with_arguments(args)
+                {
+                    return Type::Error;
+                }
+                if matches!(bt, Type::Dict(..)) && n == "get" && self.get_with_default(args) {
+                    return Type::Error;
+                }
+                let own = self
+                    .typed
+                    .decl_of(&bt)
+                    .is_some_and(|(id, _)| self.typed.member_func(id, n).is_some());
                 if !own {
                     if let Some(t) = self.ext_hook_call(call, base, name, args, &bt) {
                         return t;
@@ -377,23 +392,36 @@ impl Checker<'_> {
                         self.synth_args(args);
                         return Type::Error;
                     }
-                    Type::List(elem) => {
-                        let elem = (**elem).clone();
-                        return self.list_method(call, callee, base, &elem, name, args, call_hint);
-                    }
-                    Type::Str => {
-                        return self.str_method(call, base, name, args);
-                    }
-                    Type::Dict(..) => {
-                        let bt = bt.clone();
-                        return self.dict_method(call, base, &bt, name, args);
-                    }
+                    Type::List(elem) => match self.typed.res.known(Known::List) {
+                        Some(id) if self.typed.member_func(id, n).is_some() => {
+                            inst = vec![(**elem).clone()];
+                            (id, true)
+                        }
+                        _ => {
+                            let bt = bt.clone();
+                            self.no_list_method(call, name, args, &bt);
+                            return Type::Error;
+                        }
+                    },
+                    Type::Dict(k, _) => match self.typed.res.known(Known::Dict) {
+                        Some(id) if self.typed.member_func(id, n).is_some() => {
+                            if !matches!(n, "keys" | "values" | "items") {
+                                let k = (**k).clone();
+                                self.require_key(name.span(), &k);
+                            }
+                            let Type::Dict(k, v) = &bt else {
+                                unreachable!()
+                            };
+                            inst = vec![(**k).clone(), (**v).clone()];
+                            (id, true)
+                        }
+                        _ => {
+                            let bt = bt.clone();
+                            self.no_dict_method(name, args, &bt);
+                            return Type::Error;
+                        }
+                    },
                     Type::Optional(inner) if matches!(**inner, Type::Dict(..)) => {
-                        self.might_be_none(base, &bt);
-                        self.synth_args(args);
-                        return Type::Error;
-                    }
-                    Type::Optional(inner) if matches!(**inner, Type::Str) => {
                         self.might_be_none(base, &bt);
                         self.synth_args(args);
                         return Type::Error;
@@ -427,17 +455,13 @@ impl Checker<'_> {
                             name.span(),
                             format!("{} has no method `{n}`", article(&bt)),
                         );
-                        let builtin_type = matches!(
-                            bt,
-                            Type::Str
-                                | Type::Date
-                                | Type::DateTime
-                                | Type::List(_)
-                                | Type::Dict(..)
-                                | Type::Tuple(_)
-                        );
+                        let builtin_type =
+                            matches!(bt, Type::Date | Type::DateTime | Type::Tuple(_));
                         if builtin_type {
-                            d = d.with_note(builtin_method_note(&bt, n));
+                            d = d.with_note(
+                                habits::member_note(None, n)
+                                    .unwrap_or_else(|| builtin_method_note(&bt, n)),
+                            );
                         }
                         self.err(d);
                         self.synth_args(args);
@@ -514,6 +538,14 @@ impl Checker<'_> {
         self.typed
             .member_refs
             .insert(name.span(), MemberRef::Func(f));
+        if receiver && self.typed.res.known(Known::Str) == Some(id) {
+            let want = self.typed.sigs[f.0 as usize]
+                .as_ref()
+                .map_or(0, |s| s.params.len().saturating_sub(1));
+            if let Some(t) = self.str_call_habit(call, n, want, args) {
+                return t;
+            }
+        }
         let decl = self.typed.res.func_parts(self.tree, f);
         if decl.private().is_some() && !self.in_file_of(id, name.span()) {
             self.private_member(id, name, "method");
@@ -577,6 +609,9 @@ impl Checker<'_> {
         }
         let fname = format!("{tname}.{n}");
         let map = self.typed.types[id.0 as usize].instance(&inst);
+        if receiver && !map.is_empty() {
+            self.typed.owner_instances.insert(name.span(), map.clone());
+        }
         let all: Vec<ParamSig> = sig
             .params
             .iter()
@@ -642,7 +677,7 @@ impl Checker<'_> {
     ) -> Type {
         let info = self.typed.types[id.0 as usize].clone();
         if self.typed.is_value_type(id) {
-            return self.convert_call(call, &info.name, Some(id), args);
+            return self.convert_call(call, &info.name, id, args);
         }
         match &info.kind {
             TypeKind::Record(record @ RecordInfo { base: None, .. }) => {
@@ -709,8 +744,31 @@ impl Checker<'_> {
                     span: None,
                     ty: base.clone(),
                 };
-                self.args(call, &info.name, Some(info.span), &[param], args, &mut None);
-                Type::Named(id, info.name.as_str().into(), Vec::new())
+                if info.params.is_empty() {
+                    self.args(call, &info.name, Some(info.span), &[param], args, &mut None);
+                    return Type::Named(id, info.name.as_str().into(), Vec::new());
+                }
+                let self_ty = self.generic_self(id, &info.name, &info.params);
+                let mut inf = Infer::new(info.params.clone());
+                if let Some(h) = &hint {
+                    inf.seed(&self_ty, h);
+                }
+                self.args(
+                    call,
+                    &info.name,
+                    Some(info.span),
+                    &[param],
+                    args,
+                    &mut Some(&mut inf),
+                );
+                match self.finish_infer(inf, call, &info.name) {
+                    Some(targs) => {
+                        let map = info.instance(&targs);
+                        self.typed.instances.insert(call.span(), targs);
+                        self_ty.subst(&map)
+                    }
+                    None => Type::Error,
+                }
             }
             TypeKind::Alias { target } => {
                 self.synth_args(args);

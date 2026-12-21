@@ -1,4 +1,5 @@
 use crate::pipeline::codegen::*;
+use crate::pipeline::sema::known::Known;
 use crate::pipeline::sema::types::{DefId, Type};
 use crate::pipeline::tree::v;
 
@@ -107,6 +108,10 @@ impl Gen<'_> {
         } else {
             format!("::std::result::Result<{ret}, crate::__Raised>")
         };
+        let mut params = params;
+        if typed.is_loc_hook(cid, &h.name) {
+            params.push("__loc: &::ouro_rt::Loc".into());
+        }
         format!(
             "fn {}({}) -> {ret}",
             mangle("f", &h.name),
@@ -146,6 +151,12 @@ impl Gen<'_> {
             self.line(&format!("    {sig};"));
         }
         self.line("}");
+        if typed.res.known(Known::Display) == Some(id) {
+            let tr = self.contract_trait(id);
+            self.line(&format!(
+                "impl<T: {tr}> {tr} for Option<T> {{ fn f_display(v_self: Self) -> ::ouro_rt::Str {{ match v_self {{ Some(x) => <T as {tr}>::f_display(x), None => ::ouro_rt::Str::from(\"None\") }} }} }}"
+            ));
+        }
     }
 
     /// `impl Trait for Record`, forwarding each hook to the record's method.
@@ -155,6 +166,7 @@ impl Gen<'_> {
         rec: &str,
         (params, eq_params): (&str, &str),
         args: &str,
+        erased: Option<&str>,
     ) {
         let typed = self.typed;
         let decl = typed.res.type_parts(self.tree, id);
@@ -186,8 +198,9 @@ impl Gen<'_> {
                 .map(|(_, a)| a.clone())
                 .unwrap_or_default();
             let cmap = typed.types[cid.0 as usize].instance(&cargs);
+            let for_ty = erased.map_or_else(|| format!("{rec}{args}"), str::to_string);
             self.line(&format!(
-                "impl{params} {}{} for {rec}{args} {{",
+                "impl{params} {}{} for {for_ty} {{",
                 self.contract_trait(cid),
                 generics(&cargs, typed)
             ));
@@ -218,8 +231,20 @@ impl Gen<'_> {
                     })
                     .collect();
                 let (normal, layout) = self.hook_layouts(cid, &sigp.ret, &cmap, &me);
+                let on = if erased.is_some() {
+                    format!("{rec}{args}")
+                } else {
+                    "Self".to_string()
+                };
+                let mut call = call;
+                let forwards_loc = typed
+                    .member_func(id, &h.name)
+                    .is_some_and(|f| self.needs_loc(f));
+                if forwards_loc {
+                    call.push("__loc".into());
+                }
                 let call = relayout(
-                    format!("<Self>::{}({})", mangle("f", &h.name), call.join(", ")),
+                    format!("<{on}>::{}({})", mangle("f", &h.name), call.join(", ")),
                     &normal,
                     &layout,
                 );
@@ -227,6 +252,70 @@ impl Gen<'_> {
             }
             self.line("}");
         }
+    }
+
+    /// `print`, `str()` and f-strings show a type that implements `Display`
+    /// through the runtime's `Show` trait, calling its `display`.
+    pub(crate) fn show_impl(&mut self, id: DefId, rec: &str, params: &str, args: &str) {
+        let typed = self.typed;
+        let Some(display) = typed
+            .res
+            .known(crate::pipeline::sema::known::Known::Display)
+        else {
+            return;
+        };
+        if !typed
+            .type_impls
+            .get(&id)
+            .is_some_and(|cs| cs.iter().any(|(c, _)| *c == display))
+        {
+            return;
+        }
+        self.line(&format!(
+            "impl{params} ::ouro_rt::Show for {rec}{args} {{ fn show(&self, out: &mut ::std::string::String) {{ out.push_str(&<Self>::{}(self.clone())) }} }}",
+            mangle("f", "display")
+        ));
+    }
+
+    /// `<`, `sorted` and `max` on a record or enum that implements `Ord` call
+    /// its `compare`: `PartialOrd` and the runtime's `Key`, plus a `PartialEq`
+    /// through `compare` when the type doesn't implement `Eq`.
+    pub(crate) fn ord_impls(&mut self, id: DefId, rec: &str, params: &str, args: &str, eq: bool) {
+        let typed = self.typed;
+        let Some(ord) = typed.res.known(Known::Ord) else {
+            return;
+        };
+        if !typed
+            .type_impls
+            .get(&id)
+            .is_some_and(|cs| cs.iter().any(|(c, _)| *c == ord))
+        {
+            return;
+        }
+        let f = typed
+            .member_func(id, "compare")
+            .expect("a checked `Ord` has `compare`");
+        let loc = if self.needs_loc(f) {
+            let at = typed.res.func_parts(self.tree, f).name().span();
+            format!(", {}", self.loc(at))
+        } else {
+            String::new()
+        };
+        let cmp = format!(
+            "<Self>::{}(self.clone(), other.clone(){loc}).cmp(&0)",
+            mangle("f", "compare")
+        );
+        if !eq {
+            self.line(&format!(
+                "impl{params} PartialEq for {rec}{args} {{ fn eq(&self, other: &Self) -> bool {{ {cmp}.is_eq() }} }}"
+            ));
+        }
+        self.line(&format!(
+            "impl{params} PartialOrd for {rec}{args} {{ fn partial_cmp(&self, other: &Self) -> Option<::std::cmp::Ordering> {{ Some({cmp}) }} }}"
+        ));
+        self.line(&format!(
+            "impl{params} ::ouro_rt::Key for {rec}{args} {{ fn key_cmp(&self, other: &Self) -> ::std::cmp::Ordering {{ {cmp} }} }}"
+        ));
     }
 
     /// `==` on a record or enum that implements `Eq` calls its `eq`.
@@ -383,8 +472,11 @@ impl Gen<'_> {
         for h in &cinfo.hooks {
             let sig = self.trait_sig(cid, h, &cmap);
             let sigp = typed.sigs[h.func.0 as usize].as_ref().expect("a signature");
-            let call: Vec<String> = sigp.params.iter().map(|p| mangle("v", &p.name)).collect();
-            let body = if imp.funcs.iter().any(|(n, _)| *n == h.name) {
+            let mut call: Vec<String> = sigp.params.iter().map(|p| mangle("v", &p.name)).collect();
+            let body = if let Some(&(_, f)) = imp.funcs.iter().find(|(n, _)| *n == h.name) {
+                if self.needs_loc(f) {
+                    call.push("__loc".into());
+                }
                 format!("{}({})", fname(&h.name), call.join(", "))
             } else {
                 format!(

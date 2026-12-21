@@ -272,6 +272,10 @@ impl Gen<'_> {
             Some(Res::Func(id)) if self.is_json_fn(id, "checked_at") => {
                 self.json_checked_call(call, args)
             }
+            Some(Res::Func(id)) if self.typed.res.is_core_fn(self.tree, id, "print") => {
+                let shown = self.shown(args[0].value());
+                format!("::ouro_rt::print(&[&{shown} as &dyn ::ouro_rt::Show])")
+            }
             Some(Res::Func(id)) => {
                 let arg_nodes = self.with_defaults(call.span(), args);
                 let args = &arg_nodes.iter().map(v::Arg::of).collect::<Vec<_>>();

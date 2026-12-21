@@ -1,6 +1,5 @@
 use crate::constructs::strings::Align;
 use crate::pipeline::codegen::*;
-use crate::pipeline::sema::typed::StrMethod;
 use crate::pipeline::sema::types::*;
 use crate::pipeline::tree::v;
 use std::fmt::Write as _;
@@ -12,6 +11,33 @@ pub(crate) fn str_lit(s: &str) -> String {
 }
 
 impl Gen<'_> {
+    /// `x` as a value the runtime can show: an erased record that declares
+    /// `display` is shown by calling it, anything else as the Rust value.
+    pub(crate) fn shown(&mut self, x: v::Expr) -> String {
+        let v = self.expr(x);
+        let t = self.ty(x).clone();
+        self.displayed(&t, v)
+    }
+
+    fn displayed(&mut self, t: &Type, v: String) -> String {
+        match t {
+            Type::Optional(inner) => {
+                let x = self.fresh();
+                let d = self.displayed(inner, x.clone());
+                if d == x {
+                    v
+                } else {
+                    format!("{v}.map(|{x}| {d})")
+                }
+            }
+            Type::Named(id, ..) => match self.typed.erased_display(*id) {
+                Some(f) => format!("{}({v})", self.method_path(f)),
+                None => v,
+            },
+            _ => v,
+        }
+    }
+
     /// An f-string: each piece appended to one `String`.
     pub(crate) fn fstring(&mut self, parts: &[v::FstrPart]) -> String {
         let mut s = String::from("{ let mut __s = ::std::string::String::new(); ");
@@ -25,16 +51,16 @@ impl Gen<'_> {
             };
             match spec {
                 None => {
-                    let v = self.expr(x);
+                    let v = self.shown(x);
                     let _ = write!(s, "::ouro_rt::Show::show(&{v}, &mut __s); ");
                 }
                 Some(spec) => {
                     // Numbers right-align by default, text left-aligns.
                     let left = match spec.align {
                         Some(a) => a == Align::Left,
-                        None => *self.ty(x) == Type::Str,
+                        None => self.typed.is_str(self.ty(x)),
                     };
-                    let v = self.expr(x);
+                    let v = self.shown(x);
                     let func = if spec.precision.is_some() {
                         "show_spec_fixed"
                     } else {
@@ -53,45 +79,5 @@ impl Gen<'_> {
         }
         s.push_str("::ouro_rt::Str::from(__s) }");
         s
-    }
-}
-
-impl Gen<'_> {
-    /// `s.contains(x)` and the other `str` methods; the receiver is
-    /// evaluated before the arguments.
-    pub(crate) fn str_method(&mut self, m: StrMethod, func: v::Expr, args: &[v::Arg]) -> String {
-        let v::Expr::Attr(attr) = func else {
-            unreachable!("a str method call's callee is a field access")
-        };
-        let base = attr.base();
-        let recv = self.expr(base);
-        let vals: Vec<String> = args.iter().map(|a| self.expr(a.value())).collect();
-        match m {
-            StrMethod::Strip => format!("::ouro_rt::strip({recv})"),
-            StrMethod::Chars => format!("::ouro_rt::chars({recv})"),
-            StrMethod::Split => format!("::ouro_rt::split({recv}, {})", vals[0]),
-            StrMethod::Join => {
-                let t = self.fresh();
-                format!("{{ let {t} = {recv}; ::ouro_rt::join({}, {t}) }}", vals[0])
-            }
-            StrMethod::Lower => format!("::ouro_rt::str_lower(&{recv})"),
-            StrMethod::Upper => format!("::ouro_rt::str_upper(&{recv})"),
-            StrMethod::Contains => format!("::ouro_rt::str_contains(&{recv}, &{})", vals[0]),
-            StrMethod::StartsWith => format!("::ouro_rt::str_startswith(&{recv}, &{})", vals[0]),
-            StrMethod::EndsWith => format!("::ouro_rt::str_endswith(&{recv}, &{})", vals[0]),
-            StrMethod::RemovePrefix => {
-                format!("::ouro_rt::str_removeprefix(&{recv}, &{})", vals[0])
-            }
-            StrMethod::RemoveSuffix => {
-                format!("::ouro_rt::str_removesuffix(&{recv}, &{})", vals[0])
-            }
-            StrMethod::Replace => {
-                format!(
-                    "::ouro_rt::str_replace(&{recv}, &{}, &{})",
-                    vals[0], vals[1]
-                )
-            }
-            StrMethod::Find => format!("::ouro_rt::str_find(&{recv}, &{})", vals[0]),
-        }
     }
 }

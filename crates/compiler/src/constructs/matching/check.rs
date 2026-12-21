@@ -280,9 +280,11 @@ impl Checker<'_> {
                     v::Literal::Int(i) => {
                         (self.typed.int(), Some(Ctor::Int(int_value(i))), "an `int`")
                     }
-                    v::Literal::Str(s) => {
-                        (Type::Str, Some(Ctor::Str(s.text().to_string())), "a `str`")
-                    }
+                    v::Literal::Str(s) => (
+                        self.typed.str(),
+                        Some(Ctor::Str(s.text().to_string())),
+                        "a `str`",
+                    ),
                     v::Literal::Bool(b) => (
                         self.typed.bool(),
                         Some(Ctor::Bool(bool_value(b))),

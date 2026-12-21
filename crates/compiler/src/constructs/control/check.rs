@@ -93,7 +93,7 @@ impl Checker<'_> {
         let x = self.short(cond, "x");
         let suggestion = match &t {
             t if self.typed.is_int(t) => format!("; compare explicitly, as in `{x} != 0`"),
-            Type::Str => format!("; compare explicitly, as in `{x} != \"\"`"),
+            t if self.typed.is_str(t) => format!("; compare explicitly, as in `{x} != \"\"`"),
             Type::Optional(_) => format!("; test for a value with `{x} is not None`"),
             Type::List(_) => format!("; test for elements with `len({x}) > 0`"),
             _ => String::new(),

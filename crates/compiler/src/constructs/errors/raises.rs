@@ -368,6 +368,11 @@ impl Checker<'_> {
     pub(crate) fn check_error_arg(&mut self, owner: &str, param: &str, a: &Type, span: Span) {
         match a {
             Type::None | Type::Error => {}
+            Type::Union(members) => {
+                for m in members {
+                    self.check_error_arg(owner, param, m, span);
+                }
+            }
             _ => match self.error_type_of(a) {
                 Ok(t) => {
                     if !t.is_closed() && self.func.is_none() && self.in_types {
@@ -610,6 +615,13 @@ impl Checker<'_> {
                 .zip(targs)
                 .map(|(p, t)| (p.id, t.clone()))
                 .collect()
+        } else if sig
+            .raises
+            .iter()
+            .any(|t| matches!(t, Type::Param(id, _) if sig.tparams.iter().any(|p| p.id == *id)))
+        {
+            // Inference failed and said why; what the call raises is unknown.
+            return;
         } else {
             Vec::new()
         };

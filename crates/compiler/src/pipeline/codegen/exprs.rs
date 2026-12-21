@@ -172,18 +172,11 @@ impl Gen<'_> {
             v::Expr::Dict(d) => self.dict_literal(e, &d.items().collect::<Vec<_>>()),
             v::Expr::Index(ix) => {
                 let (base, index) = (ix.base(), ix.index());
-                let (elem, get) = match self.ty(base).clone() {
-                    Type::List(elem) => {
-                        let (b, i) = (self.expr(base), self.expr(index));
-                        (elem, format!("::ouro_rt::List::get(&{b}, {i})"))
-                    }
-                    Type::Dict(_, v) => {
-                        let (b, i) = (self.expr(base), self.expr(index));
-                        (v, format!("::ouro_rt::Dict::get(&{b}, &{i})"))
-                    }
-                    _ => unreachable!("indexing a non-list reached codegen"),
-                };
-                self.absent_or(*elem, get)
+                if let Some(call) = self.typed.operators.get(&e.span()) {
+                    let (b, i) = (self.expr(base), self.expr(index));
+                    return self.operator_call(call, self.ty(base).clone(), &[b, i], e.span());
+                }
+                unreachable!("indexing a non-record reached codegen")
             }
             v::Expr::Slice(sl) => {
                 let (base, lo, hi) = (sl.base(), sl.lo(), sl.hi());
@@ -193,11 +186,10 @@ impl Gen<'_> {
                     None => "::std::option::Option::None".to_string(),
                 };
                 let (lo, hi) = (bound(self, lo), bound(self, hi));
-                let f = match self.ty(base) {
-                    Type::Str => "str_slice",
-                    _ => "list_slice",
-                };
-                format!("::ouro_rt::{f}(&{b}, {lo}, {hi})")
+                if let Some(call) = self.typed.operators.get(&e.span()) {
+                    return self.operator_call(call, self.ty(base).clone(), &[b, lo, hi], e.span());
+                }
+                unreachable!("slicing a non-record reached codegen")
             }
             v::Expr::ErrorExpr(_) => {
                 unreachable!("unsupported expression reached codegen")
@@ -231,6 +223,13 @@ impl Gen<'_> {
             .iter()
             .map(|n| format!("let {n} = {n}.clone(); "))
             .collect()
+    }
+
+    /// The record parameters of the instance `t`, bound to its arguments.
+    pub(crate) fn owner_instance(&self, t: &Type) -> Vec<(TypeParamId, Type)> {
+        self.typed.decl_of(t).map_or_else(Vec::new, |(id, args)| {
+            self.typed.types[id.0 as usize].instance(&args)
+        })
     }
 
     /// `r_Record::f_name`: the Rust path of a method or property.
@@ -298,6 +297,10 @@ impl Gen<'_> {
                 let built = self.expr(args[0].value());
                 self.checked_value(id, span, built)
             }
+            CallKind::ToStr => {
+                let v = self.shown(args[0].value());
+                format!("::ouro_rt::to_str(&{v})")
+            }
             CallKind::Convert(call) => {
                 let x = args[0].value();
                 let v = self.expr(x);
@@ -315,9 +318,6 @@ impl Gen<'_> {
                 let call = self.failing(span, format!("({t}.0)({})", vals.join(", ")));
                 format!("{{ let {t} = {f}; {prelude}{call} }}")
             }
-            CallKind::ListMethod(m) => self.list_method(m, span, func, args),
-            CallKind::StrMethod(m) => self.str_method(m, func, args),
-            CallKind::DictMethod(m) => self.dict_method(m, func, args),
             CallKind::DateOf => self.ordered_call(
                 "::ouro_rt::Date::of",
                 None,
@@ -373,7 +373,7 @@ impl Gen<'_> {
                     self.method_path(f),
                     turbofish(&self.instance(span), self.typed)
                 );
-                let map: Vec<(TypeParamId, Type)> = sig
+                let mut map: Vec<(TypeParamId, Type)> = sig
                     .tparams
                     .iter()
                     .zip(self.instance(span))
@@ -383,6 +383,9 @@ impl Gen<'_> {
                     unreachable!("a method call's callee is a field access")
                 };
                 let base = attr.base();
+                if receiver {
+                    map.extend(self.owner_instance(self.ty(base)));
+                }
                 let skip = usize::from(receiver);
                 let names: Vec<&str> = sig.params[skip..].iter().map(|p| p.name.as_str()).collect();
                 let decl: Vec<Type> = sig.params[skip..].iter().map(|p| p.ty.clone()).collect();
@@ -419,6 +422,7 @@ impl Gen<'_> {
                 let names: Vec<&str> = sig.params[skip..].iter().map(|p| p.name.as_str()).collect();
                 let recv = receiver.then(|| self.expr(base));
                 self.default_names_arg(span);
+                self.hook_loc_arg(contract, name, span);
                 let v = self.ordered_call(&callee, recv, &names, args, None);
                 let v = self.at_caller(hook, span, v);
                 self.failing(span, v)
@@ -444,6 +448,7 @@ impl Gen<'_> {
                 let names: Vec<&str> = sig.params[1..].iter().map(|p| p.name.as_str()).collect();
                 let recv = Some(self.expr(base));
                 self.default_names_arg(span);
+                self.hook_loc_arg(contract, name, span);
                 let v = self.ordered_call(&callee, recv, &names, args, None);
                 let v = self.at_caller(hook, span, v);
                 self.failing(span, v)
@@ -567,19 +572,6 @@ impl Gen<'_> {
         match b {
             Builtin::Date => unreachable!("`Date(...)` reached codegen"),
             Builtin::DateTime => unreachable!("`DateTime(...)` reached codegen"),
-            Builtin::Print => {
-                let vals: Vec<String> = args
-                    .iter()
-                    .map(|a| format!("&{} as &dyn ::ouro_rt::Show", self.expr(a.value())))
-                    .collect();
-                format!("::ouro_rt::print(&[{}])", vals.join(", "))
-            }
-            Builtin::Str => {
-                let v = self.expr(args[0].value());
-                format!("::ouro_rt::to_str(&{v})")
-            }
-            Builtin::Exp => self.ordered_call("f64::exp", None, &["x"], args, None),
-            Builtin::Log => self.ordered_call("f64::ln", None, &["x"], args, None),
             Builtin::FullMatch => {
                 let callee = format!(
                     "(|s: ::ouro_rt::Str, p: ::ouro_rt::Str| ::ouro_rt::full_match(&s, &p, {}))",
@@ -602,41 +594,6 @@ impl Gen<'_> {
                 None,
             ),
             Builtin::Now => self.ordered_call("::ouro_rt::DateTime::now", None, &[], args, None),
-            Builtin::ParseInt => {
-                self.ordered_call("::ouro_rt::parse_int", None, &["s"], args, None)
-            }
-            Builtin::Len => {
-                let v = self.expr(args[0].value());
-                match self.ty(args[0].value()) {
-                    Type::Str => format!("::ouro_rt::str_len(&{v})"),
-                    Type::Dict(..) => format!("::ouro_rt::Dict::len(&{v})"),
-                    _ => format!("::ouro_rt::List::len(&{v})"),
-                }
-            }
-            Builtin::Sum => {
-                let v = self.expr(args[0].value());
-                match self.ty(call) {
-                    t if self.typed.is_int(t) => format!("::ouro_rt::sum_int(&{v}, {})", self.loc(call.span())),
-                    _ => format!("::ouro_rt::sum_float(&{v})"),
-                }
-            }
-            Builtin::Max | Builtin::Min if args.len() == 2 => {
-                let a = self.expr(args[0].value());
-                let c = self.expr(args[1].value());
-                format!("::ouro_rt::{}2({a}, {c})", b.name())
-            }
-            Builtin::Max | Builtin::Min => {
-                let v = self.expr(args[0].value());
-                format!("::ouro_rt::{}(&{v})", b.name())
-            }
-            Builtin::Range => {
-                let vals: Vec<String> = args.iter().map(|a| self.expr(a.value())).collect();
-                match vals.as_slice() {
-                    [stop] => format!("::ouro_rt::range(0i64, {stop})"),
-                    [start, stop] => format!("::ouro_rt::range({start}, {stop})"),
-                    _ => unreachable!("`range` with {} arguments reached codegen", vals.len()),
-                }
-            }
             Builtin::Replace => unreachable!("`replace` is a special call"),
         }
     }

@@ -87,10 +87,13 @@ fn hover_on_nothing_interesting_is_empty() {
             "{needle}"
         );
     }
-    // A built-in: its signature, but nowhere to go.
+    // A function of `core`: its signature, and where it is defined.
     let f = at(&a, FileId(0), SRC.find("print").unwrap()).unwrap();
-    assert!(f.hover.unwrap().starts_with("print(x, ...) -> None"));
-    assert_eq!(f.definition, None);
+    assert_eq!(f.hover.as_deref(), Some("def print(x: str) -> None"));
+    assert_eq!(
+        f.definition.map(|d| d.file),
+        Some(crate::driver::source::CORE_FILE)
+    );
 }
 
 #[test]
@@ -674,5 +677,22 @@ fn hover_on_a_value_type_reads_core_without_its_rust_value() {
     assert_eq!(
         hover_at(src, "float", 0, 0).as_deref(),
         Some("record float implements Add[float, float]\n\nA 64-bit floating-point number. Not `Eq`: compare with a tolerance.")
+    );
+}
+
+#[test]
+fn hover_on_a_method_shows_the_receivers_type_arguments() {
+    let src = "record Box[T]:\n    item: T\n\n    def or_else(self, other: T) -> T:\n        return self.item\n\ndef f(b: Box[int], xs: list[int], d: dict[str, int]) -> None:\n    _ = b.or_else(1)\n    _ = xs.map(fn(x) => x + 1)\n    _ = d.set(\"a\", 1)\n";
+    assert_eq!(
+        hover_at(src, "or_else(1)", 0, 0).as_deref(),
+        Some("def or_else(self, other: int) -> int")
+    );
+    assert_eq!(
+        hover_at(src, "map", 0, 0).as_deref(),
+        Some("def map(self, f: fn(int) -> int) -> list[int]")
+    );
+    assert_eq!(
+        hover_at(src, "set(", 0, 0).as_deref(),
+        Some("def set(self, k: str, v: int) -> dict[str, int]")
     );
 }

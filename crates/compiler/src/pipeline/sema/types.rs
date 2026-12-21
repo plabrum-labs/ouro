@@ -34,7 +34,6 @@ pub struct TypeParamId(pub u32);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Type {
-    Str,
     /// A calendar date.
     Date,
     /// A calendar date and time of day with a UTC offset.
@@ -79,16 +78,26 @@ pub enum Type {
     Error,
 }
 
+/// The error types a `raises` entry stands for: an error parameter bound to
+/// several raised types is their union.
+fn raise_members(t: Type) -> Vec<Type> {
+    match t {
+        Type::Union(ms) => ms,
+        t => vec![t],
+    }
+}
+
 /// The error set `raises` gives after substituting `map`: `None` (raises
 /// nothing) drops out and duplicates collapse.
 pub fn subst_raises(raises: &[Type], map: &[(TypeParamId, Type)]) -> Vec<Type> {
     let mut out: Vec<Type> = Vec::new();
     for t in raises {
-        let s = t.subst(map);
-        if matches!(s, Type::None | Type::Error) || out.contains(&s) {
-            continue;
+        for s in raise_members(t.subst(map)) {
+            if matches!(s, Type::None | Type::Error) || out.contains(&s) {
+                continue;
+            }
+            out.push(s);
         }
-        out.push(s);
     }
     out
 }
@@ -218,7 +227,7 @@ impl Type {
     /// stays.
     pub fn func(params: Vec<Type>, ret: Type, raises: Vec<Type>) -> Type {
         let mut r: Vec<Type> = Vec::new();
-        for t in raises {
+        for t in raises.into_iter().flat_map(raise_members) {
             if matches!(t, Type::None) || r.contains(&t) {
                 continue;
             }
@@ -357,7 +366,7 @@ impl Type {
         param: &dyn Fn(TypeParamId) -> bool,
     ) -> bool {
         match self {
-            Type::Str | Type::Date | Type::DateTime | Type::None | Type::Error => true,
+            Type::Date | Type::DateTime | Type::None | Type::Error => true,
             Type::Rust(n, _) => crate::constructs::rust::is_eq(n),
             Type::Fn { .. } => false,
             Type::Optional(t) | Type::List(t) => t.is_eq(named, param),
@@ -370,18 +379,13 @@ impl Type {
         }
     }
 
-    /// Whether `<` is defined (the type is `Ord`): `str`, `Date`,
-    /// `DateTime`, the Rust types that order, the named types `named`
-    /// accepts, and generic parameters declared `T: Ord`.
-    pub fn is_ord(
-        &self,
-        named: &dyn Fn(DefId) -> bool,
-        param: &dyn Fn(TypeParamId) -> bool,
-    ) -> bool {
+    /// Whether the type is `Ord` by its own shape: `str`, `Date`,
+    /// `DateTime`, the Rust types that order, and generic parameters
+    /// `param` accepts. Named types and tuples are `Typed::is_ord`'s.
+    pub fn is_ord(&self, param: &dyn Fn(TypeParamId) -> bool) -> bool {
         match self {
-            Type::Str | Type::Date | Type::DateTime | Type::Error => true,
+            Type::Date | Type::DateTime | Type::Error => true,
             Type::Rust(n, _) => crate::constructs::rust::is_ord(n),
-            Type::Named(id, _, args) => args.is_empty() && named(*id),
             Type::Param(id, _) => param(*id),
             _ => false,
         }
@@ -597,7 +601,7 @@ impl Type {
     ) -> bool {
         match self {
             Type::Param(id, _) => param(*id),
-            Type::Str | Type::Date | Type::DateTime | Type::Error => true,
+            Type::Date | Type::DateTime | Type::Error => true,
             Type::Rust(n, _) => crate::constructs::rust::is_printable(n),
             Type::Named(id, _, args) => args.is_empty() && named(*id),
             Type::Optional(t) => t.is_printable_with(named, param),
@@ -720,7 +724,6 @@ pub fn join(a: &Type, b: &Type) -> Option<Type> {
 impl fmt::Display for Type {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Type::Str => f.write_str("str"),
             Type::Date => f.write_str("Date"),
             Type::DateTime => f.write_str("DateTime"),
             Type::None => f.write_str("None"),

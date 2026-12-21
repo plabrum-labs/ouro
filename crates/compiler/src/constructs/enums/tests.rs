@@ -67,8 +67,11 @@ fn enum_declarations() {
         ["`==` doesn't work on `float`"]
     );
     assert_eq!(
-        diags("enum E implements Ord:\n    A\n"),
-        ["an enum can only implement `Eq` for now"]
+        diags("enum E implements Ord, Display:\n    A\n"),
+        [
+            "`E` implements `Ord`, so it needs a method `compare`",
+            "`E` implements `Display`, so it needs a method `display`"
+        ]
     );
     assert_eq!(
         diags("enum E:\n    A\n\ndef E() -> None:\n    pass\n"),

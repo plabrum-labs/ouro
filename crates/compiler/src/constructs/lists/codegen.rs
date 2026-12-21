@@ -1,6 +1,5 @@
 use crate::driver::span::Span;
 use crate::pipeline::codegen::*;
-use crate::pipeline::sema::typed::*;
 use crate::pipeline::sema::types::*;
 use crate::pipeline::tree::v;
 
@@ -120,57 +119,6 @@ impl Gen<'_> {
         match self.typed.iterables.get(&iter.span()) {
             Some(call) => self.operator_call(call, self.ty(iter).clone(), &[code], iter.span()),
             None => code,
-        }
-    }
-
-    /// `xs.map(f)` and the other list methods.
-    pub(crate) fn list_method(
-        &mut self,
-        m: ListMethod,
-        span: Span,
-        func: v::Expr,
-        args: &[v::Arg],
-    ) -> String {
-        let v::Expr::Attr(attr) = func else {
-            unreachable!("a list method call's callee is a field access")
-        };
-        let base = attr.base();
-        let recv = self.expr(base);
-        let elem = match self.ty(base) {
-            Type::List(t) => (**t).clone(),
-            _ => unreachable!("a list method on a non-list"),
-        };
-        let name = match m {
-            ListMethod::Sorted => {
-                return format!("::ouro_rt::list_sorted(&{recv})");
-            }
-            ListMethod::Map => "map",
-            ListMethod::Filter => "filter",
-            ListMethod::Fold => "fold",
-            ListMethod::SortedBy => "sorted_by",
-            ListMethod::Any => "any",
-            ListMethod::All => "all",
-            ListMethod::Find => "find",
-        };
-        if m == ListMethod::Fold {
-            let init = self.expr(args[0].value());
-            let f = self.expr(args[1].value());
-            return self.failing(
-                span,
-                format!("::ouro_rt::list_fold(&{recv}, {init}, &*({f}).0)"),
-            );
-        }
-        let f = self.expr(args[0].value());
-        let call = self.failing(span, format!("::ouro_rt::list_{name}(&{recv}, &*({f}).0)"));
-        if m != ListMethod::Find {
-            return call;
-        }
-        // `(T | None) | None` is `T | None`.
-        match elem {
-            Type::Param(..) => format!("::ouro_rt::Nullable::canon({call})"),
-            Type::Optional(_) => format!("({call}).flatten()"),
-            Type::None => format!("{{ let _ = {call}; }}"),
-            _ => call,
         }
     }
 }

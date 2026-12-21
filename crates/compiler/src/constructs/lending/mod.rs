@@ -9,4 +9,4 @@ mod codegen;
 mod fmt;
 mod parse;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

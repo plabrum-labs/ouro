@@ -27,7 +27,6 @@ mod kwargs;
 
 use describe::*;
 use hover::*;
-pub(crate) use kwargs::method_calls;
 use kwargs::*;
 
 /// What is under the cursor.
@@ -105,8 +104,6 @@ pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
             .filter_map(|(s, acc)| date_field(*s, acc).map(|f| f.0)),
     );
     let kwargs = keyword_args(&a.tree);
-    names.extend(crate::constructs::strings::lsp::call_names(a));
-    names.extend(crate::constructs::dicts::lsp::call_names(a));
     names.extend(kwargs.iter().map(|k| k.name));
     let imported = import_names(a);
     names.extend(imported.iter().map(|(s, _)| *s));

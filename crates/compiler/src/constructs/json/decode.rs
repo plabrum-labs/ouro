@@ -14,7 +14,7 @@ impl Gen<'_> {
             Type::Rust(n, _) if &**n == "i64" => format!("j::decode_int({v}, __p)"),
             Type::Rust(n, _) if &**n == "f64" => format!("j::decode_float({v}, __p)"),
             Type::Rust(n, _) if &**n == "bool" => format!("j::decode_bool({v}, __p)"),
-            Type::Str => format!("j::decode_str({v}, __p)"),
+            Type::Rust(n, _) if &**n == "Str" => format!("j::decode_str({v}, __p)"),
             Type::Date => format!("j::decode_date({v}, __p)"),
             Type::DateTime => format!("j::decode_datetime({v}, __p)"),
             Type::Optional(inner) => {
@@ -66,7 +66,7 @@ impl Gen<'_> {
         };
         let typed = self.typed;
         let map = typed.types[id.0 as usize].instance(args);
-        if let Some(base) = typed.wrapped_base(*id).cloned() {
+        if let Some(base) = typed.base_at(*id, args) {
             return self.dec_wrap(*id, &base);
         }
         if let Some(info) = typed.enum_info(*id) {

@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 use crate::driver::span::{FileId, Span};
 use crate::pipeline::sema::exhaust::TPat;
 use crate::pipeline::sema::info::*;
+use crate::pipeline::sema::known::Known;
 use crate::pipeline::sema::resolve::{FuncId, Resolution};
 use crate::pipeline::sema::types::{optional, DefId, Type, TypeParamId};
 
@@ -80,15 +81,11 @@ pub enum CallKind {
         contract: DefId,
         args: Vec<Type>,
     },
+    /// `str(x)`: the text `print` shows.
+    ToStr,
     /// `f(x)` where `f` is a function value (a local, a field, a call
     /// result).
     FnValue,
-    /// `xs.map(f)` and the other list methods.
-    ListMethod(ListMethod),
-    /// `d.get(k)`, `d.set(k, v)` and the other `dict` methods.
-    DictMethod(DictMethod),
-    /// `s.contains(x)` and the other `str` methods.
-    StrMethod(StrMethod),
 }
 
 /// An operator whose left operand's type defines it through a contract
@@ -98,112 +95,6 @@ pub struct OperatorCall {
     pub contract: DefId,
     pub args: Vec<Type>,
     pub hook: &'static str,
-}
-
-/// The methods of `list[T]`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ListMethod {
-    Map,
-    Filter,
-    Fold,
-    /// `xs.sorted()`
-    Sorted,
-    /// `xs.sorted(key=f)`
-    SortedBy,
-    Any,
-    All,
-    Find,
-}
-
-/// The methods of `dict[K, V]`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DictMethod {
-    Get,
-    Set,
-    Without,
-    Keys,
-    Values,
-    Items,
-}
-
-impl DictMethod {
-    pub fn from_name(name: &str) -> Option<DictMethod> {
-        Some(match name {
-            "get" => DictMethod::Get,
-            "set" => DictMethod::Set,
-            "without" => DictMethod::Without,
-            "keys" => DictMethod::Keys,
-            "values" => DictMethod::Values,
-            "items" => DictMethod::Items,
-            _ => return None,
-        })
-    }
-
-    /// The parameter names; a key is `k` and a value `v`.
-    pub fn params(self) -> &'static [&'static str] {
-        match self {
-            DictMethod::Get | DictMethod::Without => &["k"],
-            DictMethod::Set => &["k", "v"],
-            DictMethod::Keys | DictMethod::Values | DictMethod::Items => &[],
-        }
-    }
-}
-
-/// The methods of `str`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StrMethod {
-    Contains,
-    StartsWith,
-    EndsWith,
-    Lower,
-    Upper,
-    Strip,
-    Chars,
-    Split,
-    Join,
-    Replace,
-    RemovePrefix,
-    RemoveSuffix,
-    Find,
-}
-
-impl StrMethod {
-    pub fn from_name(name: &str) -> Option<StrMethod> {
-        Some(match name {
-            "contains" => StrMethod::Contains,
-            "startswith" => StrMethod::StartsWith,
-            "endswith" => StrMethod::EndsWith,
-            "lower" => StrMethod::Lower,
-            "upper" => StrMethod::Upper,
-            "strip" => StrMethod::Strip,
-            "chars" => StrMethod::Chars,
-            "split" => StrMethod::Split,
-            "join" => StrMethod::Join,
-            "replace" => StrMethod::Replace,
-            "removeprefix" => StrMethod::RemovePrefix,
-            "removesuffix" => StrMethod::RemoveSuffix,
-            "find" => StrMethod::Find,
-            _ => return None,
-        })
-    }
-
-    /// The parameter names (all `str` except `join`'s list) and the result.
-    pub fn signature(self, typed: &Typed) -> (&'static [&'static str], Type) {
-        let strs = Type::List(Box::new(Type::Str));
-        match self {
-            StrMethod::Contains | StrMethod::StartsWith | StrMethod::EndsWith => {
-                (&["x"], typed.bool())
-            }
-            StrMethod::Lower | StrMethod::Upper | StrMethod::Strip => (&[], Type::Str),
-            StrMethod::Chars => (&[], strs),
-            StrMethod::Split => (&["sep"], strs),
-            StrMethod::Join => (&["parts"], Type::Str),
-            StrMethod::Replace => (&["old", "new"], Type::Str),
-            StrMethod::RemovePrefix => (&["prefix"], Type::Str),
-            StrMethod::RemoveSuffix => (&["suffix"], Type::Str),
-            StrMethod::Find => (&["x"], optional(typed.int())),
-        }
-    }
 }
 
 /// What a member name refers to: a field name in an access, a constructor
@@ -235,6 +126,11 @@ pub struct Typed {
     pub stubs: HashMap<FuncId, String>,
     /// Direct calls inside library functions: (caller, callee).
     pub lib_calls: Vec<(FuncId, FuncId)>,
+    /// Contract hooks called inside library functions: (caller, contract, hook).
+    pub hook_calls: Vec<(FuncId, DefId, String)>,
+    /// Contract hooks some implementation writes as a location function: the
+    /// trait method takes the hidden location.
+    pub loc_hooks: HashSet<(DefId, String)>,
     /// Each field access (an `Attr` node), keyed by its span.
     pub accesses: HashMap<Span, Access>,
     /// Constructor, wrapping, method and `replace` calls, keyed by the span
@@ -278,6 +174,9 @@ pub struct Typed {
     /// The type arguments each generic call or construction was
     /// instantiated with, keyed by the call's span.
     pub instances: HashMap<Span, Vec<Type>>,
+    /// The record parameters a method call's receiver type binds, keyed by
+    /// the method name's span.
+    pub owner_instances: HashMap<Span, Vec<(TypeParamId, Type)>>,
     /// The bindings of the `except` clauses: the type of the success value.
     pub excepts: HashMap<Span, ExceptKind>,
     /// Every error type used in a `raises` clause or a `raise`, sorted.
@@ -383,12 +282,31 @@ impl Typed {
         self.any_record(id)?.base.as_ref()
     }
 
+    /// The wrapped type of the instance `id[args]`.
+    pub fn base_at(&self, id: DefId, args: &[Type]) -> Option<Type> {
+        let base = self.wrapped_base(id)?;
+        Some(base.subst(&self.types[id.0 as usize].instance(args)))
+    }
+
     /// Whether `==` works on `t`.
     pub fn is_eq(&self, t: &Type) -> bool {
+        self.is_eq_with(t, &[])
+    }
+
+    /// `is_eq` with the parameters `eq` taken to be `Eq`.
+    fn is_eq_with(&self, t: &Type, eq: &[TypeParamId]) -> bool {
         t.is_eq(
             &|id| match &self.types[id.0 as usize].kind {
+                // The instance's arguments are checked by the caller.
                 TypeKind::Record(r) => match &r.base {
-                    Some(base) => self.is_eq(base),
+                    Some(base) => {
+                        let own: Vec<_> = self.types[id.0 as usize]
+                            .params
+                            .iter()
+                            .map(|p| p.id)
+                            .collect();
+                        self.is_eq_with(base, &[eq, &own].concat())
+                    }
                     None => r.eq,
                 },
                 TypeKind::Enum(e) => e.eq,
@@ -396,7 +314,7 @@ impl Typed {
                 // Contract values are never `Eq`.
                 TypeKind::Contract(_) | TypeKind::Impl(_) => false,
             },
-            &|p| self.param_eq.contains(&p),
+            &|p| self.param_eq.contains(&p) || eq.contains(&p),
         )
     }
 
@@ -406,14 +324,14 @@ impl Typed {
     /// are not.
     pub fn is_json(&self, t: &Type) -> bool {
         match t {
-            Type::Str | Type::Date | Type::DateTime => true,
+            Type::Date | Type::DateTime => true,
             Type::Error | Type::Param(..) => true,
-            Type::Rust(n, _) if matches!(&**n, "i64" | "f64" | "bool") => true,
+            Type::Rust(n, _) if matches!(&**n, "i64" | "f64" | "bool" | "Str") => true,
             Type::None | Type::Tuple(_) | Type::Union(_) | Type::Fn { .. } | Type::Rust(..) => {
                 false
             }
             Type::Optional(t) | Type::List(t) => self.is_json(t),
-            Type::Dict(k, v) => **k == Type::Str && self.is_json(v),
+            Type::Dict(k, v) => self.is_str(k) && self.is_json(v),
             Type::Named(id, _, args) => {
                 let own = match &self.types[id.0 as usize].kind {
                     TypeKind::Record(r) => match &r.base {
@@ -429,23 +347,79 @@ impl Typed {
         }
     }
 
-    /// Whether `t` is `Ord`: `str`, `Date`, `DateTime`, the records over a
-    /// Rust value that orders (`int`, `float`), and `T: Ord` parameters.
+    /// Whether `t` is `Ord`: a Rust value that orders (`int`, `float`, `str`,
+    /// dates), a tuple of `Ord` types, a record over an `Ord` value, a record
+    /// or enum that declares `implements Ord`, or a `T: Ord` parameter.
     pub fn is_ord(&self, t: &Type) -> bool {
-        t.is_ord(
-            &|id| matches!(self.wrapped_base(id), Some(b @ Type::Rust(..)) if self.is_ord(b)),
-            &|p| self.param_ord.contains(&p),
-        )
+        match t {
+            Type::Tuple(ts) => ts.iter().all(|t| self.is_ord(t)),
+            Type::Named(id, _, args) => {
+                self.declares(*id, Known::Ord)
+                    || self
+                        .base_at(*id, args)
+                        .is_some_and(|base| self.is_ord(&base))
+            }
+            _ => t.is_ord(&|p| self.param_ord.contains(&p)),
+        }
+    }
+
+    /// Whether the record or enum `id` declares `implements` the core contract `k`.
+    fn declares(&self, id: DefId, k: Known) -> bool {
+        let Some(c) = self.res.known(k) else {
+            return false;
+        };
+        self.type_impls
+            .get(&id)
+            .is_some_and(|cs| cs.iter().any(|(x, _)| *x == c))
     }
 
     /// Whether `print`, `str()` and f-strings accept `t`: `str`, dates, and
     /// the records over a Rust value the runtime prints (`int`, `float`,
     /// `bool`).
     pub fn is_printable(&self, t: &Type) -> bool {
+        if let Type::Optional(inner) = t {
+            return self.is_printable(inner);
+        }
+        if self.displays(t) {
+            return true;
+        }
         t.is_printable_with(
             &|id| matches!(self.wrapped_base(id), Some(b @ Type::Rust(..)) if b.is_printable_with(&|_| false, &|_| false)),
             &|p| self.param_ord.contains(&p),
         )
+    }
+
+    /// Whether `t` is a parameter bound by `Display`, or a record or enum that
+    /// declares `implements Display` (a record directly over a Rust value
+    /// prints as that value).
+    fn displays(&self, t: &Type) -> bool {
+        let Some(display) = self.res.known(Known::Display) else {
+            return false;
+        };
+        match t {
+            Type::Param(p, _) => self
+                .param_contracts
+                .get(p)
+                .is_some_and(|cs| cs.iter().any(|(c, _)| *c == display)),
+            Type::Named(id, ..) => {
+                !self.is_value_type(*id)
+                    && self
+                        .type_impls
+                        .get(id)
+                        .is_some_and(|cs| cs.iter().any(|(c, _)| *c == display))
+            }
+            _ => false,
+        }
+    }
+
+    /// The `display` method of an erased record (one that wraps a value but
+    /// isn't directly over a Rust value) that declares one: printing it
+    /// calls this, not the base's text.
+    pub fn erased_display(&self, id: DefId) -> Option<FuncId> {
+        if self.wrapped_base(id).is_none() || self.is_value_type(id) {
+            return None;
+        }
+        self.member_func(id, "display")
     }
 
     /// A record directly over a Rust value, as `int` is over `rust.i64`: a
@@ -458,8 +432,8 @@ impl Typed {
     /// type values have at run time.
     pub fn erase(&self, t: &Type) -> Type {
         match t {
-            Type::Named(id, name, args) => match self.wrapped_base(*id) {
-                Some(base) => self.erase(base),
+            Type::Named(id, name, args) => match self.base_at(*id, args) {
+                Some(base) => self.erase(&base),
                 None => Type::Named(
                     *id,
                     name.clone(),
@@ -500,6 +474,11 @@ impl Typed {
             TypeKind::Impl(i) => Some(i),
             _ => None,
         }
+    }
+
+    /// Whether the trait method of `hook` in contract `c` takes the hidden location.
+    pub fn is_loc_hook(&self, c: DefId, hook: &str) -> bool {
+        self.loc_hooks.contains(&(c, hook.to_string()))
     }
 
     /// The method or property `name` of record `id`.

@@ -20,4 +20,15 @@ record Bag[T] implements Iterable[T]:
         return bag_items(self.values)
 
 
+record Stack[T](list[T]) implements Iterable[T]:
+    def items(self) -> rust.Iter[T]:
+        return bag_items(self.value)
+
+    def size(self) -> int:
+        return len(self.value)
+
+    def push(self, x: T) -> Stack[T]:
+        return Stack(self.value + [x])
+
+
 extern def bag_items[T](xs: list[T]) -> rust.Iter[T]

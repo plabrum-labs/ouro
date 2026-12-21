@@ -65,10 +65,13 @@ impl Gen<'_> {
             if !eq_funcs.is_empty() {
                 self.methods(&e, &eq_funcs, (&eq_bounded, &decl_gen));
             }
-            self.type_contract_impls(id, &e, (&bounded, &eq_bounded), &decl_gen);
+            self.type_contract_impls(id, &e, (&bounded, &eq_bounded), &decl_gen, None);
+            self.show_impl(id, &e, &bounded, &decl_gen);
             if info.eq {
                 self.partial_eq_impl(&e, &eq_bounded, &decl_gen);
             }
+            let ord_params = if info.eq { &eq_bounded } else { &bounded };
+            self.ord_impls(id, &e, ord_params, &decl_gen, info.eq);
         }
     }
 

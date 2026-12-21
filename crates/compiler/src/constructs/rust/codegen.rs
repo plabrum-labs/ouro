@@ -24,7 +24,10 @@ impl Gen<'_> {
             args.push("__loc".into());
         }
         let gen = generic_params(&sig.tparams, true, self.typed);
-        let ret = rust_type(&sig.ret, self.typed);
+        let mut ret = rust_type(&sig.ret, self.typed);
+        if !sig.raises.is_empty() {
+            ret = format!("::std::result::Result<{ret}, crate::__Raised>");
+        }
         self.line(&format!(
             "pub(crate) fn {name}{gen}({}) -> {ret} {{ ::ouro_rt::{module}::{}({}) }}",
             params.join(", "),
@@ -37,11 +40,26 @@ impl Gen<'_> {
         self.typed.loc_fns.contains(&f)
     }
 
+    /// The hidden location argument of a call through a contract's trait.
+    pub(crate) fn hook_loc_arg(
+        &mut self,
+        contract: crate::pipeline::sema::types::DefId,
+        hook: &str,
+        span: Span,
+    ) {
+        if self.typed.is_loc_hook(contract, hook) {
+            self.push_loc_arg(span);
+        }
+    }
+
     /// The hidden location argument of a method call, after any other.
     pub(crate) fn loc_arg(&mut self, f: crate::pipeline::sema::resolve::FuncId, span: Span) {
-        if !self.needs_loc(f) {
-            return;
+        if self.needs_loc(f) {
+            self.push_loc_arg(span);
         }
+    }
+
+    fn push_loc_arg(&mut self, span: Span) {
         let loc = if self.needs_loc(self.func) {
             "__loc".to_string()
         } else {

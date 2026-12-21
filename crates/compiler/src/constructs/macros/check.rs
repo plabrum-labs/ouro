@@ -48,8 +48,8 @@ impl Checker<'_> {
     /// `None`.
     fn quotable(&self, t: &Type, syntax: &Type) -> bool {
         match t {
-            Type::Str | Type::Error => true,
-            _ if self.typed.is_int(t) || self.typed.is_bool(t) => true,
+            Type::Error => true,
+            _ if self.typed.is_str(t) || self.typed.is_int(t) || self.typed.is_bool(t) => true,
             Type::Optional(inner) => self.quotable(inner, syntax),
             Type::Named(id, ..) => {
                 t == syntax

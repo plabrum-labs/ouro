@@ -34,14 +34,6 @@ impl Checker<'_> {
         }
     }
 
-    /// Whether `e` is a call of the `str` method `find`.
-    pub(crate) fn is_find(&self, e: v::Expr) -> bool {
-        matches!(
-            self.typed.calls.get(&strip_parens(e).span()),
-            Some(CallKind::StrMethod(StrMethod::Find))
-        )
-    }
-
     pub(crate) fn maybe_none_note(&self, e: v::Expr) -> String {
         const BIND: &str = "bind it to a name and check it with `is not None` first";
         let e = strip_parens(e);
@@ -54,12 +46,12 @@ impl Checker<'_> {
             }
             v::Expr::Slice(_) => format!("slicing a list or string never gives `None`; {BIND}"),
             v::Expr::Index(_) => {
-                format!("indexing a list gives `None` when the index is out of range; {BIND}")
+                format!("indexing a list or a string gives `None` when the index is out of range; {BIND}")
             }
             v::Expr::Call(c)
                 if matches!(
                     self.typed.res.uses.get(&c.func().span()),
-                    Some(Res::Builtin(Builtin::Max | Builtin::Min))
+                    Some(&Res::Func(f)) if self.typed.res.is_core_fn(self.tree, f, "max") || self.typed.res.is_core_fn(self.tree, f, "min")
                 ) =>
             {
                 format!("`max` and `min` give `None` for an empty list; {BIND}")

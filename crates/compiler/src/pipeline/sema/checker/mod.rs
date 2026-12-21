@@ -273,14 +273,7 @@ pub(crate) fn builtin_method_note(t: &Type, method: &str) -> String {
         let like = if method == "year" { "month" } else { "year" };
         return format!("`{method}` is a field, like `{like}`: write `d.{method}`");
     }
-    if matches!(t, Type::Str) {
-        return "`str` has the methods `contains`, `startswith`, `endswith`, `find`, `lower`, `upper`, `strip`, `chars`, `split`, `join`, `replace`, `removeprefix` and `removesuffix`".into();
-    }
     match method {
-        "join" => "`join` is a method of the separator: `\", \".join(parts)`".into(),
-        "split" | "strip" | "chars" => {
-            format!("`{method}` is a method of `str`: `s.{method}(...)`")
-        }
         "len" => "Ouro has no methods on built-in types; call the function `len(x)`".into(),
         _ => "Ouro has no methods on built-in types".into(),
     }

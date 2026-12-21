@@ -251,9 +251,9 @@ impl Checker<'_> {
     pub(crate) fn nominal_note(&self, e: v::Expr, found: &Type, expected: &Type) -> Option<String> {
         let expected = expected.without_none();
         let wrapper = |t: &Type| match t {
-            Type::Named(id, ..) => self
+            Type::Named(id, _, args) => self
                 .typed
-                .wrapped_base(*id)
+                .base_at(*id, args)
                 .map(|b| (t.message_name().unwrap_or_default(), b)),
             _ => None,
         };
@@ -275,10 +275,10 @@ impl Checker<'_> {
                     format!("`{a}` and `{b}` are distinct types")
                 })
             }
-            (Some((a, base)), None) if is_subtype(base, expected) => Some(format!(
+            (Some((a, base)), None) if is_subtype(&base, expected) => Some(format!(
                 "`{a}` is a distinct type based on `{base}`; unwrap it with `{s}.value`"
             )),
-            (None, Some((b, base))) if is_subtype(found, base) => Some(format!(
+            (None, Some((b, base))) if is_subtype(found, &base) => Some(format!(
                 "`{b}` is a distinct type based on `{base}`; wrap the value with `{b}({s})`"
             )),
             _ => None,
@@ -297,7 +297,7 @@ impl Checker<'_> {
         match e {
             v::Expr::Int(_) => self.typed.int(),
             v::Expr::Float(_) => self.typed.float(),
-            v::Expr::Str(_) => Type::Str,
+            v::Expr::Str(_) => self.typed.str(),
             v::Expr::Bool(_) => self.typed.bool(),
             v::Expr::NoneLit(_) => Type::None,
             v::Expr::ErrorExpr(_) => Type::Error,
@@ -326,7 +326,7 @@ impl Checker<'_> {
                         }
                     }
                 }
-                Type::Str
+                self.typed.str()
             }
             v::Expr::Name(n) => self.name(e, n.text()),
             v::Expr::Lambda(l) => self.lambda(e, l),
@@ -573,117 +573,4 @@ impl Checker<'_> {
     }
 
     // ----- lists and tuples -------------------------------------------------
-
-    /// "doesn't take keyword arguments", with a pointer for Python's
-    /// `max(xs, key=f)` habit.
-    pub(crate) fn builtin_kwarg_error(name: &str, kw: v::Name) -> Diagnostic {
-        let d = Diagnostic::error(
-            kw.span(),
-            format!("`{name}(...)` doesn't take keyword arguments"),
-        );
-        if matches!(name, "max" | "min") && kw.text() == "key" {
-            d.with_note(format!(
-                "to pick by a field, sort by it with `xs.sorted(key=fn(p) => p.age)`, or compute the field in a comprehension, e.g. `{name}([p.age for p in people])`"
-            ))
-        } else {
-            d
-        }
-    }
-
-    /// The single positional argument of a built-in that takes one, or
-    /// `None` after reporting the problem (all arguments are synthesized).
-    pub(crate) fn one_arg<'e>(
-        &mut self,
-        call: v::Expr,
-        name: &str,
-        args: &'e [v::Arg<'e>],
-    ) -> Option<v::Expr<'e>> {
-        if let Some(kw) = args.iter().find_map(|a| a.name()) {
-            self.synth_args(args);
-            self.err(Self::builtin_kwarg_error(name, kw));
-            return None;
-        }
-        match args {
-            [arg] => Some(arg.value()),
-            _ => {
-                self.synth_args(args);
-                let mut d = Diagnostic::error(
-                    call.span(),
-                    format!("`{name}(...)` takes exactly one argument"),
-                );
-                if matches!(name, "max" | "min") && args.len() > 1 {
-                    let items: Vec<String> =
-                        args.iter().map(|a| self.short(a.value(), "...")).collect();
-                    d = d.with_note(format!(
-                        "`{name}` takes one list: write `{name}([{}])`",
-                        items.join(", ")
-                    ));
-                }
-                self.err(d);
-                None
-            }
-        }
-    }
-
-    /// `min(a, b)` and `max(a, b)`: two values of the same orderable type.
-    pub(crate) fn min_max_pair(&mut self, b: Builtin, args: &[v::Arg]) -> Type {
-        let name = b.name();
-        if let Some(kw) = args.iter().find_map(|a| a.name()) {
-            self.synth_args(args);
-            self.err(Self::builtin_kwarg_error(name, kw));
-            return Type::Error;
-        }
-        let (a, c) = (args[0].value(), args[1].value());
-        let (at, ct) = (self.synth(a), self.synth(c));
-        if at.is_error() || ct.is_error() {
-            return Type::Error;
-        }
-        for (side, t) in [(a, &at), (c, &ct)] {
-            if t.is_optional() {
-                self.might_be_none(side, t);
-                return Type::Error;
-            }
-        }
-        for (side, t) in [(a, &at), (c, &ct)] {
-            if !(self.typed.is_int(t) || self.typed.is_float(t) || *t == Type::Str) {
-                self.err(
-                    Diagnostic::error(
-                        side.span(),
-                        format!("`{name}` works on `int`, `float` and `str`, not `{t}`"),
-                    )
-                    .with_primary_label(format!("this is `{t}`")),
-                );
-                return Type::Error;
-            }
-        }
-        if at == ct {
-            return at;
-        }
-        if self.conversion(&at, &ct).is_some() {
-            let (i, f) = if self.typed.is_int(&at) {
-                (a, c)
-            } else {
-                (c, a)
-            };
-            let (is, fs) = (self.short(i, "..."), self.short(f, "..."));
-            self.err(
-                Diagnostic::error(i.span(), format!("can't mix `int` and `float` in `{name}`"))
-                    .with_primary_label("this is `int`")
-                    .with_label(f.span(), "this is `float`")
-                    .with_note(format!(
-                        "Ouro doesn't convert between them automatically; write `float({is})`, or `int({fs})` to truncate"
-                    )),
-            );
-        } else {
-            self.err(
-                Diagnostic::error(
-                    c.span(),
-                    format!("`{name}` needs two values of the same type, not `{at}` and `{ct}`"),
-                )
-                .with_label(a.span(), format!("this is `{at}`"))
-                .with_primary_label(format!("this is `{ct}`")),
-            );
-        }
-        Type::Error
-    }
 }

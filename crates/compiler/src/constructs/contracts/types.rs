@@ -7,6 +7,7 @@ use crate::driver::diag::Diagnostic;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::info::{FuncSig, ParamSig};
 use crate::pipeline::sema::info::{TypeKind, TypeParamInfo};
+use crate::pipeline::sema::known::Known;
 use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::typed::Typed;
 use crate::pipeline::sema::typed::{CallKind, MemberRef};
@@ -157,8 +158,16 @@ impl Typed {
     }
 }
 
-/// The type, parameter name, contract and contract arguments of a bound that failed.
-pub(crate) type BoundFailure = (Type, String, DefId, Vec<Type>);
+/// What a parameter of an implementation was bound by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Bound {
+    Contract(DefId),
+    Eq,
+    Ord,
+}
+
+/// The type, parameter name, bound and contract arguments of a bound that failed.
+pub(crate) type BoundFailure = (Type, String, Bound, Vec<Type>);
 
 impl Checker<'_> {
     /// Whether the parameters of the implementation `m` got types that meet
@@ -171,8 +180,23 @@ impl Checker<'_> {
             for (c, cargs) in self.typed.param_contracts.get(&p.id).into_iter().flatten() {
                 if !self.implements_contract(t, *c) {
                     let want = cargs.iter().map(|a| a.subst(&m.binds)).collect();
-                    return Err(Box::new((t.clone(), p.name.clone(), *c, want)));
+                    return Err(Box::new((
+                        t.clone(),
+                        p.name.clone(),
+                        Bound::Contract(*c),
+                        want,
+                    )));
                 }
+            }
+            let flag = if p.eq && !self.typed.is_eq(t) {
+                Some(Bound::Eq)
+            } else if p.ord && !self.typed.is_ord(t) {
+                Some(Bound::Ord)
+            } else {
+                None
+            };
+            if let Some(b) = flag {
+                return Err(Box::new((t.clone(), p.name.clone(), b, Vec::new())));
             }
         }
         Ok(())
@@ -209,6 +233,16 @@ impl Checker<'_> {
                     .map_or(decl.name().span(), |v| v.span()),
                 format!("`{target}` can't implement a contract"),
             ));
+            return;
+        }
+        if self.typed.res.known(Known::Ord) == Some(c) {
+            self.err(
+                Diagnostic::error(
+                    decl.name().span(),
+                    format!("`{target}` can't implement `Ord` outside its declaration"),
+                )
+                .with_note("write `implements Ord, Display` on the record or enum, with its `compare` and `display`"),
+            );
             return;
         }
         let here = self.typed.res.type_module(id);
@@ -360,7 +394,22 @@ impl Checker<'_> {
                 found.push((c, args));
             }
             self.tparams.truncate(mark);
+            let ord_at = self.typed.res.known(Known::Ord).and_then(|ord| {
+                implemented(decl).find(|t| self.type_contract_named(*t) == Some(ord))
+            });
             self.typed.type_impls.insert(id, found);
+            if let Some(at) = ord_at {
+                let name = decl.name().text().to_string();
+                if !self
+                    .typed
+                    .is_printable(&Type::Named(id, name.as_str().into(), Vec::new()))
+                {
+                    self.err(Diagnostic::error(
+                        at.span(),
+                        format!("`{name}` implements `Ord`, so it needs `Display` too: add `Display` to its `implements` and a `def display(self) -> str`"),
+                    ));
+                }
+            }
         }
     }
 
@@ -556,6 +605,7 @@ impl Checker<'_> {
             })
             .collect();
         self.typed.calls.insert(call.span(), kind);
+        self.note_hook_call(call.span(), cid, n);
         let fname = format!("{pname}.{n}");
         let rest = if receiver { &params[1..] } else { &params[..] };
         self.args(
@@ -570,6 +620,12 @@ impl Checker<'_> {
     }
 
     pub(crate) fn implements_contract(&self, t: &Type, c: DefId) -> bool {
+        if self.typed.res.known(Known::Display) == Some(c) {
+            return self.typed.is_printable(t);
+        }
+        if self.typed.res.known(Known::Ord) == Some(c) {
+            return self.typed.is_ord(t);
+        }
         self.declared_contract(t, c) || self.ext_impl(t, c).is_some()
     }
 
@@ -581,12 +637,15 @@ impl Checker<'_> {
                 .param_contracts
                 .get(p)
                 .is_some_and(|cs| cs.iter().any(|(x, _)| *x == c)),
-            Type::Named(id, _, args) => {
-                let decl = self.typed.res.type_parts(self.tree, *id);
+            Type::Named(..) | Type::List(_) | Type::Dict(..) => {
+                let Some((id, args)) = self.typed.decl_of(t) else {
+                    return false;
+                };
+                let decl = self.typed.res.type_parts(self.tree, id);
                 let wraps_json = self.is_json_contract(c)
                     && self
                         .typed
-                        .any_record(*id)
+                        .any_record(id)
                         .and_then(|r| r.base.as_ref())
                         .is_some_and(|base| self.implements_contract(base, c));
                 wraps_json
@@ -600,16 +659,16 @@ impl Checker<'_> {
                             .items()
                             .next()
                             .is_some()
+                            || self.typed.is_value_type(id)
                             || args.iter().all(|a| self.implements_contract(a, c)))
+                    || matches!(t, Type::List(x) if self.is_json_contract(c) && self.implements_contract(x, c))
+                    || matches!(t, Type::Dict(k, x) if self.typed.is_str(k) && self.is_json_contract(c) && self.implements_contract(x, c))
             }
-            Type::Str | Type::Date | Type::DateTime => self.is_json_contract(c),
-            Type::Rust(n, _) if matches!(&**n, "i64" | "f64" | "bool") => self.is_json_contract(c),
-            Type::List(x) | Type::Optional(x) => {
-                self.is_json_contract(c) && self.implements_contract(x, c)
+            Type::Date | Type::DateTime => self.is_json_contract(c),
+            Type::Rust(n, _) if matches!(&**n, "i64" | "f64" | "bool" | "Str") => {
+                self.is_json_contract(c)
             }
-            Type::Dict(k, x) => {
-                **k == Type::Str && self.is_json_contract(c) && self.implements_contract(x, c)
-            }
+            Type::Optional(x) => self.is_json_contract(c) && self.implements_contract(x, c),
             _ => false,
         }
     }
@@ -625,12 +684,13 @@ impl Checker<'_> {
                 .iter()
                 .find(|(x, _)| *x == c)
                 .map(|(_, a)| a.clone()),
-            Type::Named(id, _, targs) => {
-                let map = self.typed.types[id.0 as usize].instance(targs);
+            Type::Named(..) | Type::List(_) | Type::Dict(..) => {
+                let (id, targs) = self.typed.decl_of(t)?;
+                let map = self.typed.types[id.0 as usize].instance(&targs);
                 let own = self
                     .typed
                     .type_impls
-                    .get(id)
+                    .get(&id)
                     .and_then(|is| is.iter().find(|(x, _)| *x == c));
                 match own {
                     Some((_, args)) => Some(args.iter().map(|a| a.subst(&map)).collect()),
@@ -655,6 +715,37 @@ impl Checker<'_> {
     /// the built-in types and single-value records implement.
     pub(crate) fn is_json_contract(&self, c: DefId) -> bool {
         self.typed.res.library_item("json", "Json") == Some(c)
+    }
+
+    /// Reports the bound of the implementation `m` that its match for `t`
+    /// doesn't meet, if one.
+    pub(crate) fn report_ext_bounds(
+        &mut self,
+        m: &ExtMatch,
+        at: crate::driver::span::Span,
+        t: &Type,
+    ) {
+        let Err(failed) = self.ext_bounds(m) else {
+            return;
+        };
+        let (found, param, bound, want) = *failed;
+        match bound {
+            Bound::Contract(c) => {
+                self.contract_bound_error(at, &found, &param, &t.to_string(), c, &want)
+            }
+            Bound::Eq | Bound::Ord => {
+                let name = if bound == Bound::Eq { "Eq" } else { "Ord" };
+                self.err(
+                    Diagnostic::error(
+                        at,
+                        format!("`{found}` can't be used for `{param}`, which must be `{name}`"),
+                    )
+                    .with_primary_label(format!(
+                        "`{t}` needs `{param}: {name}`, but this is `{found}`"
+                    )),
+                );
+            }
+        }
     }
 
     pub(crate) fn contract_bound_error(
@@ -700,6 +791,9 @@ impl Checker<'_> {
     }
 
     pub(crate) fn contract_args_hold(&mut self, at: v::Name, record: DefId, args: &[Type]) {
+        if self.typed.is_value_type(record) {
+            return;
+        }
         let decl = self.typed.res.type_parts(self.tree, record);
         let cs: Vec<DefId> = implemented(decl)
             .filter_map(|t| self.type_contract_named(t))

@@ -8,7 +8,7 @@
 mod check;
 pub(crate) mod codegen;
 pub(crate) mod fmt;
-pub(crate) mod lsp;
+pub(crate) mod habits;
 mod parse;
 mod spec;
 

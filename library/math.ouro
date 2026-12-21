@@ -1,0 +1,20 @@
+# `math`: `from math import exp, log`.
+
+
+# e raised to `x`.
+def exp(x: float) -> float:
+    return float_exp(x)
+
+
+# The natural logarithm of `x`, or `None` when `x <= 0` (or is `nan`).
+def log(x: float) -> float | None:
+    if x > 0.0:
+        return float_ln(x)
+    else:
+        return None
+
+
+private extern def float_exp(x: float) -> float
+
+
+private extern def float_ln(x: float) -> float

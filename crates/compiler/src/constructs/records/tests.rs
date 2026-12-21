@@ -184,6 +184,14 @@ fn records_are_nominal() {
 }
 
 #[test]
+fn ord_needs_display() {
+    assert_eq!(
+        diags("record Q implements Ord:\n    n: int\n\n    def compare(self, other: Q) -> int:\n        return self.n - other.n\n"),
+        ["`Q` implements `Ord`, so it needs `Display` too: add `Display` to its `implements` and a `def display(self) -> str`"]
+    );
+}
+
+#[test]
 fn record_declarations() {
     assert_eq!(
         diags("record R implements Eq:\n    a: float\n    b: int\n"),
@@ -195,8 +203,11 @@ fn record_declarations() {
     );
     ok("record S implements Eq:\n    a: int\n\nrecord R implements Eq:\n    s: S | None\n    i: Id\n\nrecord Id(str)\n");
     assert_eq!(
-        diags("record R implements Ord:\n    a: int\n"),
-        ["a record can only implement `Eq` or `Checked` for now"]
+        diags("record R implements Ord, Display:\n    a: int\n"),
+        [
+            "`R` implements `Ord`, so it needs a method `compare`",
+            "`R` implements `Display`, so it needs a method `display`"
+        ]
     );
     assert_eq!(
             diags("record R:\n    a: int = 1 + 2\n    b: str = f\"x\"\n    c: int = -1\n    d: int = \"x\"\n"),
@@ -645,6 +656,37 @@ fn a_generic_records_default_takes_the_type_arguments_of_its_construction() {
     );
     assert!(
         rust.contains("v_items: crate::m0_main::r_Bag::<i64>::__default_v_items()"),
+        "{rust}"
+    );
+}
+
+const STACK: &str = "record Stack[T](list[T])\n\n\n";
+
+#[test]
+fn a_generic_wrapper_infers_its_parameter_from_the_value() {
+    let t = crate::pipeline::sema::checker::tests::typed(&format!(
+        "{STACK}def f() -> None:\n    s = Stack([1, 2])\n    print(len(s.value))\n"
+    ));
+    let i = t.res.locals.iter().position(|l| l.name == "s").unwrap();
+    assert_eq!(t.local_types[i].to_string(), "Stack[int]");
+}
+
+#[test]
+fn value_of_a_generic_wrapper_is_its_base_at_the_instance() {
+    let t = crate::pipeline::sema::checker::tests::typed(&format!(
+        "{STACK}def f(s: Stack[str]) -> None:\n    xs = s.value\n    print(len(xs))\n"
+    ));
+    let i = t.res.locals.iter().position(|l| l.name == "xs").unwrap();
+    assert_eq!(t.local_types[i].to_string(), "list[str]");
+}
+
+#[test]
+fn an_erased_generic_record_has_a_marker_struct_for_its_methods() {
+    let rust = crate::constructs::functions::tests::generated(
+        "record Stack[T](list[T]):\n    def size(self) -> int:\n        return len(self.value)\n\n\ndef main() -> None:\n    print(Stack([1]).size())\n",
+    );
+    assert!(
+        rust.contains("pub(crate) struct r_Stack<t_T>(::std::marker::PhantomData<fn() -> t_T>);"),
         "{rust}"
     );
 }

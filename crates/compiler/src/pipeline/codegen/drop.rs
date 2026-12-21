@@ -14,8 +14,8 @@ pub(super) fn link_walk(
 ) -> String {
     match t {
         Type::Named(id, _, args) => {
-            if let Some(base) = typed.wrapped_base(*id) {
-                return link_walk(base, expr, own, group, depth, typed);
+            if let Some(base) = typed.base_at(*id, args) {
+                return link_walk(&base, expr, own, group, depth, typed);
             }
             if group.contains(id) {
                 let reap = item_path(
@@ -158,8 +158,8 @@ pub(crate) fn drop_walk(typed: &Typed, id: DefId) -> Option<String> {
 pub(super) fn drop_group(typed: &Typed, id: DefId) -> Vec<DefId> {
     pub(super) fn held(t: &Type, typed: &Typed, out: &mut Vec<DefId>) {
         match t {
-            Type::Named(id, _, _) => match typed.wrapped_base(*id) {
-                Some(base) => held(base, typed, out),
+            Type::Named(id, _, args) => match typed.base_at(*id, args) {
+                Some(base) => held(&base, typed, out),
                 None => out.push(*id),
             },
             Type::Optional(inner) | Type::List(inner) => held(inner, typed, out),

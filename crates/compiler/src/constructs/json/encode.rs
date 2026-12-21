@@ -12,7 +12,7 @@ impl Gen<'_> {
             Type::Rust(n, _) if &**n == "i64" => format!("j::write_int(__out, *{val});"),
             Type::Rust(n, _) if &**n == "f64" => format!("j::write_float(__out, *{val}, __loc);"),
             Type::Rust(n, _) if &**n == "bool" => format!("j::write_bool(__out, *{val});"),
-            Type::Str => format!("j::write_str(__out, &**{val});"),
+            Type::Rust(n, _) if &**n == "Str" => format!("j::write_str(__out, &**{val});"),
             Type::Date => format!("j::write_date(__out, {val});"),
             Type::DateTime => format!("j::write_datetime(__out, {val});"),
             Type::Optional(inner) => {
@@ -59,8 +59,8 @@ impl Gen<'_> {
         };
         let typed = self.typed;
         let map = typed.types[id.0 as usize].instance(args);
-        if let Some(base) = typed.wrapped_base(*id) {
-            return self.enc(&base.clone(), "__v", 0);
+        if let Some(base) = typed.base_at(*id, args) {
+            return self.enc(&base, "__v", 0);
         }
         if let Some(info) = typed.enum_info(*id) {
             let name = &typed.types[id.0 as usize].name;

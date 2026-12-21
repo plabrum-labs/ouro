@@ -6,25 +6,22 @@ use crate::pipeline::sema::types::*;
 use crate::pipeline::tree::v;
 
 impl Checker<'_> {
-    /// `int(x)`, `float(x)` and `bool(x)` (`target` is that value type), or
-    /// `str(x)` (`target` is `None`). A value type converts through its
-    /// conversion contract: `int(x)` is `x.to_int()`.
+    /// `int(x)`, `float(x)`, `bool(x)` and `str(x)` (`target` is that value
+    /// type). `int(x)` is `x.to_int()` through its conversion contract;
+    /// `str(x)` takes what f-strings and `print` take.
     pub(crate) fn convert_call(
         &mut self,
         call: v::Expr,
         name: &str,
-        target: Option<DefId>,
+        target: DefId,
         args: &[v::Arg],
     ) -> Type {
-        let result = match target {
-            Some(id) => Type::Named(id, name.into(), Vec::new()),
-            None => Type::Str,
-        };
-        let known = [Known::Int, Known::Float, Known::Bool]
+        let result = Type::Named(target, name.into(), Vec::new());
+        let known = [Known::Int, Known::Float, Known::Bool, Known::Str]
             .into_iter()
             .find(|k| self.typed.is_known(&result, *k));
         let contract = known.and_then(Known::conversion);
-        if target.is_some() && contract.is_none() {
+        if contract.is_none() && known != Some(Known::Str) {
             self.synth_args(args);
             let mut d =
                 Diagnostic::error(call.span(), format!("`{name}(...)` doesn't exist in Ouro"));
@@ -72,7 +69,13 @@ impl Checker<'_> {
                 _ => false,
             },
             // Exactly what f-strings and `print` accept.
-            None => self.typed.is_printable(&t),
+            None => {
+                let ok = self.typed.is_printable(&t);
+                if ok {
+                    self.typed.calls.insert(call.span(), CallKind::ToStr);
+                }
+                ok
+            }
         };
         if !accepted {
             let d = self.conversion_error(call, name, (&result, contract), arg.value(), &t);
@@ -101,7 +104,7 @@ impl Checker<'_> {
                     "`{name}(...)` is only needed to convert another type"
                 ));
         }
-        if self.typed.is_int(result) && *t == Type::Str {
+        if self.typed.is_int(result) && self.typed.is_str(t) {
             return Diagnostic::error(
                 call.span(),
                 "parsing a `str` with `int(...)` isn't supported yet",

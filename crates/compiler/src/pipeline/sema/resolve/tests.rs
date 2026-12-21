@@ -85,7 +85,7 @@ def f(a: int, a: int) -> None:
 def f() -> None:
     pass
 
-def print() -> None:
+def replace() -> None:
     pass
 ";
     let (_, diags) = run(src);
@@ -93,7 +93,7 @@ def print() -> None:
         diags,
         [
             "a function named `f` is already defined",
-            "`print` is already defined as a built-in function",
+            "`replace` is already defined as a built-in function",
             "duplicate parameter `a`",
         ]
     );
@@ -104,7 +104,7 @@ fn uses_resolve_to_the_right_thing() {
     let src = "\
 def f(n: int) -> int:
     m = n
-    return f(m) + len(\"ab\")
+    return f(m) + now()
 ";
     let (res, diags) = run(src);
     assert!(diags.is_empty());
@@ -125,7 +125,7 @@ def f(n: int) -> int:
             Res::Ctor(d, i) => format!("ctor {}.{}", d.0, i),
         })
         .collect();
-    assert_eq!(kinds, ["local n", "func 0", "local m", "builtin len"]);
+    assert_eq!(kinds, ["local n", "func 0", "local m", "builtin now"]);
 }
 
 #[test]

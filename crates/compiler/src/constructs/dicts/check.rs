@@ -1,8 +1,6 @@
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::sema::checker::*;
-use crate::pipeline::sema::info::ParamSig;
-use crate::pipeline::sema::typed::{CallKind, DictMethod};
 use crate::pipeline::sema::types::*;
 use crate::pipeline::tree::v;
 
@@ -146,126 +144,6 @@ impl Checker<'_> {
                 Type::Dict(Box::new(k), Box::new(v))
             }
             _ => Type::Error,
-        }
-    }
-
-    /// `d[k]`: the value, or `None` when the key is absent.
-    pub(crate) fn dict_index(&mut self, index: v::Expr, k: &Type, v: &Type) -> Type {
-        self.require_key(index.span(), k);
-        let param = ParamSig {
-            name: "key".into(),
-            span: None,
-            ty: k.clone(),
-        };
-        self.check(
-            index,
-            k,
-            &Ctx::Arg {
-                func: "a dict index",
-                param: &param,
-            },
-        );
-        optional(v.clone())
-    }
-
-    /// The methods of `dict[k, v]` (see [`DictMethod`]).
-    pub(crate) fn dict_method(
-        &mut self,
-        call: v::Expr,
-        base: v::Expr,
-        bt: &Type,
-        name: v::Name,
-        args: &[v::Arg],
-    ) -> Type {
-        let Type::Dict(k, v) = bt else {
-            unreachable!("a dict method on a dict")
-        };
-        let n = name.text();
-        let Some(method) = DictMethod::from_name(n) else {
-            let x = self.short(base, "d");
-            let note = match n {
-                "update" => format!("dicts are immutable; `{x} | other` returns the merged dict"),
-                "pop" | "remove" | "clear" | "popitem" => {
-                    format!("dicts are immutable; `{x}.without(k)` returns a dict without the key")
-                }
-                "setdefault" | "append" | "add" | "put" | "insert" => {
-                    format!("dicts are immutable; `{x}.set(k, v)` returns a dict with the key set")
-                }
-                "has_key" | "contains" | "contains_key" => {
-                    "to test for a key, write `k in d`".into()
-                }
-                "copy" => "dicts are immutable, so there is nothing to copy".into(),
-                _ => "dicts have `get`, `set`, `without`, `keys`, `values` and `items`".into(),
-            };
-            self.err(
-                Diagnostic::error(name.span(), format!("{} has no method `{n}`", article(bt)))
-                    .with_note(note),
-            );
-            self.synth_args(args);
-            return Type::Error;
-        };
-        let names = method.params();
-        let want = names.len();
-        let bad = if let Some(a) = args.iter().find(|a| a.name().is_some()) {
-            Some((
-                a.name().unwrap().span(),
-                format!("`{n}` doesn't take keyword arguments"),
-            ))
-        } else if args.len() != want {
-            let at = args.get(want).map_or(call.span(), |a| a.span());
-            let were = if args.len() == 1 { "was" } else { "were" };
-            Some((
-                at,
-                format!(
-                    "`{n}` takes {want} argument{}, but {} {were} given",
-                    if want == 1 { "" } else { "s" },
-                    args.len()
-                ),
-            ))
-        } else {
-            None
-        };
-        if let Some((at, msg)) = bad {
-            let mut d = Diagnostic::error(at, msg);
-            if method == DictMethod::Get && args.len() == 2 {
-                d = d.with_note("`get` returns `V | None`; for a default, check it: `x if x is not None else default`");
-            }
-            self.err(d);
-            self.synth_args(args);
-            return Type::Error;
-        }
-        if !matches!(
-            method,
-            DictMethod::Keys | DictMethod::Values | DictMethod::Items
-        ) {
-            self.require_key(name.span(), k);
-        }
-        for (a, pname) in args.iter().zip(names) {
-            let ty = if *pname == "v" { v } else { k };
-            let param = ParamSig {
-                name: (*pname).into(),
-                span: None,
-                ty: (**ty).clone(),
-            };
-            self.check(
-                a.value(),
-                ty,
-                &Ctx::Arg {
-                    func: n,
-                    param: &param,
-                },
-            );
-        }
-        self.typed
-            .calls
-            .insert(call.span(), CallKind::DictMethod(method));
-        let (k, v) = ((**k).clone(), (**v).clone());
-        match method {
-            DictMethod::Get => optional(v),
-            DictMethod::Set | DictMethod::Without => bt.clone(),
-            DictMethod::Keys => Type::List(Box::new(k)),
-            DictMethod::Values => Type::List(Box::new(v)),
-            DictMethod::Items => Type::List(Box::new(Type::Tuple(vec![k, v]))),
         }
     }
 }

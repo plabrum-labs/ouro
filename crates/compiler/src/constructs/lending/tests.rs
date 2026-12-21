@@ -63,7 +63,7 @@ fn unused_with_name_warns_but_underscore_does_not() {
     assert!(warnings(&discard).is_empty());
 }
 
-fn generated(src: &str) -> String {
+pub(crate) fn generated(src: &str) -> String {
     use std::path::{Path, PathBuf};
     let main = PathBuf::from("/proj/main.ouro");
     let spec = crate::ProjectSpec {

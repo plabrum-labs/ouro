@@ -1,11 +1,11 @@
 use super::*;
+use crate::pipeline::sema::known::Known;
 use crate::pipeline::sema::types::Keys;
 
 /// The Rust type for an Ouro type. A record that wraps a value is erased
 /// to the value's type.
 pub fn rust_type(t: &Type, typed: &Typed) -> String {
     match t {
-        Type::Str => "::ouro_rt::Str".into(),
         Type::Date => "::ouro_rt::Date".into(),
         Type::DateTime => "::ouro_rt::DateTime".into(),
         Type::None => "()".into(),
@@ -24,8 +24,8 @@ pub fn rust_type(t: &Type, typed: &Typed) -> String {
             let ts: Vec<String> = ts.iter().map(|t| rust_type(t, typed)).collect();
             format!("::ouro_rt::U{}<{}>", ts.len(), ts.join(", "))
         }
-        Type::Named(id, name, args) => match typed.wrapped_base(*id) {
-            Some(base) => rust_type(base, typed),
+        Type::Named(id, name, args) => match typed.base_at(*id, args) {
+            Some(base) => rust_type(&base, typed),
             None => {
                 let prefix = if typed.enum_info(*id).is_some() {
                     "e"
@@ -435,8 +435,13 @@ pub(crate) fn generic_params(
                 .into_iter()
                 .flatten()
                 .map(|(c, args)| {
+                    let shown = if typed.res.known(Known::Display) == Some(*c) {
+                        " + ::ouro_rt::Show"
+                    } else {
+                        ""
+                    };
                     format!(
-                        " + {}{}",
+                        "{shown} + {}{}",
                         contract_trait_path(typed, *c),
                         generics(args, typed)
                     )
@@ -448,7 +453,7 @@ pub(crate) fn generic_params(
                     format!("{n}: Clone + PartialEq + 'static + ::ouro_rt::Nullable{err}{traits}")
                 }
                 (true, false, true) => format!(
-                    "{n}: Clone + PartialOrd + ::ouro_rt::Show + 'static + ::ouro_rt::Nullable{err}{traits}"
+                    "{n}: Clone + PartialOrd + ::ouro_rt::Key + ::ouro_rt::Show + 'static + ::ouro_rt::Nullable{err}{traits}"
                 ),
                 (true, false, false) => {
                     format!("{n}: Clone + 'static + ::ouro_rt::Nullable{err}{traits}")

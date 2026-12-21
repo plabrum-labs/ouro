@@ -113,7 +113,7 @@ impl Checker<'_> {
     pub(crate) fn direct_record(&self, t: &Type) -> Option<DefId> {
         match t {
             Type::Named(id, ..) if self.typed.record(*id).is_some() => Some(*id),
-            Type::Named(id, ..) => self.direct_record(self.typed.wrapped_base(*id)?),
+            Type::Named(id, _, args) => self.direct_record(&self.typed.base_at(*id, args)?),
             _ => None,
         }
     }
@@ -271,8 +271,7 @@ impl Checker<'_> {
                 let map = self.typed.types[id.0 as usize].instance(targs);
                 // The Rust value under `int` is only for library code.
                 let hidden = self.typed.is_value_type(id) && !self.in_library(name.span());
-                if let (Some(base), "value", false) = (self.typed.wrapped_base(id), n, hidden) {
-                    let base = base.clone();
+                if let (Some(base), "value", false) = (self.typed.base_at(id, targs), n, hidden) {
                     self.typed.accesses.insert(e.span(), Access::Value);
                     return self.narrowed(e).unwrap_or(base);
                 }

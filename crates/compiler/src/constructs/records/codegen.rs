@@ -21,6 +21,16 @@ fn marker_params(id: DefId, typed: &crate::pipeline::sema::typed::Typed) -> Vec<
         .collect()
 }
 
+fn self_type(id: DefId, typed: &crate::pipeline::sema::typed::Typed) -> Type {
+    let info = &typed.types[id.0 as usize];
+    let args = info
+        .params
+        .iter()
+        .map(|p| Type::Param(p.id, p.name.as_str().into()))
+        .collect();
+    Type::Named(id, info.name.as_str().into(), args)
+}
+
 impl Gen<'_> {
     /// A record's structs (`PartialEq` calls its `eq` when it implements
     /// `Eq`) and an `impl` holding its methods and properties.
@@ -32,8 +42,28 @@ impl Gen<'_> {
             // Erased: only its methods and properties need a home.
             if !info.funcs.is_empty() {
                 let r = mangle("r", name);
-                self.line(&format!("pub(crate) struct {r};"));
-                self.methods(&r, &info.funcs, ("", ""));
+                let params = &typed.types[id.0 as usize].params;
+                let gen = generic_params(params, false, typed);
+                if params.is_empty() {
+                    self.line(&format!("pub(crate) struct {r};"));
+                } else {
+                    let ph: Vec<String> = params
+                        .iter()
+                        .map(|p| {
+                            format!(
+                                "::std::marker::PhantomData<fn() -> {}>",
+                                mangle("t", &p.name)
+                            )
+                        })
+                        .collect();
+                    self.line(&format!("pub(crate) struct {r}{gen}({});", ph.join(", ")));
+                }
+                let bounded = generic_params(params, true, typed);
+                self.methods(&r, &info.funcs, (&bounded, &gen));
+                if !params.is_empty() || typed.is_value_type(id) {
+                    let erased = rust_type(&self_type(id, typed), typed);
+                    self.type_contract_impls(id, &r, (&bounded, &bounded), &gen, Some(&erased));
+                }
             }
             return;
         }
@@ -91,10 +121,13 @@ impl Gen<'_> {
             if !eq_funcs.is_empty() {
                 self.methods(&r, &eq_funcs, (&eq_bounded, &gen));
             }
-            self.type_contract_impls(id, &r, (&bounded, &eq_bounded), &gen);
+            self.type_contract_impls(id, &r, (&bounded, &eq_bounded), &gen, None);
+            self.show_impl(id, &r, &bounded, &gen);
             if info.eq {
                 self.partial_eq_impl(&r, &eq_bounded, &gen);
             }
+            let ord_params = if info.eq { &eq_bounded } else { &bounded };
+            self.ord_impls(id, &r, ord_params, &gen, info.eq);
         }
     }
 

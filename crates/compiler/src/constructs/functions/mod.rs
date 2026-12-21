@@ -8,6 +8,7 @@
 mod check;
 mod codegen;
 mod fmt;
+pub(crate) mod habits;
 mod parse;
 #[cfg(test)]
 pub(crate) mod tests;

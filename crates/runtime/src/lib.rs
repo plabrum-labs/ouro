@@ -18,6 +18,7 @@ mod dicts;
 mod iter;
 pub mod json;
 pub mod lists;
+pub mod math;
 #[cfg(feature = "orm")]
 pub mod orm;
 #[cfg(feature = "orm")]
@@ -35,7 +36,7 @@ pub use dicts::*;
 pub use lists::*;
 pub use regex::full_match;
 pub use show::*;
-pub use strings::*;
+pub use strings::parse_int;
 pub use unions::*;
 
 /// Ouro's `str`.

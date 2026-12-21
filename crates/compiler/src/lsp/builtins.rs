@@ -5,40 +5,9 @@ use crate::pipeline::sema::resolve::Builtin;
 /// Signature lines (Ouro code) and a one-line description for a built-in.
 pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
     match b {
-        Builtin::Print => (
-            &["print(x, ...) -> None"],
-            "Prints its arguments separated by one space, then a newline.",
-        ),
-        Builtin::Str => (
-            &["str(x) -> str"],
-            "Text of an `int`, `float`, `bool`, `str` or an optional of one of those.",
-        ),
         Builtin::Replace => (
             &["replace(record, field=value, ...) -> record"],
             "A copy of a record with the named fields changed.",
-        ),
-        Builtin::Len => (
-            &["len(s: str) -> int", "len(xs: list[T]) -> int"],
-            "The number of code points or elements.",
-        ),
-        Builtin::Sum => (
-            &["sum(xs: list[int]) -> int", "sum(xs: list[float]) -> float"],
-            "The sum of a list; the empty list gives `0` or `0.0`.",
-        ),
-        Builtin::Max => (
-            &["max(xs: list[T]) -> T | None", "max(a: T, b: T) -> T"],
-            "The largest of a list (`None` if empty) or of two values of one type.",
-        ),
-        Builtin::Min => (
-            &["min(xs: list[T]) -> T | None", "min(a: T, b: T) -> T"],
-            "The smallest of a list (`None` if empty) or of two values of one type.",
-        ),
-        Builtin::Range => (
-            &[
-                "range(stop: int) -> list[int]",
-                "range(start: int, stop: int) -> list[int]",
-            ],
-            "The integers from `start` (default 0) up to but not including `stop`.",
         ),
         Builtin::Date => (
             &["Date.of(year: int, month: int, day: int) -> Date | None"],
@@ -47,18 +16,6 @@ pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
         Builtin::DateTime => (
             &["DateTime.of(year: int, month: int, day: int, hour: int, minute: int, second: int, offset_minutes: int) -> DateTime | None"],
             "A calendar date and time of day with a UTC offset; `None` when it doesn't exist.",
-        ),
-        Builtin::ParseInt => (
-            &["parse_int(s: str) -> int | None"],
-            "An optional sign and ASCII digits; anything else gives `None`.",
-        ),
-        Builtin::Exp => (
-            &["exp(x: float) -> float"],
-            "`e ** x`, from the `math` module (`from math import exp`). `exp(1000.0)` is `inf`.",
-        ),
-        Builtin::Log => (
-            &["log(x: float) -> float"],
-            "The natural logarithm, from the `math` module (`from math import log`). `log(0.0)` is `-inf`, `log(-1.0)` is `nan`.",
         ),
         Builtin::FullMatch => (
             &["full_match(s: str, pattern: str) -> bool"],

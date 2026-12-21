@@ -19,6 +19,12 @@ pub(crate) fn ok(src: &str) {
     assert!(d.is_empty(), "{d:?}\n{src}");
 }
 
+pub(crate) fn notes(src: &str) -> Vec<String> {
+    let out = parse(FileId(0), src);
+    let (_, sema) = crate::pipeline::sema::analyze(&out.tree, src, &[]);
+    sema.into_iter().flat_map(|d| d.notes).collect()
+}
+
 pub(crate) fn typed(src: &str) -> Typed {
     let out = parse(FileId(0), src);
     assert!(out.diagnostics.is_empty());
@@ -63,7 +69,7 @@ fn optional_annotations_flatten() {
     let src = "def main() -> None:\n    x: int | None | None = 1\n    y: None | str = None\n";
     let t = typed(src);
     assert_eq!(t.local_types[0], optional(t.int()));
-    assert_eq!(t.local_types[1], optional(Type::Str));
+    assert_eq!(t.local_types[1], optional(t.str()));
 }
 
 #[test]
@@ -364,6 +370,20 @@ fn fold_takes_its_accumulator_from_the_expected_type() {
             ["expected `None`, found `int`"]
         );
     fns_ok("def f(xs: list[float]) -> float:\n    return xs.fold(0.0, fn(acc, x) => acc + x)\n");
+}
+
+#[test]
+fn a_raise_parameter_binds_everything_a_lambda_raises() {
+    let defs = "record A:\n    n: int\n\nrecord B:\n    n: int\n\ndef apply[T, E](x: T, g: fn(T) -> int raises E) -> int raises E:\n    return g(x)\n\ndef go(n: int) -> int raises A | B:\n    if n > 0:\n        raise A(n=n)\n    raise B(n=n)\n\n";
+    ok(&format!(
+        "{defs}def h() -> int raises A | B:\n    return apply(1, fn(x) => go(x))\n"
+    ));
+    assert_eq!(
+        diags(&format!(
+            "{defs}def h() -> int raises A:\n    return apply(1, fn(x) => go(x))\n"
+        )),
+        ["`apply` can raise `B`, which `h` doesn't declare"]
+    );
 }
 
 #[test]

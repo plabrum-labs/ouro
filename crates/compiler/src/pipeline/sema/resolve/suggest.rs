@@ -20,6 +20,25 @@ pub fn type_kind(kind: Kind) -> &'static str {
     }
 }
 
+/// Whether `decl` is a record directly over a Rust type (`int`, `str`, `list`).
+pub fn over_rust(decl: v::DeclParts) -> bool {
+    decl.kind() == Kind::Record
+        && matches!(
+            decl.value(),
+            Some(v::TypeExpr::TName(t)) if t.name().text().starts_with(crate::constructs::rust::PREFIX)
+        )
+}
+
+/// [`type_kind`] of a declaration; a record directly over a Rust type is a
+/// "built-in type".
+pub fn decl_kind(decl: v::DeclParts) -> &'static str {
+    if over_rust(decl) {
+        "built-in type"
+    } else {
+        type_kind(decl.kind())
+    }
+}
+
 /// The one obviously closest candidate, if any: same letters ignoring
 /// case, or within a small edit distance and strictly closer than every
 /// other candidate.
@@ -68,18 +87,8 @@ fn edit_distance(a: &str, b: &str) -> usize {
     prev[b.len()]
 }
 
-/// A note for a Python builtin that Ouro provides as a list method.
+/// A note for a Python builtin that Ouro provides as a method.
 pub(super) fn python_habit(name: &str) -> Option<String> {
-    Some(match name {
-        "sorted" => "`sorted` is a list method in Ouro: `xs.sorted(key=fn(x) => ...)`".to_string(),
-        "map" | "filter" | "any" | "all" => {
-            format!("`{name}` is a list method in Ouro: `xs.{name}(...)`")
-        }
-        "join" => "`join` is a method of the separator: `\", \".join(parts)`".to_string(),
-        "split" => "`split` is a `str` method: `s.split(sep)`".to_string(),
-        "strip" => "`strip` is a `str` method: `s.strip()`".to_string(),
-        "chars" => "`chars` is a `str` method: `s.chars()`".to_string(),
-        "reduce" => "use the list method `fold`: `xs.fold(init, fn(acc, x) => ...)`".to_string(),
-        _ => return None,
-    })
+    crate::constructs::strings::habits::free_function_note(name)
+        .or_else(|| crate::constructs::lists::habits::free_function_note(name))
 }

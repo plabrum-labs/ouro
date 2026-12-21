@@ -2,7 +2,7 @@ use crate::driver::span::FileId;
 use crate::pipeline::fmt::tests::fmt;
 use crate::pipeline::parser::parse;
 use crate::pipeline::parser::tests::{expr_of, messages, parse_ok};
-use crate::pipeline::sema::checker::tests::{diags, fns, fns_ok, ok};
+use crate::pipeline::sema::checker::tests::{diags, fns, fns_ok, notes, ok};
 use crate::pipeline::tree::{params, relation, v, Kind};
 
 #[test]
@@ -119,10 +119,7 @@ fn calls() {
         call("g(1, b=\"x\", 2)"),
         ["positional arguments must come before keyword arguments"]
     );
-    assert_eq!(
-        call("print(1, 2.0, True, \"s\", None)"),
-        ["a `None` value can't be printed"]
-    );
+    assert_eq!(call("print(None)"), ["a `None` value can't be printed"]);
 }
 
 #[test]
@@ -217,28 +214,25 @@ fn ord_bound() {
     let decls = "record Id(int)\n\nrecord A:\n    n: int\n\nenum E:\n    X\n    Y\n\n";
     for arg in [
         "Id(1), Id(2)",
-        "A(n=1), A(n=2)",
-        "E.X, E.Y",
         "(1, 2), (3, 4)",
-        "True, False",
+        "(Id(1), \"a\"), (Id(2), \"b\")",
     ] {
+        ok(&format!(
+            "{decls}{big}def f() -> None:\n    _ = big({arg})\n"
+        ));
+    }
+    for (arg, t) in [
+        ("A(n=1), A(n=2)", "A"),
+        ("E.X, E.Y", "E"),
+        ("True, False", "bool"),
+        ("(1, A(n=1)), (2, A(n=2))", "tuple[int, A]"),
+    ] {
+        let d = diags(&format!(
+            "{decls}{big}def f() -> None:\n    _ = big({arg})\n"
+        ));
         assert_eq!(
-            diags(&format!(
-                "{decls}{big}def f() -> None:\n    print(big({arg}))\n"
-            ))
-            .first()
-            .map(String::as_str),
-            Some(if arg.starts_with("Id") {
-                "`Id` can't be used for `T`, which must be `Ord`"
-            } else if arg.starts_with('A') {
-                "`A` can't be used for `T`, which must be `Ord`"
-            } else if arg.starts_with('E') {
-                "`E` can't be used for `T`, which must be `Ord`"
-            } else if arg.starts_with('(') {
-                "`tuple[int, int]` can't be used for `T`, which must be `Ord`"
-            } else {
-                "`bool` can't be used for `T`, which must be `Ord`"
-            }),
+            d.first().map(String::as_str),
+            Some(&*format!("`big` can't order `{t}` values")),
             "{arg}"
         );
     }
@@ -250,6 +244,21 @@ fn ord_bound() {
 }
 
 #[test]
+fn a_record_or_enum_that_implements_ord_orders() {
+    let p = "record P implements Ord, Display:\n    n: int\n\n    def compare(self, other: P) -> int:\n        return self.n - other.n\n\n    def display(self) -> str:\n        return \"p\"\n\nenum E implements Ord, Display:\n    X\n\n    def compare(self, other: E) -> int:\n        return 0\n\n    def display(self) -> str:\n        return \"e\"\n\n";
+    ok(&format!(
+        "{p}def f(a: P, b: P, xs: list[P]) -> bool:\n    _ = xs.sorted()\n    _ = max(xs)\n    _ = xs.sorted_by(fn(x) => (x, 1))\n    return a < b and a >= b\n"
+    ));
+    ok(&format!(
+        "{p}def f(xs: list[E]) -> list[E]:\n    return xs.sorted()\n"
+    ));
+    assert_eq!(
+        diags("record Q:\n    n: int\n\ndef f(a: Q, b: Q, xs: list[Q]) -> bool:\n    _ = max(xs)\n    return a < b\n"),
+        ["`max` can't order `Q` values", "`<` doesn't work on `Q`"]
+    );
+}
+
+#[test]
 fn functions_and_methods_are_values() {
     fns_ok("def f(xs: list[Student]) -> list[float]:\n    return xs.map(Student.average)\n");
     fns_ok("def f() -> list[int]:\n    return [1].map(inc)\n");
@@ -257,10 +266,6 @@ fn functions_and_methods_are_values() {
     assert_eq!(
         fns("def f() -> None:\n    g = first\n"),
         ["can't tell what type `T` is in this use of `first`"]
-    );
-    assert_eq!(
-        fns("def f() -> None:\n    g = len\n"),
-        ["`len` is a built-in function, which can't be used as a value"]
     );
     let d = fns("def f(s: Student) -> None:\n    g = s.average\n");
     assert_eq!(d, ["`average` is a method; call it with `s.average(...)`"]);
@@ -542,5 +547,93 @@ fn an_instance_that_holds_a_union_member_twice_is_rejected() {
             "{FAILURE}def f(d: Failure | int) -> None:\n    _ = first(d)\n    _ = wrap(Failure(why=\"x\"))\n\n\ndef wrap[T](x: T) -> T | Failure:\n    return x\n"
         )),
         ["`wrap` can't be used with `T` = `Failure`"]
+    );
+}
+
+#[test]
+fn print_takes_one_value() {
+    let src = "def f(a: int, b: str) -> None:\n    print(a, b)\n";
+    assert_eq!(fns(src), ["`print` takes 1 argument, but 2 were given"]);
+    assert_eq!(
+        notes(src),
+        ["`print` takes one value; to print several, build the text: `print(f\"{a} {b}\")`"]
+    );
+    assert_eq!(
+        fns("def f(a: int) -> None:\n    print(a, end=\"\")\n"),
+        ["`print(...)` doesn't take keyword arguments"]
+    );
+}
+
+#[test]
+fn max_and_min_take_a_list() {
+    let src = "def f(a: int, b: int) -> int:\n    return max(a, b)\n";
+    assert_eq!(fns(src), ["`max` takes 1 argument, but 2 were given"]);
+    assert_eq!(
+        notes(src),
+        ["`max` takes one list: write `max([a, b])` (it returns `T | None`, since a list can be empty), or `a if a >= b else b`"]
+    );
+    let src = "def f(a: int) -> None:\n    print(min(a, 2, 3))\n";
+    assert_eq!(
+        notes(src),
+        ["`min` takes one list: write `min([a, 2, 3])` (it returns `T | None`, since a list can be empty)"]
+    );
+}
+
+#[test]
+fn range_has_no_step_or_keywords() {
+    let src = "def f() -> list[int]:\n    return range(0, 10, 2)\n";
+    assert_eq!(
+        fns(src),
+        ["`range` takes 1 or 2 arguments, but 3 were given"]
+    );
+    assert_eq!(
+        notes(src),
+        ["a step isn't supported; build the list with a comprehension, as in `[i * 2 for i in range(n)]`"]
+    );
+    assert_eq!(
+        fns("def f() -> list[int]:\n    return range(start=1, stop=3)\n"),
+        ["`range(...)` doesn't take keyword arguments"]
+    );
+}
+
+#[test]
+fn len_of_an_optional_might_be_none() {
+    let src = "def f(s: str | None) -> int:\n    return len(s)\n";
+    assert_eq!(fns(src), ["`s` might be `None`"]);
+}
+
+#[test]
+fn sum_works_on_numbers() {
+    assert_eq!(
+        fns("def f(xs: list[str]) -> str:\n    return sum(xs)\n"),
+        ["`sum` works on `list[int]` and `list[float]`, not `list[str]`"]
+    );
+}
+
+#[test]
+fn a_function_of_an_imported_module_is_called_by_its_qualified_name() {
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+    let main = PathBuf::from("/proj/main.ouro");
+    let src = "import math\n\n\ndef main() -> None:\n    print(math.exp(0.0))\n";
+    let texts = HashMap::from([(main.clone(), src.to_string())]);
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let read = |p: &Path| texts.get(p).cloned().ok_or_else(|| "missing".to_string());
+    let mut map = crate::SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read);
+    assert!(a.diagnostics.iter().all(|d| !d.is_error()));
+    let rust = crate::pipeline::codegen::generate(&a.program.tree, &a.typed, &map);
+    assert!(rust.contains("f_exp("), "{rust}");
+}
+
+#[test]
+fn a_generic_parameter_that_is_not_optional_rejects_an_optional_argument() {
+    assert_eq!(
+        fns("def f(xs: list[int] | None) -> int:\n    return sum(xs)\n"),
+        ["`xs` might be `None`"]
     );
 }

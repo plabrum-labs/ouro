@@ -35,7 +35,7 @@ fn lists_tuples_and_comprehensions() {
 #[test]
 fn list_method_types() {
     let t = typed(&format!(
-            "{FNS}def f(xs: list[int]) -> None:\n    a = xs.map(fn(x) => float(x))\n    b = xs.filter(fn(x) => x > 1)\n    c = xs.fold(\"\", fn(acc, x) => acc + str(x))\n    d = xs.sorted()\n    e = xs.sorted(key=fn(x) => -x)\n    g = xs.any(fn(x) => x > 1)\n    h = xs.all(fn(x) => x > 1)\n    i = xs.find(fn(x) => x > 1)\n    print(len(a) + len(b) + len(d) + len(e))\n    print(c)\n    print(g and h)\n    print(i)\n"
+            "{FNS}def f(xs: list[int]) -> None:\n    a = xs.map(fn(x) => float(x))\n    b = xs.filter(fn(x) => x > 1)\n    c = xs.fold(\"\", fn(acc, x) => acc + str(x))\n    d = xs.sorted()\n    e = xs.sorted_by(fn(x) => -x)\n    g = xs.any(fn(x) => x > 1)\n    h = xs.all(fn(x) => x > 1)\n    i = xs.find(fn(x) => x > 1)\n    print(len(a) + len(b) + len(d) + len(e))\n    print(c)\n    print(g and h)\n    print(i)\n"
         ));
     let ty = |name: &str| {
         let i = t.res.locals.iter().position(|l| l.name == name).unwrap();
@@ -64,46 +64,60 @@ fn list_method_errors() {
         ]
     );
     assert_eq!(
-        fns(&body("ss.sorted(key=fn(s) => s)")),
-        ["`sorted` can't order keys of type `Student`"]
-    );
-    assert_eq!(
-        fns(&body("xs.sorted(fn(x) => x)")),
-        ["`sorted` takes its key by name: `xs.sorted(key=...)`"]
-    );
-    assert_eq!(
-        fns(&body("xs.sorted(key=fn(x) => x, reverse=True)")),
-        ["`sorted` has no parameter named `reverse`"]
+        fns(&body("ss.sorted_by(fn(s) => s)")),
+        ["`sorted_by` can't order keys of type `Student`"]
     );
     assert_eq!(
         fns(&body("ss.sorted()")),
-        ["`sorted()` can't order `Student` values; pass `key=`"]
+        ["`sorted()` can't order `Student` values"]
     );
     assert_eq!(
         fns(&body("xs.sort()")),
         ["a `list[int]` has no method `sort`"]
     );
-    assert_eq!(
-        fns(&body("xs.fold(fn(a, x) => a)")),
-        ["`fold` takes 2 arguments (a starting value and a function), but 1 was given"]
-    );
-    assert_eq!(
-        fns(&body("xs.map(3)")),
-        ["`map` takes a function, but this is `int`"]
-    );
-    assert_eq!(
-        fns(&body("xs.map(Student.average)")),
-        ["`map` calls this function with a `int`, but it takes a `Student`"]
-    );
     // Ordered key types.
-    fns_ok("record Rank(int)\ndef f(xs: list[int]) -> None:\n    a = xs.sorted(key=fn(x) => (x, \"a\", 1.5, Rank(x)))\n    print(len(a))\n");
+    fns_ok("record Rank(int)\ndef f(xs: list[int]) -> None:\n    a = xs.sorted_by(fn(x) => (x, \"a\", 1.5, Rank(x)))\n    b = [Rank(1)].sorted()\n    print(len(a) + len(b))\n");
     assert_eq!(
-            fns("def f(xs: list[int]) -> None:\n    a = xs.sorted(key=fn(x) => x > 1)\n    print(len(a))\n"),
-            ["`sorted` can't order keys of type `bool`"]
-        );
+        fns("def f(xs: list[int]) -> None:\n    a = xs.sorted_by(fn(x) => x > 1)\n    print(len(a))\n"),
+        ["`sorted_by` can't order keys of type `bool`"]
+    );
     assert_eq!(
         fns("def f(xs: list[int | None]) -> None:\n    a = xs.sorted()\n    print(len(a))\n"),
-        ["`sorted()` can't order `int | None` values; pass `key=`"]
+        ["`sorted()` can't order `int | None` values"]
+    );
+}
+
+#[test]
+fn sorted_takes_no_arguments_and_says_what_to_write() {
+    let body = |m: &str| format!("def f(xs: list[int]) -> None:\n    r = {m}\n    print(len(r))\n");
+    assert_eq!(
+        diags(&body("xs.sorted(fn(x) => x)")),
+        ["`sorted` takes no arguments"]
+    );
+    assert_eq!(
+        notes(&body("xs.sorted(key=fn(x) => x)")),
+        ["to order by a key, write `xs.sorted_by(fn(x) => ...)`"]
+    );
+    assert_eq!(
+        notes(&body("xs.sorted(key=fn(x) => x, reverse=True)")),
+        ["there is no `reverse=`; to sort from largest to smallest, negate a number key: `xs.sorted_by(fn(x) => -x.n)`"]
+    );
+}
+
+#[test]
+fn a_list_has_no_python_mutators() {
+    let notes_of = |m: &str| notes(&format!("def f(xs: list[int]) -> None:\n    xs.{m}\n"));
+    assert_eq!(
+        notes_of("append(1)"),
+        ["lists are immutable; build a new list with `xs + [x]`"]
+    );
+    assert_eq!(
+        notes_of("reverse()"),
+        ["there is no `reversed`; sort with a negated key, as in `xs.sorted_by(fn(x) => -x)`"]
+    );
+    assert_eq!(
+        notes_of("reduce(fn(a, b) => a)"),
+        ["did you mean `fold`? `xs.fold(init, fn(acc, x) => ...)`"]
     );
 }
 

@@ -1,4 +1,6 @@
 use super::*;
+use crate::pipeline::sema::known::Known;
+use crate::pipeline::sema::resolve::over_rust;
 
 impl Checker<'_> {
     // ----- type declarations ----------------------------------------------
@@ -50,7 +52,11 @@ impl Checker<'_> {
             let id = DefId(i as u32);
             let decl = self.typed.res.type_parts(module, id);
             if let (Kind::Record, Some(v)) = (decl.kind(), decl.value()) {
+                let tmark = self.tparams.len();
+                let params = self.typed.types[i].params.clone();
+                self.push_tparams(&params);
                 let base = self.lower(v, decl.broken().is_some());
+                self.tparams.truncate(tmark);
                 self.typed.types[i].kind = TypeKind::Record(RecordInfo {
                     base: Some(base),
                     ..RecordInfo::default()
@@ -160,7 +166,10 @@ impl Checker<'_> {
                     _ if is_bare(b, "Eq") => {
                         eq = true;
                     }
-                    _ if is_bare(b, "Ord") => {
+                    _ if self
+                        .type_contract_named(b)
+                        .is_some_and(|c| self.typed.res.known(Known::Ord) == Some(c)) =>
+                    {
                         ord = true;
                     }
                     v::TypeExpr::TError(_) => {}
@@ -175,7 +184,8 @@ impl Checker<'_> {
                         .with_note(format!("write `{0}: Eq` or `{0}: Ord`", p.name())),
                     ),
                 }
-                if is_type {
+                let library_key = eq && over_rust(decl) && self.in_library(b.span());
+                if is_type && !library_key {
                     self.err(
                         Diagnostic::error(
                             b.span(),
@@ -201,7 +211,7 @@ impl Checker<'_> {
             if let (Some(c), Some(b)) = (contract, p.bound()) {
                 bounds.push((id, c, b));
             }
-            if is_type && decl.kind() == Kind::Record {
+            if is_type && decl.kind() == Kind::Record && !over_rust(decl) {
                 for target in implemented(decl) {
                     let is_eq = type_name(target) == Some("Eq");
                     let plain = |c: DefId| {
@@ -288,14 +298,14 @@ impl Checker<'_> {
     /// wrapping record `target`.
     pub(crate) fn wraps(&self, t: &Type, target: DefId, seen: &mut Vec<DefId>) -> bool {
         match t {
-            Type::Named(id, ..) => {
+            Type::Named(id, _, args) => {
                 if *id == target {
                     return true;
                 }
-                match self.typed.wrapped_base(*id) {
+                match self.typed.base_at(*id, args) {
                     Some(base) if !seen.contains(id) => {
                         seen.push(*id);
-                        self.wraps(base, target, seen)
+                        self.wraps(&base, target, seen)
                     }
                     _ => false,
                 }
@@ -374,10 +384,8 @@ impl Checker<'_> {
                     target.span(),
                     format!("{article} {noun} can only implement {only} for now"),
                 );
-                if matches!(type_name(target), Some("Ord" | "Hash")) {
-                    d = d.with_note(format!(
-                        "ordering and hashing aren't generated for {noun}s yet"
-                    ));
+                if type_name(target) == Some("Hash") {
+                    d = d.with_note(format!("hashing isn't generated for {noun}s yet"));
                 }
                 self.err(d);
                 (false, None, None)

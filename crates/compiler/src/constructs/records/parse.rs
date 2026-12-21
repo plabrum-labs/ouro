@@ -32,9 +32,6 @@ impl Parser<'_> {
                     "a record's fields go in its body, one per line, as in `id: str`",
                 ));
             }
-            if !decl.tparams.is_empty() {
-                return Err(self.error_here("a generic record can't wrap a value yet"));
-            }
             let open = self.bump();
             // Even when the type is broken, this is a record that wraps a
             // value, not one with fields.

@@ -3,8 +3,8 @@
 //! the source map under the path `<ouro>/<name>.ouro`.
 //!
 //! `core.ouro` isn't one of them: it is the implicit module every file sees
-//! (`source::CORE_SRC`). `library/next/` holds the next `core` and `dates`, not
-//! registered until they replace the built-in types. The `ouro_testlib*` modules are
+//! (`source::CORE_SRC`). `library/next/` holds the next `dates`, not
+//! registered until it replaces the built-in type. The `ouro_testlib*` modules are
 //! test-only: they are available when `cfg!(test)` is true or the environment
 //! variable `OURO_TEST_LIBRARY` is set and non-empty.
 
@@ -16,6 +16,7 @@ const MODULES: &[(&str, &str)] = &[
     ("deps", include_str!("../../../../../library/deps.ouro")),
     ("json", include_str!("../../../../../library/json.ouro")),
     ("macros", include_str!("../../../../../library/macros.ouro")),
+    ("math", include_str!("../../../../../library/math.ouro")),
     ("orm", include_str!("../../../../../library/orm.ouro")),
     (
         "ouro_testlib",

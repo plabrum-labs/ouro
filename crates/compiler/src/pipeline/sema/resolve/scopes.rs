@@ -173,10 +173,7 @@ impl<'a> Resolver<'a> {
                 let decl = v::DeclParts(self.res.type_node(self.tree, t));
                 Diagnostic::error(
                     at,
-                    format!(
-                        "`{name}` is already defined as a {}",
-                        type_kind(decl.kind())
-                    ),
+                    format!("`{name}` is already defined as a {}", decl_kind(decl)),
                 )
                 .with_label(decl.name_span(), format!("`{name}` is defined here"))
                 .with_note(REBIND_NOTE)

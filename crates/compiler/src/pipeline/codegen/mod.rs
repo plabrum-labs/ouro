@@ -334,6 +334,34 @@ impl Gen<'_> {
                 self.line("    }");
                 self.line("}");
             }
+            // An error parameter bound to several raised types is their union.
+            for n in 2..=8usize {
+                let ts: Vec<String> = (0..n).map(|i| format!("T{i}")).collect();
+                let bounds: Vec<String> =
+                    ts.iter().map(|t| format!("{t}: crate::__Error")).collect();
+                let head = format!(
+                    "impl<{}> crate::__Error for ::ouro_rt::U{n}<{}> {{",
+                    bounds.join(", "),
+                    ts.join(", ")
+                );
+                self.line(&head);
+                let arms: Vec<String> = (0..n)
+                    .map(|i| format!("::ouro_rt::U{n}::M{i}(x) => x.raise()"))
+                    .collect();
+                self.line(&format!(
+                    "    fn raise(self) -> crate::__Raised {{ match self {{ {} }} }}",
+                    arms.join(", ")
+                ));
+                self.line("    fn caught(r: &crate::__Raised) -> ::std::option::Option<Self> {");
+                for (i, t) in ts.iter().enumerate() {
+                    self.line(&format!(
+                        "        if let ::std::option::Option::Some(x) = <{t} as crate::__Error>::caught(r) {{ return ::std::option::Option::Some(::ouro_rt::U{n}::M{i}(x)); }}"
+                    ));
+                }
+                self.line("        ::std::option::Option::None");
+                self.line("    }");
+                self.line("}");
+            }
             // `None` raises nothing.
             self.line("impl crate::__Error for () {");
             self.line("    fn raise(self) -> crate::__Raised { ::std::unreachable!() }");

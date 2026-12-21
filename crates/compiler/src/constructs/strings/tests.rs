@@ -3,7 +3,7 @@ use crate::driver::span::FileId;
 use crate::pipeline::fmt::tests::fmt;
 use crate::pipeline::parser::parse;
 use crate::pipeline::parser::tests::*;
-use crate::pipeline::sema::checker::tests::{diags, typed};
+use crate::pipeline::sema::checker::tests::{diags, ok, typed};
 use crate::pipeline::tree::v;
 
 #[test]
@@ -118,4 +118,9 @@ fn find_says_it_returns_none_not_minus_one() {
         diags("def f(s: str) -> bool:\n    return s.find(\"a\") >= 0\n"),
         ["`s.find(\"a\")` might be `None`"]
     );
+}
+
+#[test]
+fn str_implements_show() {
+    ok("record P implements Show:\n    name: str\n\n\ndef shown[T: Show](x: T) -> str:\n    return x.show()\n\n\ndef f(p: P) -> str:\n    return \"ab\".show() + shown(\"cd\") + p.show()\n");
 }

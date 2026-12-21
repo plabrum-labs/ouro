@@ -7,6 +7,7 @@ use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::flow;
 use crate::pipeline::sema::infer::{Infer, Pending, PendingCtx};
 use crate::pipeline::sema::info::*;
+use crate::pipeline::sema::known::Known;
 use crate::pipeline::sema::resolve::Res;
 use crate::pipeline::sema::resolve::{did_you_mean, FuncId};
 use crate::pipeline::sema::types::{DefId, Type};
@@ -265,6 +266,17 @@ impl Checker<'_> {
 
     pub(crate) fn self_type(&mut self, r: crate::pipeline::sema::types::DefId) -> Type {
         let info = &self.typed.types[r.0 as usize];
+        if let (Some(list), [p]) = (self.typed.res.known(Known::List), &info.params[..]) {
+            if list == r {
+                return Type::List(Box::new(Type::Param(p.id, p.name.as_str().into())));
+            }
+        }
+        if let (Some(dict), [k, v]) = (self.typed.res.known(Known::Dict), &info.params[..]) {
+            if dict == r {
+                let param = |p: &TypeParamInfo| Type::Param(p.id, p.name.as_str().into());
+                return Type::Dict(Box::new(param(k)), Box::new(param(v)));
+            }
+        }
         match &info.kind {
             TypeKind::Record(_) | TypeKind::Enum(_) if !info.params.is_empty() => Type::Named(
                 r,
@@ -393,6 +405,9 @@ impl Checker<'_> {
         args: &'e [v::Arg<'e>],
         infer: &mut Option<&mut Infer<'e>>,
     ) {
+        if self.core_call_habit(fname, def, args, infer) {
+            return;
+        }
         // A positional argument after a keyword one is a syntax error that
         // has been reported; don't guess how the arguments were meant.
         let mut seen_kw = false;
@@ -559,6 +574,14 @@ impl Checker<'_> {
                 let found =
                     (!lambda && !self.needs_expected(value)).then(|| self.synth_with(value, hint));
                 if let Some(found) = &found {
+                    if found.is_optional()
+                        && matches!(p.ty, Type::List(_))
+                        && super::habits::is_habit_fn(fname)
+                    {
+                        self.might_be_none(value, found);
+                        inf.saw_error = true;
+                        return;
+                    }
                     if !self.unify_arg(inf, &p.ty, found, value) {
                         return;
                     }
@@ -768,10 +791,7 @@ impl Checker<'_> {
                 ok = false;
             }
         }
-        for p in &inf.params {
-            if !p.ord {
-                continue;
-            }
+        for p in inf.params.iter().filter(|p| p.ord) {
             let Some((_, t)) = map.iter().find(|(id, _)| *id == p.id) else {
                 continue;
             };
@@ -782,25 +802,13 @@ impl Checker<'_> {
                     .find(|b| b.id == p.id)
                     .and_then(|b| b.at)
                     .unwrap_or(call.span());
-                let mut d = Diagnostic::error(
-                    at,
-                    format!("`{t}` can't be used for `{}`, which must be `Ord`", p.name),
-                )
-                .with_primary_label(format!(
-                    "`{what}` needs `{}: Ord`, but this is `{t}`",
-                    p.name
-                ));
-                match t {
-                    Type::Named(r, rn, ..) if self.typed.wrapped_base(*r).is_some() => {
-                        d = d.with_note(format!(
-                            "`{rn}` wraps a single value; pass its `.value` instead"
-                        ));
-                    }
-                    _ => {
-                        d = d.with_note("only int, float, str, Date and DateTime are `Ord`");
-                    }
-                }
-                self.err(d);
+                let note = self.ord_note(t);
+                let msg = if what == "sorted_by" {
+                    format!("`{what}` can't order keys of type `{t}`")
+                } else {
+                    format!("`{what}` can't order `{t}` values")
+                };
+                self.err(Diagnostic::error(at, msg).with_note(note));
                 ok = false;
             }
         }

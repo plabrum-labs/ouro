@@ -32,7 +32,7 @@ fn extern_def_is_only_for_shipped_modules() {
 }
 
 #[test]
-fn an_extern_def_cant_raise() {
+fn an_extern_def_cant_raise_a_fixed_error() {
     let errors = crate::pipeline::sema::checker::tests::diags(
         "record E:\n    n: int\n\n\nextern def f(x: int) -> int raises E\n\n\ndef main() -> None:\n    pass\n",
     );
@@ -40,9 +40,17 @@ fn an_extern_def_cant_raise() {
         errors,
         [
             "`extern def` is only for shipped library modules",
-            "an `extern def` can't raise: a runtime function returns its result",
+            "an `extern def` can raise only what its function parameters raise",
         ]
     );
+}
+
+#[test]
+fn an_extern_def_passes_on_what_its_callback_raises() {
+    let errors = crate::pipeline::sema::checker::tests::diags(
+        "extern def f[E](g: fn(int) -> int raises E) -> int raises E\n\n\ndef main() -> None:\n    pass\n",
+    );
+    assert_eq!(errors, ["`extern def` is only for shipped library modules"]);
 }
 
 #[test]

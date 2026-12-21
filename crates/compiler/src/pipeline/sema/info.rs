@@ -53,7 +53,7 @@ pub struct TypeParamInfo {
     pub span: Span,
     /// Declared `T: Eq`.
     pub eq: bool,
-    /// Declared `T: Ord`.
+    /// Declared `T: Ord`: `<` and `sorted` work on it.
     pub ord: bool,
 }
 

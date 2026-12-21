@@ -1,8 +1,10 @@
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::sema::checker::Checker;
+use crate::pipeline::sema::info::TypeKind;
 use crate::pipeline::sema::resolve::FuncId;
-use crate::pipeline::sema::types::Type;
+use crate::pipeline::sema::typed::OperatorCall;
+use crate::pipeline::sema::types::{DefId, Type};
 use crate::pipeline::tree::v;
 
 use super::{arity, NAMES, PREFIX};
@@ -72,20 +74,40 @@ impl Checker<'_> {
 
     /// `extern def`: shipped modules only, and a plain function: what the
     /// runtime function does when it fails is its own business, so it can't
-    /// say `raises` or `lends`.
+    /// lend or raise, except what the functions it is given raise: `raises E`
+    /// where `E` is a type parameter in the `raises` of a function parameter.
     pub(crate) fn check_extern(&mut self, id: FuncId, decl: v::DeclParts) {
         let Some(kw) = decl.external().map(|e| e.span()) else {
             return;
         };
-        for (span, what) in [
-            (decl.raises().map(|r| r.span()), "raise"),
-            (decl.lends().map(|l| l.span()), "lend"),
-        ] {
-            if let Some(span) = span {
-                self.err(Diagnostic::error(
-                    span,
-                    format!("an `extern def` can't {what}: a runtime function returns its result"),
-                ));
+        if let Some(span) = decl.lends().map(|l| l.span()) {
+            self.err(Diagnostic::error(
+                span,
+                "an `extern def` can't lend: a runtime function returns its result",
+            ));
+        }
+        if let (Some(r), Some(sig)) = (decl.raises(), self.typed.sigs[id.0 as usize].clone()) {
+            let passed: Vec<&Type> = sig
+                .params
+                .iter()
+                .filter_map(|p| match &p.ty {
+                    Type::Fn { raises, .. } => Some(raises),
+                    _ => None,
+                })
+                .flatten()
+                .collect();
+            let fixed = sig
+                .raises
+                .iter()
+                .any(|t| !matches!(t, Type::Param(..)) || !passed.contains(&t));
+            if fixed {
+                self.err(
+                    Diagnostic::error(
+                        r.span(),
+                        "an `extern def` can raise only what its function parameters raise",
+                    )
+                    .with_note("write `raises E` where `E` is in the `raises` of a `fn` parameter"),
+                );
             }
         }
         if !self.in_library(kw) {
@@ -108,9 +130,62 @@ impl Checker<'_> {
         }
     }
 
+    pub(crate) fn note_hook_call(&mut self, span: Span, contract: DefId, hook: &str) {
+        if let Some(f) = self.cur_fn {
+            if self.in_library(span) {
+                self.typed.hook_calls.push((f, contract, hook.to_string()));
+            }
+        }
+    }
+
+    pub(crate) fn insert_operator(&mut self, span: Span, call: OperatorCall, recv: &Type) {
+        if matches!(recv, Type::Param(..)) {
+            self.note_hook_call(span, call.contract, call.hook);
+        }
+        self.typed.operators.insert(span, call);
+    }
+
+    fn implemented_hooks(&self) -> Vec<(DefId, String, FuncId)> {
+        let typed = &self.typed;
+        let mut out = Vec::new();
+        for (i, info) in typed.types.iter().enumerate() {
+            let id = DefId(i as u32);
+            if let TypeKind::Impl(imp) = &info.kind {
+                if let Some(c) = imp.contract {
+                    out.extend(imp.funcs.iter().map(|(n, f)| (c, n.clone(), *f)));
+                }
+            }
+            for (c, _) in typed.type_impls.get(&id).into_iter().flatten() {
+                let Some(ci) = typed.contract(*c) else {
+                    continue;
+                };
+                for h in &ci.hooks {
+                    if let Some(f) = typed.member_func(id, &h.name) {
+                        out.push((*c, h.name.clone(), f));
+                    }
+                }
+            }
+        }
+        out
+    }
+
     pub(crate) fn close_loc_fns(&mut self) {
+        let implemented = self.implemented_hooks();
         loop {
             let mut grew = false;
+            for (c, hook, f) in &implemented {
+                if self.typed.loc_fns.contains(f) && self.typed.loc_hooks.insert((*c, hook.clone()))
+                {
+                    grew = true;
+                }
+            }
+            for (caller, c, hook) in &self.typed.hook_calls {
+                if self.typed.loc_hooks.contains(&(*c, hook.clone()))
+                    && self.typed.loc_fns.insert(*caller)
+                {
+                    grew = true;
+                }
+            }
             for &(caller, callee) in &self.typed.lib_calls {
                 if self.typed.loc_fns.contains(&callee) && self.typed.loc_fns.insert(caller) {
                     grew = true;

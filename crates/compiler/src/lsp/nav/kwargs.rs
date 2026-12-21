@@ -27,15 +27,6 @@ pub(super) fn keyword_args(tree: &[Node]) -> Vec<KwArg> {
     out
 }
 
-/// Every method call `x.m(...)`: the span of `m`, and of the whole call.
-pub(crate) fn method_calls(tree: &[Node]) -> Vec<(Span, Span)> {
-    walk(tree)
-        .into_iter()
-        .filter(|k| k.text.is_empty())
-        .map(|k| (k.name, k.func))
-        .collect()
-}
-
 fn block(b: v::Block, out: &mut Vec<KwArg>) {
     for stmt in b.stmts() {
         match stmt {

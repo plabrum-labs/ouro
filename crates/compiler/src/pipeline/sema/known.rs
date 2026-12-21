@@ -2,8 +2,10 @@
 //! (a `for` goes through an `Iterable`, `<` calls `Lt`), not how it works:
 //! that is Ouro in `core.ouro`.
 
+use crate::driver::span::Span;
 use crate::pipeline::sema::checker::Checker;
 use crate::pipeline::sema::resolve::{Item, Resolution};
+use crate::pipeline::sema::typed::OperatorCall;
 use crate::pipeline::sema::types::{DefId, Type};
 use crate::pipeline::sema::Typed;
 
@@ -12,6 +14,9 @@ pub(crate) enum Known {
     Bool,
     Int,
     Float,
+    Str,
+    List,
+    Dict,
     Outcome,
     Field,
     Iterable,
@@ -34,6 +39,12 @@ pub(crate) enum Known {
     BitAnd,
     BitOr,
     Invert,
+    Index,
+    Slice,
+    Contains,
+    Display,
+    Ord,
+    Sum,
 }
 
 impl Known {
@@ -43,6 +54,9 @@ impl Known {
             Known::Bool => ("bool", ""),
             Known::Int => ("int", ""),
             Known::Float => ("float", ""),
+            Known::Str => ("str", ""),
+            Known::List => ("list", ""),
+            Known::Dict => ("dict", ""),
             Known::Outcome => ("Outcome", ""),
             Known::Field => ("Field", ""),
             Known::Iterable => ("Iterable", "items"),
@@ -65,6 +79,12 @@ impl Known {
             Known::BitAnd => ("BitAnd", "bit_and"),
             Known::BitOr => ("BitOr", "bit_or"),
             Known::Invert => ("Invert", "invert"),
+            Known::Index => ("Index", "at"),
+            Known::Slice => ("Slice", "slice"),
+            Known::Contains => ("Contains", "contains"),
+            Known::Display => ("Display", "display"),
+            Known::Ord => ("Ord", "compare"),
+            Known::Sum => ("Sum", "sum_of"),
         }
     }
 
@@ -99,6 +119,22 @@ impl Checker<'_> {
         let c = self.typed.res.known(k)?;
         Some((c, self.impl_args(t, c)?))
     }
+
+    /// If `t` implements the contract `k`, records the call of its hook at
+    /// `span` and returns the contract's type arguments.
+    pub(crate) fn record_operator(&mut self, k: Known, span: Span, t: &Type) -> Option<Vec<Type>> {
+        let (contract, args) = self.known_impl(k, t)?;
+        self.insert_operator(
+            span,
+            OperatorCall {
+                contract,
+                args: args.clone(),
+                hook: k.hook(),
+            },
+            t,
+        );
+        Some(args)
+    }
 }
 
 impl Typed {
@@ -116,12 +152,31 @@ impl Typed {
         matches!(t, Type::Named(id, ..) if self.res.known(k) == Some(*id))
     }
 
+    /// The declaration whose members, contract impls and hover `t` has, and
+    /// its type arguments: the record itself for a named type, `core`'s
+    /// `list[T]` for `Type::List(T)`, `dict[K, V]` for `Type::Dict(K, V)`.
+    pub(crate) fn decl_of(&self, t: &Type) -> Option<(DefId, Vec<Type>)> {
+        match t {
+            Type::Named(id, _, args) => Some((*id, args.clone())),
+            Type::List(elem) => Some((self.res.known(Known::List)?, vec![(**elem).clone()])),
+            Type::Dict(k, v) => Some((
+                self.res.known(Known::Dict)?,
+                vec![(**k).clone(), (**v).clone()],
+            )),
+            _ => None,
+        }
+    }
+
     pub(crate) fn int(&self) -> Type {
         self.known_type(Known::Int)
     }
 
     pub(crate) fn float(&self) -> Type {
         self.known_type(Known::Float)
+    }
+
+    pub(crate) fn str(&self) -> Type {
+        self.known_type(Known::Str)
     }
 
     pub(crate) fn bool(&self) -> Type {
@@ -134,6 +189,10 @@ impl Typed {
 
     pub(crate) fn is_float(&self, t: &Type) -> bool {
         self.is_known(t, Known::Float)
+    }
+
+    pub(crate) fn is_str(&self, t: &Type) -> bool {
+        self.is_known(t, Known::Str)
     }
 
     pub(crate) fn is_bool(&self, t: &Type) -> bool {

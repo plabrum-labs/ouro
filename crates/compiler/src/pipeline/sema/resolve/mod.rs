@@ -49,9 +49,6 @@ pub struct FuncLoc {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct LocalId(pub u32);
 
-/// The name of the built-in `math` module.
-pub const MATH_MODULE: &str = "math";
-
 /// The name of the internal module only the embedded library can import.
 pub const REGEX_MODULE: &str = "ouro_regex";
 
@@ -60,34 +57,13 @@ pub const MACROS_HOST: &str = "ouro_macros";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Builtin {
-    Print,
-    Str,
     Replace,
-    /// `len(s: str) -> int` (the number of Unicode code points) and
-    /// `len(xs: list[T]) -> int`.
-    Len,
-    /// `sum(xs)` on `list[int]` or `list[float]`.
-    Sum,
-    /// `max(xs)` / `min(xs)` on `list[int]`, `list[float]` or `list[str]`:
-    /// `T | None`.
-    Max,
-    Min,
-    /// `range(stop)` and `range(start, stop)`: `list[int]`.
-    Range,
     /// The `Date` type (`Date.of(y, m, d)` makes one).
     Date,
     /// The `DateTime` type (`DateTime.of(...)` makes one).
     DateTime,
-    /// `parse_int(s) -> int | None`.
-    ParseInt,
     /// `now() -> DateTime`: the current time in UTC.
     Now,
-    /// `math.exp(x: float) -> float`: only in scope after
-    /// `from math import exp`.
-    Exp,
-    /// `math.log(x: float) -> float`: only in scope after
-    /// `from math import log`.
-    Log,
     /// `ouro_regex.full_match(s: str, pattern: str) -> bool`: internal, only
     /// importable from the embedded library.
     FullMatch,
@@ -98,28 +74,16 @@ pub enum Builtin {
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 12] = [
-        Builtin::Print,
-        Builtin::Str,
+    pub const ALL: [Builtin; 4] = [
         Builtin::Replace,
-        Builtin::Len,
-        Builtin::Sum,
-        Builtin::Max,
-        Builtin::Min,
-        Builtin::Range,
         Builtin::Date,
         Builtin::DateTime,
-        Builtin::ParseInt,
         Builtin::Now,
     ];
-
-    /// The built-ins of the `math` module: not in scope until imported.
-    pub const MATH: [Builtin; 2] = [Builtin::Exp, Builtin::Log];
 
     /// The built-in module a built-in lives in, if it isn't global.
     pub fn module(self) -> Option<&'static str> {
         match self {
-            Builtin::Exp | Builtin::Log => Some(MATH_MODULE),
             Builtin::FullMatch => Some(REGEX_MODULE),
             Builtin::HostDefinition | Builtin::Collect => Some(MACROS_HOST),
             _ => None,
@@ -129,7 +93,6 @@ impl Builtin {
     /// The name `name` in the built-in module `module`.
     pub fn in_module(module: &str, name: &str) -> Option<Builtin> {
         match module {
-            MATH_MODULE => Builtin::MATH.into_iter().find(|b| b.name() == name),
             REGEX_MODULE => (name == "full_match").then_some(Builtin::FullMatch),
             MACROS_HOST => match name {
                 "host_definition" => Some(Builtin::HostDefinition),
@@ -141,20 +104,10 @@ impl Builtin {
 
     pub fn name(self) -> &'static str {
         match self {
-            Builtin::Print => "print",
-            Builtin::Str => "str",
             Builtin::Replace => "replace",
-            Builtin::Len => "len",
-            Builtin::Sum => "sum",
-            Builtin::Max => "max",
-            Builtin::Min => "min",
-            Builtin::Range => "range",
             Builtin::Date => "Date",
             Builtin::DateTime => "DateTime",
-            Builtin::ParseInt => "parse_int",
             Builtin::Now => "now",
-            Builtin::Exp => "exp",
-            Builtin::Log => "log",
             Builtin::FullMatch => "full_match",
             Builtin::HostDefinition => "host_definition",
             Builtin::Collect => "collect",
@@ -168,7 +121,7 @@ impl Builtin {
     /// How the built-in is described in messages.
     pub fn kind(self) -> &'static str {
         match self {
-            Builtin::Str | Builtin::Date | Builtin::DateTime => "built-in type",
+            Builtin::Date | Builtin::DateTime => "built-in type",
             _ => "built-in function",
         }
     }
@@ -401,6 +354,13 @@ impl Resolution {
         }
     }
 
+    /// Whether `f` is the top-level function `name` declared in `core`.
+    pub fn is_core_fn(&self, tree: &[Node], f: FuncId, name: &str) -> bool {
+        self.core() == Some(self.func_module(f))
+            && self.func_locs[f.0 as usize].owner.is_none()
+            && self.func_parts(tree, f).name().text() == name
+    }
+
     /// The parts of a function, method or property.
     pub fn func_parts<'m>(&self, tree: &'m [Node], f: FuncId) -> v::DeclParts<'m> {
         v::DeclParts(self.func_node(tree, f))
@@ -497,7 +457,7 @@ mod suggest;
 mod walk;
 
 pub(in crate::pipeline::sema) use cycles::value_cycle_diagnostics;
-pub use suggest::{did_you_mean, type_kind};
+pub use suggest::{decl_kind, did_you_mean, over_rust};
 
 #[cfg(test)]
 mod tests;

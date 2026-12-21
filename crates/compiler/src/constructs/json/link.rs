@@ -58,7 +58,7 @@ impl Gen<'_> {
             (typed.bool(), "bool"),
             (typed.int(), "int"),
             (typed.float(), "float"),
-            (Type::Str, "str"),
+            (typed.str(), "str"),
             (Type::Date, "date"),
             (Type::DateTime, "datetime"),
         ];

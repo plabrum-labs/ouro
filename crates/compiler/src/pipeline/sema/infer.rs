@@ -67,8 +67,19 @@ impl<'e> Infer<'e> {
 
     /// What is known so far, guesses included: the hint for an argument.
     pub(crate) fn partial(&self) -> Vec<(TypeParamId, Type)> {
-        let mut m: Vec<(TypeParamId, Type)> =
-            self.bound.iter().map(|b| (b.id, b.ty.clone())).collect();
+        // `None` says little about a parameter that the context expects to
+        // be optional (`xs.fold(None, ...)` as `int | None`).
+        let mut m: Vec<(TypeParamId, Type)> = self
+            .bound
+            .iter()
+            .map(|b| {
+                let seed = self.seeds.iter().find(|(id, _)| *id == b.id);
+                match seed {
+                    Some((_, s)) if b.ty == Type::None && s.is_optional() => (b.id, s.clone()),
+                    _ => (b.id, b.ty.clone()),
+                }
+            })
+            .collect();
         for (id, t) in &self.seeds {
             if !m.iter().any(|(p, _)| p == id) {
                 m.push((*id, t.clone()));
@@ -108,6 +119,7 @@ impl<'e> Infer<'e> {
         match t {
             Type::Param(id, _) => self.is_param(*id),
             Type::Optional(t) | Type::List(t) => self.mentions(t),
+            Type::Dict(k, v) => self.mentions(k) || self.mentions(v),
             Type::Tuple(ts) | Type::Union(ts) => ts.iter().any(|t| self.mentions(t)),
             Type::Named(_, _, args) => args.iter().any(|t| self.mentions(t)),
             Type::Fn {
@@ -196,6 +208,10 @@ impl<'e> Infer<'e> {
             }
             (p, Type::Optional(h)) if !matches!(p, Type::Param(..)) => self.seed(p, h),
             (Type::List(p), Type::List(h)) => self.seed(p, h),
+            (Type::Dict(pk, pv), Type::Dict(hk, hv)) => {
+                self.seed(pk, hk);
+                self.seed(pv, hv);
+            }
             (Type::Tuple(ps), Type::Tuple(hs)) if ps.len() == hs.len() => {
                 for (p, h) in ps.iter().zip(hs) {
                     self.seed(p, h);
@@ -280,6 +296,10 @@ impl<'e> Infer<'e> {
             (Type::Optional(_), Type::None) => Ok(()),
             (Type::Optional(p), f) => self.unify(p, f, at),
             (Type::List(p), Type::List(f)) => self.unify(p, f, at),
+            (Type::Dict(pk, pv), Type::Dict(fk, fv)) => {
+                self.unify(pk, fk, at)?;
+                self.unify(pv, fv, at)
+            }
             (Type::Union(ps), f) => {
                 let (pairs, rest) = self.split_union(ps, f);
                 for (p, f) in pairs {
@@ -333,7 +353,11 @@ impl<'e> Infer<'e> {
                 match vars.len() {
                     0 => {}
                     1 => {
-                        let target = left.first().map_or(Type::None, |t| (*t).clone());
+                        let target = match left.len() {
+                            0 => Type::None,
+                            1 => left[0].clone(),
+                            _ => union_of(left.into_iter().cloned().collect()),
+                        };
                         self.bind_raises(vars[0], &target, at)?;
                     }
                     _ if left.is_empty() => {

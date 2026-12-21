@@ -66,7 +66,6 @@ impl Checker<'_> {
                     return t;
                 }
                 let base = match name.text() {
-                    "str" => Some(Type::Str),
                     "Date" => Some(Type::Date),
                     "DateTime" => Some(Type::DateTime),
                     _ => None,

@@ -33,6 +33,10 @@ impl Checker<'_> {
                         .all(|(h, w)| h == w || h.is_error() || w.is_error())
                 });
                 if !self.implements_contract(t, c) || !args_fit {
+                    if self.core_bound_habit(call, what, t) {
+                        ok = false;
+                        continue;
+                    }
                     let at = inf
                         .bound
                         .iter()

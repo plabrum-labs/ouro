@@ -1,6 +1,6 @@
 # `core`: names that are in scope in every Ouro file, imported by none.
 #
-# It holds `bool`, `int` and `float`, `Outcome`, `Show`, `Eq`, `Field`,
+# It holds `bool`, `int`, `float`, `str`, `list` and `dict`, `Outcome`, `Show`, `Eq`, `Field`,
 # `Iterable`, the operator and conversion contracts, `enumerate` and `zip`.
 # The compiler knows a few of these names (`pipeline/sema/known.rs`), not how
 # they work.
@@ -8,11 +8,14 @@
 # can raise with `raises`.)
 
 
-record bool(rust.bool) implements Eq:
+record bool(rust.bool) implements Eq, Display:
     """`True` or `False`. Conditions take a `bool`: there is no truthiness."""
 
+    def display(self) -> str:
+        return bool_to_str(self)
 
-record int(rust.i64) implements Eq, Add[int, int], Sub[int, int], Mul[int, int], FloorDiv[int, int], Mod[int, int], Pow[int, int], Neg[int], ToFloat:
+
+record int(rust.i64) implements Eq, Add[int, int], Sub[int, int], Mul[int, int], FloorDiv[int, int], Mod[int, int], Pow[int, int], Neg[int], ToFloat, Sum, Display:
     """
     A whole number, 64 bits. Arithmetic traps on overflow and on division by
     zero; `a.checked_add(b)` and the other `checked_` methods give `None`
@@ -41,6 +44,13 @@ record int(rust.i64) implements Eq, Add[int, int], Sub[int, int], Mul[int, int],
 
     def neg(self) -> int:
         return int_neg_at(self)
+
+    def display(self) -> str:
+        return int_to_str(self)
+
+    # The total of `xs`; traps on overflow.
+    def sum_of(xs: list[int]) -> int:
+        return int_sum_at(xs)
 
     # `float(n)`: the nearest `float`.
     def to_float(self) -> float:
@@ -71,7 +81,7 @@ record int(rust.i64) implements Eq, Add[int, int], Sub[int, int], Mul[int, int],
         return int_checked_pow(self, exp)
 
 
-record float(rust.f64) implements Add[float, float], Sub[float, float], Mul[float, float], Div[float, float], Pow[float, float], Neg[float], ToInt:
+record float(rust.f64) implements Add[float, float], Sub[float, float], Mul[float, float], Div[float, float], Pow[float, float], Neg[float], ToInt, Sum, Display:
     """A 64-bit floating-point number. Not `Eq`: compare with a tolerance."""
 
     def add(self, other: float) -> float:
@@ -93,9 +103,209 @@ record float(rust.f64) implements Add[float, float], Sub[float, float], Mul[floa
     def neg(self) -> float:
         return float_neg(self)
 
+    def display(self) -> str:
+        return float_to_str(self)
+
+    # The total of `xs`, summed as Python's `sum` does.
+    def sum_of(xs: list[float]) -> float:
+        return float_sum(xs)
+
     # Truncates toward zero. Traps on `nan` and outside the range of `int`.
     def to_int(self) -> int:
         return float_to_int_at(self)
+
+
+record str(rust.Str) implements Eq, Show, Add[str, str], Mul[int, str], Index[int, str | None], Slice[str], Contains[str], Iterable[str], Sized, Display:
+    """Text, as Unicode code points. `len(s)`, `s[i]` and `s[a:b]` count code points."""
+
+    def add(self, other: str) -> str:
+        return str_concat(self, other)
+
+    # `s * n` repeats `s`; `n <= 0` gives `""`.
+    def mul(self, other: int) -> str:
+        return str_repeat_at(self, other)
+
+    # The one-character string at `i`, or `None` outside the string.
+    def at(self, i: int) -> str | None:
+        return str_nth(self, i)
+
+    def slice(self, start: int | None, stop: int | None) -> str:
+        return str_slice(self, start, stop)
+
+    def items(self) -> rust.Iter[str]:
+        return str_items(self)
+
+    def len(self) -> int:
+        return str_len(self)
+
+    def display(self) -> str:
+        return self
+
+    def show(self) -> str:
+        return self
+
+    # Whether `sub` occurs anywhere in the string; `sub in s` is the same.
+    def contains(self, sub: str) -> bool:
+        return str_contains(self, sub)
+
+    # Whether the string begins with `prefix`.
+    def startswith(self, prefix: str) -> bool:
+        return str_startswith(self, prefix)
+
+    # Whether the string ends with `suffix`.
+    def endswith(self, suffix: str) -> bool:
+        return str_endswith(self, suffix)
+
+    # The string with every letter in lower case.
+    def lower(self) -> str:
+        return str_lower(self)
+
+    # The string with every letter in upper case.
+    def upper(self) -> str:
+        return str_upper(self)
+
+    # The string without white space at either end.
+    def strip(self) -> str:
+        return str_strip(self)
+
+    # The string's characters, one string each.
+    def chars(self) -> list[str]:
+        return str_chars(self)
+
+    # The pieces between occurrences of `sep`.
+    def split(self, sep: str) -> list[str]:
+        return str_split(self, sep)
+
+    # The parts with this string between them: `", ".join(xs)`.
+    def join(self, parts: list[str]) -> str:
+        return str_join(parts, self)
+
+    # The string with every occurrence of `old` replaced by `new`.
+    def replace(self, old: str, new: str) -> str:
+        return str_replace(self, old, new)
+
+    # The string without `prefix` at the start, if it has it.
+    def removeprefix(self, prefix: str) -> str:
+        return str_removeprefix(self, prefix)
+
+    # The string without `suffix` at the end, if it has it.
+    def removesuffix(self, suffix: str) -> str:
+        return str_removesuffix(self, suffix)
+
+    # The index of the first occurrence of `x`, or `None` when there is none.
+    def find(self, x: str) -> int | None:
+        return str_find(self, x)
+
+
+record list[T](rust.List[T]) implements Add[list[T], list[T]], Index[int, T | None], Slice[list[T]], Iterable[T], Sized:
+    """An immutable ordered sequence. `xs[i]` is `T | None`; `xs + ys` joins two lists."""
+
+    def add(self, other: list[T]) -> list[T]:
+        return list_concat(self, other)
+
+    # The element at `i`, or `None` outside the list.
+    def at(self, i: int) -> T | None:
+        return list_nth(self, i)
+
+    def slice(self, start: int | None, stop: int | None) -> list[T]:
+        return list_slice(self, start, stop)
+
+    def items(self) -> rust.Iter[T]:
+        return list_iter(self)
+
+    def len(self) -> int:
+        return list_len(self)
+
+    # A new list of `f` applied to each element, in order.
+    def map[U, E](self, f: fn(T) -> U raises E) -> list[U] raises E:
+        return list_map(self, f)
+
+    # The elements `keep` accepts.
+    def filter[E](self, keep: fn(T) -> bool raises E) -> list[T] raises E:
+        return list_filter(self, keep)
+
+    # `f(f(start, x0), x1)` and so on through the list.
+    def fold[A, E](self, start: A, f: fn(A, T) -> A raises E) -> A raises E:
+        return list_fold(self, start, f)
+
+    # Whether `test` accepts some element; stops at the first.
+    def any[E](self, test: fn(T) -> bool raises E) -> bool raises E:
+        return list_any(self, test)
+
+    # Whether `test` accepts every element; stops at the first it rejects.
+    def all[E](self, test: fn(T) -> bool raises E) -> bool raises E:
+        return list_all(self, test)
+
+    # The first element `test` accepts.
+    def find[E](self, test: fn(T) -> bool raises E) -> T | None raises E:
+        return list_find(self, test)
+
+    # The list ordered by `key(x)`, keeping the order of equal keys.
+    def sorted_by[K: Ord, E](self, key: fn(T) -> K raises E) -> list[T] raises E:
+        return list_sorted_by(self, key)
+
+
+# `item in xs`.
+[T: Eq] list[T] implements Contains[T]:
+    def contains(self, item: T) -> bool:
+        return list_contains(self, item)
+
+
+# `xs.sorted()`, for elements that are `Ord`.
+contract Sorted[T]:
+    def sorted(self) -> list[T]
+
+
+[T: Ord] list[T] implements Sorted[T]:
+    def sorted(self) -> list[T]:
+        return list_sorted(self)
+
+
+record dict[K: Eq, V](rust.Dict[K, V]) implements BitOr[dict[K, V], dict[K, V]], Index[K, V | None], Contains[K], Sized:
+    """An immutable map in insertion order. `d[k]` is `V | None`; keys must be `Eq`, which the compiler checks where a dict is built or used."""
+
+    # `d | other`: `other`'s values win; new keys go last.
+    def bit_or(self, other: dict[K, V]) -> dict[K, V]:
+        return dict_merge(self, other)
+
+    def at(self, k: K) -> V | None:
+        return dict_get(self, k)
+
+    def contains(self, k: K) -> bool:
+        return dict_has(self, k)
+
+    def len(self) -> int:
+        return dict_len(self)
+
+    # The value for `k`, or `None` when the key is absent. `d[k]` is the same.
+    def get(self, k: K) -> V | None:
+        return dict_get(self, k)
+
+    # A dict with `k` set to `v`: replaced in place if present, else added last.
+    def set(self, k: K, v: V) -> dict[K, V]:
+        return dict_set(self, k, v)
+
+    # A dict without the key `k`.
+    def without(self, k: K) -> dict[K, V]:
+        return dict_without(self, k)
+
+    # The keys, in insertion order.
+    def keys(self) -> list[K]:
+        return dict_keys(self)
+
+    # The values, in insertion order.
+    def values(self) -> list[V]:
+        return dict_values(self)
+
+    # The key and value pairs, in insertion order.
+    def items(self) -> list[tuple[K, V]]:
+        return dict_items(self)
+
+
+# `for k in d` goes through the keys.
+[K: Eq, V] dict[K, V] implements Iterable[K]:
+    def items(self) -> rust.Iter[K]:
+        return dict_keys_iter(self)
 
 
 private extern def int_add_at(a: int, b: int) -> int
@@ -120,6 +330,21 @@ private extern def int_neg_at(a: int) -> int
 
 
 private extern def int_to_float(a: int) -> float
+
+
+private extern def int_sum_at(xs: list[int]) -> int
+
+
+private extern def float_sum(xs: list[float]) -> float
+
+
+private extern def list_max[T: Ord](xs: list[T]) -> T | None
+
+
+private extern def list_min[T: Ord](xs: list[T]) -> T | None
+
+
+private extern def list_range(start: int, stop: int) -> list[int]
 
 
 private extern def int_checked_add(a: int, b: int) -> int | None
@@ -161,6 +386,170 @@ private extern def float_pow(a: float, b: float) -> float
 private extern def float_neg(a: float) -> float
 
 
+private extern def bool_to_str(a: bool) -> str
+
+
+private extern def int_to_str(a: int) -> str
+
+
+private extern def float_to_str(a: float) -> str
+
+
+private extern def str_concat(a: str, b: str) -> str
+
+
+private extern def str_repeat_at(s: str, n: int) -> str
+
+
+private extern def str_nth(s: str, i: int) -> str | None
+
+
+private extern def str_slice(s: str, start: int | None, stop: int | None) -> str
+
+
+private extern def str_contains(s: str, sub: str) -> bool
+
+
+private extern def str_items(s: str) -> rust.Iter[str]
+
+
+private extern def str_len(s: str) -> int
+
+
+private extern def str_startswith(s: str, prefix: str) -> bool
+
+
+private extern def str_endswith(s: str, suffix: str) -> bool
+
+
+private extern def str_lower(s: str) -> str
+
+
+private extern def str_upper(s: str) -> str
+
+
+private extern def str_strip(s: str) -> str
+
+
+private extern def str_chars(s: str) -> list[str]
+
+
+private extern def str_split(s: str, sep: str) -> list[str]
+
+
+private extern def str_join(parts: list[str], sep: str) -> str
+
+
+private extern def str_replace(s: str, old: str, new: str) -> str
+
+
+private extern def str_removeprefix(s: str, prefix: str) -> str
+
+
+private extern def str_removesuffix(s: str, suffix: str) -> str
+
+
+private extern def str_find(s: str, x: str) -> int | None
+
+
+private extern def list_concat[T](a: list[T], b: list[T]) -> list[T]
+
+
+private extern def list_nth[T](xs: list[T], i: int) -> T | None
+
+
+private extern def list_slice[T](
+    xs: list[T],
+    start: int | None,
+    stop: int | None,
+) -> list[T]
+
+
+private extern def list_iter[T](xs: list[T]) -> rust.Iter[T]
+
+
+private extern def list_len[T](xs: list[T]) -> int
+
+
+private extern def list_contains[T: Eq](xs: list[T], item: T) -> bool
+
+
+private extern def list_sorted[T: Ord](xs: list[T]) -> list[T]
+
+
+private extern def list_map[T, U, E](
+    xs: list[T],
+    f: fn(T) -> U raises E,
+) -> list[U] raises E
+
+
+private extern def list_filter[T, E](
+    xs: list[T],
+    keep: fn(T) -> bool raises E,
+) -> list[T] raises E
+
+
+private extern def list_fold[T, A, E](
+    xs: list[T],
+    start: A,
+    f: fn(A, T) -> A raises E,
+) -> A raises E
+
+
+private extern def list_any[T, E](
+    xs: list[T],
+    test: fn(T) -> bool raises E,
+) -> bool raises E
+
+
+private extern def list_all[T, E](
+    xs: list[T],
+    test: fn(T) -> bool raises E,
+) -> bool raises E
+
+
+private extern def list_find[T, E](
+    xs: list[T],
+    test: fn(T) -> bool raises E,
+) -> T | None raises E
+
+
+private extern def list_sorted_by[T, K: Ord, E](
+    xs: list[T],
+    key: fn(T) -> K raises E,
+) -> list[T] raises E
+
+
+private extern def dict_merge[K: Eq, V](a: dict[K, V], b: dict[K, V]) -> dict[K, V]
+
+
+private extern def dict_get[K: Eq, V](d: dict[K, V], k: K) -> V | None
+
+
+private extern def dict_has[K: Eq, V](d: dict[K, V], k: K) -> bool
+
+
+private extern def dict_len[K, V](d: dict[K, V]) -> int
+
+
+private extern def dict_set[K: Eq, V](d: dict[K, V], k: K, v: V) -> dict[K, V]
+
+
+private extern def dict_without[K: Eq, V](d: dict[K, V], k: K) -> dict[K, V]
+
+
+private extern def dict_keys[K: Eq, V](d: dict[K, V]) -> list[K]
+
+
+private extern def dict_values[K: Eq, V](d: dict[K, V]) -> list[V]
+
+
+private extern def dict_items[K: Eq, V](d: dict[K, V]) -> list[tuple[K, V]]
+
+
+private extern def dict_keys_iter[K: Eq, V](d: dict[K, V]) -> rust.Iter[K]
+
+
 # What a borrower did while a lending function had its value (see `lends`).
 enum Outcome:
     Ok
@@ -191,6 +580,46 @@ record Field[T, V]:
 # Rust escape hatch, so only shipped libraries implement `Iterable`.
 contract Iterable[T]:
     def items(self) -> rust.Iter[T]
+
+
+# Writes `x` and a newline. The compiler prints a `Display` value as the runtime shows it.
+private extern def show_line[T: Display](x: T) -> None
+
+
+def print[T: Display](x: T) -> None:
+    show_line(x)
+
+
+# The number of elements, or characters, or entries.
+def len[C: Sized](xs: C) -> int:
+    return xs.len()
+
+
+# The total of the numbers in `xs`: `0` for an empty list. An `int` sum traps on overflow.
+def sum[T: Sum](xs: list[T]) -> T:
+    return T.sum_of(xs)
+
+
+# The greatest element (the first of equals), or `None` for an empty list.
+def max[T: Ord](xs: list[T]) -> T | None:
+    return list_max(xs)
+
+
+# The least element (the first of equals), or `None` for an empty list.
+def min[T: Ord](xs: list[T]) -> T | None:
+    return list_min(xs)
+
+
+# `range(n)` is `[0, ..., n - 1]` and `range(a, b)` is `[a, ..., b - 1]`; empty when there is nothing between.
+def range(start: int, stop: int | None = None) -> list[int]:
+    if stop is None:
+        return list_range(0, start)
+    else:
+        return list_range(start, stop)
+
+
+# The `int` that `s` spells: an optional sign and ASCII digits, nothing else; `None` if it isn't one or doesn't fit.
+extern def parse_int(s: str) -> int | None
 
 
 # `[(0, xs[0]), (1, xs[1]), ...]`: for `[f(i, x) for i, x in enumerate(xs)]`.
@@ -279,3 +708,40 @@ contract BitOr[O, R]:
 
 contract Invert[R]:
     def invert(self) -> R
+
+
+# `x[i]`: the element, or whatever `R` says is absent.
+contract Index[I, R]:
+    def at(self, i: I) -> R
+
+
+# `x[a:b]`; a missing bound is `None`.
+contract Slice[R]:
+    def slice(self, start: int | None, stop: int | None) -> R
+
+
+# `item in x`.
+contract Contains[I]:
+    def contains(self, item: I) -> bool
+
+
+# `<`, `<=`, `>`, `>=`, `sorted` and `max` on one type: negative, zero or positive. `int`,
+# `float`, `str`, dates, tuples of `Ord` types and records over an `Ord` value are `Ord`
+# already; any other record or enum declares `implements Ord` and writes `compare`.
+contract Ord:
+    def compare(self, other: Self) -> int
+
+
+# `print(x)`, `str(x)` and f-strings: a type that implements it is printable.
+contract Display:
+    def display(self) -> str
+
+
+# `len(x)`.
+contract Sized:
+    def len(self) -> int
+
+
+# `sum(xs)`: the total of a list of this type.
+contract Sum:
+    def sum_of(xs: list[Self]) -> Self

@@ -22,13 +22,24 @@ fn hook_takes_self(h: &Node) -> bool {
         })
 }
 
-/// A contract with a hook that takes `self`: records implement it.
+fn mentions_self(n: &Node) -> bool {
+    (n.kind == Kind::Name && &*n.text == "Self") || n.children.iter().any(mentions_self)
+}
+
+/// Whether a hook takes `self`, or has `Self` in a parameter or the result
+/// (a static hook like `sum_of(xs: list[Self]) -> Self`).
+fn hook_is_for_types(h: &Node) -> bool {
+    hook_takes_self(h) || mentions_self(h.part("params")) || mentions_self(h.part("ret"))
+}
+
+/// A contract with a hook that takes `self` or mentions `Self` in its
+/// signature: records implement it.
 pub(crate) fn is_type_contract(d: &Node) -> bool {
     d.kind == Kind::Contract
         && d.part("members")
             .parts("items")
             .iter()
-            .any(|m| m.kind.is_decl() && hook_takes_self(m))
+            .any(|m| m.kind.is_decl() && hook_is_for_types(m))
 }
 
 pub(crate) fn type_contracts(

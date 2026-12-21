@@ -197,49 +197,6 @@ pub fn member<T: PartialEq>(x: &T, xs: &List<T>) -> bool {
     xs.as_slice().iter().any(|y| y == x)
 }
 
-/// `max(xs)`: `None` for an empty list. Like Python, the first element that
-/// no later one is greater than (`>`), so `nan` behaves as it does there.
-pub fn max<T: PartialOrd + Clone>(xs: &List<T>) -> Option<T> {
-    let mut it = xs.as_slice().iter();
-    let mut best = it.next()?;
-    for x in it {
-        if x > best {
-            best = x;
-        }
-    }
-    Some(best.clone())
-}
-
-/// `min(xs)`: `None` for an empty list; see [`max`].
-pub fn min<T: PartialOrd + Clone>(xs: &List<T>) -> Option<T> {
-    let mut it = xs.as_slice().iter();
-    let mut best = it.next()?;
-    for x in it {
-        if x < best {
-            best = x;
-        }
-    }
-    Some(best.clone())
-}
-
-/// `max(a, b)`: `b` if `b > a`, else `a` (so a `nan` in either place keeps `a`).
-pub fn max2<T: PartialOrd>(a: T, b: T) -> T {
-    if b > a {
-        b
-    } else {
-        a
-    }
-}
-
-/// `min(a, b)`: `b` if `b < a`, else `a`; see [`max2`].
-pub fn min2<T: PartialOrd>(a: T, b: T) -> T {
-    if b < a {
-        b
-    } else {
-        a
-    }
-}
-
 /// `range(start, stop)`: `[start, start + 1, ..., stop - 1]`, empty when
 /// `stop <= start`. A list too large for memory is an out-of-memory error.
 pub fn range(start: i64, stop: i64) -> List<i64> {

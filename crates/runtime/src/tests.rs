@@ -95,6 +95,7 @@ fn sorting_is_stable_and_total() {
     assert_eq!(*calls.borrow(), vec![3, 1, 2]);
 }
 use super::*;
+use crate::strings::*;
 
 fn f(x: f64) -> String {
     let mut s = String::new();
@@ -268,12 +269,12 @@ fn lists() {
     );
     assert_eq!(xs.map(Some).as_slice(), &[Some(3), Some(1), Some(4)]);
     assert!(xs == List::from_vec(vec![3, 1, 4]) && xs != ys);
-    assert_eq!(max(&ys), Some(5));
-    assert_eq!(min(&ys), Some(1));
-    assert_eq!(max(&List::<i64>::from_vec(vec![])), None);
+    assert_eq!(crate::core::list_max(ys.clone()), Some(5));
+    assert_eq!(crate::core::list_min(ys.clone()), Some(1));
+    assert_eq!(crate::core::list_max(List::<i64>::from_vec(vec![])), None);
     let words: List<Str> = ["b", "a", "c"].iter().map(|s| Str::from(*s)).collect();
-    assert_eq!(max(&words).as_deref(), Some("c"));
-    assert_eq!(min(&words).as_deref(), Some("a"));
+    assert_eq!(crate::core::list_max(words.clone()).as_deref(), Some("c"));
+    assert_eq!(crate::core::list_min(words).as_deref(), Some("a"));
     assert_eq!(range(0, 4).as_slice(), &[0, 1, 2, 3]);
     assert_eq!(range(2, 2).len(), 0);
     assert_eq!(range(5, 2).len(), 0);
@@ -297,29 +298,38 @@ fn float_sum_and_extremes_match_python() {
     assert_eq!(sum_float(&l(&[f64::INFINITY, 1.0])), f64::INFINITY);
     assert!(sum_float(&l(&[f64::INFINITY, f64::NEG_INFINITY])).is_nan());
     // Python: max([1.0, nan]) is 1.0, max([nan, 1.0]) is nan.
-    assert_eq!(max(&l(&[1.0, f64::NAN])), Some(1.0));
-    assert!(max(&l(&[f64::NAN, 1.0])).unwrap().is_nan());
+    assert_eq!(crate::core::list_max(l(&[1.0, f64::NAN])), Some(1.0));
+    assert!(crate::core::list_max(l(&[f64::NAN, 1.0])).unwrap().is_nan());
 }
 
 #[test]
 fn str_len_counts_code_points() {
-    assert_eq!(str_len(&Str::from("")), 0);
-    assert_eq!(str_len(&Str::from("abc")), 3);
-    assert_eq!(str_len(&Str::from("héllo")), 5);
-    assert_eq!(str_len(&Str::from("日本")), 2);
-    assert_eq!(str_len(&Str::from("👍🏽")), 2);
+    assert_eq!(str_len(Str::from("")), 0);
+    assert_eq!(str_len(Str::from("abc")), 3);
+    assert_eq!(str_len(Str::from("héllo")), 5);
+    assert_eq!(str_len(Str::from("日本")), 2);
+    assert_eq!(str_len(Str::from("👍🏽")), 2);
 }
 
 #[test]
 fn str_search_and_lower() {
     let s = Str::from("Hello World");
     let empty = Str::from("");
-    assert!(str_contains(&s, &empty) && str_startswith(&s, &empty) && str_endswith(&s, &empty));
-    assert!(str_contains(&s, &Str::from("lo W")));
-    assert!(!str_contains(&s, &Str::from("hello")));
-    assert!(str_startswith(&s, &Str::from("Hell")) && !str_startswith(&s, &Str::from("World")));
-    assert!(str_endswith(&s, &Str::from("World")) && !str_endswith(&s, &Str::from("Hell")));
-    assert_eq!(&*str_lower(&Str::from("ÄB")), "äb");
+    assert!(
+        str_contains(s.clone(), empty.clone())
+            && str_startswith(s.clone(), empty.clone())
+            && str_endswith(s.clone(), empty.clone())
+    );
+    assert!(str_contains(s.clone(), Str::from("lo W")));
+    assert!(!str_contains(s.clone(), Str::from("hello")));
+    assert!(
+        str_startswith(s.clone(), Str::from("Hell"))
+            && !str_startswith(s.clone(), Str::from("World"))
+    );
+    assert!(
+        str_endswith(s.clone(), Str::from("World")) && !str_endswith(s.clone(), Str::from("Hell"))
+    );
+    assert_eq!(&*str_lower(Str::from("ÄB")), "äb");
 }
 
 #[test]
@@ -339,14 +349,14 @@ fn slices_clamp_to_the_value() {
     assert_eq!(s(Some(2), None), [3, 4]);
     assert_eq!(s(Some(-5), Some(99)), [1, 2, 3, 4]);
     assert_eq!(s(Some(3), Some(1)), Vec::<i64>::new());
-    assert_eq!(&*str_slice(&Str::from("héllo"), Some(1), Some(3)), "él");
+    assert_eq!(&*str_slice(Str::from("héllo"), Some(1), Some(3)), "él");
 }
 
 #[test]
 fn find_counts_code_points() {
-    assert_eq!(str_find(&Str::from("héllo"), &Str::from("l")), Some(2));
-    assert_eq!(str_find(&Str::from("abc"), &Str::from("")), Some(0));
-    assert_eq!(str_find(&Str::from("abc"), &Str::from("z")), None);
+    assert_eq!(str_find(Str::from("héllo"), Str::from("l")), Some(2));
+    assert_eq!(str_find(Str::from("abc"), Str::from("")), Some(0));
+    assert_eq!(str_find(Str::from("abc"), Str::from("z")), None);
 }
 
 #[test]

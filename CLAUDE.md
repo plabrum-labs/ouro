@@ -22,7 +22,7 @@ Finish what you start; never end with a list of follow-ups. A bug you find on th
 ## Layout
 
 - `crates/compiler/src/`: the compiler. Read `crates/compiler/src/CLAUDE.md` before changing it.
-- `library/`: the shipped Ouro modules (`core`, `orm`, `web`, `json`, `macros`, ...), embedded in the compiler. `next/` holds the next `core` and `dates`.
+- `library/`: the shipped Ouro modules (`core`, `orm`, `web`, `json`, `macros`, ...), embedded in the compiler. `next/` holds the next `dates`.
 - `runtime/`: `ouro_rt`, the crate linked into every program (arithmetic, strings, lists, dates, show, JSON, regex, SQLite and HTTP glue).
 - `syntax/`: `ouro_syntax`, the syntax tree, its schema (`schema.rs`: views, builders, `validate`) and the macro protocol (`macros.rs`). Linked into the compiler, the built-in macros and programs with macro code, never an ordinary program.
 - `builtins/`: the shipped macros compiled to Rust (`generated.rs`, written by `just builtins`).
