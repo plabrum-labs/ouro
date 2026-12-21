@@ -421,3 +421,8 @@ fn a_datetime_reads_its_date() {
         ["expected `str`, found `Date`"]
     );
 }
+
+#[test]
+fn lists_dicts_and_optionals_are_printable() {
+    fns_ok("def f(xs: list[list[str]], d: dict[str, int | None]) -> None:\n    print(xs)\n    print(d)\n    print(f\"{xs} {str(d)}\")\n");
+}

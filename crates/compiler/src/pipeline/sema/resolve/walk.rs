@@ -400,7 +400,7 @@ impl<'a> Resolver<'a> {
                         );
                     } else {
                         self.record_use(span, item.res());
-                        if matches!(item.res(), Res::Func(_)) {
+                        if matches!(item.res(), Res::Func(_) | Res::Value(_)) {
                             self.record_use(whole, item.res());
                         }
                     }

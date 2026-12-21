@@ -43,7 +43,8 @@ pub(crate) struct Reading<'a> {
     pub deferred: bool,
 }
 
-/// `m.x` of a macro's `definition(m.x)`: the module part and the name.
+/// `m.x` of a macro's `definition(m.x)`: the module part and the name. `m` is a
+/// module, or a name imported from or declared in one: `x` is read there.
 fn attr_parts(asked: &Wire) -> Option<(&Wire, &Wire)> {
     match &asked.children[..] {
         [base, name] if asked.kind == Kind::Attr && base.kind == Kind::Name => Some((base, name)),
@@ -65,8 +66,15 @@ fn locate(
                     .map(|_| m)
             })
             .map(|t| (t, asked.text.clone())),
-        Kind::Attr => attr_parts(asked)
-            .and_then(|(b, n)| Some((module_imported(infos, m, &b.text)?, n.text.clone()))),
+        Kind::Attr => attr_parts(asked).and_then(|(b, n)| {
+            let module = module_imported(infos, m, &b.text)
+                .or_else(|| imported(infos, m, &b.text))
+                .or_else(|| {
+                    let declared = done.get(m)?.iter().any(|d| name_of(d) == b.text);
+                    declared.then_some(m)
+                })?;
+            Some((module, n.text.clone()))
+        }),
         _ => return Err("`definition` needs a name, as in `definition(use.on)`".into()),
     };
     let shown = attr_parts(asked).map_or(&asked.text, |(_, n)| &n.text);

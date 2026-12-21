@@ -51,6 +51,10 @@ fn hash_of<K: Nullable>(k: &K) -> u64 {
 }
 
 impl<K, V> Dict<K, V> {
+    pub fn entries(&self) -> &[(K, V)] {
+        &self.inner.entries
+    }
+
     pub fn len(&self) -> i64 {
         self.inner.entries.len() as i64
     }

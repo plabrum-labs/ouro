@@ -58,10 +58,7 @@ fn list_method_errors() {
     };
     assert_eq!(
         fns(&body("xs.filter(fn(x) => x + 1)")),
-        [
-            "expected `bool`, found `int`",
-            "a `list[int]` value can't be printed"
-        ]
+        ["expected `bool`, found `int`"]
     );
     assert_eq!(
         fns(&body("ss.sorted_by(fn(s) => s)")),

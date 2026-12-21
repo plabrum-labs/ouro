@@ -19,7 +19,9 @@ impl Gen<'_> {
         let saved_targets = std::mem::replace(&mut self.targets, vec![None]);
         let saved_caught = std::mem::take(&mut self.caught);
         let saved_tail = std::mem::replace(&mut self.tail, false);
+        let saved_lambda = std::mem::replace(&mut self.in_lambda, true);
         let body = self.expr(l.body());
+        self.in_lambda = saved_lambda;
         self.targets = saved_targets;
         self.caught = saved_caught;
         self.tail = saved_tail;

@@ -138,7 +138,7 @@ impl Gen<'_> {
         }
         let mut vals: Vec<&str> = order.iter().map(|&i| temps[i].as_str()).collect();
         let loc = match self.typed.res.uses.get(&func.span()) {
-            Some(&Res::Func(id)) if self.needs_loc(id) => Some(if self.needs_loc(self.func) {
+            Some(&Res::Func(id)) if self.needs_loc(id) => Some(if self.has_loc() {
                 "__loc".to_string()
             } else {
                 self.loc(inner.span())

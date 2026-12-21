@@ -1,90 +1,64 @@
-//! App-scoped values: created once per program, looked up by name.
+//! The values in scope for one web request: an immutable map from name to value.
 
+use crate::{Func, List, Loc, Str};
 use std::any::Any;
-use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-/// A store of typed values keyed by name. Clones share the same store.
-#[derive(Clone, Default)]
-pub struct AppScope(Rc<RefCell<HashMap<String, Box<dyn Any>>>>);
+/// Name to value. `with` makes a new map; clones share the old one.
+#[derive(Clone, Default, Debug)]
+pub struct Values(Rc<HashMap<String, Rc<dyn Any>>>);
 
-impl AppScope {
-    pub fn new() -> AppScope {
-        AppScope::default()
+impl PartialEq for Values {
+    fn eq(&self, other: &Values) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl crate::Nullable for Values {}
+
+impl Values {
+    pub fn with<T: 'static>(&self, name: &str, value: T) -> Values {
+        let mut map = (*self.0).clone();
+        map.insert(name.to_string(), Rc::new(value));
+        Values(Rc::new(map))
     }
 
-    /// Store `value` under `name` unless the name already holds one.
-    pub fn put<T: 'static>(&self, name: &str, value: T) {
-        self.0
-            .borrow_mut()
-            .entry(name.to_string())
-            .or_insert_with(|| Box::new(value));
-    }
-
-    /// The value under `name`, if there is one of type `T`.
     pub fn get<T: Clone + 'static>(&self, name: &str) -> Option<T> {
-        self.0.borrow().get(name)?.downcast_ref::<T>().cloned()
+        self.0.get(name)?.downcast_ref::<T>().cloned()
     }
+}
 
-    /// The value under `name`, created by `init` the first time.
-    pub fn get_or_init<T: Clone + 'static>(&self, name: &str, init: impl FnOnce() -> T) -> T {
-        if let Some(v) = self.get(name) {
-            return v;
+pub fn values_empty() -> Values {
+    Values::default()
+}
+
+pub fn values_with<T: Clone + 'static>(values: Values, name: Str, value: T) -> Values {
+    values.with(&name, value)
+}
+
+pub fn values_get<T: Clone + 'static>(values: Values, name: Str) -> Option<T> {
+    values.get(&name)
+}
+
+type RequestFn<E> = dyn Fn(Str, Str, List<(Str, Str)>, Str) -> Result<(i64, Str), E>;
+
+/// Serves `handler` on 127.0.0.1:`port`; a status outside 0..=65535 answers 500.
+pub fn serve_http_at<E>(port: i64, handler: Func<RequestFn<E>>, loc: &Loc) -> Result<(), E> {
+    crate::server::serve(port, loc, &mut |method, path, headers, body| {
+        let headers = headers
+            .iter()
+            .map(|(k, v)| (k.as_str().into(), v.as_str().into()));
+        match (handler.0)(method.into(), path.into(), headers.collect(), body.into()) {
+            Ok((status, text)) => (status_code(status), text.to_string()),
+            Err(_) => (500, String::new()),
         }
-        let v = init();
-        self.put(name, v.clone());
-        v
-    }
-
-    pub fn has(&self, name: &str) -> bool {
-        self.0.borrow().contains_key(name)
-    }
+    });
+    Ok(())
 }
 
-thread_local! {
-    static APP: AppScope = AppScope::new();
-}
-
-/// The program's app scope.
-pub fn app() -> AppScope {
-    APP.with(AppScope::clone)
-}
-
-pub fn app_put<T: 'static>(name: &str, value: T) {
-    app().put(name, value);
-}
-
-pub fn app_get<T: Clone + 'static>(name: &str) -> Option<T> {
-    app().get(name)
-}
-
-pub fn app_get_or_init<T: Clone + 'static>(name: &str, init: impl FnOnce() -> T) -> T {
-    app().get_or_init(name, init)
-}
-
-pub fn scope_new() -> AppScope {
-    AppScope::new()
-}
-
-pub fn scope_has(scope: AppScope, name: String) -> bool {
-    scope.has(&name)
-}
-
-pub fn scope_put_int(scope: AppScope, name: String, value: i64) {
-    scope.put(&name, value);
-}
-
-pub fn scope_get_int(scope: AppScope, name: String) -> Option<i64> {
-    scope.get(&name)
-}
-
-pub fn scope_put_text(scope: AppScope, name: String, value: String) {
-    scope.put(&name, value);
-}
-
-pub fn scope_get_text(scope: AppScope, name: String) -> Option<String> {
-    scope.get(&name)
+fn status_code(status: i64) -> u16 {
+    u16::try_from(status).unwrap_or(500)
 }
 
 #[cfg(test)]
@@ -92,20 +66,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn put_keeps_the_first_value() {
-        let s = AppScope::new();
-        s.put("n", 1_i64);
-        s.put("n", 2_i64);
-        assert_eq!(s.get::<i64>("n"), Some(1));
-        assert_eq!(s.get::<String>("n"), None);
-        assert!(!s.has("m"));
+    fn a_status_outside_u16_answers_500() {
+        assert_eq!(status_code(404), 404);
+        assert_eq!(status_code(70000), 500);
+        assert_eq!(status_code(-1), 500);
     }
 
     #[test]
-    fn get_or_init_runs_once_and_clones_share() {
-        let s = AppScope::new();
-        let t = s.clone();
-        assert_eq!(s.get_or_init("a", || 5_i64), 5);
-        assert_eq!(t.get_or_init("a", || 9_i64), 5);
+    fn a_value_of_another_type_reads_as_none() {
+        let v = Values::default().with("n", 1_i64);
+        assert_eq!(v.get::<i64>("n"), Some(1));
+        assert_eq!(v.get::<Str>("n"), None);
+        assert_eq!(v.get::<i64>("m"), None);
+    }
+
+    #[test]
+    fn with_leaves_the_original_unchanged() {
+        let a = Values::default().with("n", 1_i64);
+        let b = a.with("n", 2_i64).with("m", 3_i64);
+        assert_eq!(a.get::<i64>("n"), Some(1));
+        assert_eq!(a.get::<i64>("m"), None);
+        assert_eq!(b.get::<i64>("n"), Some(2));
     }
 }

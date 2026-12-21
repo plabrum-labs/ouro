@@ -40,6 +40,11 @@ impl Gen<'_> {
         self.typed.loc_fns.contains(&f)
     }
 
+    /// Whether `__loc` is in scope: a lambda may outlive the call, so it names its own locations.
+    pub(crate) fn has_loc(&self) -> bool {
+        self.needs_loc(self.func) && !self.in_lambda
+    }
+
     /// The hidden location argument of a call through a contract's trait.
     pub(crate) fn hook_loc_arg(
         &mut self,
@@ -60,7 +65,7 @@ impl Gen<'_> {
     }
 
     fn push_loc_arg(&mut self, span: Span) {
-        let loc = if self.needs_loc(self.func) {
+        let loc = if self.has_loc() {
             "__loc".to_string()
         } else {
             self.loc(span)

@@ -91,3 +91,32 @@ fn an_extern_def_is_one_typed_call_into_the_runtime_module_of_its_file() {
         "{rust}"
     );
 }
+
+#[test]
+fn a_call_in_a_lambda_names_its_own_location_not_the_hidden_one() {
+    use std::path::{Path, PathBuf};
+    let main = PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let src = "from ouro_testlib_loc import connections\n\n\ndef main() -> None:\n    cs = connections([\":memory:\"])\n";
+    let read = |p: &Path| -> Result<String, String> {
+        (p == Path::new("/proj/main.ouro"))
+            .then(|| src.to_string())
+            .ok_or_else(|| "missing".to_string())
+    };
+    let mut map = crate::SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read);
+    let rust = crate::pipeline::codegen::generate(&a.program.tree, &a.typed, &map);
+    let lambda = rust
+        .lines()
+        .find(|l| l.contains("move |v_p: ::ouro_rt::Str|"))
+        .expect("the lambda");
+    assert!(
+        lambda.contains("f_connect(v_p.clone(), &::ouro_rt::Loc {"),
+        "{lambda}"
+    );
+    assert!(!lambda.contains("__loc"), "{lambda}");
+}

@@ -1,0 +1,7 @@
+# A library function whose lambda calls a function that takes the caller's location.
+
+from orm import Database, connect
+
+
+def connections(paths: list[str]) -> list[Database]:
+    return paths.map(fn(p) => connect(p))

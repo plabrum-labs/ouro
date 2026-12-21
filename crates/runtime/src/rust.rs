@@ -10,7 +10,7 @@ pub use crate::dates::{Date, DateTime};
 pub use crate::dicts::Dict;
 pub use crate::iter::Iter;
 pub use crate::lists::List;
-pub use crate::scope::AppScope;
+pub use crate::scope::Values;
 pub use crate::Str;
 
 /// A runtime value library Ouro holds without looking inside: `rust.Row`,

@@ -280,7 +280,7 @@ impl Gen<'_> {
                 let arg_nodes = self.with_defaults(call.span(), args);
                 let args = &arg_nodes.iter().map(v::Arg::of).collect::<Vec<_>>();
                 let loc = self.needs_loc(id).then(|| {
-                    if self.needs_loc(self.func) {
+                    if self.has_loc() {
                         "__loc".to_string()
                     } else {
                         self.loc(call.span())

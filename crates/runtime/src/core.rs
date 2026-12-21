@@ -182,6 +182,15 @@ pub fn show_line<T: crate::Show>(x: T) {
     crate::print(&[&x]);
 }
 
+/// `print(xs)` on a list: `[1, 'a']`.
+pub fn list_text<T: crate::Show>(xs: List<T>) -> crate::Str {
+    crate::to_str(&xs)
+}
+
+pub fn dict_text<K: crate::Show, V: crate::Show>(d: Dict<K, V>) -> crate::Str {
+    crate::to_str(&d)
+}
+
 /// `sum(xs)` on `list[int]`: `0` for an empty list; traps on overflow.
 pub fn int_sum_at(xs: List<i64>, loc: &crate::Loc) -> i64 {
     crate::lists::sum_int(&xs, loc)

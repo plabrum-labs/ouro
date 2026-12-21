@@ -418,3 +418,27 @@ fn datetime_parts_are_local_to_the_offset() {
     assert_eq!(dates::datetime_date(east), Date::of(2026, 2, 14).unwrap());
     assert_eq!(dates::datetime_hour(east), 0);
 }
+
+#[test]
+fn show_quotes_strings_inside_containers() {
+    let strs = |xs: &[&str]| List::from_vec(xs.iter().map(|x| Str::from(*x)).collect::<Vec<_>>());
+    assert_eq!(&*to_str(&strs(&["a", "b"])), "['a', 'b']");
+    assert_eq!(
+        &*to_str(&strs(&["it's", "q\"", "n\n", "\\"])),
+        r#"["it's", 'q"', 'n\n', '\\']"#
+    );
+    assert_eq!(&*to_str(&Str::from("it's")), "it's");
+    assert_eq!(
+        &*to_str(&strs(&["a'\"", "\r\t\x01\x7f"])),
+        r#"['a\'"', '\r\t\x01\x7f']"#
+    );
+    let opts = List::from_vec(vec![Some(Str::from("a")), None]);
+    assert_eq!(&*to_str(&opts), "['a', None]");
+    let dv = Dict::from_vec(vec![(Str::from("k"), Str::from("v"))]);
+    assert_eq!(&*to_str(&dv), "{'k': 'v'}");
+    let nested = List::from_vec(vec![List::from_vec(vec![1i64]), List::from_vec(vec![])]);
+    assert_eq!(&*to_str(&nested), "[[1], []]");
+    let d = Dict::from_vec(vec![(Str::from("a"), Some(1i64)), (Str::from("b"), None)]);
+    assert_eq!(&*to_str(&d), "{'a': 1, 'b': None}");
+    assert_eq!(&*to_str(&(Str::from("x"), 1i64)), "('x', 1)");
+}

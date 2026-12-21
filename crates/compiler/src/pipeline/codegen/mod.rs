@@ -115,6 +115,7 @@ fn generate_with(
         indent: 0,
         tmp: 0,
         func: FuncId(0),
+        in_lambda: false,
         tail: false,
         targets: Vec::new(),
         caught: Vec::new(),
@@ -172,6 +173,7 @@ pub(crate) struct Gen<'a> {
     tmp: usize,
     /// The function being generated.
     pub(crate) func: FuncId,
+    pub(crate) in_lambda: bool,
     /// Whether the current function contains a self tail call (and so is
     /// wrapped in `loop`).
     pub(crate) tail: bool,

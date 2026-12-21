@@ -140,7 +140,7 @@ impl Checker<'_> {
                     format!("{} value can't be printed", article(t)),
                 )
                 .with_note(
-                    "`print` takes `int`, `float`, `bool`, `str`, a type that implements `Display`, and optionals of those",
+                    "`print` takes `int`, `float`, `bool`, `str`, lists, dicts and optionals of those, and a type that implements `Display`",
                 );
                 let d = self.with_value_note(d, arg, t);
                 self.err(d);

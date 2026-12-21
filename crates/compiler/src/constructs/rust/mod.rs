@@ -27,7 +27,7 @@ pub(crate) const NAMES: &[(&str, usize)] = &[
     ("Session", 0),
     ("Row", 0),
     ("Value", 0),
-    ("AppScope", 0),
+    ("Values", 0),
 ];
 
 pub(crate) const PREFIX: &str = "rust.";

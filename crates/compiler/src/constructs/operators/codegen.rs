@@ -36,7 +36,7 @@ impl Gen<'_> {
         }
         let mut args = args.to_vec();
         if self.typed.is_loc_hook(call.contract, call.hook) {
-            args.push(if self.needs_loc(self.func) {
+            args.push(if self.has_loc() {
                 "__loc".to_string()
             } else {
                 self.loc(span)

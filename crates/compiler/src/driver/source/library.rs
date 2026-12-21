@@ -21,6 +21,10 @@ const MODULES: &[(&str, &str)] = &[
         "ouro_testlib",
         include_str!("../../../../../library/ouro_testlib.ouro"),
     ),
+    (
+        "ouro_testlib_loc",
+        include_str!("../../../../../library/ouro_testlib_loc.ouro"),
+    ),
     ("regex", include_str!("../../../../../library/regex.ouro")),
     ("web", include_str!("../../../../../library/web.ouro")),
 ];

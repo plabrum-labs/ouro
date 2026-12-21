@@ -251,6 +251,12 @@ record list[T](rust.List[T]) implements Add[list[T], list[T]], Index[int, T | No
         return list_contains(self, item)
 
 
+# `print(xs)` writes `[1, 2]`, with strings quoted as Python's `repr` does.
+[T: Display] list[T] implements Display:
+    def display(self) -> str:
+        return list_text(self)
+
+
 # `xs.sorted()`, for elements that are `Ord`.
 contract Sorted[T]:
     def sorted(self) -> list[T]
@@ -300,6 +306,12 @@ record dict[K: Eq, V](rust.Dict[K, V]) implements BitOr[dict[K, V], dict[K, V]],
     # The key and value pairs, in insertion order.
     def items(self) -> list[tuple[K, V]]:
         return dict_items(self)
+
+
+# `print(d)` writes `{'a': 1}`.
+[K: Display, V: Display] dict[K, V] implements Display:
+    def display(self) -> str:
+        return dict_text(self)
 
 
 # `for k in d` goes through the keys.
@@ -584,6 +596,12 @@ contract Iterable[T]:
 
 # Writes `x` and a newline. The compiler prints a `Display` value as the runtime shows it.
 private extern def show_line[T: Display](x: T) -> None
+
+
+private extern def list_text[T: Display](xs: list[T]) -> str
+
+
+private extern def dict_text[K: Display, V: Display](d: dict[K, V]) -> str
 
 
 def print[T: Display](x: T) -> None:

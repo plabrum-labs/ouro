@@ -26,6 +26,7 @@ mod orm_glue;
 pub mod regex;
 pub mod rust;
 pub mod scope;
+pub use scope as web;
 pub mod server;
 mod show;
 mod strings;

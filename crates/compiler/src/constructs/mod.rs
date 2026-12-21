@@ -44,3 +44,4 @@ pub mod rust;
 pub mod strings;
 /// Stubs: functions declared with `...` in place of a body.
 pub mod stubs;
+pub mod web;

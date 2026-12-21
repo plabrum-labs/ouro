@@ -1,4 +1,4 @@
-use crate::{out_of_memory, Date, DateTime, Str};
+use crate::{out_of_memory, Date, DateTime, Dict, List, Str};
 use std::fmt::Write as _;
 use std::io::Write as _;
 
@@ -8,6 +8,11 @@ use std::io::Write as _;
 /// it.
 pub trait Show {
     fn show(&self, out: &mut String);
+
+    /// The text inside a container: like `show`, but strings are quoted.
+    fn repr(&self, out: &mut String) {
+        self.show(out);
+    }
 }
 
 impl Show for i64 {
@@ -32,6 +37,32 @@ impl Show for Str {
     fn show(&self, out: &mut String) {
         out.push_str(self);
     }
+
+    fn repr(&self, out: &mut String) {
+        let quote = if self.contains('\'') && !self.contains('"') {
+            '"'
+        } else {
+            '\''
+        };
+        out.push(quote);
+        for c in self.chars() {
+            match c {
+                '\\' => out.push_str("\\\\"),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                c if c == quote => {
+                    out.push('\\');
+                    out.push(c);
+                }
+                c if c < ' ' || c == '\x7f' => {
+                    let _ = write!(out, "\\x{:02x}", c as u32);
+                }
+                c => out.push(c),
+            }
+        }
+        out.push(quote);
+    }
 }
 
 impl Show for () {
@@ -47,6 +78,41 @@ impl<T: Show> Show for Option<T> {
             None => out.push_str("None"),
         }
     }
+
+    fn repr(&self, out: &mut String) {
+        match self {
+            Some(v) => v.repr(out),
+            None => out.push_str("None"),
+        }
+    }
+}
+
+impl<T: Show> Show for List<T> {
+    fn show(&self, out: &mut String) {
+        out.push('[');
+        for (i, x) in self.as_slice().iter().enumerate() {
+            if i > 0 {
+                out.push_str(", ");
+            }
+            x.repr(out);
+        }
+        out.push(']');
+    }
+}
+
+impl<K: Show, V: Show> Show for Dict<K, V> {
+    fn show(&self, out: &mut String) {
+        out.push('{');
+        for (i, (k, v)) in self.entries().iter().enumerate() {
+            if i > 0 {
+                out.push_str(", ");
+            }
+            k.repr(out);
+            out.push_str(": ");
+            v.repr(out);
+        }
+        out.push('}');
+    }
 }
 
 macro_rules! show_tuples {
@@ -59,7 +125,7 @@ macro_rules! show_tuples {
                     if !std::mem::take(&mut first) {
                         out.push_str(", ");
                     }
-                    self.$i.show(out);
+                    self.$i.repr(out);
                 )+
                 out.push(')');
             }

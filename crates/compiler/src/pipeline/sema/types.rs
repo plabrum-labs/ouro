@@ -599,7 +599,10 @@ impl Type {
             Type::Error => true,
             Type::Rust(n, _) => crate::constructs::rust::is_printable(n),
             Type::Named(id, _, args) => args.is_empty() && named(*id),
-            Type::Optional(t) => t.is_printable_with(named, param),
+            Type::Optional(t) | Type::List(t) => t.is_printable_with(named, param),
+            Type::Dict(k, v) => {
+                k.is_printable_with(named, param) && v.is_printable_with(named, param)
+            }
             _ => false,
         }
     }

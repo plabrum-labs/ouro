@@ -119,7 +119,14 @@ fn eq_and_printable() {
     assert!(Type::List(Box::new(rust("i64"))).is_eq(&|_| false, &np));
     assert!(!Type::List(Box::new(rust("f64"))).is_eq(&|_| false, &np));
     assert!(!Type::Tuple(vec![rust("i64"), rust("f64")]).is_eq(&|_| false, &np));
-    assert!(!Type::List(Box::new(rust("i64"))).is_printable_with(&no, &np));
+    let list = |t| Type::List(Box::new(t));
+    assert!(list(list(rust("i64"))).is_printable_with(&no, &np));
+    assert!(!list(rec.clone()).is_printable_with(&no, &np));
+    assert!(
+        Type::Dict(Box::new(rust("Str")), Box::new(opt(rust("i64")))).is_printable_with(&no, &np)
+    );
+    assert!(!Type::Dict(Box::new(rust("Str")), Box::new(rec.clone())).is_printable_with(&no, &np));
+    assert!(!Type::Dict(Box::new(rec), Box::new(rust("Str"))).is_printable_with(&no, &np));
 }
 
 #[test]
