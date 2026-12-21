@@ -161,6 +161,7 @@ impl Expander<'_> {
                 at_use: None,
                 op_span: None,
                 contract: true,
+                blame: None,
             };
             self.expansions.insert(*s, x);
         }
@@ -177,6 +178,7 @@ impl Expander<'_> {
                 at_use: None,
                 op_span: None,
                 contract: true,
+                blame: None,
             },
             macro_src: None,
             diags: Vec::new(),

@@ -32,6 +32,7 @@ from web_actions import (
     action_model,
     check_action,
     check_hook,
+    hook_result,
     dependency_params,
     distinct_params,
     hook_call,
@@ -66,8 +67,8 @@ from web_pages import (
     rows_of_list,
     rows_of_plain,
 )
-from web_routes import plan_router
-from web_syntax import Problem, fresh_locals, fresh_of, no_syntax, type_expr, type_text
+from web_routes import Probe, plan_router
+from web_syntax import Problem, fresh_locals, fresh_of, no_syntax, type_expr
 
 
 record Request:
@@ -376,8 +377,7 @@ private def answer(response: Response) -> tuple[int, str]:
 # with `definition` for the prefix, routes and dependencies. A router with `path`
 # is mounted; one without is the app, which
 # alone takes app-scoped dependencies (its `startup`) and `names=`.
-# Checked here: a need's type matches what its dependency (or `request`, `id`)
-# provides; dependencies don't need each other in a cycle; an app-scoped one
+# Checked here: dependencies don't need each other in a cycle; an app-scoped one
 # needs only app-scoped ones; and the app leaves no route need unprovided.
 macro router(use: Use) -> Syntax:
     try:
@@ -392,12 +392,41 @@ private def build_router(use: Use) -> Syntax raises Problem:
     requests = plan.requests
     startup = plan.startup
     chosen = plan.chosen
+    probes = [stmt for q in plan.probes for stmt in probe_defs(q)]
     layered = quote: layer({routes}, {Syntax.str(plan.prefix)}, [{..requests}], [{..chosen}])
     started = quote: [{..startup}]
     built = router_value(layered, started, plan.names)
     quote template:
         {use.name} = {built}
+        {..probes}
     return template
+
+
+private def supplied_type(q: Probe) -> Syntax:
+    expected = q.expected
+    if expected is not None:
+        return expected
+    if q.param.name == "request":
+        return quote: Request
+    return quote: int
+
+
+# Two defs that call a stub taking the user's parameter with a value of the
+# type supplied, so the checker compares the two types at the user's parameter.
+private def probe_defs(q: Probe) -> list[Syntax]:
+    given = Syntax.fresh("given").text
+    stub = Syntax.fresh("stub").text
+    value = Syntax.fresh("value")
+    wanted = supplied_type(q)
+    blamed = Syntax.blame(value, at=q.param.syntax, note=q.why)
+    call = Syntax.call(Syntax.name(stub), [], [Setting(name=q.param.name, value=blamed, syntax=q.param.syntax)])
+    quote stubbed:
+        def {stub}({..[q.param.syntax]}) -> None:
+            return None
+    quote giving:
+        def {given}({value}: {wanted}) -> None:
+            _ = {call}
+    return [stubbed, giving]
 
 
 private def router_value(routes: Syntax, startup: Syntax, names: Setting | None) -> Syntax:
@@ -463,7 +492,7 @@ private def detail_run(use: Use) -> Syntax raises Problem:
     if acts is not None and not run.params.any(fn(p) => is_model(p, acts.model)):
         raise Problem(
             node=acts.setting.syntax,
-            message="`actions=` offers actions on a `" + type_text(acts.model) + "`: `run` needs a parameter of that type",
+            message="`actions=` offers actions on a `" + type_name(acts.model) + "`: `run` needs a parameter of that type",
         )
     return build_detail(use, run, acts)
 
@@ -809,18 +838,16 @@ private def adapt_action(use: Use, tail: str, hooks: list[Def], run: Def, params
     reads = [stmt for p in params for stmt in read_param(p.name, p.type, locals)]
     available = [h for h in hooks if h.name == "available"]
     disabled = [h for h in hooks if h.name == "disabled"]
-    refusals = [refusal_available(h, tail, locals) for h in available] + [
+    refusals = [stmt for h in available for stmt in refusal_available(h, tail, locals)] + [
         stmt for h in disabled for stmt in refusal_disabled(h, tail, locals)
     ]
     call = hook_call("run_" + tail, run, None, locals)
     value = Syntax.fresh("value")
-    quote made:
-        def made() -> None:
-            {value} = {call}
+    made = hook_result(run, value, quote: ActionResult, "ActionResult", call)
     quote answered:
         return Response.json({value}, deps.names)
     inputs = [p for p in run.params if is_body(run, p)]
-    finish = made.body_of() + [answered]
+    finish = made + [answered]
     for_run = [with_input(i, finish, locals) for i in inputs] if len(inputs) > 0 else finish
     core = refusals + for_run
     body = raised_types(hooks).fold(core, fn(stmts, t) => handled(stmts, t))
@@ -831,24 +858,24 @@ private def adapt_action(use: Use, tail: str, hooks: list[Def], run: Def, params
     return built
 
 
-private def refusal_available(h: Def, tail: str, locals: dict[str, Syntax]) -> Syntax:
+private def refusal_available(h: Def, tail: str, locals: dict[str, Syntax]) -> list[Syntax]:
     call = hook_call("available_" + tail, h, None, locals)
+    ok = Syntax.fresh("ok")
+    bound = hook_result(h, ok, quote: bool, "bool", call)
     quote built:
-        if not {call}:
+        if not {ok}:
             return Response.json(ActionUnavailable(), deps.names, status=403)
-    return built
+    return bound + [built]
 
 
 private def refusal_disabled(h: Def, tail: str, locals: dict[str, Syntax]) -> list[Syntax]:
     call = hook_call("disabled_" + tail, h, None, locals)
     reason = Syntax.fresh("reason")
-    quote got:
-        def got() -> None:
-            {reason} = {call}
+    got = hook_result(h, reason, quote: str | None, "str | None", call)
     quote refused:
         if {reason} is not None:
             return Response.json(ActionDisabled(reason={reason}), deps.names, status=409)
-    return got.body_of() + [refused]
+    return got + [refused]
 
 
 # `stmts` after decoding the body into the local `input`; a decode failure is its response.
@@ -888,18 +915,17 @@ private def state_action(tail: str, asked: list[Def], model: Syntax, params: lis
 private def state_check(h: Def, tail: str, model: Syntax, locals: dict[str, Syntax]) -> list[Syntax]:
     call = hook_call(h.name + "_" + tail, h, model, locals)
     if h.name == "available":
+        ok = Syntax.fresh("ok")
         quote hidden_if:
-            if not {call}:
+            if not {ok}:
                 return ActionState.Hidden
-        return [hidden_if]
+        return hook_result(h, ok, quote: bool, "bool", call) + [hidden_if]
     reason = Syntax.fresh("reason")
-    quote got:
-        def got() -> None:
-            {reason} = {call}
+    got = hook_result(h, reason, quote: str | None, "str | None", call)
     quote shown:
         if {reason} is not None:
             return ActionState.Disabled(reason={reason})
-    return got.body_of() + [shown]
+    return got + [shown]
 
 
 def read_param(name: str, type: Syntax | None, locals: dict[str, Syntax]) -> list[Syntax]:

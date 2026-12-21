@@ -407,6 +407,7 @@ syntax! {
         Reply "result" none { items: many Any }
         Definition "definition" none { items: many Any }
         Pair "pair" none { items: many Any }
+        Blame "blame" "the note" { items: many Any }
         Collected "collected" none { items: many Any }
     }
 

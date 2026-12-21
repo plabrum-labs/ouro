@@ -172,6 +172,8 @@ pub struct Expansion {
     pub op_span: Option<Span>,
     /// Copied from the default hook of this contract, not made by a macro.
     pub contract: bool,
+    /// Inside `Syntax.blame`: errors here are reported at this span, with this note.
+    pub blame: Option<(Span, String)>,
 }
 
 pub(crate) struct Dec<'a> {
@@ -249,6 +251,22 @@ impl Dec<'_> {
     }
 
     pub(crate) fn span(&mut self, at: i64) -> Span {
+        let s = self.plain_span(at);
+        let Some(blame) = self.expansion.blame.clone() else {
+            return s;
+        };
+        let marked = self.fresh(s);
+        let mut x = self
+            .expansions
+            .get(&s)
+            .cloned()
+            .unwrap_or_else(|| self.expansion.clone());
+        x.blame = Some(blame);
+        self.expansions.insert(marked, x);
+        marked
+    }
+
+    fn plain_span(&mut self, at: i64) -> Span {
         if at == ouro_syntax::macros::USER {
             let s = self.fresh(self.use_span);
             let mut origin = self.expansion.clone();
@@ -314,6 +332,9 @@ impl Dec<'_> {
     /// `n` as a tree node of a kind `want` takes, or `None` (reported) when
     /// it is wrong.
     fn take(&mut self, n: &Node, want: Want) -> Option<syntax::Node> {
+        if n.kind == Kind::Blame {
+            return self.blamed(n, want);
+        }
         if n.kind == Kind::Error {
             self.error_node(n);
             return None;
@@ -373,6 +394,22 @@ impl Dec<'_> {
             }
         }
         Some(syntax::Node::new(n.kind, &n.text, kids, span))
+    }
+
+    /// `Syntax.blame(expr, at=node, note=...)`: `expr` as usual, its errors reported at `node`.
+    fn blamed(&mut self, n: &Node, want: Want) -> Option<syntax::Node> {
+        let [expr, at] = &n.children[..] else {
+            self.bad(n, "a blame of an expression and a node");
+            return None;
+        };
+        let target = match usize::try_from(at.at).ok().and_then(|i| self.spans.get(i)) {
+            Some(s) => *s,
+            None => self.plain_span(at.at),
+        };
+        let outer = self.expansion.blame.replace((target, n.text.clone()));
+        let taken = self.take(expr, want);
+        self.expansion.blame = outer;
+        taken
     }
 
     /// The items `c` stands for in a list of `want`: itself, or what a

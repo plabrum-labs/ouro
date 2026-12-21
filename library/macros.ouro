@@ -136,6 +136,7 @@ enum Kind implements Eq:
     Reply
     Definition
     Pair
+    Blame
     Collected
     Def
     Record
@@ -333,6 +334,11 @@ record Syntax:
     # A new local name built from `name`, unique in the program.
     def fresh(name: str) -> Syntax:
         return host_fresh(name)
+
+    # `expr` as it stands, but a type error the checker finds inside it is
+    # reported at `at`, with `note` added.
+    def blame(expr: Syntax, at: Syntax, note: str) -> Syntax:
+        return Syntax(kind=Kind.Blame, text=note, children=[expr, at], at=USER)
 
     # The statements of a quoted `def`: the way to quote lines that bind holes.
     def body_of(self) -> list[Syntax]:
@@ -598,9 +604,13 @@ def bare(t: Syntax) -> Syntax:
     return only
 
 
-# The name a type names: `list` of `list[int]`; "" for a type that isn't a
-# name.
+# The name a type names: `list` of `list[int]`; a union as `A | B`; "" for any
+# other type that isn't a name.
 def type_name(t: Syntax) -> str:
+    if t.kind == Kind.TUnion:
+        return " | ".join([type_name(c) for c in t.children])
+    if t.kind == Kind.TNone:
+        return "None"
     if t.kind != Kind.TName:
         return ""
     return part(t, T_NAME_NAME).text

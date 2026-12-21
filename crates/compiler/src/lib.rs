@@ -66,6 +66,7 @@ fn analyze_file(
     diagnostics.extend(constructs::macros::expand(&mut program, Some(map), root));
     let (typed, sema) = pipeline::sema::analyze_program(&program, &|f| map.text(f), &syntax_errors);
     diagnostics.extend(sema);
+    constructs::macros::blame_diagnostics(&mut diagnostics, &program.expansions);
     constructs::macros::drop_derived_cascades(&mut diagnostics, &program.expansions);
     constructs::macros::label_expansions(&mut diagnostics, &program.expansions);
     diagnostics.sort_by_key(|d| (d.span.file, d.span.start));
@@ -286,6 +287,7 @@ pub fn analyze_project(
         (t, d)
     };
     diagnostics.extend(sema_diags);
+    constructs::macros::blame_diagnostics(&mut diagnostics, &program.expansions);
     constructs::macros::drop_derived_cascades(&mut diagnostics, &program.expansions);
     constructs::macros::label_expansions(&mut diagnostics, &program.expansions);
     diagnostics.sort_by_key(|d| (d.span.file, d.span.start));

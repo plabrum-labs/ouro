@@ -155,6 +155,7 @@ impl Expander<'_> {
             at_use: None,
             op_span: None,
             contract: false,
+            blame: None,
         };
         let made = self.decode(
             &enc,

@@ -34,7 +34,7 @@ from macros import (
 )
 from orm import Condition, Order, SqlValue, never
 from web_actions import ActionsOf, actions_of
-from web_syntax import Problem, dotted, no_syntax, type_text
+from web_syntax import Problem, dotted, no_syntax
 
 
 LISTING_SETTINGS = ["sort", "search", "filters", "actions"]
@@ -63,7 +63,7 @@ private def listed_item(use: Use) -> Syntax raises Problem:
     if type_name(returned) != "list" or len(args) != 1:
         raise Problem(
             node=returned,
-            message="a listing returns `list[T]`, not `" + type_text(returned) + "`: write `-> list[PostItem]`",
+            message="a listing returns `list[T]`, not `" + type_name(returned) + "`: write `-> list[PostItem]`",
         )
     first = args[0] except: raise Problem(node=returned, message="a listing returns `list[T]`")
     return first
@@ -531,9 +531,9 @@ def plan_listing(use: Use) -> ListingPlan raises Problem:
 
 private def check_actions_model(actions: ActionsOf | None, cols: list[Col]) -> None raises Problem:
     first = cols[0] except: return None
-    if actions is None or type_text(actions.model) == first.model.text:
+    if actions is None or type_name(actions.model) == first.model.text:
         return None
     raise Problem(
         node=actions.setting.syntax,
-        message="`actions=` offers actions on `" + type_text(actions.model) + "` rows, but this listing's columns are `" + first.model.text + "`'s",
+        message="`actions=` offers actions on `" + type_name(actions.model) + "` rows, but this listing's columns are `" + first.model.text + "`'s",
     )

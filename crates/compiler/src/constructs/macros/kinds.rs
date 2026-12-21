@@ -13,6 +13,7 @@ const PROTOCOL: &[Kind] = &[
     Kind::Reply,
     Kind::Definition,
     Kind::Pair,
+    Kind::Blame,
     Kind::Collected,
 ];
 

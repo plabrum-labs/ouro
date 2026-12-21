@@ -36,6 +36,27 @@ pub fn drop_derived_cascades(
     }
 }
 
+/// Move each error inside `Syntax.blame(expr, at=node, note=...)` to `node`,
+/// with the note as its label, dropping labels into generated code; the several errors one `expr` makes become one.
+pub fn blame_diagnostics(
+    diags: &mut Vec<crate::driver::diag::Diagnostic>,
+    expansions: &std::collections::HashMap<crate::driver::span::Span, Expansion>,
+) {
+    let mut seen = std::collections::HashSet::new();
+    let moved = std::mem::take(diags);
+    for mut d in moved {
+        let blame = expansions.get(&d.span).and_then(|x| x.blame.as_ref());
+        if let Some((at, note)) = blame {
+            d.span = *at;
+            d.primary_label = Some(note.clone());
+            d.labels.clear();
+        }
+        if blame.is_none() || seen.insert((d.span, d.message.clone())) {
+            diags.push(d);
+        }
+    }
+}
+
 /// Connect each error in code a macro made with the other end: the use,
 /// or the macro code.
 pub fn label_expansions(

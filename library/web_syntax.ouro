@@ -14,7 +14,6 @@ from macros import (
     Param,
     Syntax,
     part,
-    type_args,
     type_name,
 )
 
@@ -39,19 +38,14 @@ def fresh_of(locals: dict[str, Syntax], name: str) -> Syntax:
     return found if found is not None else Syntax.fresh(name)
 
 
-def type_text(t: Syntax) -> str:
-    if t.kind == Kind.TUnion:
-        return " | ".join([type_text(c) for c in t.children])
-    if t.kind == Kind.TNone:
-        return "None"
-    if t.kind != Kind.TName:
-        return "?"
-    parts = type_name(t).split(".")
-    last = parts[len(parts) - 1] except: return "?"
-    args = type_args(t)
-    if len(args) == 0:
-        return last
-    return last + "[" + ", ".join([type_text(a) for a in args]) + "]"
+def same_type(a: Syntax, b: Syntax) -> bool:
+    return last_segment(type_name(a)) == last_segment(type_name(b))
+
+
+private def last_segment(name: str) -> str:
+    parts = name.split(".")
+    last = parts[len(parts) - 1] except: return name
+    return last
 
 
 # The type `t` as an expression: `Post`, `m.Post`.

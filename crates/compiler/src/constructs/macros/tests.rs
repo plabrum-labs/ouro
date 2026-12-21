@@ -171,6 +171,7 @@ fn receive<T>(spans: &[Span], use_span: Span, take: impl FnOnce(&mut Dec) -> T) 
             at_use: None,
             op_span: None,
             contract: false,
+            blame: None,
         },
         macro_src: None,
         diags: Vec::new(),
@@ -482,6 +483,7 @@ fn nodes_built_for_the_user_stand_at_the_use() {
             at_use: None,
             op_span: None,
             contract: false,
+            blame: None,
         },
         macro_src: Some((FileId(2), "macro m")),
         diags: Vec::new(),
@@ -645,6 +647,7 @@ fn spans_of_a_definition_are_copied_each_time_they_come_back() {
             at_use: None,
             op_span: None,
             contract: false,
+            blame: None,
         },
         macro_src: None,
         diags: Vec::new(),
@@ -653,4 +656,78 @@ fn spans_of_a_definition_are_copied_each_time_they_come_back() {
     assert_ne!(dec.span(0), spans[0]);
     assert_eq!(dec.span(1).mark, 2);
     assert_eq!(dec.span(1).mark, 3);
+}
+
+#[test]
+fn a_decoded_blame_marks_the_spans_of_its_expression() {
+    let spans = [
+        Span::new(FileId(0), 0, 3),
+        Span::new(FileId(0), 4, 9),
+        Span::new(FileId(0), 10, 14),
+    ];
+    let mut mark = 0;
+    let mut expansions: HashMap<Span, Expansion> = HashMap::new();
+    let mut dec = Dec {
+        spans: &spans,
+        own: usize::MAX,
+        used: HashSet::new(),
+        use_span: spans[0],
+        next_mark: &mut mark,
+        expansions: &mut expansions,
+        expansion: Expansion {
+            macro_name: "test".into(),
+            code: None,
+            at_use: None,
+            op_span: None,
+            contract: false,
+            blame: None,
+        },
+        macro_src: None,
+        diags: Vec::new(),
+    };
+    let inner = Node::leaf(Kind::Name, "v", 1);
+    let at = Node::leaf(Kind::Name, "p", 2);
+    let blame = Node::new(Kind::Blame, "why", vec![inner, at], 0);
+    let out = dec.expr(&blame);
+    assert!(dec.diags.is_empty(), "{:#?}", dec.diags);
+    assert_eq!(out.kind, Kind::Name);
+    assert_ne!(out.span, spans[1]);
+    assert_eq!((out.span.start, out.span.end), (4, 9));
+    let x = &expansions[&out.span];
+    assert_eq!(x.blame, Some((spans[2], "why".to_string())));
+}
+
+#[test]
+fn blame_diagnostics_moves_errors_to_the_blamed_node_with_the_note() {
+    use crate::driver::diag::Diagnostic;
+    let at = Span::new(FileId(0), 10, 14);
+    let a = Span::new(FileId(0), 4, 9).marked(1);
+    let b = Span::new(FileId(0), 5, 6).marked(2);
+    let plain = Span::new(FileId(0), 20, 25);
+    let x = Expansion {
+        macro_name: "test".into(),
+        code: None,
+        at_use: None,
+        op_span: None,
+        contract: false,
+        blame: Some((at, "why".to_string())),
+    };
+    let expansions = HashMap::from([(a, x.clone()), (b, x)]);
+    let mut diags = vec![
+        Diagnostic::error(a, "expected `int`, found `str`"),
+        Diagnostic::error(b, "expected `int`, found `str`"),
+        Diagnostic::error(plain, "other"),
+    ];
+    super::blame_diagnostics(&mut diags, &expansions);
+    let found: Vec<_> = diags
+        .iter()
+        .map(|d| (d.span, d.message.as_str(), d.primary_label.clone()))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (at, "expected `int`, found `str`", Some("why".to_string())),
+            (plain, "other", None),
+        ]
+    );
 }

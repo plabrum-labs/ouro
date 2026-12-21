@@ -392,6 +392,10 @@ fn as_type(v: Node) -> Node {
 /// The name a value stands for in a name's place: a name or a string, or
 /// the name of a declaration, field or parameter.
 fn name_text(v: &Node) -> Option<&str> {
+    let v = match (v.kind, &v.children[..]) {
+        (Kind::Blame, [inner, _]) => inner,
+        _ => v,
+    };
     match v.kind {
         Kind::Name | Kind::Str | Kind::PlainStr => Some(&v.text),
         _ => view_slot(v, "name")

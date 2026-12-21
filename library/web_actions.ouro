@@ -17,7 +17,7 @@ from macros import (
     type_args,
     type_name,
 )
-from web_syntax import Problem, last_name, literal_arg, fresh_of, type_text
+from web_syntax import Problem, last_name, literal_arg, fresh_of, same_type
 
 
 ACTION_SETTINGS = ["label", "icon", "confirm", "priority", "tool"]
@@ -74,8 +74,7 @@ def check_action(use: Use) -> None raises Problem:
 
 
 def check_hook(h: Def, returns: str) -> None raises Problem:
-    declared = h.returns
-    if declared is None or type_text(declared) != returns:
+    if h.returns is None:
         raise Problem(node=h.syntax, message="`" + h.name + "` must return `" + returns + "`")
     return None
 
@@ -99,7 +98,18 @@ def distinct_params(ps: list[Param]) -> list[Param]:
 
 def is_model(p: Param, model: Syntax) -> bool:
     t = p.type
-    return t is not None and type_text(t) == type_text(model)
+    return t is not None and same_type(t, model)
+
+
+# `value: wanted = call`, with a wrong return type reported at the hook's return annotation.
+def hook_result(h: Def, value: Syntax, wanted: Syntax, wanted_text: str, call: Syntax) -> list[Syntax]:
+    returned = h.returns
+    at = returned if returned is not None else h.syntax
+    blamed = Syntax.blame(call, at=at, note="`" + h.name + "` must return `" + wanted_text + "`")
+    quote built:
+        def built() -> None:
+            {value}: {wanted} = {blamed}
+    return built.body_of()
 
 
 def hook_call(name: str, h: Def, model: Syntax | None, locals: dict[str, Syntax]) -> Syntax:

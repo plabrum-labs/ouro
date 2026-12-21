@@ -20,15 +20,15 @@ from macros import (
 )
 from web_actions import action_params, action_use, actions_of, distinct_params, group_state_params
 from web_listing import plan_listing
-from web_syntax import Problem, dotted, is_name, last_name, literal_arg, type_text
+from web_syntax import Problem, dotted, is_name, last_name, literal_arg
 
 
 record Dep:
     item: Syntax
     name: str
     app: bool
-    returns: str
-    needs: list[str]
+    returns: Syntax | None
+    needs: list[Param]
     provider: Syntax
 
 
@@ -37,12 +37,15 @@ record Entry:
     label: str
     method: str
     path: str
-    own: list[str]
-    needs: list[str]
+    own: list[Param]
+    needs: list[Param]
 
 
-record Expected:
-    text: str
+# A parameter that a dependency, `request` or `id` supplies; `expected` is the
+# dependency's return type, `None` for `request` and `id`.
+record Probe:
+    param: Param
+    expected: Syntax | None
     why: str
 
 
@@ -107,19 +110,8 @@ private def adapter_of(s: Syntax) -> Syntax:
     return Syntax.name("adapt_" + s.text)
 
 
-private def need_text(p: Param) -> str:
-    if p.type is None:
-        return ""
-    return p.name + ": " + type_text(p.type)
-
-
-private def needs_of(params: list[Param]) -> list[str]:
-    return [t for t in [need_text(p) for p in params] if t != ""]
-
-
-private def need_name(need: str) -> str:
-    first = need.split(":")[0] except: return need
-    return first
+private def needs_of(params: list[Param]) -> list[Param]:
+    return [p for p in params if p.type is not None]
 
 
 private def dependency_of(item: Syntax) -> Dep raises Problem:
@@ -137,14 +129,14 @@ private def dependency_of(item: Syntax) -> Dep raises Problem:
         item=item,
         name=last_name(item),
         app=app,
-        returns="?" if returned is None else type_text(returned),
+        returns=returned,
         needs=needs,
         provider=provider_of(item, needs, app),
     )
 
 
-private def provider_of(item: Syntax, needs: list[str], app: bool) -> Syntax:
-    names = [Syntax.str(need_name(n)) for n in needs]
+private def provider_of(item: Syntax, needs: list[Param], app: bool) -> Syntax:
+    names = [Syntax.str(n.name) for n in needs]
     flag = quote: True
     off = quote: False
     name = Syntax.str(last_name(item))
@@ -153,80 +145,60 @@ private def provider_of(item: Syntax, needs: list[str], app: bool) -> Syntax:
 
 
 # `needs` and, through the providers in `deps`, what those need: the ones nothing in `deps` provides.
-private def unresolved(needs: list[str], deps: list[Dep], guards: list[Dep]) -> list[str]:
-    none: list[str] = []
+private def unresolved(needs: list[Param], deps: list[Dep], guards: list[Dep]) -> list[Param]:
+    none: list[Param] = []
     start = [n for g in guards for n in g.needs] + needs
     reached = reach(start, deps, none)
-    return reached.filter(fn(n) => not deps.any(fn(d) => d.name == need_name(n)))
+    return reached.filter(fn(n) => not deps.any(fn(d) => d.name == n.name))
 
 
-private def reach(needs: list[str], deps: list[Dep], seen: list[str]) -> list[str]:
+private def reach(needs: list[Param], deps: list[Dep], seen: list[Param]) -> list[Param]:
     return needs.fold(seen, fn(acc, n) => reach_one(n, deps, acc))
 
 
-private def reach_one(need: str, deps: list[Dep], seen: list[str]) -> list[str]:
-    if seen.any(fn(s) => need_name(s) == need_name(need)):
+private def reach_one(need: Param, deps: list[Dep], seen: list[Param]) -> list[Param]:
+    if seen.any(fn(s) => s.name == need.name):
         return seen
-    found = deps.find(fn(d) => d.name == need_name(need))
+    found = deps.find(fn(d) => d.name == need.name)
     if found is None:
         return seen + [need]
     return reach(found.needs, deps, seen + [need])
 
 
-private def need_type(need: str) -> str:
-    space = need.find(": ")
-    start = 0 if space is None else space + 2
-    return need[start:]
-
-
-private def expected(name: str, deps: list[Dep]) -> Expected | None:
-    found = deps.find(fn(d) => d.name == name)
+private def probes_of(p: Param, deps: list[Dep]) -> list[Probe]:
+    found = deps.find(fn(d) => d.name == p.name)
     if found is not None:
-        why = "the dependency `" + name + "` returns `" + found.returns + "`"
-        return Expected(text=found.returns, why=why)
-    if name == "request":
-        return Expected(text="Request", why="`request` is always a `Request`")
-    if name == "id":
-        return Expected(text="int", why="`id` is always an `int`")
-    return None
+        returned = found.returns
+        if returned is None:
+            return []
+        return [Probe(param=p, expected=returned, why="the dependency `" + p.name + "` supplies this")]
+    if p.name == "request":
+        return [Probe(param=p, expected=None, why="`request` is always a `Request`")]
+    if p.name == "id":
+        return [Probe(param=p, expected=None, why="`id` is always an `int`")]
+    return []
 
 
-private def check_need(need: str, deps: list[Dep], where: str, node: Syntax) -> None raises Problem:
-    name = need_name(need)
-    have = need_type(need)
-    want = expected(name, deps)
-    if want is None:
-        return None
-    if have == want.text or "?" in have or "?" in want.text:
-        return None
-    raise Problem(
-        node=node,
-        message="`" + name + "` is a `" + have + "` in " + where + ", but " + want.why,
-    )
-
-
-private def check_dep_types(d: Dep, deps: list[Dep]) -> None raises Problem:
-    where = "the dependency `" + d.name + "`"
-    own = [n for n in d.needs if need_name(n) != d.name]
-    _ = [check_need(n, deps, where, d.item) for n in own]
-    return None
+private def dep_probes(d: Dep, deps: list[Dep]) -> list[Probe]:
+    own = [n for n in d.needs if n.name != d.name]
+    return [q for n in own for q in probes_of(n, deps)]
 
 
 private def check_cycle(d: Dep, deps: list[Dep]) -> None raises Problem:
-    none: list[str] = []
-    others = [n for n in d.needs if need_name(n) != d.name]
-    back = [n for n in others if d.name in [need_name(r) for r in reach([n], deps, none)]]
+    none: list[Param] = []
+    others = [n for n in d.needs if n.name != d.name]
+    back = [n for n in others if d.name in [r.name for r in reach([n], deps, none)]]
     first = back[0] except: return None
     raise Problem(
         node=d.item,
-        message="`" + d.name + "` needs itself through `" + need_name(first) + "`",
+        message="`" + d.name + "` needs itself through `" + first.name + "`",
     )
 
 
 private def check_app_dep(d: Dep, deps: list[Dep]) -> None raises Problem:
     if not d.app:
         return None
-    names = [need_name(n) for n in d.needs if need_name(n) != d.name]
+    names = [n.name for n in d.needs if n.name != d.name]
     _ = [check_app_need(d, n, deps) for n in names]
     return None
 
@@ -245,10 +217,9 @@ private def check_app_need(d: Dep, name: str, deps: list[Dep]) -> None raises Pr
 
 private def check_entry(e: Entry, deps: list[Dep], app: bool) -> None raises Problem:
     where = "`" + e.method + " " + e.path + "`"
-    _ = [check_need(n, deps, where, e.item) for n in e.own]
     if not app:
         return None
-    _ = [check_missing(need_name(n), e, where) for n in e.needs]
+    _ = [check_missing(n.name, e, where) for n in e.needs]
     return None
 
 
@@ -393,6 +364,7 @@ record RouterPlan:
     requests: list[Syntax]
     startup: list[Syntax]
     chosen: list[Syntax]
+    probes: list[Probe]
     names: Setting | None
 
 
@@ -409,7 +381,6 @@ def plan_router(use: Use) -> RouterPlan raises Problem:
     reject_app_scoped(deps, guards, path is not None)
     _ = [check_cycle(d, deps) for d in deps]
     _ = [check_app_dep(d, deps) for d in deps]
-    _ = [check_dep_types(d, deps) for d in deps + guards]
     items = items_of(use, "routes")
     if len(items) == 0:
         raise Problem(node=use.syntax, message="`routes=` needs at least one route")
@@ -418,11 +389,13 @@ def plan_router(use: Use) -> RouterPlan raises Problem:
     _ = [check_entry(e, deps, path is None) for e in entries]
     none: list[Entry] = []
     _ = entries.fold(none, fn(seen, e) => unique(seen, e))
+    probes = [q for d in deps + guards for q in dep_probes(d, deps)] + [q for e in entries for n in e.own for q in probes_of(n, deps)]
     return RouterPlan(
         routes=joined([piece_of(i) for i in items]),
         prefix=prefix,
         requests=[d.provider for d in deps if not d.app],
         startup=[d.provider for d in deps if d.app],
         chosen=[g.provider for g in guards],
+        probes=probes,
         names=names,
     )

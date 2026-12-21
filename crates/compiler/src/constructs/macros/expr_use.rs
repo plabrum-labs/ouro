@@ -43,6 +43,7 @@ impl Expander<'_> {
                 at_use: None,
                 op_span: None,
                 contract: false,
+                blame: None,
             };
             let span = e.span;
             let reported = x.clone();

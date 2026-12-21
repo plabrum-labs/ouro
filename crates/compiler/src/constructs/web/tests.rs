@@ -141,7 +141,7 @@ fn a_router_prefixes_its_routes_and_a_parent_reports_what_they_still_need() {
 #[test]
 fn a_router_nests_another_routers_routes_and_names_a_dependency_by_module() {
     let auth = "from deps import dependency\nfrom json import Json\nfrom web import Request\n\n\nrecord User implements Json:\n    id: int\n\n\ndependency me(request: Request) -> User:\n    return User(id=1)\n";
-    let users = "from json import Json\nfrom web import detail, router\n\n\nrecord User implements Json:\n    id: int\n\n\ndetail get_user:\n    def run(me: User) -> User:\n        return me\n\n\nrouter users(path=\"/users\", routes=[get_user])\n";
+    let users = "from auth import User\nfrom web import detail, router\n\n\ndetail get_user:\n    def run(me: User) -> User:\n        return me\n\n\nrouter users(path=\"/users\", routes=[get_user])\n";
     let main = "import auth\nfrom users import users\nfrom web import router\n\n\nrouter app(routes=[*users.routes], dependencies=[auth.me])\n\n\ndef main() -> None:\n    pass\n";
     let (map, a) = project(&[("main", main), ("users", users), ("auth", auth)]);
     let bad: Vec<_> = a.diagnostics.iter().filter(|d| d.is_error()).collect();
@@ -239,19 +239,25 @@ fn id_exists_only_in_a_route_with_an_id_segment() {
 #[test]
 fn a_need_must_have_the_type_its_dependency_returns() {
     let src = format!("{PING}router app(routes=[ping], dependencies=[me])");
-    assert_eq!(
-        router_errors(&src),
-        ["`me` is a `Gone` in `GET /{id}`, but the dependency `me` returns `Post`"]
+    assert_eq!(router_errors(&src), ["expected `Gone`, found `Post`"]);
+}
+
+#[test]
+fn a_mismatched_need_is_reported_at_the_users_parameter() {
+    let src = format!(
+        "from deps import dependency\nfrom json import Json\nfrom web import Request, detail, router\n\n\nrecord Post implements Json:\n    id: int\n\n\nrecord Gone:\n    status: int = 410\n\n\ndependency me(request: Request) -> Post:\n    return Post(id=1)\n\n\n{PING}router app(routes=[ping], dependencies=[me])\n\n\ndef main() -> None:\n    pass\n"
     );
+    let (map, a) = project(&[("main", &src)]);
+    let bad: Vec<_> = a.diagnostics.iter().filter(|d| d.is_error()).collect();
+    assert_eq!(bad.len(), 1, "{bad:?}");
+    let span = bad[0].span;
+    assert_eq!(&map.text(span.file)[span.start..span.end], "me: Gone");
 }
 
 #[test]
 fn a_mounted_router_checks_the_types_of_its_own_names() {
     let src = format!("{PING}router posts(path=\"/p\", routes=[ping], dependencies=[me])");
-    assert_eq!(
-        router_errors(&src),
-        ["`me` is a `Gone` in `GET /p/{id}`, but the dependency `me` returns `Post`"]
-    );
+    assert_eq!(router_errors(&src), ["expected `Gone`, found `Post`"]);
 }
 
 #[test]
@@ -335,6 +341,21 @@ fn an_action_has_only_the_known_hooks() {
 }
 
 #[test]
+fn an_action_hook_returning_the_wrong_type_is_reported_at_its_return_type() {
+    let src = "from deps import Scope, dependency\nfrom json import Json, Names\nfrom web import ActionGroup, ActionResult, Route, Request, Response, action, detail, router\n\n\nrecord Post implements Json:\n    id: int\n\n\npost_actions: ActionGroup[Post] = ActionGroup()\n\n\naction hide on post_actions(label=\"Hide\"):\n    def available(post: Post) -> int:\n        return 1\n\n    def run(post: Post) -> ActionResult:\n        return ActionResult()\n\n\ndef main() -> None:\n    pass\n".to_string();
+    let (map, a) = project(&[("main", &src)]);
+    let bad: Vec<_> = a.diagnostics.iter().filter(|d| d.is_error()).collect();
+    assert_eq!(bad.len(), 1, "{bad:?}");
+    assert_eq!(bad[0].message, "expected `bool`, found `int`");
+    let span = bad[0].span;
+    assert_eq!(&map.text(span.file)[span.start..span.end], "int");
+    assert_eq!(
+        bad[0].primary_label.as_deref(),
+        Some("`available` must return `bool`")
+    );
+}
+
+#[test]
 fn an_action_has_only_the_known_settings() {
     let src = "action hide on post_actions(label=\"Hide\", color=\"red\"):\n    def run(post: Post) -> ActionResult:\n        return ActionResult()\n";
     assert_eq!(
@@ -399,6 +420,14 @@ fn a_listing_needs_a_return_type() {
     assert_eq!(
         listing_errors("listing words():\n    return [Item(id=1)]\n"),
         ["`listing` needs a return type: `-> list[PostItem]`"]
+    );
+}
+
+#[test]
+fn a_listing_message_shows_a_union_return_type() {
+    assert_eq!(
+        listing_errors("listing words() -> Item | None:\n    return None\n"),
+        ["a listing returns `list[T]`, not `Item | None`: write `-> list[PostItem]`"]
     );
 }
 

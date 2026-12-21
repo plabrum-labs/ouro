@@ -262,6 +262,7 @@ impl Expander<'_> {
                 at_use: None,
                 op_span: None,
                 contract: false,
+                blame: None,
             };
             let made = self.decode(&enc, d.span, x, Some(lib.file), ran, |dec, n| dec.decls(n));
             let made_by = &mut self.made_by[self.cur];
@@ -545,6 +546,7 @@ impl Expander<'_> {
             at_use: None,
             op_span: None,
             contract: false,
+            blame: None,
         };
         let stmts = self.decode(&enc, use_span, x, None, ran, |dec, n| {
             dec.stmts(std::slice::from_ref(n))
@@ -558,6 +560,7 @@ impl Expander<'_> {
             at_use: None,
             op_span: None,
             contract: false,
+            blame: None,
         };
         self.expansions.insert(span, made);
         *s.part_mut("else_body") = v::Block::new(span, stmts);
@@ -582,6 +585,7 @@ impl Expander<'_> {
                 at_use: None,
                 op_span: Some(op_span),
                 contract: false,
+                blame: None,
             };
             *e = self.decode(&enc, e.span, x, None, ran, |dec, n| dec.expr(n));
         }
