@@ -549,6 +549,13 @@ impl Gen<'_> {
                 args,
                 None,
             ),
+            Builtin::HostFresh => self.ordered_call(
+                "(|n: ::ouro_rt::Str| crate::__from_node(::ouro_syntax::macros::fresh(&n)))",
+                None,
+                &["name"],
+                args,
+                None,
+            ),
             Builtin::Collect => self.ordered_call(
                 "(|t, i| ::ouro_syntax::macros::collect(crate::__Quote::node(&t), crate::__Quote::node(&i)))",
                 None,

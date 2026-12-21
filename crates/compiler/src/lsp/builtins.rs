@@ -13,6 +13,10 @@ pub fn builtin(b: Builtin) -> (&'static [&'static str], &'static str) {
             &["host_definition(name: Syntax) -> Syntax"],
             "The declaration `name` names, from the compiler. Internal to the `macros` library.",
         ),
+        Builtin::HostFresh => (
+            &["host_fresh(name: str) -> Syntax"],
+            "A new local name built from `name`, unique in the program. Internal to the `macros` library.",
+        ),
         Builtin::Collect => (
             &["collect(target: Syntax | None, item) -> None"],
             "Adds `item` to the compile-time list of the value `target` names: its record's `collected()` field. `item` is code, or a `str`, `int` or `bool`, as in a hole.",

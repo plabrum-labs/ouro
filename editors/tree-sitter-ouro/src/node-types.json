@@ -385,6 +385,10 @@
         "required": true,
         "types": [
           {
+            "type": "hole",
+            "named": true
+          },
+          {
             "type": "identifier",
             "named": true
           },

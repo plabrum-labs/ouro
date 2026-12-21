@@ -56,6 +56,7 @@ pub const MACROS_HOST: &str = "ouro_macros";
 pub enum Builtin {
     Replace,
     HostDefinition,
+    HostFresh,
     /// `collect(target, item)`, from the shipped `macros` module: `item` is
     /// code or a plain value, as in a hole.
     Collect,
@@ -67,7 +68,7 @@ impl Builtin {
     /// The built-in module a built-in lives in, if it isn't global.
     pub fn module(self) -> Option<&'static str> {
         match self {
-            Builtin::HostDefinition | Builtin::Collect => Some(MACROS_HOST),
+            Builtin::HostDefinition | Builtin::HostFresh | Builtin::Collect => Some(MACROS_HOST),
             _ => None,
         }
     }
@@ -77,6 +78,7 @@ impl Builtin {
         match module {
             MACROS_HOST => match name {
                 "host_definition" => Some(Builtin::HostDefinition),
+                "host_fresh" => Some(Builtin::HostFresh),
                 _ => None,
             },
             _ => None,
@@ -87,6 +89,7 @@ impl Builtin {
         match self {
             Builtin::Replace => "replace",
             Builtin::HostDefinition => "host_definition",
+            Builtin::HostFresh => "host_fresh",
             Builtin::Collect => "collect",
         }
     }

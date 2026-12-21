@@ -21,7 +21,7 @@ from json import (
     unknown_keys,
     wire,
 )
-from ouro_macros import host_definition
+from ouro_macros import host_definition, host_fresh
 
 
 # ----- made from crates/syntax/src/schema.rs by `just syntax`; do not edit -----
@@ -330,6 +330,28 @@ record Syntax:
     def name(text: str) -> Syntax:
         return Syntax(kind=Kind.Name, text=text, children=[], at=USER)
 
+    # A new local name built from `name`, unique in the program.
+    def fresh(name: str) -> Syntax:
+        return host_fresh(name)
+
+    # The statements of a quoted `def`: the way to quote lines that bind holes.
+    def body_of(self) -> list[Syntax]:
+        return def_of(self).body
+
+    # A dotted name such as `a.b.c`, as the user's module sees it.
+    def dotted(text: str) -> Syntax:
+        parts = text.split(".")
+        head = parts[0] except: return Syntax.name(text)
+        return parts[1:].fold(
+            Syntax.name(head),
+            fn(base, n) => Syntax(
+                kind=Kind.Attr,
+                text="",
+                children=[base, Syntax.name(n)],
+                at=USER,
+            ),
+        )
+
     # A string literal.
     def str(text: str) -> Syntax:
         return Syntax(kind=Kind.Str, text=text, children=[], at=USER)
@@ -394,10 +416,21 @@ record Def:
             children=[p.syntax for p in ps],
             at=self.syntax.at,
         )
-        kids = [params if i == DECL_PARAMS else c for i, c in enumerate(self.syntax.children)]
-        return def_of(
-            Syntax(kind=self.syntax.kind, text="", children=kids, at=self.syntax.at),
-        )
+        return def_of(with_part(self.syntax, DECL_PARAMS, params))
+
+    # The same function under another name, as the user's module sees it.
+    def renamed(self, name: str) -> Def:
+        return def_of(with_part(self.syntax, DECL_NAME, Syntax.name(name)))
+
+    # The same function returning type `t`.
+    def with_returns(self, t: Syntax) -> Def:
+        return def_of(with_part(self.syntax, DECL_RET, t))
+
+    # The same function with other statements as its body.
+    def with_body(self, stmts: list[Syntax]) -> Def:
+        old = part(self.syntax, DECL_BODY)
+        body = Syntax(kind=Kind.Block, text=old.text, children=stmts, at=old.at)
+        return def_of(with_part(self.syntax, DECL_BODY, body))
 
 
 # A field of a record.
@@ -645,6 +678,12 @@ private def params_of(d: Syntax) -> list[Param]:
     return [param_of(p) for p in part(d, DECL_PARAMS).children if p.kind == Kind.Param]
 
 
+# `d` with its part `i` replaced.
+private def with_part(d: Syntax, i: int, value: Syntax) -> Syntax:
+    kids = [value if j == i else c for j, c in enumerate(d.children)]
+    return Syntax(kind=d.kind, text=d.text, children=kids, at=d.at)
+
+
 private def def_of(d: Syntax) -> Def:
     return Def(
         name=name_of(d),
@@ -747,7 +786,7 @@ private def definition_of(d: Syntax) -> Definition:
 def use_of(u: Syntax) -> Use:
     params = params_of(u)
     body = statements(part(u, DECL_BODY))
-    given_settings = [
+    declared_settings = [
         Setting(name=p.name, value=part(p.syntax, PARAM_DEFAULT), syntax=p.syntax)
         for p in params
         if p.default is not None
@@ -763,7 +802,7 @@ def use_of(u: Syntax) -> Use:
         on=given(part(u, DECL_ON)),
         args=part(u, DECL_ARGS).children,
         params=[p for p in params if p.default is None],
-        settings=given_settings + line_settings,
+        settings=declared_settings + line_settings,
         functions=[def_of(f) for f in members if f.kind == Kind.Def],
         fields=[field_of(f) for f in members if f.kind == Kind.Field],
         returns=given(part(u, DECL_RET)),
@@ -1021,21 +1060,23 @@ macro eq_derive(use: Use) -> Syntax | None:
 
 
 private def let_plain(name: str, value: Syntax) -> Syntax:
-    return Syntax(
-        kind=Kind.Let,
-        text="",
-        children=[name_node(name), absent(-1), value, absent(-1)],
-        at=-1,
-    )
+    quote holder:
+        def holder() -> None:
+            {name_node(name)} = {value}
+    return first_statement(holder)
 
 
 private def let_typed(template: Syntax, name: str, value: Syntax) -> Syntax:
-    return Syntax(
-        kind=Kind.Let,
-        text="",
-        children=[name_node(name), part(template, LET_TY), value, absent(-1)],
-        at=template.at,
-    )
+    ty = part(template, LET_TY)
+    quote holder:
+        def holder() -> None:
+            {name_node(name)}: {ty} = {value}
+    return first_statement(holder)
+
+
+private def first_statement(holder: Syntax) -> Syntax:
+    first = def_of(holder).body[0] except: return holder
+    return first
 
 
 private def wire_key(f: FieldDef) -> Syntax:

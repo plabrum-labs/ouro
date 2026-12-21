@@ -479,9 +479,9 @@ module.exports = grammar({
       $.except_binding,
     ),
 
-    /** `x = e`, `x: T = e`, `_ = e`, `a, b = e`. */
+    /** `x = e`, `x: T = e`, `_ = e`, `a, b = e`; in a quote the name may be a hole. */
     binding: $ => seq(
-      field('name', choice($.identifier, $.target_list)),
+      field('name', choice($.identifier, $.target_list, $.hole)),
       optional(seq(':', field('type', $._type))),
       '=',
       field('value', $.expression),
@@ -559,20 +559,20 @@ module.exports = grammar({
     ),
 
     /** `{n} = value`, a top-level constant named by a hole. */
-    quote_constant: $ => seq(
+    quote_constant: $ => prec(1, seq(
       field('name', $.hole),
       '=',
       field('value', $.expression),
       $._newline,
-    ),
+    )),
 
     /** `{n}: T = default`, a field named by a hole. */
-    quote_field: $ => seq(
+    quote_field: $ => prec(1, seq(
       field('name', $.hole),
       ':',
       field('type', $._type),
       optional(seq('=', field('default', $.expression))),
-    ),
+    )),
 
     /** `quote: e`, code as a value, with `{e}` and `{..es}` holes. */
     quote: $ => seq(

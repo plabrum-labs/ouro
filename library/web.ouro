@@ -68,7 +68,7 @@ from web_pages import (
     rows_of_plain,
 )
 from web_routes import plan_router
-from web_syntax import Problem, let_of, local, named, no_syntax, type_expr, type_text
+from web_syntax import Problem, fresh_locals, fresh_of, no_syntax, type_expr, type_text
 
 
 record Request:
@@ -418,14 +418,19 @@ private def plain_answer(value: Syntax) -> Syntax:
     return built
 
 
-private def detail_answer(value: Syntax, typed: list[Param], acts: ActionsOf | None) -> Syntax:
+private def detail_answer(
+    value: Syntax,
+    typed: list[Param],
+    locals: dict[str, Syntax],
+    acts: ActionsOf | None,
+) -> Syntax:
     if acts is None:
         return plain_answer(value)
     model = acts.model
     row = typed.find(fn(p) => is_model(p, model))
     if row is None:
         return plain_answer(value)
-    object = Syntax.name(local(row.name))
+    object = fresh_of(locals, row.name)
     quote built:
         return Response.json(Acted(item={value}, actions=action_views({acts.group}, deps, {object})), deps.names)
     return built
@@ -473,24 +478,19 @@ private def detail_run(use: Use) -> Syntax raises Problem:
 
 private def build_detail(use: Use, run: Def, acts: ActionsOf | None) -> Syntax:
     typed = [p for p in run.params if p.type is not None]
-    reads = [stmt for p in typed for stmt in read_param(p.name, p.type)]
-    kwargs = [
-        Setting(name=p.name, value=Syntax.name(local(p.name)), syntax=p.syntax) for p in typed
-    ]
+    locals = fresh_locals(typed)
+    reads = [stmt for p in typed for stmt in read_param(p.name, p.type, locals)]
+    kwargs = [Setting(name=p.name, value=fresh_of(locals, p.name), syntax=p.syntax) for p in typed]
     hook = "run_" + use.name
     call = Syntax.call(Syntax.name(hook), [], kwargs)
-    value = Syntax.name(local("value"))
-    absent = Syntax(kind=Kind.Absent, text="", children=[], at=-1)
-    made = Syntax(
-        kind=Kind.Let,
-        text="",
-        children=[value, absent, call, absent],
-        at=call.at,
-    )
-    answered = detail_answer(value, typed, acts)
+    value = Syntax.fresh("value")
+    quote made:
+        def made() -> None:
+            {value} = {call}
+    answered = detail_answer(value, typed, locals, acts)
     raised = part(run.syntax, DECL_RAISES).children[RAISES_TYPES:]
-    body = raised.fold([made, answered], fn(stmts, t) => handled(stmts, t))
-    renamed = named(run.syntax, hook)
+    body = raised.fold(made.body_of() + [answered], fn(stmts, t) => handled(stmts, t))
+    renamed = run.renamed(hook).syntax
     adapter = "adapt_" + use.name
     needs = needs_value(typed, acts)
     group_params = [] if acts is None else group_state_params(acts.group)
@@ -543,15 +543,7 @@ private def build_listing(use: Use) -> Syntax raises Problem:
     probe = listed_probe(item, acts)
     needs = needs_value(deps, acts)
     returned = part(probe, DECL_RET)
-    kids = [
-        Syntax.name(hook) if i == DECL_NAME else (
-            returned if i == DECL_RET else (
-                wrap_returns(c, spec, acts is not None) if i == DECL_BODY else c
-            )
-        )
-        for i, c in enumerate(run.syntax.children)
-    ]
-    renamed = Syntax(kind=run.syntax.kind, text="", children=kids, at=run.syntax.at)
+    renamed = run.renamed(hook).with_returns(returned).with_body([wrap_returns(c, spec, acts is not None) for c in run.body]).syntax
     raised = part(run.syntax, DECL_RAISES).children[RAISES_TYPES:]
     quote built:
         {use.name} = Route(
@@ -617,24 +609,32 @@ private def wrap_returns(n: Syntax, spec: Syntax, acted: bool) -> Syntax:
 
 
 private def listing_adapter(adapter: str, hook: str, typed: list[Param], deps: list[Param], inputs: list[Param], raised: list[Syntax], acts: ActionsOf | None) -> Syntax:
-    reads = [stmt for p in deps for stmt in read_param(p.name, p.type)]
-    kwargs = [Setting(name=p.name, value=Syntax.name(local(p.name)), syntax=p.syntax) for p in typed]
-    body_name = Syntax.name(local("list_body"))
+    locals = fresh_locals(typed)
+    reads = [stmt for p in deps for stmt in read_param(p.name, p.type, locals)]
+    kwargs = [Setting(name=p.name, value=fresh_of(locals, p.name), syntax=p.syntax) for p in typed]
+    body_name = Syntax.fresh("list_body")
+    value_name = Syntax.fresh("list_value")
+    page_name = Syntax.fresh("list_page")
     extra = [Syntax.str(p.name) for p in inputs]
-    made = let_of("list_value", Syntax.call(Syntax.name(hook), [], kwargs))
-    value_name = Syntax.name(local("list_value"))
+    call = Syntax.call(Syntax.name(hook), [], kwargs)
     plain = quote: {value_name}.page({body_name}, deps.names, [{..extra}])
-    paged = let_of("list_page", plain if acts is None else acted_page_call(value_name, body_name, extra, acts))
+    page = plain if acts is None else acted_page_call(value_name, body_name, extra, acts)
+    quote made:
+        def made() -> None:
+            {value_name} = {call}
+            {page_name} = {page}
     quote answered:
-        return Response.json({Syntax.name(local("list_page"))}, deps.names)
-    inner = raised.fold([made, paged, answered], fn(stmts, t) => handled(stmts, t))
-    got_body = let_of("list_body", quote: body_of(request.body))
-    decoded = [query_input(p, body_name) for p in inputs]
+        return Response.json({page_name}, deps.names)
+    inner = raised.fold(made.body_of() + [answered], fn(stmts, t) => handled(stmts, t))
+    quote got:
+        def got() -> None:
+            {body_name} = body_of(request.body)
+    decoded = [stmt for p in inputs for stmt in query_input(p, body_name, locals)]
     quote built:
         private def {adapter}(deps: Deps, request: Request) -> Response:
             {..reads}
             try:
-                {got_body}
+                {..got.body_of()}
                 {..decoded}
                 {..inner}
             except ValidationError as invalid:
@@ -646,14 +646,17 @@ private def acted_page_call(value: Syntax, body: Syntax, extra: list[Syntax], ac
     return quote: {value}.page({body}, deps.names, [{..extra}], fn(row) => action_views({acts.group}, deps, row))
 
 
-private def query_input(p: Param, body_name: Syntax) -> Syntax:
+private def query_input(p: Param, body_name: Syntax, locals: dict[str, Syntax]) -> list[Syntax]:
     t = p.type
     if t is None:
-        return no_syntax()
+        return []
     member = quote: member_of({body_name}, {Syntax.str(p.name)})
     decoded = quote: {type_expr(t)}.from_json({member}, {Syntax.str(p.name)}, deps.names)
     decode = quote: checked_member({decoded})
-    return let_of(p.name, decode)
+    quote bound:
+        def bound() -> None:
+            {fresh_of(locals, p.name)} = {decode}
+    return bound.body_of()
 
 
 # Whether an action is offered on one row.
@@ -789,7 +792,7 @@ private def build_action(use: Use) -> Syntax raises Problem:
     state_params = distinct_params([p for h in asked for p in dependency_params(h) if not is_model(p, model)])
     route_needs = [Syntax.str(p.name) for p in route_params]
     state_needs = [Syntax.str(p.name) for p in state_params]
-    renamed = [named(h.syntax, h.name + "_" + tail) for h in hooks]
+    renamed = [h.renamed(h.name + "_" + tail).syntax for h in hooks]
     stub = "needs_of_" + group.text + "__" + use.name
     stub_params = [p.syntax for p in route_params]
     adapter = adapt_action(use, tail, hooks, run, route_params)
@@ -828,19 +831,23 @@ private def build_action(use: Use) -> Syntax raises Problem:
 
 
 private def adapt_action(use: Use, tail: str, hooks: list[Def], run: Def, params: list[Param]) -> Syntax:
-    reads = [stmt for p in params for stmt in read_param(p.name, p.type)]
+    locals = fresh_locals(distinct_params(params + [p for h in hooks for p in h.params]))
+    reads = [stmt for p in params for stmt in read_param(p.name, p.type, locals)]
     available = [h for h in hooks if h.name == "available"]
     disabled = [h for h in hooks if h.name == "disabled"]
-    refusals = [refusal_available(h, tail) for h in available] + [
-        stmt for h in disabled for stmt in refusal_disabled(h, tail)
+    refusals = [refusal_available(h, tail, locals) for h in available] + [
+        stmt for h in disabled for stmt in refusal_disabled(h, tail, locals)
     ]
-    call = hook_call("run_" + tail, run, None)
-    made = let_of("value", call)
+    call = hook_call("run_" + tail, run, None, locals)
+    value = Syntax.fresh("value")
+    quote made:
+        def made() -> None:
+            {value} = {call}
     quote answered:
-        return Response.json({Syntax.name(local("value"))}, deps.names)
+        return Response.json({value}, deps.names)
     inputs = [p for p in run.params if is_body(run, p)]
-    finish = [made, answered]
-    for_run = [with_input(i, finish) for i in inputs] if len(inputs) > 0 else finish
+    finish = made.body_of() + [answered]
+    for_run = [with_input(i, finish, locals) for i in inputs] if len(inputs) > 0 else finish
     core = refusals + for_run
     body = raised_types(hooks).fold(core, fn(stmts, t) => handled(stmts, t))
     quote built:
@@ -850,33 +857,38 @@ private def adapt_action(use: Use, tail: str, hooks: list[Def], run: Def, params
     return built
 
 
-private def refusal_available(h: Def, tail: str) -> Syntax:
-    call = hook_call("available_" + tail, h, None)
+private def refusal_available(h: Def, tail: str, locals: dict[str, Syntax]) -> Syntax:
+    call = hook_call("available_" + tail, h, None, locals)
     quote built:
         if not {call}:
             return Response.json(ActionUnavailable(), deps.names, status=403)
     return built
 
 
-private def refusal_disabled(h: Def, tail: str) -> list[Syntax]:
-    call = hook_call("disabled_" + tail, h, None)
-    reason = Syntax.name(local("reason"))
+private def refusal_disabled(h: Def, tail: str, locals: dict[str, Syntax]) -> list[Syntax]:
+    call = hook_call("disabled_" + tail, h, None, locals)
+    reason = Syntax.fresh("reason")
+    quote got:
+        def got() -> None:
+            {reason} = {call}
     quote refused:
         if {reason} is not None:
             return Response.json(ActionDisabled(reason={reason}), deps.names, status=409)
-    return [let_of("reason", call), refused]
+    return got.body_of() + [refused]
 
 
 # `stmts` after decoding the body into the local `input`; a decode failure is its response.
-private def with_input(input: Param, stmts: list[Syntax]) -> Syntax:
+private def with_input(input: Param, stmts: list[Syntax], locals: dict[str, Syntax]) -> Syntax:
     t = input.type
     if t is None:
         return no_syntax()
     decode = quote: {type_expr(t)}.decode(request.body, names=deps.names)
-    got = let_of("input", decode)
+    quote got:
+        def got() -> None:
+            {fresh_of(locals, input.name)} = {decode}
     quote built:
         try:
-            {got}
+            {..got.body_of()}
             {..stmts}
         except ValidationError as invalid:
             return Response.json(invalid, deps.names, status=invalid.status)
@@ -886,8 +898,9 @@ private def with_input(input: Param, stmts: list[Syntax]) -> Syntax:
 private def state_action(tail: str, asked: list[Def], model: Syntax, params: list[Param]) -> Syntax:
     quote hide:
         return ActionState.Hidden
-    reads = [stmt for p in params for stmt in read_or(p.name, p.type, hide)]
-    checks = [stmt for h in asked for stmt in state_check(h, tail, model)]
+    locals = fresh_locals(params)
+    reads = [stmt for p in params for stmt in read_or(p.name, p.type, locals, hide)]
+    checks = [stmt for h in asked for stmt in state_check(h, tail, model, locals)]
     quote offered:
         return ActionState.Offered
     body = raised_types(asked).fold(checks + [offered], fn(stmts, t) => hidden(stmts, t))
@@ -898,57 +911,59 @@ private def state_action(tail: str, asked: list[Def], model: Syntax, params: lis
     return built
 
 
-private def state_check(h: Def, tail: str, model: Syntax) -> list[Syntax]:
-    call = hook_call(h.name + "_" + tail, h, model)
+private def state_check(h: Def, tail: str, model: Syntax, locals: dict[str, Syntax]) -> list[Syntax]:
+    call = hook_call(h.name + "_" + tail, h, model, locals)
     if h.name == "available":
         quote hidden_if:
             if not {call}:
                 return ActionState.Hidden
         return [hidden_if]
-    reason = Syntax.name(local("reason"))
+    reason = Syntax.fresh("reason")
+    quote got:
+        def got() -> None:
+            {reason} = {call}
     quote shown:
         if {reason} is not None:
             return ActionState.Disabled(reason={reason})
-    return [let_of("reason", call), shown]
+    return got.body_of() + [shown]
 
 
-def read_param(name: str, type: Syntax | None) -> list[Syntax]:
+def read_param(name: str, type: Syntax | None, locals: dict[str, Syntax]) -> list[Syntax]:
     quote failed:
         return Response(status=500, body="")
-    return read_or(name, type, failed)
+    return read_or(name, type, locals, failed)
 
 
 # The read of a parameter from the deps; `missing` is what to do without it.
-def read_or(name: str, type: Syntax | None, missing: Syntax) -> list[Syntax]:
+def read_or(
+    name: str,
+    type: Syntax | None,
+    locals: dict[str, Syntax],
+    missing: Syntax,
+) -> list[Syntax]:
     if type is None:
         return []
-    absent = Syntax(kind=Kind.Absent, text="", children=[], at=-1)
+    bound = fresh_of(locals, name)
     fetched = quote: deps.get({Syntax.str(name)})
-    got = Syntax(
-        kind=Kind.Let,
-        text="",
-        children=[Syntax.name(local(name)), optional(type), fetched, absent],
-        at=type.at,
-    )
-    quote check:
-        if {Syntax.name(local(name))} is None:
-            {missing}
-    return [got, check]
+    quote reads:
+        def reads() -> None:
+            {bound}: {optional(type)} = {fetched}
+            if {bound} is None:
+                {missing}
+    return reads.body_of()
 
 
 # `try: stmts` with an arm for the error type, built node by node: a hole
 # can't name a type of the user's module in an `except` pattern.
 def handled(stmts: list[Syntax], error_type: Syntax) -> list[Syntax]:
     name = type_name(error_type)
-    d = definition(
-        Syntax(kind=Kind.Name, text=name, children=[], at=error_type.at),
-    )
+    d = definition(Syntax.dotted(name))
     fields = d.fields
     has_status = fields is not None and fields.any(
         fn(f) => f.name == "status" and type_name(f.type) == "int",
     )
     json = d.implements.any(fn(c) => type_name(c) == "Json")
-    bound = Syntax.name(local("err"))
+    bound = Syntax.fresh("err")
     quote status_only:
         return Response(status={bound}.status, body="")
     quote as_json:
@@ -957,27 +972,31 @@ def handled(stmts: list[Syntax], error_type: Syntax) -> list[Syntax]:
         return Response(status=500, body="")
     with_body = as_json if json else status_only
     reply = with_body if has_status else unknown
-    return caught(stmts, error_type, reply)
+    return caught(stmts, error_type, reply, bound)
 
 
 # An action's state can't fail: an error its hooks raise hides the action.
 def hidden(stmts: list[Syntax], error_type: Syntax) -> list[Syntax]:
     quote reply:
         return ActionState.Hidden
-    return caught(stmts, error_type, reply)
+    return caught(stmts, error_type, reply, Syntax.fresh("err"))
 
 
-private def caught(stmts: list[Syntax], error_type: Syntax, reply: Syntax) -> list[Syntax]:
+private def caught(
+    stmts: list[Syntax],
+    error_type: Syntax,
+    reply: Syntax,
+    bound: Syntax,
+) -> list[Syntax]:
     name = type_name(error_type)
     absent = Syntax(kind=Kind.Absent, text="", children=[], at=-1)
-    named_err = Syntax.name(local("err"))
     ctor = Syntax(
         kind=Kind.PCtor,
         text="",
         children=[Syntax.name(name), absent, absent],
         at=error_type.at,
     )
-    pattern = Syntax(kind=Kind.PAs, text="", children=[ctor, named_err], at=error_type.at)
+    pattern = Syntax(kind=Kind.PAs, text="", children=[ctor, bound], at=error_type.at)
     body = Syntax(kind=Kind.Block, text="", children=stmts, at=error_type.at)
     arm_body = Syntax(kind=Kind.Block, text="", children=[reply], at=error_type.at)
     arm = Syntax(kind=Kind.ExceptArm, text="", children=[pattern, absent, arm_body], at=error_type.at)

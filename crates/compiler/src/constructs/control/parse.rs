@@ -68,7 +68,7 @@ impl Parser<'_> {
         match self.peek().clone() {
             // `x: T = e` needs a name before the `:`; anything else (often
             // a misspelled keyword, as in `iff x:`) is a stray `:`.
-            T::Colon if lhs.kind != Kind::Name => {
+            T::Colon if !matches!(lhs.kind, Kind::Name | Kind::Hole) => {
                 let e = v::ExprStmt::new(lhs.span, lhs);
                 self.line_end_or_skip(e)
             }
@@ -159,7 +159,7 @@ impl Parser<'_> {
     pub(crate) fn bind_target(&mut self, lhs: &Node) -> Option<Node> {
         match lhs.kind {
             Kind::Name if &*lhs.text == "_" => Some(Node::leaf(Kind::Discard, "", lhs.span)),
-            Kind::Name => Some(lhs.clone()),
+            Kind::Name | Kind::Hole => Some(lhs.clone()),
             Kind::ErrorExpr => None,
             Kind::Tuple => {
                 let mut targets = Vec::new();

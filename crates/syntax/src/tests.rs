@@ -76,3 +76,14 @@ fn a_slot_found_by_name_can_be_changed_without_touching_a_shared_copy() {
     assert_eq!(texts(&n), ["a", "b"]);
     assert_eq!(&*changed.part("func").text, "f");
 }
+
+#[test]
+fn fresh_names_take_numbers_from_the_quote_counter() {
+    use super::macros::{counter, fresh, set_counter, USER};
+    set_counter(7);
+    let a = fresh("v");
+    let b = fresh("v");
+    assert_eq!((a.text.as_str(), a.at), ("v__7", USER));
+    assert_eq!(b.text, "v__8");
+    assert_eq!(counter(), 9);
+}

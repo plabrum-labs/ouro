@@ -17,7 +17,7 @@ from macros import (
     type_args,
     type_name,
 )
-from web_syntax import Problem, alongside, last_name, literal_arg, local, type_text
+from web_syntax import Problem, alongside, last_name, literal_arg, fresh_of, type_text
 
 
 ACTION_SETTINGS = ["label", "icon", "confirm", "priority", "tool"]
@@ -102,11 +102,11 @@ def is_model(p: Param, model: Syntax) -> bool:
     return t is not None and type_text(t) == type_text(model)
 
 
-def hook_call(name: str, h: Def, model: Syntax | None) -> Syntax:
+def hook_call(name: str, h: Def, model: Syntax | None, locals: dict[str, Syntax]) -> Syntax:
     kwargs = [
         Setting(
             name=p.name,
-            value=Syntax.name("row") if model is not None and is_model(p, model) else Syntax.name(local(p.name)),
+            value=Syntax.name("row") if model is not None and is_model(p, model) else fresh_of(locals, p.name),
             syntax=p.syntax,
         )
         for p in h.params

@@ -11,6 +11,7 @@ from macros import (
     SPREAD_INNER,
     USER,
     Kind,
+    Param,
     Syntax,
     part,
     type_args,
@@ -27,25 +28,15 @@ def no_syntax() -> Syntax:
     return Syntax(kind=Kind.Absent, text="", children=[], at=-1)
 
 
-def let_of(name: str, value: Syntax) -> Syntax:
-    return Syntax(
-        kind=Kind.Let,
-        text="",
-        children=[Syntax.name(local(name)), no_syntax(), value, no_syntax()],
-        at=value.at,
-    )
+# One fresh local per parameter, made once per macro call.
+def fresh_locals(params: list[Param]) -> dict[str, Syntax]:
+    return {p.name: Syntax.fresh(p.name) for p in params}
 
 
-# The adapter's local for a parameter; the bare name may be the dependency's own.
-def local(name: str) -> str:
-    return "given_" + name
-
-
-# Shared by the `dependency` and `detail` adapters.
-# The declaration `d` under another name.
-def named(d: Syntax, name: str) -> Syntax:
-    kids = [Syntax.name(name) if i == DECL_NAME else c for i, c in enumerate(d.children)]
-    return Syntax(kind=d.kind, text="", children=kids, at=d.at)
+# The local of a parameter in `locals`.
+def fresh_of(locals: dict[str, Syntax], name: str) -> Syntax:
+    found = locals[name]
+    return found if found is not None else Syntax.fresh(name)
 
 
 def type_text(t: Syntax) -> str:
@@ -65,9 +56,7 @@ def type_text(t: Syntax) -> str:
 
 # The type `t` as an expression: `Post`, `m.Post`.
 def type_expr(t: Syntax) -> Syntax:
-    parts = type_name(t).split(".")
-    head = parts[0] except: return Syntax.name(type_name(t))
-    return parts[1:].fold(Syntax.name(head), fn(base, n) => Syntax(kind=Kind.Attr, text="", children=[base, Syntax.name(n)], at=USER))
+    return Syntax.dotted(type_name(t))
 
 
 def dotted(s: Syntax) -> str:
@@ -93,9 +82,8 @@ def last_name(s: Syntax) -> str:
 
 # The name `full` declared next to the value `s`: in its module, or the one it is imported from.
 def alongside(s: Syntax, full: str) -> Syntax:
-    if s.kind == Kind.Attr:
-        return Syntax(kind=Kind.Attr, text="", children=[part(s, ATTR_BASE), Syntax.name(full)], at=s.at)
-    return Syntax(kind=Kind.Attr, text="", children=[s, Syntax.name(full)], at=s.at)
+    parent = part(s, ATTR_BASE) if s.kind == Kind.Attr else s
+    return Syntax.dotted(dotted(parent) + "." + full)
 
 
 def literal_arg(call: Syntax, name: str) -> str | None:

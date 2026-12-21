@@ -76,6 +76,49 @@ macro field_names(use: Use) -> Syntax:
         (identifier)))))
 
 ================================================================================
+A local named by a hole inside a quoted function
+================================================================================
+
+macro m(use: Use) -> Syntax:
+    quote q:
+        def f() -> None:
+            {n} = 1
+            {n}: int = 2
+    return q
+
+--------------------------------------------------------------------------------
+
+(module
+  (macro_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (quote_statement
+        (quote_start)
+        (identifier)
+        (block
+          (function_definition
+            (identifier)
+            (parameters)
+            (none)
+            (block
+              (binding
+                (hole
+                  (identifier))
+                (integer))
+              (binding
+                (hole
+                  (identifier))
+                (type_identifier)
+                (integer))))))
+      (return_statement
+        (identifier)))))
+
+================================================================================
 Macro uses
 ================================================================================
 

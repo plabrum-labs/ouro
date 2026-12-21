@@ -118,7 +118,9 @@ impl<'a> Resolver<'a> {
                             name.span,
                             format!("module `{dotted}` has no name `{}`", name.name),
                         );
-                        if let Some(s) = did_you_mean(&name.name, vec!["host_definition"]) {
+                        if let Some(s) =
+                            did_you_mean(&name.name, vec!["host_definition", "host_fresh"])
+                        {
                             d = d.with_note(format!("did you mean `{s}`?"));
                         }
                         self.diags.push(d);

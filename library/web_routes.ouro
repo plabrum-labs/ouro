@@ -101,16 +101,15 @@ private def reject_app_scoped(deps: list[Dep], guards: list[Dep], mounted: bool)
 # The name `s` names with `head` before its last segment: `auth.me` is `auth.provider_of_me`.
 private def prefixed(s: Syntax, head: str) -> Syntax:
     if s.kind == Kind.Attr:
-        last = Syntax.name(head + part(s, ATTR_NAME).text)
-        return Syntax(kind=Kind.Attr, text="", children=[part(s, ATTR_BASE), last], at=USER)
-    return Syntax(kind=Kind.Name, text=head + s.text, children=[], at=s.at)
+        return Syntax.dotted(dotted(part(s, ATTR_BASE)) + "." + head + part(s, ATTR_NAME).text)
+    return Syntax.name(head + s.text)
 
 
 # `head` + the name of `s`, read where `s` is declared or imported from.
 private def companion(s: Syntax, head: str) -> Syntax:
     if s.kind == Kind.Attr:
         return prefixed(s, head)
-    return Syntax(kind=Kind.Attr, text="", children=[s, Syntax.name(head + s.text)], at=s.at)
+    return Syntax.dotted(dotted(s) + "." + head + s.text)
 
 
 private def need_text(p: Param) -> str:

@@ -5,6 +5,7 @@ use crate::driver::diag::Diagnostic;
 use crate::driver::span::Span;
 use crate::pipeline::sema::checker::*;
 use crate::pipeline::sema::info::ParamSig;
+use crate::pipeline::sema::known::Known;
 use crate::pipeline::sema::resolve::{Builtin, FuncId, Item};
 use crate::pipeline::sema::types::*;
 use crate::pipeline::tree::{bool_value, v, Kind};
@@ -130,11 +131,19 @@ impl Checker<'_> {
             return Type::Error;
         };
         self.typed.uses_syntax = true;
-        if b == Builtin::HostDefinition {
+        if matches!(b, Builtin::HostDefinition | Builtin::HostFresh) {
+            let ty = if b == Builtin::HostFresh {
+                match self.typed.res.known(Known::Str) {
+                    Some(id) => Type::Named(id, "str".into(), Vec::new()),
+                    None => Type::Error,
+                }
+            } else {
+                syntax.clone()
+            };
             let params = [ParamSig {
                 name: "name".into(),
                 span: None,
-                ty: syntax.clone(),
+                ty,
             }];
             self.args(call, b.name(), None, &params, args, &mut None);
             return syntax;

@@ -354,7 +354,7 @@ impl<'a> Resolver<'a> {
                             parts[1].1,
                             format!("module `{module}` has no name `{member}`"),
                         );
-                        let all = ["full_match", "host_definition"];
+                        let all = ["full_match", "host_definition", "host_fresh"];
                         if let Some(s) = did_you_mean(member, all) {
                             d = d.with_note(format!("did you mean `{s}`?"));
                         }

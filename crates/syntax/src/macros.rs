@@ -573,6 +573,13 @@ pub fn collect(target: Node, item: Node) {
     COLLECTED.with(|c| c.borrow_mut().push((target, item)));
 }
 
+/// A new local name `name__k` for the user's module, numbered like quote renames.
+pub fn fresh(name: &str) -> Node {
+    let k = counter();
+    set_counter(k + 1);
+    Node::leaf(Kind::Name, &format!("{name}__{k}"), USER)
+}
+
 /// What `collect` gathered since the last call, oldest first.
 pub fn take_collected() -> Vec<(Node, Node)> {
     COLLECTED.with(|c| std::mem::take(&mut *c.borrow_mut()))

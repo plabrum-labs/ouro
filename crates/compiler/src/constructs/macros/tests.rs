@@ -358,6 +358,20 @@ fn a_quote_can_hold_fields_and_properties_named_by_holes() {
 }
 
 #[test]
+fn a_hole_names_a_local_in_a_quoted_function() {
+    let t = template_of(
+        "macro m(use: Use) -> Syntax:\n    quote q:\n        def f() -> None:\n            {n} = {v}\n    return q\n",
+    );
+    let name = || Hole::One(Node::leaf(Kind::Name, "x", 5));
+    let value = Hole::One(Node::leaf(Kind::Int, "2", 6));
+    let shape = shape_of(&fill(t, vec![name(), value]));
+    assert!(
+        shape.contains("block:(let:(name:x absent: int:2 absent:))"),
+        "{shape}"
+    );
+}
+
+#[test]
 fn a_hole_names_a_keyword_argument() {
     let t = template_of("macro m(use: Use) -> Syntax:\n    return quote: f({k}=1, {..rest})\n");
     assert_eq!(
