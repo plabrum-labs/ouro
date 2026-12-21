@@ -63,7 +63,8 @@ A step passes when the full check passes. **You run the full check once per step
 
 - Use the Agent tool with `model: "sonnet"` for every subagent, except the one planner (see "Planning").
 - **Run one code-changing subagent at a time.** They all share one working tree and one build folder, so parallel runs mix their changes into each other's commits and race in tests. Run subagents in parallel only for read-only work (finding code, answering a question).
-- **Reuse a subagent for a run of similar steps.** When the next step is like the last one (another construct moved the same way), send it to the same subagent with SendMessage instead of starting a fresh one, so it doesn't have to read everything again. Start a fresh one when the kind of work changes or after about five steps.
+- **Start a fresh subagent for every step.** Don't reuse one with SendMessage for a new step: a long-running context is re-read on every call and costs far more than starting fresh. SendMessage is only for fix attempts on the same step (unblocking rule 1).
+- **A subagent that runs out of room hands back.** If one reports its context ran over, commit what passes and give the rest of the step to a fresh subagent, with a short brief of what's done.
 - Point subagents to doc sections by heading, not by line number.
 - Give each subagent exactly what it needs, using the template below. Each subagent starts with no context, so name the files, the functions and the commands.
 - When a subagent reports back, check its work yourself (the diff stats and the test run) before committing. Don't take its report on trust.
@@ -99,6 +100,7 @@ A step passes when the full check passes. **You run the full check once per step
 > - Don't ask questions. If something can't be done within these rules, leave it and report it.
 > - Don't commit, and don't `git add` or `git mv`. Move files with plain `mv`; the manager stages.
 > - Do the work yourself. Don't start subagents.
+> - If your context passes about 200K tokens, stop: leave the tree compiling, and report what's done and what remains.
 >
 > **Report back** in under 15 lines: files created and changed, line counts before and after, the fast check's result, and anything you couldn't do (with the reason).
 
