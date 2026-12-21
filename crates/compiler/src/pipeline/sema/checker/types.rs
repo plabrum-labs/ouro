@@ -65,137 +65,119 @@ impl Checker<'_> {
                     }
                     return t;
                 }
-                let base = match name.text() {
-                    "Date" => Some(Type::Date),
-                    "DateTime" => Some(Type::DateTime),
-                    _ => None,
-                };
-                match base {
-                    Some(ty) if args.is_empty() => ty,
-                    Some(_) => {
-                        if !quiet {
-                            self.err(Diagnostic::error(
-                                t.span(),
-                                format!("`{}` doesn't take type arguments", name.text()),
-                            ));
-                        }
-                        Type::Error
-                    }
-                    None if self
+                if self
+                    .typed
+                    .res
+                    .type_named(t.span().file, name.text())
+                    .is_some()
+                {
+                    let id = self
                         .typed
                         .res
                         .type_named(t.span().file, name.text())
-                        .is_some() =>
-                    {
-                        let id = self
-                            .typed
-                            .res
-                            .type_named(t.span().file, name.text())
-                            .unwrap();
-                        if let TypeKind::Impl(i) = &self.typed.types[id.0 as usize].kind {
-                            if !quiet {
-                                let hint = i.contract.map(|c| {
-                                    Type::Named(
-                                        c,
-                                        self.typed.types[c.0 as usize].name.as_str().into(),
-                                        i.args.clone(),
-                                    )
-                                });
-                                let mut d = Diagnostic::error(
-                                    name.span(),
-                                    format!("`{}` is not a type", name.text()),
-                                );
-                                if let Some(h) = hint {
-                                    d = d.with_note(format!(
-                                        "`{}` is a value of type `{h}`; use that type",
-                                        name.text()
-                                    ));
-                                }
-                                self.err(d);
-                            }
-                            return Type::Error;
-                        }
-                        self.typed.type_refs.insert(name.span(), id);
-                        let nparams = self.typed.types[id.0 as usize].params.len();
-                        let targs: Vec<Type> = args.iter().map(|&a| self.lower(a, quiet)).collect();
-                        if nparams != targs.len() {
-                            if !quiet {
-                                let msg = if nparams == 0 {
-                                    format!("`{}` doesn't take type arguments", name.text())
-                                } else {
-                                    let names: Vec<&str> = self.typed.types[id.0 as usize]
-                                        .params
-                                        .iter()
-                                        .map(|p| p.name.as_str())
-                                        .collect();
-                                    format!(
-                                        "`{}` takes {nparams} type argument{}, as in `{}[{}]`",
-                                        name.text(),
-                                        if nparams == 1 { "" } else { "s" },
-                                        name.text(),
-                                        names.join(", ")
-                                    )
-                                };
-                                self.err(Diagnostic::error(t.span(), msg));
-                            }
-                            return Type::Error;
-                        }
-                        if targs.iter().any(Type::is_error) {
-                            return Type::Error;
-                        }
+                        .unwrap();
+                    if let TypeKind::Impl(i) = &self.typed.types[id.0 as usize].kind {
                         if !quiet {
-                            let spans: Vec<Span> = args.iter().map(|a| a.span()).collect();
-                            self.error_args(id, &targs, &spans);
-                        }
-                        match self.named_type(id) {
-                            Type::Named(i, n, _) => Type::Named(i, n, targs),
-                            other => other,
-                        }
-                    }
-                    None => {
-                        if !quiet {
-                            let d = if name.text() == "set" {
-                                Diagnostic::error(
-                                    name.span(),
-                                    format!("`{}` types aren't supported yet", name.text()),
+                            let hint = i.contract.map(|c| {
+                                Type::Named(
+                                    c,
+                                    self.typed.types[c.0 as usize].name.as_str().into(),
+                                    i.args.clone(),
                                 )
+                            });
+                            let mut d = Diagnostic::error(
+                                name.span(),
+                                format!("`{}` is not a type", name.text()),
+                            );
+                            if let Some(h) = hint {
+                                d = d.with_note(format!(
+                                    "`{}` is a value of type `{h}`; use that type",
+                                    name.text()
+                                ));
+                            }
+                            self.err(d);
+                        }
+                        return Type::Error;
+                    }
+                    self.typed.type_refs.insert(name.span(), id);
+                    let nparams = self.typed.types[id.0 as usize].params.len();
+                    let targs: Vec<Type> = args.iter().map(|&a| self.lower(a, quiet)).collect();
+                    if nparams != targs.len() {
+                        if !quiet {
+                            let msg = if nparams == 0 {
+                                format!("`{}` doesn't take type arguments", name.text())
                             } else {
-                                if name.text() == "Result" {
-                                    self.err(
+                                let names: Vec<&str> = self.typed.types[id.0 as usize]
+                                    .params
+                                    .iter()
+                                    .map(|p| p.name.as_str())
+                                    .collect();
+                                format!(
+                                    "`{}` takes {nparams} type argument{}, as in `{}[{}]`",
+                                    name.text(),
+                                    if nparams == 1 { "" } else { "s" },
+                                    name.text(),
+                                    names.join(", ")
+                                )
+                            };
+                            self.err(Diagnostic::error(t.span(), msg));
+                        }
+                        return Type::Error;
+                    }
+                    if targs.iter().any(Type::is_error) {
+                        return Type::Error;
+                    }
+                    if !quiet {
+                        let spans: Vec<Span> = args.iter().map(|a| a.span()).collect();
+                        self.error_args(id, &targs, &spans);
+                    }
+                    match self.named_type(id) {
+                        Type::Named(i, n, _) => Type::Named(i, n, targs),
+                        other => other,
+                    }
+                } else {
+                    if !quiet {
+                        let d = if name.text() == "set" {
+                            Diagnostic::error(
+                                name.span(),
+                                format!("`{}` types aren't supported yet", name.text()),
+                            )
+                        } else {
+                            if name.text() == "Result" {
+                                self.err(
                                         Diagnostic::error(
                                             name.span(),
                                             "`Result` doesn't exist in Ouro",
                                         )
                                         .with_note("declare what a function can raise: `def f(...) -> T raises E:`"),
                                     );
-                                    return Type::Error;
-                                }
-                                let mut d = Diagnostic::error(
-                                    name.span(),
-                                    format!("unknown type `{}`", name.text()),
-                                );
-                                let builtins = [
-                                    "int", "float", "bool", "str", "None", "list", "tuple", "dict",
-                                ];
-                                let m = self.typed.res.module_of_file(t.span().file);
-                                let scope = &self.typed.res.scopes[m];
-                                let user = scope
-                                    .own
-                                    .iter()
-                                    .chain(&scope.imported)
-                                    .filter(|(_, i)| matches!(i, Item::Type(_)))
-                                    .map(|(n, _)| n.as_str());
-                                if let Some(s) =
-                                    did_you_mean(name.text(), builtins.into_iter().chain(user))
-                                {
-                                    d = d.with_note(format!("did you mean `{s}`?"));
-                                }
-                                d
-                            };
-                            self.err(d);
-                        }
-                        Type::Error
+                                return Type::Error;
+                            }
+                            let mut d = Diagnostic::error(
+                                name.span(),
+                                format!("unknown type `{}`", name.text()),
+                            );
+                            let builtins = [
+                                "int", "float", "bool", "str", "None", "list", "tuple", "dict",
+                            ];
+                            let m = self.typed.res.module_of_file(t.span().file);
+                            let scope = &self.typed.res.scopes[m];
+                            let user = scope
+                                .own
+                                .iter()
+                                .chain(&scope.imported)
+                                .filter(|(_, i)| matches!(i, Item::Type(_)))
+                                .map(|(n, _)| n.as_str());
+                            if let Some(s) =
+                                did_you_mean(name.text(), builtins.into_iter().chain(user))
+                            {
+                                d = d.with_note(format!("did you mean `{s}`?"));
+                            }
+                            d
+                        };
+                        self.err(d);
                     }
+                    Type::Error
                 }
             }
             v::TypeExpr::TUnion(u) => {

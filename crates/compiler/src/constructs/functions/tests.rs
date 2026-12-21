@@ -434,7 +434,7 @@ fn the_caller_evaluates_an_omitted_default() {
         "def f(a: int, b: int = 20 + 1) -> int:\n    return a + b\n\n\ndef main() -> None:\n    print(f(1))\n",
     );
     assert!(
-        rust.contains("f_f((1i64), crate::m1__core_::r_int::f_add((20i64), (1i64), "),
+        rust.contains("f_f((1i64), crate::m2__core_::r_int::f_add((20i64), (1i64), "),
         "{rust}"
     );
 }

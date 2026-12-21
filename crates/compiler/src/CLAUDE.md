@@ -8,9 +8,9 @@
 - `constructs/<name>/`: one folder per language construct, holding its parse, check, codegen, fmt and lsp code.
 - `lsp/`: the language server (`analysis`, `builtins`, `project`, `rpc`, `nav/`).
 
-Older code that mixes constructs is still in `pipeline/` (all of dates, for example). If a construct's folder doesn't have it, grep `pipeline/`.
+Older code that mixes constructs is still in `pipeline/`. If a construct's folder doesn't have it, grep `pipeline/`.
 
-The shipped libraries (`orm`, `web`, `deps`, `regex`, ...) are Ouro in `library/` at the repo root; much of their API is `...` stubs still to be written. `library/core.ouro` is the implicit module every file sees (`bool`, `int`, `float`, `str`, `list` and `dict` as records over Rust values, `Outcome`, `Show`, `Eq`, `Ord`, `Field`, `Iterable`, the operator, conversion, `Index`, `Slice`, `Contains`, `Display`, `Sized` and `Sum` contracts, and the functions `print`, `len`, `sum`, `max`, `min`, `range`, `parse_int`); the compiler finds the few names it relies on through `pipeline/sema/known.rs`. `library/next/` holds the next `dates`, not registered until it replaces the built-in type. `str`, `list`, `dict` and the built-in functions are core's; the compiler keeps only `Type::List`/`Type::Dict` as type constructors and the `Builtin` entries for `replace`, `collect`, `definition`, `full_match` and the date functions. `T: Ord` is satisfied structurally (`Typed::is_ord`: Rust values that order, tuples of `Ord`, records over an `Ord` value) or by a record or enum that declares `implements Ord` (which requires it to print: `Display`, so `T: Ord` values stay printable), which codegen gives `PartialOrd` and the runtime `Key` through its `compare` (`ord_impls`).
+The shipped libraries (`orm`, `web`, `deps`, `regex`, ...) are Ouro in `library/` at the repo root; much of their API is `...` stubs still to be written. `library/core.ouro` is the implicit module every file sees (`bool`, `int`, `float`, `str`, `list` and `dict` as records over Rust values, `Outcome`, `Show`, `Eq`, `Ord`, `Field`, `Iterable`, the operator, conversion, `Index`, `Slice`, `Contains`, `Display`, `Sized` and `Sum` contracts, and the functions `print`, `len`, `sum`, `max`, `min`, `range`, `parse_int`); the compiler finds the few names it relies on through `pipeline/sema/known.rs`. `library/dates.ouro` (`Date`, `DateTime`, `Weekday`, `now`) is implicit too, after the user's modules and before core. `str`, `list`, `dict` and the built-in functions are core's; the compiler keeps only `Type::List`/`Type::Dict` as type constructors and the `Builtin` entries for `replace`, `collect`, `definition`. `T: Ord` is satisfied structurally (`Typed::is_ord`: Rust values that order, tuples of `Ord`, records over an `Ord` value) or by a record or enum that declares `implements Ord` (which requires it to print: `Display`, so `T: Ord` values stay printable), which codegen gives `PartialOrd` and the runtime `Key` through its `compare` (`ord_impls`).
 
 ## A construct folder
 
@@ -38,7 +38,7 @@ Every stage returns its output and its diagnostics, and keeps going after an err
 
 | Ouro | Rust |
 |---|---|
-| `int`, `float`, `bool` (core records over `rust.i64`, ...) | `i64`, `f64`, `bool` |
+| `int`, `float`, `bool`, `Date`, `DateTime` (core and dates records over `rust.i64`, ...) | `i64`, `f64`, `bool`, `ouro_rt::Date`, `ouro_rt::DateTime` |
 | `str` (a core record over `rust.Str`) | `Rc<str>` |
 | `None`, `T \| None` | `()`, `Option<T>` |
 | `list[T]` (a core record over `rust.List[T]`; `Type::List` stays the type, its members come from core via `Typed::decl_of`) | `ouro_rt::List<T>` over `Rc<[T]>` |

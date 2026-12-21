@@ -1,6 +1,6 @@
 # Rules for checking values: each one returns, or raises `Invalid`.
 
-from ouro_regex import full_match
+from regex import InvalidPattern, full_match
 
 
 record Invalid:
@@ -17,8 +17,11 @@ def length(s: str, min_len: int, max_len: int) -> None raises Invalid:
 
 # Requires the whole of `s` to match the regular expression `pattern`.
 def matches(s: str, pattern: str) -> None raises Invalid:
-    if not full_match(s, pattern):
-        raise Invalid(message=f"must match {pattern}")
+    try:
+        if not full_match(s, pattern):
+            raise Invalid(message=f"must match {pattern}")
+    except InvalidPattern as e:
+        raise Invalid(message=e.message)
 
 
 # Requires `low <= x <= high`.

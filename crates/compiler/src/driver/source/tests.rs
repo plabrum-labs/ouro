@@ -36,7 +36,7 @@ fn library_modules_parse_and_import_only_internal_and_library_modules() {
             let (ImportKind::Module(p) | ImportKind::From { path: p, .. }) = &imp.kind;
             let d = p.dotted();
             assert!(
-                d == "ouro_regex" || d == "ouro_macros" || library::source(&d).is_some(),
+                d == "ouro_macros" || library::source(&d).is_some(),
                 "{n} imports only internal and library modules"
             );
         }
@@ -71,8 +71,8 @@ fn library_modules_check_cleanly() {
 }
 
 #[test]
-fn staged_modules_parse_and_are_formatted() {
-    let src = include_str!("../../../../../library/next/dates.ouro");
+fn dates_is_formatted() {
+    let src = crate::driver::source::DATES_SRC;
     let formatted = crate::format_source(src).unwrap_or_else(|d| panic!("{d:?}"));
     assert_eq!(formatted, src, "dates is formatted");
 }

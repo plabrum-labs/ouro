@@ -44,7 +44,7 @@ pub(crate) use crate::constructs::strings::codegen::str_lit;
 use crate::driver::span::{SourceFile, SourceMap, Span};
 use crate::pipeline::sema::exhaust::{TPat, TPatKind};
 use crate::pipeline::sema::resolve::{Builtin, FuncId, LocalId, Res};
-use crate::pipeline::sema::typed::{Access, CallKind, DatePart, ExceptKind};
+use crate::pipeline::sema::typed::{Access, CallKind, ExceptKind};
 use crate::pipeline::sema::types::{DefId, Type, TypeParamId};
 use crate::pipeline::sema::Typed;
 pub(crate) use crate::pipeline::tree::{
@@ -123,8 +123,6 @@ fn generate_with(
         extra_arg: None,
         probe,
         probe_runs: Vec::new(),
-        json: Vec::new(),
-        json_decoded: Vec::new(),
         macro_lib,
     };
     g.program();
@@ -198,12 +196,6 @@ pub(crate) struct Gen<'a> {
     /// For each constant build seen, its index in `const_checks` and the
     /// Rust of its checked build (a `Result`).
     pub(crate) probe_runs: Vec<(usize, String)>,
-    /// The concrete types `encode` and `decode` are called on or reach,
-    /// in the order found; each gets `__json_enc_N` and `__json_dec_N`.
-    pub(crate) json: Vec<Type>,
-    /// The numbers in `json` that `decode` is called on directly: only they
-    /// get a `__json_decode_N` (which raises `ValidationError`).
-    pub(crate) json_decoded: Vec<usize>,
     /// Writing a macro library: its macros, and whether it is the built-in one.
     pub(crate) macro_lib: Option<(Vec<(String, FuncId)>, bool)>,
 }
@@ -257,7 +249,7 @@ impl Gen<'_> {
     }
 
     pub(crate) fn loc(&self, span: Span) -> String {
-        if span.file == crate::driver::source::CORE_FILE {
+        if crate::driver::source::is_implicit(span.file) {
             let (line, col) = self.file.line_col(0);
             return format!("&::ouro_rt::Loc {{ file: __FILE, line: {line}, col: {col} }}");
         }
@@ -285,9 +277,9 @@ impl Gen<'_> {
         let typed = self.typed;
         for m in 0..typed.res.modules.len() {
             self.cur = m;
-            // `core` has no source file; it has nothing that traps.
+            // An implicit module has no source file; it has nothing that traps.
             let file = typed.res.modules[m].file;
-            self.file = if file == crate::driver::source::CORE_FILE {
+            self.file = if crate::driver::source::is_implicit(file) {
                 self.map.file(typed.res.modules[0].file)
             } else {
                 self.map.file(file)
@@ -300,7 +292,6 @@ impl Gen<'_> {
             self.line("}");
         }
         self.file = self.map.file(typed.res.modules[0].file);
-        self.emit_json();
         if typed.uses_syntax || self.macro_lib.is_some() {
             self.emit_syntax();
         }
@@ -457,10 +448,6 @@ impl Gen<'_> {
                 }
                 _ => {}
             }
-        }
-        if self.is_json_library(m) {
-            self.line("");
-            self.json_builtin_impls();
         }
     }
 

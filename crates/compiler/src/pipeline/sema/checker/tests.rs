@@ -397,3 +397,27 @@ fn a_value_type_hides_its_rust_value() {
         ["`bool` is a type, not a value"]
     );
 }
+
+#[test]
+fn dates_are_in_scope_without_an_import() {
+    assert_eq!(
+        diags("def f() -> int:\n    return Date.of(2026, 2, 14)\n"),
+        ["expected `int`, found `Date | None`"]
+    );
+}
+
+#[test]
+fn the_helpers_of_dates_are_private() {
+    assert_eq!(
+        diags("def f() -> None:\n    _ = date_year\n"),
+        ["unknown name `date_year`"]
+    );
+}
+
+#[test]
+fn a_datetime_reads_its_date() {
+    assert_eq!(
+        diags("def f(t: DateTime) -> str:\n    return t.date\n"),
+        ["expected `str`, found `Date`"]
+    );
+}

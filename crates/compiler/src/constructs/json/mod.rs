@@ -1,13 +1,9 @@
-//! `implements Json`: the `Json` contract and its `json_derive` macro live in
-//! `json.ouro`. This folder links the built-in types to their library
-//! functions, checks wire-name clashes, and keeps the older codegen the web
-//! library still uses.
+//! `implements Json`: the `Json` contract, its derive and the implementations
+//! for built-in types live in `json.ouro`; this folder checks wire-name
+//! clashes, writes `parse`/`render`, and the calls in `calls.rs`.
 
+mod calls;
 mod check;
-mod codegen;
-mod decode;
-mod encode;
-mod link;
 pub(crate) mod names;
 #[cfg(test)]
 mod tests;

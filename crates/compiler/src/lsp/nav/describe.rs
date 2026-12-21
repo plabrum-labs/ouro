@@ -60,13 +60,6 @@ pub(super) fn describe(a: &Analysis, span: Span, kwargs: &[KwArg]) -> Found {
     if let Some(&t) = a.typed.type_refs.get(&span) {
         return type_decl(a, t, span);
     }
-    for (s, acc) in a.typed.accesses.iter() {
-        if let Some((fs, name)) = date_field(*s, acc) {
-            if fs == span {
-                return found(crate::lsp::builtins::date_field_hover(name), None);
-            }
-        }
-    }
     if let Some(f) = hook_of_contract(a, span) {
         return f;
     }
@@ -309,7 +302,9 @@ pub(super) fn member(a: &Analysis, m: MemberRef, span: Span) -> Found {
 pub(super) fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
     let info = &a.typed.types[t.0 as usize];
     let decl = v::DeclParts(a.typed.res.type_node(&a.tree, t));
-    let rel = relation(decl).and_then(|r| r.targets().next());
+    let implemented = relation(decl)
+        .map(|r| r.targets().map(type_text).collect::<Vec<_>>().join(", "))
+        .filter(|text| !text.is_empty());
     let name = &info.name;
     let generics = if info.params.is_empty() {
         String::new()
@@ -326,13 +321,13 @@ pub(super) fn type_decl(a: &Analysis, t: DefId, span: Span) -> Found {
                 _ => String::new(),
             };
             let known = r.base.as_ref().is_none_or(|b| !b.is_error());
-            known.then(|| match rel {
-                Some(rel) => format!("record {name}{base} implements {}", type_text(rel)),
+            known.then(|| match implemented {
+                Some(list) => format!("record {name}{base} implements {list}"),
                 None => format!("record {name}{base}"),
             })
         }
-        TypeKind::Enum(_) => Some(match rel {
-            Some(rel) => format!("enum {name} implements {}", type_text(rel)),
+        TypeKind::Enum(_) => Some(match implemented {
+            Some(list) => format!("enum {name} implements {list}"),
             None => format!("enum {name}"),
         }),
         TypeKind::Alias { target } => {

@@ -79,6 +79,9 @@ impl<'a> Resolver<'a> {
                     owner: None,
                 });
                 if !duplicate {
+                    if decl.private().is_some() {
+                        self.res.scopes[m].private.insert(name.clone());
+                    }
                     let item = if node.kind == Kind::Value {
                         Item::Value(id)
                     } else {
@@ -91,6 +94,9 @@ impl<'a> Resolver<'a> {
                 let id = DefId(self.res.type_decls.len() as u32);
                 self.res.type_decls.push(i);
                 if !duplicate && node.kind != Kind::Impl {
+                    if decl.private().is_some() {
+                        self.res.scopes[m].private.insert(name.clone());
+                    }
                     self.res.scopes[m].own.insert(name, Item::Type(id));
                 }
                 for (k, member) in decl.members().items().enumerate() {

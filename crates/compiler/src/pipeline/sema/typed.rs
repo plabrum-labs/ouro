@@ -21,8 +21,6 @@ pub enum Access {
     Value,
     /// A unit case of an enum, as in `Account.SUPPLIES_EXPENSE`.
     Variant(DefId, usize),
-    /// `.year`, `.month` or `.day` of a `Date`.
-    Date(DatePart),
     /// A constant of a contract (`rule.id`, `X.id`, `Self.id`): the
     /// contract and the constant's index.
     ContractConst(DefId, usize),
@@ -31,14 +29,6 @@ pub enum Access {
     /// `Record.field` outside a call: a `Field[Record, T]` for the field's
     /// record and index.
     FieldRef(DefId, usize),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DatePart {
-    Year,
-    Month,
-    Day,
-    Weekday,
 }
 
 /// What a call does, when it isn't a plain function or built-in call.
@@ -54,10 +44,6 @@ pub enum CallKind {
     Method { func: FuncId, receiver: bool },
     /// `replace(inv, f=v)` on a record.
     Replace(DefId),
-    /// `Date.of(y, m, d)`
-    DateOf,
-    /// `DateTime.of(y, mo, d, h, mi, s, offset_minutes)`
-    DateTimeOf,
     /// `Shape.Circle(radius=2.0)`: case `.1` of enum `.0` with a payload.
     Variant(DefId, usize),
     /// `X.hook(args)` where module `X` defines `hook` itself: a direct call.
@@ -318,35 +304,6 @@ impl Typed {
         )
     }
 
-    /// Whether `t` can go on the wire as JSON: scalars, dates, optionals and
-    /// lists of `Json`, records and enums that implement `Json`, records
-    /// wrapping a `Json` value, and type parameters. Tuples and functions
-    /// are not.
-    pub fn is_json(&self, t: &Type) -> bool {
-        match t {
-            Type::Date | Type::DateTime => true,
-            Type::Error | Type::Param(..) => true,
-            Type::Rust(n, _) if matches!(&**n, "i64" | "f64" | "bool" | "Str") => true,
-            Type::None | Type::Tuple(_) | Type::Union(_) | Type::Fn { .. } | Type::Rust(..) => {
-                false
-            }
-            Type::Optional(t) | Type::List(t) => self.is_json(t),
-            Type::Dict(k, v) => self.is_str(k) && self.is_json(v),
-            Type::Named(id, _, args) => {
-                let own = match &self.types[id.0 as usize].kind {
-                    TypeKind::Record(r) => match &r.base {
-                        Some(base) => self.is_json(base),
-                        None => r.json.is_some(),
-                    },
-                    TypeKind::Enum(e) => e.json.is_some(),
-                    TypeKind::Alias { .. } => true,
-                    TypeKind::Contract(_) | TypeKind::Impl(_) => false,
-                };
-                own && args.iter().all(|a| self.is_json(a))
-            }
-        }
-    }
-
     /// Whether `t` is `Ord`: a Rust value that orders (`int`, `float`, `str`,
     /// dates), a tuple of `Ord` types, a record over an `Ord` value, a record
     /// or enum that declares `implements Ord`, or a `T: Ord` parameter.
@@ -373,9 +330,9 @@ impl Typed {
             .is_some_and(|cs| cs.iter().any(|(x, _)| *x == c))
     }
 
-    /// Whether `print`, `str()` and f-strings accept `t`: `str`, dates, and
-    /// the records over a Rust value the runtime prints (`int`, `float`,
-    /// `bool`).
+    /// Whether `print`, `str()` and f-strings accept `t`: `str`, and the
+    /// records over a Rust value the runtime prints (`int`, `float`, `bool`,
+    /// `Date`, `DateTime`).
     pub fn is_printable(&self, t: &Type) -> bool {
         if let Type::Optional(inner) = t {
             return self.is_printable(inner);

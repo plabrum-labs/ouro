@@ -86,12 +86,6 @@ impl Gen<'_> {
                         }
                     }
                     Access::Value => b,
-                    Access::Date(part) => match part {
-                        DatePart::Year => format!("({b}).year()"),
-                        DatePart::Month => format!("({b}).month()"),
-                        DatePart::Day => format!("({b}).day()"),
-                        DatePart::Weekday => format!("({b}).weekday()"),
-                    },
                     Access::Property(f) => {
                         let callee = self.method_path(f);
                         self.loc_arg(f, e.span());
@@ -318,28 +312,6 @@ impl Gen<'_> {
                 let call = self.failing(span, format!("({t}.0)({})", vals.join(", ")));
                 format!("{{ let {t} = {f}; {prelude}{call} }}")
             }
-            CallKind::DateOf => self.ordered_call(
-                "::ouro_rt::Date::of",
-                None,
-                &["year", "month", "day"],
-                args,
-                None,
-            ),
-            CallKind::DateTimeOf => self.ordered_call(
-                "::ouro_rt::DateTime::of",
-                None,
-                &[
-                    "year",
-                    "month",
-                    "day",
-                    "hour",
-                    "minute",
-                    "second",
-                    "offset_minutes",
-                ],
-                args,
-                None,
-            ),
             CallKind::Variant(id, i) => {
                 let typed = self.typed;
                 let v = &typed.enum_info(id).expect("an enum").variants[i];
@@ -568,17 +540,8 @@ impl Gen<'_> {
         }
     }
 
-    pub(crate) fn builtin(&mut self, call: v::Expr, b: Builtin, args: &[v::Arg]) -> String {
+    pub(crate) fn builtin(&mut self, b: Builtin, args: &[v::Arg]) -> String {
         match b {
-            Builtin::Date => unreachable!("`Date(...)` reached codegen"),
-            Builtin::DateTime => unreachable!("`DateTime(...)` reached codegen"),
-            Builtin::FullMatch => {
-                let callee = format!(
-                    "(|s: ::ouro_rt::Str, p: ::ouro_rt::Str| ::ouro_rt::full_match(&s, &p, {}))",
-                    self.loc(call.span())
-                );
-                self.ordered_call(&callee, None, &["s", "pattern"], args, None)
-            }
             Builtin::HostDefinition => self.ordered_call(
                 "(|n| crate::__from_node(::ouro_syntax::macros::definition(crate::__to_node(&n))))",
                 None,
@@ -593,7 +556,6 @@ impl Gen<'_> {
                 args,
                 None,
             ),
-            Builtin::Now => self.ordered_call("::ouro_rt::DateTime::now", None, &[], args, None),
             Builtin::Replace => unreachable!("`replace` is a special call"),
         }
     }

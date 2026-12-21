@@ -2,14 +2,11 @@
 //! over the runtime's JSON parser and writers.
 
 use crate::pipeline::codegen::*;
-use crate::pipeline::sema::types::Type;
+use crate::pipeline::sema::types::{DefId, Type};
 use crate::pipeline::tree::v;
 
 pub(crate) fn is_value_stub(name: &str) -> bool {
-    matches!(
-        name,
-        "parse" | "render" | "camel_text" | "parse_date" | "parse_datetime"
-    )
+    matches!(name, "parse" | "render")
 }
 
 impl Gen<'_> {
@@ -33,18 +30,53 @@ impl Gen<'_> {
                 let loc = self.loc(decl.name().span());
                 (ret, self.json_render_body(&sig.params[0].ty, &loc))
             }
-            "camel_text" => (
-                ret,
-                "::ouro_rt::Str::from(::ouro_rt::json::camel(&v_text))".to_string(),
-            ),
-            "parse_date" => (ret, "::ouro_rt::json::parse_date(&v_text)".to_string()),
-            _ => (ret, "::ouro_rt::json::parse_datetime(&v_text)".to_string()),
+            _ => unreachable!("not a value stub: {name}"),
         };
         self.line(&format!(
             "pub(crate) fn {}({}) -> {ret} {{ {body} }}",
             mangle("f", name),
             params.join(", ")
         ));
+    }
+
+    /// The pieces for building a `ValidationError` from `__ps` and a
+    /// `Problem` from the strings `__a` and `__b`.
+    pub(crate) fn validation_error_parts(&self) -> ErrorParts {
+        let typed = self.typed;
+        let err: DefId = typed
+            .res
+            .scopes
+            .iter()
+            .find_map(|s| s.json)
+            .expect("a Json program has the json module");
+        let m = typed.res.type_module(err);
+        let problem = (0..typed.types.len())
+            .map(|i| DefId(i as u32))
+            .find(|&d| typed.types[d.0 as usize].name == "Problem" && typed.res.type_module(d) == m)
+            .expect("the json module declares Problem");
+        let name = typed.types[err.0 as usize].name.clone();
+        let t = Type::Named(err, name.as_str().into(), Vec::new());
+        let p = self.build(
+            problem,
+            &[
+                "v_path: ::ouro_rt::Str::from(__a)".to_string(),
+                "v_message: ::ouro_rt::Str::from(__b)".to_string(),
+            ],
+            &[],
+        );
+        let e = self.build(
+            err,
+            &[
+                "v_problems: ::ouro_rt::List::from_vec(__ps)".to_string(),
+                "v_status: 422".to_string(),
+            ],
+            &[],
+        );
+        ErrorParts {
+            rust_type: rust_type(&t, typed),
+            problem: p,
+            error: e,
+        }
     }
 
     fn json_parse_body(&self, value: &Type) -> String {
@@ -104,4 +136,10 @@ impl Gen<'_> {
              let mut out = ::std::string::String::new(); w(&mut out, &v_value, &::ouro_rt::json::caller({loc})); ::ouro_rt::Str::from(out)"
         )
     }
+}
+
+pub(crate) struct ErrorParts {
+    pub(crate) rust_type: String,
+    pub(crate) problem: String,
+    pub(crate) error: String,
 }

@@ -9,7 +9,7 @@
 //! tracking the set of live states, so matching never backtracks and takes
 //! time proportional to `len(s) * len(pattern)`.
 
-use crate::{trap, Loc, Str};
+use crate::Str;
 
 // ----- syntax tree -----------------------------------------------------------
 
@@ -341,14 +341,20 @@ pub fn try_full_match(s: &str, pattern: &str) -> Result<bool, String> {
     Ok(current.iter().any(|&pc| matches!(prog[pc], Inst::Match)))
 }
 
-/// The trap message for an invalid pattern.
+/// The message for an invalid pattern.
 pub fn invalid_pattern_message(pattern: &str, reason: &str) -> String {
     format!("invalid pattern \"{pattern}\": {reason}")
 }
 
-/// `ouro_regex.full_match`: does the whole of `s` match `pattern`? Traps on
-/// an invalid pattern.
-pub fn full_match(s: &Str, pattern: &Str, loc: &Loc) -> bool {
-    try_full_match(s, pattern)
-        .unwrap_or_else(|reason| trap(&invalid_pattern_message(pattern, &reason), loc))
+/// `None` when `pattern` is invalid.
+pub fn try_match(s: Str, pattern: Str) -> Option<bool> {
+    try_full_match(&s, &pattern).ok()
+}
+
+/// The message of `InvalidPattern` for an invalid `pattern`; empty for a valid one.
+pub fn pattern_problem(pattern: Str) -> Str {
+    match try_full_match("", &pattern) {
+        Err(reason) => Str::from(invalid_pattern_message(&pattern, &reason)),
+        Ok(_) => Str::from(""),
+    }
 }

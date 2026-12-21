@@ -9,7 +9,7 @@ use crate::pipeline::sema::info::*;
 use crate::pipeline::sema::resolve::did_you_mean;
 use crate::pipeline::sema::resolve::FuncId;
 use crate::pipeline::sema::resolve::Res;
-use crate::pipeline::sema::typed::{Access, CallKind, DatePart, MemberRef};
+use crate::pipeline::sema::typed::{Access, CallKind, MemberRef};
 use crate::pipeline::sema::types::{DefId, Type};
 use crate::pipeline::tree::{member_name, v, Kind, Node, View};
 
@@ -322,26 +322,7 @@ impl Checker<'_> {
                 }
                 Type::Error
             }
-            Type::Date => {
-                let part = match n {
-                    "year" => DatePart::Year,
-                    "month" => DatePart::Month,
-                    "day" => DatePart::Day,
-                    "weekday" => DatePart::Weekday,
-                    _ => {
-                        self.err(
-                            Diagnostic::error(name.span(), format!("`Date` has no field `{n}`"))
-                                .with_note("a `Date` has `.year`, `.month`, `.day` and `.weekday`"),
-                        );
-                        return Type::Error;
-                    }
-                };
-                self.typed.accesses.insert(e.span(), Access::Date(part));
-                self.typed.int()
-            }
-            Type::Optional(inner)
-                if matches!(**inner, Type::Named(..) | Type::Date | Type::DateTime) =>
-            {
+            Type::Optional(inner) if matches!(**inner, Type::Named(..)) => {
                 self.might_be_none(base, &bt);
                 Type::Error
             }

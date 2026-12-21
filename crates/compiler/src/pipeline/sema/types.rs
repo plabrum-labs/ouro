@@ -34,10 +34,6 @@ pub struct TypeParamId(pub u32);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Type {
-    /// A calendar date.
-    Date,
-    /// A calendar date and time of day with a UTC offset.
-    DateTime,
     /// The `None` type, whose only value is `None`.
     None,
     /// `T | None`. Never nested and never `Optional(None)`: build it with
@@ -366,7 +362,7 @@ impl Type {
         param: &dyn Fn(TypeParamId) -> bool,
     ) -> bool {
         match self {
-            Type::Date | Type::DateTime | Type::None | Type::Error => true,
+            Type::None | Type::Error => true,
             Type::Rust(n, _) => crate::constructs::rust::is_eq(n),
             Type::Fn { .. } => false,
             Type::Optional(t) | Type::List(t) => t.is_eq(named, param),
@@ -379,12 +375,11 @@ impl Type {
         }
     }
 
-    /// Whether the type is `Ord` by its own shape: `str`, `Date`,
-    /// `DateTime`, the Rust types that order, and generic parameters
+    /// Whether the type is `Ord` by its own shape: the Rust types that order and generic parameters
     /// `param` accepts. Named types and tuples are `Typed::is_ord`'s.
     pub fn is_ord(&self, param: &dyn Fn(TypeParamId) -> bool) -> bool {
         match self {
-            Type::Date | Type::DateTime | Type::Error => true,
+            Type::Error => true,
             Type::Rust(n, _) => crate::constructs::rust::is_ord(n),
             Type::Param(id, _) => param(*id),
             _ => false,
@@ -601,7 +596,7 @@ impl Type {
     ) -> bool {
         match self {
             Type::Param(id, _) => param(*id),
-            Type::Date | Type::DateTime | Type::Error => true,
+            Type::Error => true,
             Type::Rust(n, _) => crate::constructs::rust::is_printable(n),
             Type::Named(id, _, args) => args.is_empty() && named(*id),
             Type::Optional(t) => t.is_printable_with(named, param),
@@ -724,8 +719,6 @@ pub fn join(a: &Type, b: &Type) -> Option<Type> {
 impl fmt::Display for Type {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Type::Date => f.write_str("Date"),
-            Type::DateTime => f.write_str("DateTime"),
             Type::None => f.write_str("None"),
             Type::Optional(t) if matches!(**t, Type::Fn { .. }) => write!(f, "({t}) | None"),
             Type::Optional(t) => write!(f, "{t} | None"),

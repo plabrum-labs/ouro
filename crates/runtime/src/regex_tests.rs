@@ -1,4 +1,4 @@
-use super::regex::{invalid_pattern_message, try_full_match};
+use super::regex::{invalid_pattern_message, pattern_problem, try_full_match, try_match};
 
 fn m(s: &str, p: &str) -> bool {
     try_full_match(s, p).unwrap_or_else(|e| panic!("{p:?} invalid: {e}"))
@@ -130,4 +130,14 @@ fn no_exponential_blowup() {
     assert!(m(&s, "(a*)*"));
     assert!(!m(&format!("{s}c"), "(a+)+"));
     assert!(start.elapsed().as_secs() < 2);
+}
+
+#[test]
+fn an_invalid_pattern_has_no_match_and_a_problem() {
+    assert_eq!(try_match("a".into(), "(a".into()), None);
+    assert_eq!(try_match("a".into(), "a".into()), Some(true));
+    assert_eq!(
+        &*pattern_problem("(a".into()),
+        "invalid pattern \"(a\": unbalanced `(`"
+    );
 }

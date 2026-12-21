@@ -104,7 +104,7 @@ fn uses_resolve_to_the_right_thing() {
     let src = "\
 def f(n: int) -> int:
     m = n
-    return f(m) + now()
+    return f(m) + replace(n)
 ";
     let (res, diags) = run(src);
     assert!(diags.is_empty());
@@ -125,7 +125,10 @@ def f(n: int) -> int:
             Res::Ctor(d, i) => format!("ctor {}.{}", d.0, i),
         })
         .collect();
-    assert_eq!(kinds, ["local n", "func 0", "local m", "builtin now"]);
+    assert_eq!(
+        kinds,
+        ["local n", "func 0", "local m", "builtin replace", "local n"]
+    );
 }
 
 #[test]

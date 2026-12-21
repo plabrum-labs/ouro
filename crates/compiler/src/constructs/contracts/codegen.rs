@@ -243,8 +243,9 @@ impl Gen<'_> {
                 if forwards_loc {
                     call.push("__loc".into());
                 }
-                let call = relayout(
+                let call = relayout_result(
                     format!("<{on}>::{}({})", mangle("f", &h.name), call.join(", ")),
+                    !sigp.raises.is_empty(),
                     &normal,
                     &layout,
                 );
@@ -472,12 +473,31 @@ impl Gen<'_> {
         for h in &cinfo.hooks {
             let sig = self.trait_sig(cid, h, &cmap);
             let sigp = typed.sigs[h.func.0 as usize].as_ref().expect("a signature");
-            let mut call: Vec<String> = sigp.params.iter().map(|p| mangle("v", &p.name)).collect();
+            let selfish = sigp.params.first().is_some_and(|p| p.name == "self");
+            let mut call: Vec<String> = sigp
+                .params
+                .iter()
+                .enumerate()
+                .map(|(i, p)| {
+                    let v = mangle("v", &p.name);
+                    if i == 0 && selfish {
+                        return v;
+                    }
+                    let (normal, layout) = self.hook_layouts(cid, &p.ty, &cmap, &target);
+                    relayout(v, &layout, &normal)
+                })
+                .collect();
             let body = if let Some(&(_, f)) = imp.funcs.iter().find(|(n, _)| *n == h.name) {
                 if self.needs_loc(f) {
                     call.push("__loc".into());
                 }
-                format!("{}({})", fname(&h.name), call.join(", "))
+                let (normal, layout) = self.hook_layouts(cid, &sigp.ret, &cmap, &target);
+                relayout_result(
+                    format!("{}({})", fname(&h.name), call.join(", ")),
+                    !sigp.raises.is_empty(),
+                    &normal,
+                    &layout,
+                )
             } else {
                 format!(
                     "{}{}({})",

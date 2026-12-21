@@ -676,7 +676,7 @@ fn hover_on_a_value_type_reads_core_without_its_rust_value() {
     let src = "def f(x: float) -> int:\n    return int(x)\n";
     assert_eq!(
         hover_at(src, "float", 0, 0).as_deref(),
-        Some("record float implements Add[float, float]\n\nA 64-bit floating-point number. Not `Eq`: compare with a tolerance.")
+        Some("record float implements Add[float, float], Sub[float, float], Mul[float, float], Div[float, float], Pow[float, float], Neg[float], ToInt, Sum, Display\n\nA 64-bit floating-point number. Not `Eq`: compare with a tolerance.")
     );
 }
 
@@ -694,5 +694,14 @@ fn hover_on_a_method_shows_the_receivers_type_arguments() {
     assert_eq!(
         hover_at(src, "set(", 0, 0).as_deref(),
         Some("def set(self, k: str, v: int) -> dict[str, int]")
+    );
+}
+
+#[test]
+fn hover_on_date_reads_the_dates_module() {
+    let h = hover_at("def f(d: Date) -> int:\n    return d.year\n", "Date", 0, 0).unwrap();
+    assert!(
+        h.starts_with("record Date implements Eq, Display\n\nA calendar day, years 1 to 9999."),
+        "{h}"
     );
 }

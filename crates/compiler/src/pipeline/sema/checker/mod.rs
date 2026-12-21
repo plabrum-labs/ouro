@@ -269,10 +269,6 @@ pub(crate) fn builtin_method_note(t: &Type, method: &str) -> String {
     if matches!(t, Type::List(_)) && method == "append" {
         return "lists are immutable; build a new list with `xs + [x]`".into();
     }
-    if matches!(t, Type::Date) && matches!(method, "weekday" | "year" | "month" | "day") {
-        let like = if method == "year" { "month" } else { "year" };
-        return format!("`{method}` is a field, like `{like}`: write `d.{method}`");
-    }
     match method {
         "len" => "Ouro has no methods on built-in types; call the function `len(x)`".into(),
         _ => "Ouro has no methods on built-in types".into(),

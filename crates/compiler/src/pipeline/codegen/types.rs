@@ -6,8 +6,6 @@ use crate::pipeline::sema::types::Keys;
 /// to the value's type.
 pub fn rust_type(t: &Type, typed: &Typed) -> String {
     match t {
-        Type::Date => "::ouro_rt::Date".into(),
-        Type::DateTime => "::ouro_rt::DateTime".into(),
         Type::None => "()".into(),
         Type::Optional(t) => format!("::std::option::Option<{}>", rust_type(t, typed)),
         Type::List(t) => format!("::ouro_rt::List<{}>", rust_type(t, typed)),
@@ -316,6 +314,14 @@ pub(crate) fn relayout(code: String, from: &Type, to: &Type) -> String {
         Type::None => format!("{{ let _: () = {code}; {} }}", inject_none(to)),
         _ => inject(&code, from, to).unwrap_or_else(|| format!("{{ let _ = {code}; ::std::unreachable!() }}")),
     }
+}
+
+/// `relayout` of what a hook returns: inside the `Ok` when the hook raises.
+pub(crate) fn relayout_result(code: String, raises: bool, from: &Type, to: &Type) -> String {
+    if !raises || from == to {
+        return relayout(code, from, to);
+    }
+    format!("{code}.map(|__x| {})", relayout("__x".into(), from, to))
 }
 
 /// `code` of the leaf type `c` as a value of `to`, if `to` has a place for it.

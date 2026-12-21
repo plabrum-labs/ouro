@@ -226,3 +226,54 @@ fn a_hook_of_an_outside_implementation_is_a_method_of_the_type() {
         ["`Plain` has no method `describe`"]
     );
 }
+
+fn generated(src: &str) -> String {
+    use std::path::{Path, PathBuf};
+    let main = PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let text = src.to_string();
+    let read = |p: &Path| -> Result<String, String> {
+        (p == Path::new("/proj/main.ouro"))
+            .then(|| text.clone())
+            .ok_or_else(|| "missing".to_string())
+    };
+    let mut map = crate::SourceMap::new();
+    let a = crate::analyze_project(&mut map, &spec, &read);
+    assert!(
+        a.diagnostics.iter().all(|d| !d.is_error()),
+        "{:?}",
+        a.diagnostics
+    );
+    crate::pipeline::codegen::generate(&a.program.tree, &a.typed, &map)
+}
+
+#[test]
+fn an_outside_implementation_converts_hook_results_to_the_trait_layout() {
+    let rust = generated(
+        "record Oops:\n    why: str\n\n\ncontract Make:\n    def make(n: int) -> Self | Oops\n\n\nrecord Id(int)\n\n\nId implements Make:\n    def make(n: int) -> Id | Oops:\n        return Id(n)\n\n\ndef main() -> None:\n    pass\n",
+    );
+    let line = rust
+        .lines()
+        .find(|l| l.contains("fn f_make(") && l.contains("j_ext"))
+        .expect("the forwarding hook");
+    assert!(
+        line.contains("::ouro_rt::U2::M0(__r) => ::ouro_rt::U2::M1(__r)"),
+        "{line}"
+    );
+}
+
+#[test]
+fn a_raising_hook_converts_inside_its_result() {
+    let rust = generated(
+        "record Oops:\n    why: str\n\n\nrecord Bad:\n    n: int\n\n\ncontract Make:\n    def make(n: int) -> Self | Oops raises Bad\n\n\nrecord Id(int)\n\n\nId implements Make:\n    def make(n: int) -> Id | Oops raises Bad:\n        if n < 0:\n            raise Bad(n=n)\n        return Id(n)\n\n\ndef main() -> None:\n    pass\n",
+    );
+    let line = rust
+        .lines()
+        .find(|l| l.contains("fn f_make(") && l.contains("j_ext"))
+        .expect("the forwarding hook");
+    assert!(line.contains("(v_n).map(|__x| match __x"), "{line}");
+}

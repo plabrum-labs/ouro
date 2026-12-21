@@ -19,26 +19,51 @@ mod tests;
 /// The file id of `core`'s source (it is not in any source map).
 pub const CORE_FILE: FileId = FileId(u32::MAX);
 
+/// The file id of `dates`' source (it is not in any source map).
+pub const DATES_FILE: FileId = FileId(u32::MAX - 1);
+
 /// `core`'s module name.
 pub const CORE_MODULE: &str = "<core>";
 
-pub(crate) const CORE_SRC: &str = include_str!("../../../../../library/core.ouro");
+/// `dates`' module name.
+pub const DATES_MODULE: &str = "<dates>";
 
-/// Append `core` as the last module. Its names are visible in every
-/// module; it comes last so the indexes of the user's declarations don't
-/// move.
-fn append_core(decls: &mut Vec<Node>, modules: &mut Vec<ModuleInfo>) {
-    let parsed = crate::pipeline::parser::parse(CORE_FILE, CORE_SRC);
-    debug_assert!(parsed.diagnostics.is_empty(), "`core` parses");
-    let start = decls.len();
-    decls.extend(parsed.tree);
-    modules.push(ModuleInfo {
-        name: CORE_MODULE.to_string(),
-        file: CORE_FILE,
-        decls: start..decls.len(),
-        imports: Vec::new(),
-        library: true,
-    });
+pub(crate) const CORE_SRC: &str = include_str!("../../../../../library/core.ouro");
+pub(crate) const DATES_SRC: &str = include_str!("../../../../../library/dates.ouro");
+
+/// The text of an implicit module, which no source map holds.
+pub(crate) fn implicit_src(file: FileId) -> Option<&'static str> {
+    match file {
+        CORE_FILE => Some(CORE_SRC),
+        DATES_FILE => Some(DATES_SRC),
+        _ => None,
+    }
+}
+
+pub(crate) fn is_implicit(file: FileId) -> bool {
+    implicit_src(file).is_some()
+}
+
+/// Append the implicit modules, `dates` then `core` last. Their names are
+/// visible in every module; they come last so the indexes of the user's
+/// declarations don't move.
+fn append_implicit(decls: &mut Vec<Node>, modules: &mut Vec<ModuleInfo>) {
+    for (file, name, src) in [
+        (DATES_FILE, DATES_MODULE, DATES_SRC),
+        (CORE_FILE, CORE_MODULE, CORE_SRC),
+    ] {
+        let parsed = crate::pipeline::parser::parse(file, src);
+        debug_assert!(parsed.diagnostics.is_empty(), "`{name}` parses");
+        let start = decls.len();
+        decls.extend(parsed.tree);
+        modules.push(ModuleInfo {
+            name: name.to_string(),
+            file,
+            decls: start..decls.len(),
+            imports: Vec::new(),
+            library: true,
+        });
+    }
 }
 
 /// One parsed file of a project.
@@ -68,7 +93,7 @@ pub struct ModuleInfo {
     /// This module's declarations, as indexes into [`Program::tree`].
     pub decls: Range<usize>,
     pub imports: Vec<LinkedImport>,
-    /// Whether this is an embedded library module (it may import `ouro_regex`).
+    /// Whether this is an embedded library module (it may import `ouro_macros`).
     pub library: bool,
 }
 
@@ -98,7 +123,7 @@ impl Program {
             imports: Vec::new(),
             library: false,
         }];
-        append_core(&mut decls, &mut modules);
+        append_implicit(&mut decls, &mut modules);
         Program {
             tree: decls,
             modules,
@@ -127,11 +152,9 @@ pub fn link(files: Vec<ParsedFile>, entry: Option<FileId>) -> (Program, Vec<Diag
                 ImportKind::Module(p) | ImportKind::From { path: p, .. } => p,
             };
             let dotted = path.dotted();
-            // `ouro_regex` is built in for library files only, and a project
+            // `ouro_macros` is built in for library files only, and a project
             // file of that name never takes its place.
-            let internal = f.library
-                && (dotted == crate::pipeline::sema::resolve::REGEX_MODULE
-                    || dotted == crate::pipeline::sema::resolve::MACROS_HOST);
+            let internal = f.library && dotted == crate::pipeline::sema::resolve::MACROS_HOST;
             let target = if internal {
                 None
             } else {
@@ -229,7 +252,7 @@ pub fn link(files: Vec<ParsedFile>, entry: Option<FileId>) -> (Program, Vec<Diag
             library: f.library,
         });
     }
-    append_core(&mut decls, &mut modules);
+    append_implicit(&mut decls, &mut modules);
     (
         Program {
             tree: decls,

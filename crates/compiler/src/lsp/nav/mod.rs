@@ -55,10 +55,10 @@ fn all_decls(tree: &[Node]) -> Vec<v::DeclParts<'_>> {
     own.iter().copied().chain(members).collect()
 }
 
-/// The top-level declarations outside `core`.
+/// The top-level declarations outside the implicit modules.
 fn own_decls(tree: &[Node]) -> impl Iterator<Item = v::DeclParts<'_>> {
     tree.iter()
-        .filter(|d| d.span.file != crate::driver::source::CORE_FILE)
+        .filter(|d| !crate::driver::source::is_implicit(d.span.file))
         .map(v::DeclParts)
 }
 
@@ -85,7 +85,7 @@ pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
     // The cases of enums and their payload fields, at their declarations.
     for info in a.typed.types.iter() {
         if let TypeKind::Enum(e) = &info.kind {
-            if info.span.file == crate::driver::source::CORE_FILE {
+            if crate::driver::source::is_implicit(info.span.file) {
                 continue;
             }
             for v in &e.variants {
@@ -97,12 +97,6 @@ pub fn at(a: &Analysis, file: FileId, pos: usize) -> Option<Found> {
     names.extend(a.typed.type_refs.keys());
     names.extend(a.typed.rust_refs.keys());
     names.extend(a.typed.member_refs.keys());
-    names.extend(
-        a.typed
-            .accesses
-            .iter()
-            .filter_map(|(s, acc)| date_field(*s, acc).map(|f| f.0)),
-    );
     let kwargs = keyword_args(&a.tree);
     names.extend(kwargs.iter().map(|k| k.name));
     let imported = import_names(a);
@@ -196,21 +190,6 @@ fn import_names(a: &Analysis) -> Vec<(Span, Imported)> {
         }
     }
     out
-}
-
-/// The field name span (and text) of a `Date` access `d.weekday`: the access
-/// spans the whole expression, and the name is its tail.
-fn date_field(s: Span, acc: &crate::pipeline::sema::typed::Access) -> Option<(Span, &'static str)> {
-    use crate::pipeline::sema::typed::{Access, DatePart};
-    let Access::Date(part) = acc else { return None };
-    let name = match part {
-        DatePart::Year => "year",
-        DatePart::Month => "month",
-        DatePart::Day => "day",
-        DatePart::Weekday => "weekday",
-    };
-    let start = s.end.checked_sub(name.len())?;
-    Some((Span { start, ..s }, name))
 }
 
 #[cfg(test)]

@@ -1,7 +1,21 @@
-# Regular expressions, written over `extern def`; replaces the compiler's
-# internal `ouro_regex` module and its `full_match` built-in.
-# TODO(OURO-50) every `...` below, then delete `Builtin::FullMatch`.
+# Regular expressions over whole strings: literals, `.`, classes `[a-z]` and
+# `[^...]` with `\d \w \s`, groups, `|`, and the postfix `*`, `+` and `?`.
 
 
-# TODO(OURO-50) whether the whole of `s` matches `pattern`.
-def full_match(s: str, pattern: str) -> bool: ...
+record InvalidPattern:
+    """`pattern` isn't a regular expression this module reads; `message` says why."""
+    message: str
+
+
+# Whether the whole of `s` matches `pattern`.
+def full_match(s: str, pattern: str) -> bool raises InvalidPattern:
+    matched = try_match(s, pattern)
+    if matched is None:
+        raise InvalidPattern(message=pattern_problem(pattern))
+    return matched
+
+
+private extern def try_match(s: str, pattern: str) -> bool | None
+
+
+private extern def pattern_problem(pattern: str) -> str

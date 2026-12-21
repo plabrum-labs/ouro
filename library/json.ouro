@@ -2,9 +2,9 @@
 # decode raises.
 #
 # `contract Json(derive=json_derive)` writes `to_json` and `from_json` from a
-# record's fields; `encode` and `decode` are written once, here. The compiler
-# links the implementations for `int`, `str`, `list[T]` and the other
-# built-in types to the functions named `*_to_json` and `*_from_json` below.
+# record's fields; `encode` and `decode` are written once, here. `bool`, `int`,
+# `float`, `str`, `Date`, `DateTime`, `list[T]`, `dict[str, T]` and `T | None`
+# implement it below, when their element types do.
 
 from checks import Invalid
 
@@ -183,19 +183,7 @@ def render(value: JsonValue) -> str:
 
 # The text with each `_` between two letters or digits dropped and the
 # character after it uppercased: `like_count` becomes `likeCount`.
-def camel_text(text: str) -> str:
-    # The compiler writes this body.
-    return ""
-
-
-def parse_date(text: str) -> Date | None:
-    # The compiler writes this body.
-    return None
-
-
-def parse_datetime(text: str) -> DateTime | None:
-    # The compiler writes this body.
-    return None
+private extern def camel_text(text: str) -> str
 
 
 # The name of a field on the wire.
@@ -272,7 +260,8 @@ def case_of(members: dict[str, JsonValue], path: str) -> str | Problems:
     found = members.get("type")
     if found is None:
         return problems_at(where, "missing")
-    return str_from_json(found, where, Names.AsWritten)
+    decoded: str | Problems = from_json_of(found, where, Names.AsWritten)
+    return decoded
 
 
 def text_of(decoded: str | Problems) -> str:
@@ -287,125 +276,165 @@ def wrong_kind(path: str, expected: str, value: JsonValue) -> Problems:
     return problems_at(path, f"expected {expected}, got {value.kind()}")
 
 
-def bool_to_json(x: bool, names: Names) -> JsonValue:
-    return JsonValue.Bool(x)
+bool implements Json:
+    def to_json(self, names: Names) -> JsonValue:
+        return JsonValue.Bool(self)
+
+    def from_json(value: JsonValue, path: str, names: Names) -> bool | Problems:
+        match value:
+            case Bool(x):
+                return x
+            case _:
+                return wrong_kind(path, "a boolean", value)
+
+    def encode(self, names: Names) -> str:
+        return encode_via(self, names)
+
+    def decode(text: str, names: Names) -> bool raises ValidationError:
+        return decode_via(text, names)
 
 
-def bool_from_json(value: JsonValue, path: str, names: Names) -> bool | Problems:
-    match value:
-        case Bool(x):
-            return x
-        case _:
-            return wrong_kind(path, "a boolean", value)
+int implements Json:
+    def to_json(self, names: Names) -> JsonValue:
+        return JsonValue.Int(self)
+
+    def from_json(value: JsonValue, path: str, names: Names) -> int | Problems:
+        match value:
+            case Int(x):
+                return x
+            case Float(x):
+                if x >= 9000000000000000000.0 or x <= -9000000000000000000.0:
+                    return problems_at(path, "out of range for int")
+                return problems_at(path, "expected an integer, got a fraction")
+            case _:
+                return wrong_kind(path, "an integer", value)
+
+    def encode(self, names: Names) -> str:
+        return encode_via(self, names)
+
+    def decode(text: str, names: Names) -> int raises ValidationError:
+        return decode_via(text, names)
 
 
-def int_to_json(x: int, names: Names) -> JsonValue:
-    return JsonValue.Int(x)
+float implements Json:
+    def to_json(self, names: Names) -> JsonValue:
+        return JsonValue.Float(self)
+
+    def from_json(value: JsonValue, path: str, names: Names) -> float | Problems:
+        match value:
+            case Int(x):
+                return float(x)
+            case Float(x):
+                if x > 1.7976931348623157e308 or x < -1.7976931348623157e308:
+                    return problems_at(path, "out of range for float")
+                return x
+            case _:
+                return wrong_kind(path, "a number", value)
+
+    def encode(self, names: Names) -> str:
+        return encode_via(self, names)
+
+    def decode(text: str, names: Names) -> float raises ValidationError:
+        return decode_via(text, names)
 
 
-def int_from_json(value: JsonValue, path: str, names: Names) -> int | Problems:
-    match value:
-        case Int(x):
-            return x
-        case Float(x):
-            if x >= 9000000000000000000.0 or x <= -9000000000000000000.0:
-                return problems_at(path, "out of range for int")
-            return problems_at(path, "expected an integer, got a fraction")
-        case _:
-            return wrong_kind(path, "an integer", value)
+str implements Json:
+    def to_json(self, names: Names) -> JsonValue:
+        return JsonValue.Text(self)
+
+    def from_json(value: JsonValue, path: str, names: Names) -> str | Problems:
+        match value:
+            case Text(x):
+                return x
+            case _:
+                return wrong_kind(path, "a string", value)
+
+    def encode(self, names: Names) -> str:
+        return encode_via(self, names)
+
+    def decode(text: str, names: Names) -> str raises ValidationError:
+        return decode_via(text, names)
 
 
-def float_to_json(x: float, names: Names) -> JsonValue:
-    return JsonValue.Float(x)
+Date implements Json:
+    def to_json(self, names: Names) -> JsonValue:
+        return JsonValue.Text(str(self))
+
+    def from_json(value: JsonValue, path: str, names: Names) -> Date | Problems:
+        match value:
+            case Text(x):
+                parsed = Date.parse(x)
+                if parsed is None:
+                    return problems_at(path, 'expected a date like "2026-02-14"')
+                return parsed
+            case _:
+                return wrong_kind(path, "a string", value)
+
+    def encode(self, names: Names) -> str:
+        return encode_via(self, names)
+
+    def decode(text: str, names: Names) -> Date raises ValidationError:
+        return decode_via(text, names)
 
 
-def float_from_json(value: JsonValue, path: str, names: Names) -> float | Problems:
-    match value:
-        case Int(x):
-            return float(x)
-        case Float(x):
-            if x > 1.7976931348623157e308 or x < -1.7976931348623157e308:
-                return problems_at(path, "out of range for float")
-            return x
-        case _:
-            return wrong_kind(path, "a number", value)
+DateTime implements Json:
+    def to_json(self, names: Names) -> JsonValue:
+        return JsonValue.Text(str(self))
+
+    def from_json(value: JsonValue, path: str, names: Names) -> DateTime | Problems:
+        match value:
+            case Text(x):
+                parsed = DateTime.parse(x)
+                if parsed is None:
+                    return problems_at(
+                        path,
+                        'expected a datetime like "2026-02-14T09:30:00+01:00"',
+                    )
+                return parsed
+            case _:
+                return wrong_kind(path, "a string", value)
+
+    def encode(self, names: Names) -> str:
+        return encode_via(self, names)
+
+    def decode(text: str, names: Names) -> DateTime raises ValidationError:
+        return decode_via(text, names)
 
 
-def str_to_json(x: str, names: Names) -> JsonValue:
-    return JsonValue.Text(x)
+[T: Json] T | None implements Json:
+    def to_json(self, names: Names) -> JsonValue:
+        if self is None:
+            return JsonValue.Null
+        return self.to_json(names)
+
+    def from_json(value: JsonValue, path: str, names: Names) -> T | None | Problems:
+        if value.is_null():
+            return None
+        return T.from_json(value, path, names)
+
+    def encode(self, names: Names) -> str:
+        return encode_via(self, names)
+
+    def decode(text: str, names: Names) -> T | None raises ValidationError:
+        return decode_via(text, names)
 
 
-def str_from_json(value: JsonValue, path: str, names: Names) -> str | Problems:
-    match value:
-        case Text(x):
-            return x
-        case _:
-            return wrong_kind(path, "a string", value)
+[T: Json] list[T] implements Json:
+    def to_json(self, names: Names) -> JsonValue:
+        return JsonValue.Array(self.map(fn(x) => x.to_json(names)))
 
+    def from_json(value: JsonValue, path: str, names: Names) -> list[T] | Problems:
+        items = value.as_array()
+        if items is None:
+            return wrong_kind(path, "an array", value)
+        start: list[T] = []
+        return _items_from_json(items, 0, path, names, start, [])
 
-def date_to_json(x: Date, names: Names) -> JsonValue:
-    return JsonValue.Text(str(x))
+    def encode(self, names: Names) -> str:
+        return encode_via(self, names)
 
-
-def date_from_json(value: JsonValue, path: str, names: Names) -> Date | Problems:
-    match value:
-        case Text(x):
-            parsed = parse_date(x)
-            if parsed is None:
-                return problems_at(path, 'expected a date like "2026-02-14"')
-            return parsed
-        case _:
-            return wrong_kind(path, "a string", value)
-
-
-def datetime_to_json(x: DateTime, names: Names) -> JsonValue:
-    return JsonValue.Text(str(x))
-
-
-def datetime_from_json(value: JsonValue, path: str, names: Names) -> DateTime | Problems:
-    match value:
-        case Text(x):
-            parsed = parse_datetime(x)
-            if parsed is None:
-                return problems_at(
-                    path,
-                    'expected a datetime like "2026-02-14T09:30:00+01:00"',
-                )
-            return parsed
-        case _:
-            return wrong_kind(path, "a string", value)
-
-
-def option_to_json[T: Json](x: T | None, names: Names) -> JsonValue:
-    if x is None:
-        return JsonValue.Null
-    return x.to_json(names)
-
-
-def option_from_json[T: Json](
-    value: JsonValue,
-    path: str,
-    names: Names,
-) -> T | None | Problems:
-    if value.is_null():
-        return None
-    return T.from_json(value, path, names)
-
-
-def list_to_json[T: Json](xs: list[T], names: Names) -> JsonValue:
-    return JsonValue.Array(xs.map(fn(x) => x.to_json(names)))
-
-
-def list_from_json[T: Json](
-    value: JsonValue,
-    path: str,
-    names: Names,
-) -> list[T] | Problems:
-    items = value.as_array()
-    if items is None:
-        return wrong_kind(path, "an array", value)
-    start: list[T] = []
-    return _items_from_json(items, 0, path, names, start, [])
+    def decode(text: str, names: Names) -> list[T] raises ValidationError:
+        return decode_via(text, names)
 
 
 def _items_from_json[T: Json](
@@ -429,20 +458,22 @@ def _items_from_json[T: Json](
             return _items_from_json(items, i + 1, path, names, done + [x], found)
 
 
-def dict_to_json[T: Json](d: dict[str, T], names: Names) -> JsonValue:
-    return JsonValue.Object({k: v.to_json(names) for k, v in d.items()})
+[T: Json] dict[str, T] implements Json:
+    def to_json(self, names: Names) -> JsonValue:
+        return JsonValue.Object({k: v.to_json(names) for k, v in self.items()})
 
+    def from_json(value: JsonValue, path: str, names: Names) -> dict[str, T] | Problems:
+        members = value.as_object()
+        if members is None:
+            return wrong_kind(path, "an object", value)
+        start: list[tuple[str, T]] = []
+        return _members_from_json(members.items(), 0, path, names, start, [])
 
-def dict_from_json[T: Json](
-    value: JsonValue,
-    path: str,
-    names: Names,
-) -> dict[str, T] | Problems:
-    members = value.as_object()
-    if members is None:
-        return wrong_kind(path, "an object", value)
-    start: list[tuple[str, T]] = []
-    return _members_from_json(members.items(), 0, path, names, start, [])
+    def encode(self, names: Names) -> str:
+        return encode_via(self, names)
+
+    def decode(text: str, names: Names) -> dict[str, T] raises ValidationError:
+        return decode_via(text, names)
 
 
 def _members_from_json[T: Json](
@@ -481,6 +512,7 @@ def _members_from_json[T: Json](
             )
 
 
+# `encode` and `decode` for the implementations above, which write every hook.
 def encode_via[T: Json](x: T, names: Names) -> str:
     return render(x.to_json(names))
 

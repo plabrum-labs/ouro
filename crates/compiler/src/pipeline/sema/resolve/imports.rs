@@ -102,10 +102,8 @@ impl<'a> Resolver<'a> {
     pub(super) fn builtin_import(&mut self, m: usize, import: &Import) -> bool {
         let (ImportKind::Module(path) | ImportKind::From { path, .. }) = &import.kind;
         let dotted = path.dotted();
-        let is_regex = dotted == REGEX_MODULE || dotted == MACROS_HOST;
-        // `ouro_regex` and `ouro_macros` are internal: only library modules
-        // can import them.
-        if !(is_regex && self.program.modules[m].library) {
+        // `ouro_macros` is internal: only library modules can import it.
+        if !(dotted == MACROS_HOST && self.program.modules[m].library) {
             return false;
         }
         match &import.kind {
@@ -120,12 +118,7 @@ impl<'a> Resolver<'a> {
                             name.span,
                             format!("module `{dotted}` has no name `{}`", name.name),
                         );
-                        let all = if dotted == MACROS_HOST {
-                            vec!["host_definition"]
-                        } else {
-                            vec!["full_match"]
-                        };
-                        if let Some(s) = did_you_mean(&name.name, all) {
+                        if let Some(s) = did_you_mean(&name.name, vec!["host_definition"]) {
                             d = d.with_note(format!("did you mean `{s}`?"));
                         }
                         self.diags.push(d);

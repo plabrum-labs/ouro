@@ -268,72 +268,6 @@ impl Checker<'_> {
         let call_hint = self.cur_hint.take();
         let n = name.text();
         let sb = strip_parens(base);
-        if let (v::Expr::Name(_), Some(Res::Builtin(Builtin::Date))) =
-            (sb, self.typed.res.uses.get(&sb.span()))
-        {
-            self.typed.expr_types.insert(base.span(), Type::Error);
-            if n != "of" {
-                self.err(
-                    Diagnostic::error(name.span(), format!("`Date` has no function `{n}`"))
-                        .with_note("make a date with `Date.of(year, month, day)`"),
-                );
-                self.synth_args(args);
-                return Type::Error;
-            }
-            let int = self.typed.int();
-            let part = |n: &str| ParamSig {
-                name: n.into(),
-                span: None,
-                ty: int.clone(),
-            };
-            self.typed.calls.insert(call.span(), CallKind::DateOf);
-            self.args(
-                call,
-                "Date.of",
-                None,
-                &[part("year"), part("month"), part("day")],
-                args,
-                &mut None,
-            );
-            return optional(Type::Date);
-        }
-        if let (v::Expr::Name(_), Some(Res::Builtin(Builtin::DateTime))) =
-            (sb, self.typed.res.uses.get(&sb.span()))
-        {
-            self.typed.expr_types.insert(base.span(), Type::Error);
-            if n != "of" {
-                self.err(
-                    Diagnostic::error(name.span(), format!("`DateTime` has no function `{n}`"))
-                        .with_note("make a date-time with `DateTime.of(year, month, day, hour, minute, second, offset_minutes)`"),
-                );
-                self.synth_args(args);
-                return Type::Error;
-            }
-            let int = self.typed.int();
-            let part = |n: &str| ParamSig {
-                name: n.into(),
-                span: None,
-                ty: int.clone(),
-            };
-            self.typed.calls.insert(call.span(), CallKind::DateTimeOf);
-            self.args(
-                call,
-                "DateTime.of",
-                None,
-                &[
-                    part("year"),
-                    part("month"),
-                    part("day"),
-                    part("hour"),
-                    part("minute"),
-                    part("second"),
-                    part("offset_minutes"),
-                ],
-                args,
-                &mut None,
-            );
-            return optional(Type::DateTime);
-        }
         if let v::Expr::Name(tn) = sb {
             let tn = tn.text();
             if !self.typed.res.uses.contains_key(&sb.span()) {
@@ -455,8 +389,7 @@ impl Checker<'_> {
                             name.span(),
                             format!("{} has no method `{n}`", article(&bt)),
                         );
-                        let builtin_type =
-                            matches!(bt, Type::Date | Type::DateTime | Type::Tuple(_));
+                        let builtin_type = matches!(bt, Type::Tuple(_));
                         if builtin_type {
                             d = d.with_note(
                                 habits::member_note(None, n)

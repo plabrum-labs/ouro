@@ -107,7 +107,7 @@ fn iterating_a_dict_goes_through_its_iterable_hook_not_its_items_method() {
         "def main() -> None:\n    d = {\"a\": 1}\n    print(len([k for k in d]))\n",
     );
     assert!(
-        rust.contains("as crate::m1__core_::k_Iterable<::ouro_rt::Str>>::f_items(v_d.clone())"),
+        rust.contains("as crate::m2__core_::k_Iterable<::ouro_rt::Str>>::f_items(v_d.clone())"),
         "{rust}"
     );
 }

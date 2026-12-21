@@ -132,11 +132,16 @@ impl DateTime {
         DateTime { secs, offset: 0 }
     }
 
+    /// Days since the epoch and seconds into the day, in the stored offset.
+    fn local(&self) -> (i64, i64) {
+        let local = self.secs + i64::from(self.offset) * 60;
+        (local.div_euclid(86400), local.rem_euclid(86400))
+    }
+
     /// ISO 8601 text in the stored offset.
     pub fn iso(&self) -> String {
-        let local = self.secs + i64::from(self.offset) * 60;
-        let (y, m, d) = civil_from_days(local.div_euclid(86400));
-        let t = local.rem_euclid(86400);
+        let (days, t) = self.local();
+        let (y, m, d) = civil_from_days(days);
         let mut out = format!(
             "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
             y,
@@ -181,4 +186,135 @@ impl std::hash::Hash for DateTime {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         self.secs.hash(state);
     }
+}
+
+pub(crate) fn num(s: &str) -> Option<i64> {
+    if s.bytes().all(|b| b.is_ascii_digit()) {
+        s.parse().ok()
+    } else {
+        None
+    }
+}
+
+pub(crate) fn parse_date(s: &str) -> Option<Date> {
+    let b = s.as_bytes();
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
+        return None;
+    }
+    Date::of(num(&s[0..4])?, num(&s[5..7])?, num(&s[8..10])?)
+}
+
+pub(crate) fn parse_datetime(s: &str) -> Option<DateTime> {
+    if !s.is_ascii() || s.len() < 20 {
+        return None;
+    }
+    let b = s.as_bytes();
+    if b[10] != b'T' || b[13] != b':' || b[16] != b':' {
+        return None;
+    }
+    let date = parse_date(&s[..10])?;
+    let tail = &s[19..];
+    let offset = if tail == "Z" {
+        0
+    } else {
+        let sign = match tail.as_bytes()[0] {
+            b'+' => 1,
+            b'-' => -1,
+            _ => return None,
+        };
+        if tail.len() != 6 || tail.as_bytes()[3] != b':' {
+            return None;
+        }
+        sign * (num(&tail[1..3])? * 60 + num(&tail[4..6])?)
+    };
+    DateTime::of(
+        date.year(),
+        date.month(),
+        date.day(),
+        num(&s[11..13])?,
+        num(&s[14..16])?,
+        num(&s[17..19])?,
+        offset,
+    )
+}
+
+// ----- the functions `library/dates.ouro` declares with `extern def` ----------
+
+use crate::Str;
+
+pub fn date_of(year: i64, month: i64, day: i64) -> Option<Date> {
+    Date::of(year, month, day)
+}
+
+pub fn date_parse(text: Str) -> Option<Date> {
+    parse_date(&text)
+}
+
+pub fn date_year(d: Date) -> i64 {
+    d.year()
+}
+
+pub fn date_month(d: Date) -> i64 {
+    d.month()
+}
+
+pub fn date_day(d: Date) -> i64 {
+    d.day()
+}
+
+pub fn date_weekday(d: Date) -> i64 {
+    d.weekday()
+}
+
+pub fn datetime_of(
+    year: i64,
+    month: i64,
+    day: i64,
+    hour: i64,
+    minute: i64,
+    second: i64,
+    offset_minutes: i64,
+) -> Option<DateTime> {
+    DateTime::of(year, month, day, hour, minute, second, offset_minutes)
+}
+
+pub fn datetime_parse(text: Str) -> Option<DateTime> {
+    parse_datetime(&text)
+}
+
+pub fn datetime_date(t: DateTime) -> Date {
+    let (y, m, d) = civil_from_days(t.local().0);
+    Date {
+        year: y as i32,
+        month: m as u8,
+        day: d as u8,
+    }
+}
+
+pub fn datetime_hour(t: DateTime) -> i64 {
+    t.local().1 / 3600
+}
+
+pub fn datetime_minute(t: DateTime) -> i64 {
+    t.local().1 % 3600 / 60
+}
+
+pub fn datetime_second(t: DateTime) -> i64 {
+    t.local().1 % 60
+}
+
+pub fn datetime_offset_minutes(t: DateTime) -> i64 {
+    i64::from(t.offset)
+}
+
+pub fn now() -> DateTime {
+    DateTime::now()
+}
+
+pub fn date_to_str(d: Date) -> Str {
+    crate::to_str(&d)
+}
+
+pub fn datetime_to_str(t: DateTime) -> Str {
+    crate::to_str(&t)
 }

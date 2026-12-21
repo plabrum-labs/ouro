@@ -216,7 +216,7 @@ fn a_for_over_an_iterable_calls_its_items() {
         "from ouro_testlib import Bag\n\ndef main() -> None:\n    xs = [x + 1 for x in Bag(values=[1, 2])]\n    print(len(xs))\n",
     );
     assert!(
-        rust.contains("::std::iter::IntoIterator::into_iter(<crate::m0_ouro_testlib::r_Bag<i64> as crate::m2__core_::k_Iterable<i64>>::f_items("),
+        rust.contains("::std::iter::IntoIterator::into_iter(<crate::m0_ouro_testlib::r_Bag<i64> as crate::m3__core_::k_Iterable<i64>>::f_items("),
         "{rust}"
     );
 }

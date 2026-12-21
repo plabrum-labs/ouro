@@ -1,11 +1,25 @@
 use crate::driver::diag::Diagnostic;
 use crate::pipeline::sema::checker::*;
+use crate::pipeline::sema::info::TypeKind;
 use crate::pipeline::sema::known::Known;
 use crate::pipeline::sema::typed::{CallKind, OperatorCall};
 use crate::pipeline::sema::types::*;
 use crate::pipeline::tree::v;
 
 impl Checker<'_> {
+    /// Whether the record `id` has a static function `of`.
+    fn has_static_of(&self, id: DefId) -> bool {
+        let TypeKind::Record(r) = &self.typed.types[id.0 as usize].kind else {
+            return false;
+        };
+        r.funcs.iter().any(|(n, f)| {
+            n == "of"
+                && self.typed.sigs[f.0 as usize]
+                    .as_ref()
+                    .is_some_and(|s| s.params.first().is_none_or(|p| p.name != "self"))
+        })
+    }
+
     /// `int(x)`, `float(x)`, `bool(x)` and `str(x)` (`target` is that value
     /// type). `int(x)` is `x.to_int()` through its conversion contract;
     /// `str(x)` takes what f-strings and `print` take.
@@ -29,6 +43,8 @@ impl Checker<'_> {
                 d = d.with_note(
                     "Ouro has no truthiness; compare explicitly, as in `n != 0` or `s != \"\"`",
                 );
+            } else if self.has_static_of(target) {
+                d = d.with_note(format!("make one with `{name}.of(...)`"));
             }
             self.err(d);
             return result;

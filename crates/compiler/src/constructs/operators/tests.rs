@@ -345,3 +345,16 @@ fn printing_an_erased_record_calls_its_display() {
         "{rust}"
     );
 }
+
+#[test]
+fn a_value_type_with_an_of_function_says_to_call_it() {
+    let out = crate::pipeline::parser::parse(
+        crate::driver::span::FileId(0),
+        "def f() -> None:\n    _ = Date(2026, 2, 14)\n",
+    );
+    let (_, sema) = crate::pipeline::sema::analyze(&out.tree, "", &[]);
+    let d: Vec<_> = sema.iter().filter(|d| d.is_error()).collect();
+    assert_eq!(d.len(), 1);
+    assert_eq!(d[0].message, "`Date(...)` doesn't exist in Ouro");
+    assert_eq!(d[0].notes, ["make one with `Date.of(...)`"]);
+}

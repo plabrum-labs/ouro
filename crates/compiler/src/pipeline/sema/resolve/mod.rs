@@ -49,24 +49,12 @@ pub struct FuncLoc {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct LocalId(pub u32);
 
-/// The name of the internal module only the embedded library can import.
-pub const REGEX_MODULE: &str = "ouro_regex";
-
 /// The internal module behind the shipped `macros` library.
 pub const MACROS_HOST: &str = "ouro_macros";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Builtin {
     Replace,
-    /// The `Date` type (`Date.of(y, m, d)` makes one).
-    Date,
-    /// The `DateTime` type (`DateTime.of(...)` makes one).
-    DateTime,
-    /// `now() -> DateTime`: the current time in UTC.
-    Now,
-    /// `ouro_regex.full_match(s: str, pattern: str) -> bool`: internal, only
-    /// importable from the embedded library.
-    FullMatch,
     HostDefinition,
     /// `collect(target, item)`, from the shipped `macros` module: `item` is
     /// code or a plain value, as in a hole.
@@ -74,17 +62,11 @@ pub enum Builtin {
 }
 
 impl Builtin {
-    pub const ALL: [Builtin; 4] = [
-        Builtin::Replace,
-        Builtin::Date,
-        Builtin::DateTime,
-        Builtin::Now,
-    ];
+    pub const ALL: [Builtin; 1] = [Builtin::Replace];
 
     /// The built-in module a built-in lives in, if it isn't global.
     pub fn module(self) -> Option<&'static str> {
         match self {
-            Builtin::FullMatch => Some(REGEX_MODULE),
             Builtin::HostDefinition | Builtin::Collect => Some(MACROS_HOST),
             _ => None,
         }
@@ -93,7 +75,6 @@ impl Builtin {
     /// The name `name` in the built-in module `module`.
     pub fn in_module(module: &str, name: &str) -> Option<Builtin> {
         match module {
-            REGEX_MODULE => (name == "full_match").then_some(Builtin::FullMatch),
             MACROS_HOST => match name {
                 "host_definition" => Some(Builtin::HostDefinition),
                 _ => None,
@@ -105,10 +86,6 @@ impl Builtin {
     pub fn name(self) -> &'static str {
         match self {
             Builtin::Replace => "replace",
-            Builtin::Date => "Date",
-            Builtin::DateTime => "DateTime",
-            Builtin::Now => "now",
-            Builtin::FullMatch => "full_match",
             Builtin::HostDefinition => "host_definition",
             Builtin::Collect => "collect",
         }
@@ -120,10 +97,7 @@ impl Builtin {
 
     /// How the built-in is described in messages.
     pub fn kind(self) -> &'static str {
-        match self {
-            Builtin::Date | Builtin::DateTime => "built-in type",
-            _ => "built-in function",
-        }
+        "built-in function"
     }
 }
 
@@ -165,6 +139,8 @@ impl Item {
 pub struct ModScope {
     /// Declared in this module (each name's first definition).
     pub own: HashMap<String, Item>,
+    /// The names in `own` declared `private`.
+    pub private: std::collections::HashSet<String>,
     /// Brought in by `from m import name`.
     pub imported: HashMap<String, Item>,
     /// Modules brought in by `import a.b`: the path and the module.
@@ -256,8 +232,8 @@ impl Resolution {
     pub fn qualified_type_names(&self, tree: &[Node]) -> HashMap<DefId, std::sync::Arc<str>> {
         let mut by_name: HashMap<&str, Vec<usize>> = HashMap::new();
         for (i, d) in self.type_decls.iter().enumerate() {
-            // A user's type that hides a core type isn't ambiguous.
-            if tree[*d].span.file == crate::driver::source::CORE_FILE {
+            // A user's type that hides an implicit type isn't ambiguous.
+            if crate::driver::source::is_implicit(tree[*d].span.file) {
                 continue;
             }
             let n = v::DeclParts(&tree[*d]).name().text();
@@ -293,8 +269,18 @@ impl Resolution {
             .own
             .get(name)
             .or_else(|| scope.imported.get(name))
-            .or_else(|| self.scopes.get(self.core()?)?.own.get(name))
+            .or_else(|| self.implicit_item(self.core()?, name))
+            .or_else(|| self.implicit_item(self.dates()?, name))
             .copied()
+    }
+
+    /// `name` in the implicit module `m`, unless it is `private` there.
+    fn implicit_item(&self, m: usize, name: &str) -> Option<&Item> {
+        let scope = self.scopes.get(m)?;
+        scope
+            .own
+            .get(name)
+            .filter(|_| !scope.private.contains(name))
     }
 
     /// The type `name` in the file `file`.
@@ -330,6 +316,13 @@ impl Resolution {
         self.modules
             .iter()
             .position(|m| m.name == crate::driver::source::CORE_MODULE)
+    }
+
+    /// `dates`' module, if the program has one.
+    pub fn dates(&self) -> Option<usize> {
+        self.modules
+            .iter()
+            .position(|m| m.name == crate::driver::source::DATES_MODULE)
     }
 
     /// The entry module's `main`.

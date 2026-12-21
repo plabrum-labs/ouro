@@ -16,6 +16,8 @@ pub(crate) const NAMES: &[(&str, usize)] = &[
     ("f64", 0),
     ("bool", 0),
     ("Str", 0),
+    ("Date", 0),
+    ("DateTime", 0),
     ("String", 0),
     ("Vec", 1),
     ("List", 1),
@@ -32,17 +34,23 @@ pub(crate) const PREFIX: &str = "rust.";
 
 /// Whether `==` works on the Rust type `name`; not `f64`, where `nan != nan`.
 pub(crate) fn is_eq(name: &str) -> bool {
-    matches!(name, "i64" | "bool" | "Str" | "String")
+    matches!(
+        name,
+        "i64" | "bool" | "Str" | "String" | "Date" | "DateTime"
+    )
 }
 
 /// Whether `<` works on the Rust type `name`.
 pub(crate) fn is_ord(name: &str) -> bool {
-    matches!(name, "i64" | "f64" | "Str" | "String")
+    matches!(name, "i64" | "f64" | "Str" | "String" | "Date" | "DateTime")
 }
 
 /// Whether the runtime can print the Rust type `name`.
 pub(crate) fn is_printable(name: &str) -> bool {
-    matches!(name, "i64" | "f64" | "bool" | "Str" | "String")
+    matches!(
+        name,
+        "i64" | "f64" | "bool" | "Str" | "String" | "Date" | "DateTime"
+    )
 }
 
 pub(crate) fn arity(name: &str) -> Option<usize> {

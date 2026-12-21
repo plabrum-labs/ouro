@@ -1,13 +1,12 @@
-//! What the compiler writes for the library's `Json` contract: the
-//! implementations for the built-in types, which link to the `*_to_json` and
-//! `*_from_json` functions of `json.ouro`, and the field checks of records
-//! that wrap a value (`checked_at`), which can't be a trait impl because such
-//! a record has the representation of its base.
+//! Calls of `json.ouro` functions whose code depends on the type at the call.
+//! `checked_at` runs the checks of records over a value (erased, they share
+//! their base's implementation). A call of `encode` reports a trap in `render`
+//! at the user's call (hooks get no hidden location).
 
 use crate::driver::span::Span;
 use crate::pipeline::codegen::*;
 use crate::pipeline::sema::resolve::FuncId;
-use crate::pipeline::sema::types::{optional, union_of, DefId, Type, TypeParamId};
+use crate::pipeline::sema::types::{union_of, DefId, Type};
 use crate::pipeline::tree::v;
 
 impl Gen<'_> {
@@ -37,89 +36,6 @@ impl Gen<'_> {
         format!(
             "{{ let __p = ::ouro_rt::json::enter({loc}); let __r = {call}; ::ouro_rt::json::leave(__p); __r }}"
         )
-    }
-
-    fn json_fn(&self, name: &str) -> String {
-        let m = self
-            .typed
-            .res
-            .type_module(self.typed.res.library_item("json", "Json").expect("json"));
-        item_path(self.typed, m, &mangle("f", name))
-    }
-
-    pub(crate) fn json_builtin_impls(&mut self) {
-        let Some(cid) = self.typed.res.library_item("json", "Json") else {
-            return;
-        };
-        let typed = self.typed;
-        let info = typed.contract(cid).expect("a contract");
-        let trait_path = self.contract_trait(cid);
-        let scalars = [
-            (typed.bool(), "bool"),
-            (typed.int(), "int"),
-            (typed.float(), "float"),
-            (typed.str(), "str"),
-            (Type::Date, "date"),
-            (Type::DateTime, "datetime"),
-        ];
-        let mut targets: Vec<(String, String, String, String)> = scalars
-            .iter()
-            .map(|(t, n)| {
-                (
-                    String::new(),
-                    rust_type(t, typed),
-                    (*n).to_string(),
-                    String::new(),
-                )
-            })
-            .collect();
-        let bound = format!("t_T: Clone + 'static + ::ouro_rt::Nullable + {trait_path}");
-        targets.push((
-            format!("<{bound}>"),
-            "::ouro_rt::List<t_T>".into(),
-            "list".into(),
-            "::<t_T>".into(),
-        ));
-        targets.push((
-            format!("<{bound}>"),
-            "::ouro_rt::Dict<::ouro_rt::Str, t_T>".into(),
-            "dict".into(),
-            "::<t_T>".into(),
-        ));
-        targets.push((
-            format!("<{bound}>"),
-            "::std::option::Option<t_T>".into(),
-            "option".into(),
-            "::<t_T>".into(),
-        ));
-        for (params, ty, stem, turbofish) in targets {
-            self.line(&format!("impl{params} {trait_path} for {ty} {{"));
-            for h in &info.hooks {
-                let sig = self.trait_sig(cid, h, &[]);
-                let sigp = typed.sigs[h.func.0 as usize].as_ref().expect("a signature");
-                let args: Vec<String> = sigp.params.iter().map(|p| mangle("v", &p.name)).collect();
-                let call = match h.name.as_str() {
-                    "to_json" => format!("{}{turbofish}", self.json_fn(&format!("{stem}_to_json"))),
-                    "from_json" => {
-                        format!("{}{turbofish}", self.json_fn(&format!("{stem}_from_json")))
-                    }
-                    "encode" => format!("{}::<Self>", self.json_fn("encode_via")),
-                    "decode" => format!("{}::<Self>", self.json_fn("decode_via")),
-                    other => unreachable!("the Json hook `{other}`"),
-                };
-                let mut call = format!("{call}({})", args.join(", "));
-                if h.name == "from_json" && stem == "option" {
-                    let t = Type::Param(TypeParamId(u32::MAX - 1), "T".into());
-                    let problems = typed.res.library_item("json", "Problems").expect("json");
-                    let problems = Type::Named(problems, "Problems".into(), Vec::new());
-                    let decoded = union_of(vec![t.clone(), problems.clone()]);
-                    let laid = Type::Union(vec![optional(t), problems]);
-                    call = relayout(call, &optional(decoded), &laid);
-                }
-                self.line(&format!("    {sig} {{ {call} }}"));
-            }
-            self.line("}");
-        }
     }
 
     /// Whether `f` is the library function `name` of `json`.

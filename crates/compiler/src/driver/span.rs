@@ -89,8 +89,8 @@ impl SourceMap {
     }
 
     pub fn text(&self, id: FileId) -> &str {
-        if id == crate::driver::source::CORE_FILE {
-            return crate::driver::source::CORE_SRC;
+        if let Some(src) = crate::driver::source::implicit_src(id) {
+            return src;
         }
         &self.file(id).text
     }

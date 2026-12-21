@@ -371,7 +371,7 @@ impl Expander<'_> {
         let mut seen = HashSet::new();
         let mut files = Vec::new();
         while let Some(m) = todo.pop() {
-            if !seen.insert(m) || Some(m) == self.core {
+            if !seen.insert(m) || crate::driver::source::is_implicit(self.infos[m].file) {
                 continue;
             }
             let info = &self.infos[m];

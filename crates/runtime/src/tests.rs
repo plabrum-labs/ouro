@@ -171,6 +171,7 @@ enum V {
 fn dates() {
     let d = Date::of(2026, 2, 14).unwrap();
     assert_eq!((d.year(), d.month(), d.day()), (2026, 2, 14));
+    assert_eq!(&*crate::dates::date_to_str(d), "2026-02-14");
     assert!(Date::of(2026, 2, 29).is_none());
     assert!(Date::of(2024, 2, 29).is_some());
     assert!(Date::of(1900, 2, 29).is_none());
@@ -180,6 +181,7 @@ fn dates() {
     assert!(Date::of(0, 1, 1).is_none());
     assert!(d < Date::of(2026, 3, 1).unwrap());
     assert!(d < Date::of(2027, 1, 1).unwrap());
+    assert_eq!(Date::of(2026, 2, 14).unwrap().weekday(), 5);
     let mut out = String::new();
     Date::of(5, 1, 2).unwrap().show(&mut out);
     assert_eq!(out, "0005-01-02");
@@ -397,4 +399,22 @@ fn an_iter_starts_again_at_each_for() {
     let first: Vec<i64> = it.clone().into_iter().collect();
     let again: Vec<i64> = it.into_iter().collect();
     assert_eq!((first, again), (vec![1, 2], vec![1, 2]));
+}
+
+#[test]
+fn datetime_parts_are_local_to_the_offset() {
+    let t = DateTime::of(2026, 2, 14, 23, 30, 5, -60).unwrap();
+    assert_eq!(
+        (
+            dates::datetime_hour(t),
+            dates::datetime_minute(t),
+            dates::datetime_second(t),
+            dates::datetime_offset_minutes(t)
+        ),
+        (23, 30, 5, -60)
+    );
+    assert_eq!(dates::datetime_date(t), Date::of(2026, 2, 14).unwrap());
+    let east = DateTime::of(2026, 2, 14, 0, 15, 0, 60).unwrap();
+    assert_eq!(dates::datetime_date(east), Date::of(2026, 2, 14).unwrap());
+    assert_eq!(dates::datetime_hour(east), 0);
 }

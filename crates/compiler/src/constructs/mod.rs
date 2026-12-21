@@ -8,7 +8,6 @@ pub mod contracts;
 /// Control flow: `if`/`elif`/`else`, `return` and bindings.
 pub mod control;
 /// Dates: the built-in `Date` and `DateTime` types, `Date.of`, `DateTime.of` and date parts.
-pub mod dates;
 /// The `deps` library: `Scope` and the `dependency` macro.
 pub mod dependencies;
 /// Dicts: `dict[K, V]`, `{k: v}` literals, comprehensions and methods.

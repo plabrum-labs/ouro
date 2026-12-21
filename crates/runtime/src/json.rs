@@ -1,12 +1,9 @@
 //! JSON for the compiler-generated `Json` contract.
 //!
-//! Generated `encode` code builds text with the `write_*` helpers (output
-//! like Python's `json.dumps`). Generated `decode` code calls [`parse`], then
-//! walks the [`Value`] with the `decode_*` helpers, which push field names and
-//! list indexes on a [`Problems`] path and record every problem instead of
-//! stopping at the first.
+//! The generated `render` builds text with the `write_*` helpers (output like
+//! Python's `json.dumps`) and `parse` reads text into a [`Value`].
 
-use crate::{format_float, trap, Date, DateTime, Loc, Str};
+use crate::{format_float, trap, Loc, Str};
 use std::fmt::Write as _;
 
 type Caller = Option<(&'static str, u32, u32)>;
@@ -409,18 +406,6 @@ pub fn write_str(out: &mut String, s: &str) {
     out.push('"');
 }
 
-/// A date as a string: `"2026-02-14"`.
-pub fn write_date(out: &mut String, d: &Date) {
-    let _ = write!(out, "\"{:04}-{:02}-{:02}\"", d.year(), d.month(), d.day());
-}
-
-/// A datetime as an ISO 8601 string with its offset.
-pub fn write_datetime(out: &mut String, d: &DateTime) {
-    out.push('"');
-    out.push_str(&d.iso());
-    out.push('"');
-}
-
 /// Between items of an array or object: `", "`, except before the first.
 pub fn write_sep(out: &mut String, index: usize) {
     if index > 0 {
@@ -433,6 +418,10 @@ pub fn write_key(out: &mut String, index: usize, key: &str) {
     write_sep(out, index);
     write_str(out, key);
     out.push_str(": ");
+}
+
+pub fn camel_text(text: Str) -> Str {
+    Str::from(camel(&text))
 }
 
 /// `like_count` becomes `likeCount`. A single `_` between two letters or
@@ -460,15 +449,9 @@ pub fn camel(name: &str) -> String {
 
 // ----- problems ----------------------------------------------------------------
 
-enum Seg {
-    Field(String),
-    Index(usize),
-}
-
-/// The problems found while decoding, each with the path where it happened.
+/// The problems found while decoding text, each as (path, message).
 #[derive(Default)]
 pub struct Problems {
-    path: Vec<Seg>,
     found: Vec<(String, String)>,
 }
 
@@ -477,247 +460,13 @@ impl Problems {
         Problems::default()
     }
 
-    /// Enter a field of an object.
-    pub fn push_field(&mut self, name: &str) {
-        self.path.push(Seg::Field(name.to_string()));
-    }
-
-    /// Enter an item of an array.
-    pub fn push_index(&mut self, i: usize) {
-        self.path.push(Seg::Index(i));
-    }
-
-    /// Leave the field or item entered last.
-    pub fn pop(&mut self) {
-        self.path.pop();
-    }
-
-    /// The current path: `author.handle`, `tags[1]`, or `""` at the root.
-    pub fn path(&self) -> String {
-        let mut s = String::new();
-        for seg in &self.path {
-            match seg {
-                Seg::Field(f) => {
-                    if !s.is_empty() {
-                        s.push('.');
-                    }
-                    s.push_str(f);
-                }
-                Seg::Index(i) => {
-                    let _ = write!(s, "[{i}]");
-                }
-            }
-        }
-        s
-    }
-
-    /// Record a problem at the current path.
-    pub fn add(&mut self, message: &str) {
-        self.found.push((self.path(), message.to_string()));
-    }
-
-    /// `expected <what>, got <kind of value>`.
-    pub fn wrong_kind(&mut self, expected: &str, got: &Value) {
-        self.add(&format!("expected {expected}, got {}", got.kind()));
-    }
-
-    /// A field that's absent and has no default.
-    pub fn missing(&mut self, field: &str) {
-        self.push_field(field);
-        self.add("missing");
-        self.pop();
-    }
-
-    /// A field the type doesn't have.
-    pub fn unknown_field(&mut self, field: &str) {
-        self.push_field(field);
-        self.add("unknown field");
-        self.pop();
-    }
-
-    /// An enum case the type doesn't have, at the current path.
-    pub fn unknown_case(&mut self, case: &str) {
-        self.add(&format!("unknown case \"{case}\""));
-    }
-
     /// Record the text-isn't-JSON problem at the root.
     pub fn not_json(&mut self, e: &ParseError) {
         self.found.push((String::new(), e.message()));
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.found.is_empty()
     }
 
     /// Every problem so far as (path, message), in the order found.
     pub fn into_vec(self) -> Vec<(String, String)> {
         self.found
     }
-}
-
-// ----- decoding ----------------------------------------------------------------
-
-/// The fields of an object, or a problem `expected an object, got ...`.
-pub fn expect_object<'a>(v: &'a Value, p: &mut Problems) -> Option<&'a [(String, Value)]> {
-    match v {
-        Value::Object(fields) => Some(fields),
-        _ => {
-            p.wrong_kind("an object", v);
-            None
-        }
-    }
-}
-
-/// The items of an array, or a problem `expected an array, got ...`.
-pub fn expect_array<'a>(v: &'a Value, p: &mut Problems) -> Option<&'a [Value]> {
-    match v {
-        Value::Array(items) => Some(items),
-        _ => {
-            p.wrong_kind("an array", v);
-            None
-        }
-    }
-}
-
-/// The value of a field (the last one, if a key repeats).
-pub fn field<'a>(fields: &'a [(String, Value)], name: &str) -> Option<&'a Value> {
-    fields.iter().rev().find(|(k, _)| k == name).map(|(_, v)| v)
-}
-
-/// A problem for each key not in `known`.
-pub fn reject_unknown(fields: &[(String, Value)], known: &[&str], p: &mut Problems) {
-    for (k, _) in fields {
-        if !known.contains(&k.as_str()) {
-            p.unknown_field(k);
-        }
-    }
-}
-
-pub fn decode_str(v: &Value, p: &mut Problems) -> Option<Str> {
-    match v {
-        Value::String(s) => Some(Str::from(s.as_str())),
-        _ => {
-            p.wrong_kind("a string", v);
-            None
-        }
-    }
-}
-
-pub fn decode_bool(v: &Value, p: &mut Problems) -> Option<bool> {
-    match v {
-        Value::Bool(b) => Some(*b),
-        _ => {
-            p.wrong_kind("a boolean", v);
-            None
-        }
-    }
-}
-
-pub fn decode_int(v: &Value, p: &mut Problems) -> Option<i64> {
-    let Value::Number(text) = v else {
-        p.wrong_kind("an integer", v);
-        return None;
-    };
-    if text.contains(['.', 'e', 'E']) {
-        p.add("expected an integer, got a fraction");
-        return None;
-    }
-    match text.parse::<i64>() {
-        Ok(n) => Some(n),
-        Err(_) => {
-            p.add("out of range for int");
-            None
-        }
-    }
-}
-
-/// A float; whole numbers are fine too.
-pub fn decode_float(v: &Value, p: &mut Problems) -> Option<f64> {
-    let Value::Number(text) = v else {
-        p.wrong_kind("a number", v);
-        return None;
-    };
-    match text.parse::<f64>() {
-        Ok(x) if x.is_finite() => Some(x),
-        _ => {
-            p.add("out of range for float");
-            None
-        }
-    }
-}
-
-fn num(s: &str) -> Option<i64> {
-    if s.bytes().all(|b| b.is_ascii_digit()) {
-        s.parse().ok()
-    } else {
-        None
-    }
-}
-
-pub fn parse_date(s: &str) -> Option<Date> {
-    let b = s.as_bytes();
-    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
-        return None;
-    }
-    Date::of(num(&s[0..4])?, num(&s[5..7])?, num(&s[8..10])?)
-}
-
-pub fn parse_datetime(s: &str) -> Option<DateTime> {
-    if !s.is_ascii() || s.len() < 20 {
-        return None;
-    }
-    let b = s.as_bytes();
-    if b[10] != b'T' || b[13] != b':' || b[16] != b':' {
-        return None;
-    }
-    let date = parse_date(&s[..10])?;
-    let tail = &s[19..];
-    let offset = if tail == "Z" {
-        0
-    } else {
-        let sign = match tail.as_bytes()[0] {
-            b'+' => 1,
-            b'-' => -1,
-            _ => return None,
-        };
-        if tail.len() != 6 || tail.as_bytes()[3] != b':' {
-            return None;
-        }
-        sign * (num(&tail[1..3])? * 60 + num(&tail[4..6])?)
-    };
-    DateTime::of(
-        date.year(),
-        date.month(),
-        date.day(),
-        num(&s[11..13])?,
-        num(&s[14..16])?,
-        num(&s[17..19])?,
-        offset,
-    )
-}
-
-/// A date from `"2026-02-14"`.
-pub fn decode_date(v: &Value, p: &mut Problems) -> Option<Date> {
-    let Value::String(s) = v else {
-        p.wrong_kind("a string", v);
-        return None;
-    };
-    let d = parse_date(s);
-    if d.is_none() {
-        p.add("expected a date like \"2026-02-14\"");
-    }
-    d
-}
-
-/// A datetime from `"2026-02-14T09:30:00Z"` or with `+hh:mm`; the offset is required.
-pub fn decode_datetime(v: &Value, p: &mut Problems) -> Option<DateTime> {
-    let Value::String(s) = v else {
-        p.wrong_kind("a string", v);
-        return None;
-    };
-    let d = parse_datetime(s);
-    if d.is_none() {
-        p.add("expected a datetime like \"2026-02-14T09:30:00+01:00\"");
-    }
-    d
 }

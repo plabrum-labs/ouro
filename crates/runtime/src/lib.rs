@@ -13,7 +13,7 @@ use std::rc::Rc;
 
 mod arith;
 pub mod core;
-mod dates;
+pub mod dates;
 mod dicts;
 mod iter;
 pub mod json;
@@ -23,7 +23,7 @@ pub mod math;
 pub mod orm;
 #[cfg(feature = "orm")]
 mod orm_glue;
-mod regex;
+pub mod regex;
 pub mod rust;
 pub mod scope;
 pub mod server;
@@ -31,10 +31,9 @@ mod show;
 mod strings;
 mod unions;
 
-pub use dates::*;
+pub use dates::{Date, DateTime};
 pub use dicts::*;
 pub use lists::*;
-pub use regex::full_match;
 pub use show::*;
 pub use strings::parse_int;
 pub use unions::*;

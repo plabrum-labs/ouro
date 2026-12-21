@@ -1,0 +1,145 @@
+# `dates`: `Date`, `DateTime`, `Weekday` and `now`, in scope in every Ouro
+# file and imported by none.
+
+
+enum Weekday implements Eq, Show:
+    Monday
+    Tuesday
+    Wednesday
+    Thursday
+    Friday
+    Saturday
+    Sunday
+
+
+record Date(rust.Date) implements Eq, Display:
+    """A calendar day, years 1 to 9999. Dates compare, sort and print as `2026-02-14`."""
+
+    def display(self) -> str:
+        return date_to_str(self)
+
+    # `None` when there is no such day.
+    def of(year: int, month: int, day: int) -> Date | None:
+        return date_of(year, month, day)
+
+    # `YYYY-MM-DD`; `None` for anything else.
+    def parse(text: str) -> Date | None:
+        return date_parse(text)
+
+    property year(self) -> int:
+        return date_year(self)
+
+    property month(self) -> int:
+        return date_month(self)
+
+    property day(self) -> int:
+        return date_day(self)
+
+    property weekday(self) -> Weekday:
+        days = [
+            Weekday.Monday,
+            Weekday.Tuesday,
+            Weekday.Wednesday,
+            Weekday.Thursday,
+            Weekday.Friday,
+            Weekday.Saturday,
+            Weekday.Sunday,
+        ]
+        day = days[date_weekday(self)] except: return Weekday.Monday
+        return day
+
+
+record DateTime(rust.DateTime) implements Eq, Display:
+    """A moment with a UTC offset. It compares and sorts by the moment and prints as RFC 3339."""
+
+    def display(self) -> str:
+        return datetime_to_str(self)
+
+    # `None` when there is no such moment or the offset is a day or more.
+    def of(
+        year: int,
+        month: int,
+        day: int,
+        hour: int,
+        minute: int,
+        second: int,
+        offset_minutes: int,
+    ) -> DateTime | None:
+        return datetime_of(year, month, day, hour, minute, second, offset_minutes)
+
+    # RFC 3339 with a required offset: `2026-02-14T09:30:00Z` or `+01:00`.
+    def parse(text: str) -> DateTime | None:
+        return datetime_parse(text)
+
+    # The parts below are local to the offset.
+    property date(self) -> Date:
+        return datetime_date(self)
+
+    property hour(self) -> int:
+        return datetime_hour(self)
+
+    property minute(self) -> int:
+        return datetime_minute(self)
+
+    property second(self) -> int:
+        return datetime_second(self)
+
+    property offset_minutes(self) -> int:
+        return datetime_offset_minutes(self)
+
+
+# The current moment, in UTC.
+extern def now() -> DateTime
+
+
+private extern def date_to_str(d: Date) -> str
+
+
+private extern def datetime_to_str(t: DateTime) -> str
+
+
+private extern def date_of(year: int, month: int, day: int) -> Date | None
+
+
+private extern def date_parse(text: str) -> Date | None
+
+
+private extern def date_year(d: Date) -> int
+
+
+private extern def date_month(d: Date) -> int
+
+
+private extern def date_day(d: Date) -> int
+
+
+private extern def date_weekday(d: Date) -> int
+
+
+private extern def datetime_of(
+    year: int,
+    month: int,
+    day: int,
+    hour: int,
+    minute: int,
+    second: int,
+    offset_minutes: int,
+) -> DateTime | None
+
+
+private extern def datetime_parse(text: str) -> DateTime | None
+
+
+private extern def datetime_date(t: DateTime) -> Date
+
+
+private extern def datetime_hour(t: DateTime) -> int
+
+
+private extern def datetime_minute(t: DateTime) -> int
+
+
+private extern def datetime_second(t: DateTime) -> int
+
+
+private extern def datetime_offset_minutes(t: DateTime) -> int

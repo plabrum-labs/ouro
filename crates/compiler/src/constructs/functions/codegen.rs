@@ -312,7 +312,7 @@ impl Gen<'_> {
                 let v = self.failing(call.span(), v);
                 conv(v, &sig.ret, &map, false, 0)
             }
-            Some(Res::Builtin(b)) => self.builtin(call, b, args),
+            Some(Res::Builtin(b)) => self.builtin(b, args),
             _ => unreachable!("call of a non-function reached codegen"),
         }
     }

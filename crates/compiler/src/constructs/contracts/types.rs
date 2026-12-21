@@ -661,14 +661,7 @@ impl Checker<'_> {
                             .is_some()
                             || self.typed.is_value_type(id)
                             || args.iter().all(|a| self.implements_contract(a, c)))
-                    || matches!(t, Type::List(x) if self.is_json_contract(c) && self.implements_contract(x, c))
-                    || matches!(t, Type::Dict(k, x) if self.typed.is_str(k) && self.is_json_contract(c) && self.implements_contract(x, c))
             }
-            Type::Date | Type::DateTime => self.is_json_contract(c),
-            Type::Rust(n, _) if matches!(&**n, "i64" | "f64" | "bool" | "Str") => {
-                self.is_json_contract(c)
-            }
-            Type::Optional(x) => self.is_json_contract(c) && self.implements_contract(x, c),
             _ => false,
         }
     }
