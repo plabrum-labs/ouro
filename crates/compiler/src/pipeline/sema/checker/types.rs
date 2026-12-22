@@ -50,6 +50,7 @@ impl Checker<'_> {
                 }
                 match name.text() {
                     "list" | "tuple" | "dict" => return self.lower_container(t, name, args, quiet),
+                    "type" if args.len() == 1 => return self.type_of_elsewhere(t, quiet),
                     _ => {}
                 }
                 if let Some((_, t)) = self.tparams.iter().rev().find(|(n, _)| *n == name.text()) {

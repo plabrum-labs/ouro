@@ -84,7 +84,7 @@ impl Checker<'_> {
                         );
                         ty
                     }
-                    (Some(t), _) => self.lower(t, quiet),
+                    (Some(t), _) => self.lower_param(t, quiet),
                     (None, None) => Type::Error,
                 };
                 params.push(ParamSig {
@@ -565,6 +565,9 @@ impl Checker<'_> {
         fname: &str,
         infer: &mut Option<&mut Infer<'e>>,
     ) {
+        if let Type::TypeOf(inner) = &p.ty {
+            return self.type_arg(value, inner, fname, infer);
+        }
         match infer {
             Some(inf) if p.ty.has_params() => {
                 // An empty list takes its type from the instantiated

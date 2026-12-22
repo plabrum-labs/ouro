@@ -6,7 +6,7 @@ use crate::pipeline::sema::types::Keys;
 /// to the value's type.
 pub fn rust_type(t: &Type, typed: &Typed) -> String {
     match t {
-        Type::None => "()".into(),
+        Type::None | Type::TypeOf(_) => "()".into(),
         Type::Optional(t) => format!("::std::option::Option<{}>", rust_type(t, typed)),
         Type::List(t) => format!("::ouro_rt::List<{}>", rust_type(t, typed)),
         Type::Dict(k, v) => format!(

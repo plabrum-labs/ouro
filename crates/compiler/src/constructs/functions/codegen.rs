@@ -34,10 +34,15 @@ impl Gen<'_> {
         let params: Vec<String> = this
             .iter()
             .map(|t| format!("this: {t}"))
-            .chain(sig.params.iter().map(|p| {
-                let t = rust_type(&p.ty, self.typed);
-                format!("{mutable}{}: {t}", mangle("v", &p.name))
-            }))
+            .chain(
+                sig.params
+                    .iter()
+                    .filter(|p| !matches!(p.ty, Type::TypeOf(_)))
+                    .map(|p| {
+                        let t = rust_type(&p.ty, self.typed);
+                        format!("{mutable}{}: {t}", mangle("v", &p.name))
+                    }),
+            )
             .chain(
                 self.needs_loc(self.func)
                     .then(|| "__loc: &::ouro_rt::Loc".to_string()),
@@ -102,16 +107,27 @@ impl Gen<'_> {
         let sig = self.typed.sigs[self.func.0 as usize].clone().unwrap();
         let names: Vec<&str> = sig.params.iter().map(|p| p.name.as_str()).collect();
         let order = arg_order(&names, args);
+        let is_type = |ai: usize| {
+            order
+                .iter()
+                .position(|&x| x == ai)
+                .is_some_and(|pi| matches!(sig.params[pi].ty, Type::TypeOf(_)))
+        };
         self.line("{");
         self.indent += 1;
         let mut temps = Vec::new();
-        for a in args {
+        for (ai, a) in args.iter().enumerate() {
             let t = self.fresh();
-            let v = self.expr(a.value());
-            self.line(&format!("let {t} = {v};"));
+            if !is_type(ai) {
+                let v = self.expr(a.value());
+                self.line(&format!("let {t} = {v};"));
+            }
             temps.push(t);
         }
-        for (param, &arg) in names.iter().zip(&order) {
+        for (pi, (param, &arg)) in names.iter().zip(&order).enumerate() {
+            if matches!(sig.params[pi].ty, Type::TypeOf(_)) {
+                continue;
+            }
             let p = mangle("v", param);
             self.line(&format!("{p} = {};", temps[arg]));
         }
@@ -334,6 +350,10 @@ impl Gen<'_> {
         let extra = self.extra_arg.take();
         let order = arg_order(params, args);
         let in_order = order.iter().enumerate().all(|(i, &a)| i == a);
+        let dropped = |ai: usize| match (generic, order.iter().position(|&x| x == ai)) {
+            (Some((decl, _)), Some(pi)) => matches!(decl[pi], Type::TypeOf(_)),
+            _ => false,
+        };
         let arg_value = |this: &mut Self, ai: usize| {
             let v = this.expr(args[ai].value());
             match (generic, order.iter().position(|&x| x == ai)) {
@@ -343,7 +363,7 @@ impl Gen<'_> {
         };
         if in_order {
             let mut vals: Vec<String> = receiver.into_iter().collect();
-            for ai in 0..args.len() {
+            for ai in (0..args.len()).filter(|&ai| !dropped(ai)) {
                 vals.push(arg_value(self, ai));
             }
             vals.extend(extra);
@@ -358,14 +378,21 @@ impl Gen<'_> {
         });
         for ai in 0..args.len() {
             let t = self.fresh();
-            let v = arg_value(self, ai);
-            let _ = write!(s, "let {t} = {v}; ");
+            if !dropped(ai) {
+                let v = arg_value(self, ai);
+                let _ = write!(s, "let {t} = {v}; ");
+            }
             temps.push(t);
         }
         let vals: Vec<&str> = recv
             .iter()
             .map(String::as_str)
-            .chain(order.iter().map(|&i| temps[i].as_str()))
+            .chain(
+                order
+                    .iter()
+                    .filter(|&&i| !dropped(i))
+                    .map(|&i| temps[i].as_str()),
+            )
             .chain(extra.as_deref())
             .collect();
         let _ = write!(s, "{callee}({}) }}", vals.join(", "));

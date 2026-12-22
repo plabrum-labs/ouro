@@ -637,3 +637,58 @@ fn a_generic_parameter_that_is_not_optional_rejects_an_optional_argument() {
         ["`xs` might be `None`"]
     );
 }
+
+const TYPE_PARAM: &str = "contract C:\n    def name(self) -> str\n\n    def label() -> str\n\nrecord A implements C:\n    n: int\n\n    def name(self) -> str:\n        return \"a\"\n\n    def label() -> str:\n        return \"A\"\n\nrecord B:\n    n: int\n\ndef make[T: C](t: type[T], n: int) -> T:\n    return T(n=n)\n\n";
+
+#[test]
+fn a_type_argument_fixes_the_type_parameter() {
+    ok(&format!(
+        "{TYPE_PARAM}def f() -> A:\n    return make(A, 1)\n"
+    ));
+    assert_eq!(
+        diags(&format!(
+            "{TYPE_PARAM}def f() -> B:\n    return make(A, 1)\n"
+        )),
+        ["expected `B`, found `A`"]
+    );
+}
+
+#[test]
+fn a_type_that_misses_the_bound_is_rejected() {
+    assert_eq!(
+        diags(&format!(
+            "{TYPE_PARAM}def f() -> B:\n    return make(B, 1)\n"
+        )),
+        ["`B` can't be used for `T`, which must implement `C`"]
+    );
+}
+
+#[test]
+fn a_value_for_a_type_parameter_is_rejected() {
+    assert_eq!(
+        diags(&format!(
+            "{TYPE_PARAM}def f(a: A) -> A:\n    return make(a, 1)\n"
+        )),
+        ["`make` takes a type, such as `Note`, not a value"]
+    );
+}
+
+#[test]
+fn a_type_parameter_is_not_a_value() {
+    let src = "def f[T](t: type[T]) -> None:\n    x = t\n    print(1)\n";
+    assert_eq!(diags(src), ["`t` is a type, not a value"]);
+    // It may be passed on to another `type[...]` parameter.
+    ok("def g[T](t: type[T]) -> None:\n    print(1)\n\ndef f[T](t: type[T]) -> None:\n    return g(t)\n");
+}
+
+#[test]
+fn type_of_is_only_a_parameter_type() {
+    assert_eq!(
+        diags("record A:\n    n: int\n\ndef f(a: A) -> type[A]:\n    return a\n"),
+        ["`type[...]` is only allowed as a parameter type"]
+    );
+    assert_eq!(
+        diags("def f[T](t: type[T]) -> None:\n    x: type[T] = 1\n    print(1)\n"),
+        ["`type[...]` is only allowed as a parameter type"]
+    );
+}

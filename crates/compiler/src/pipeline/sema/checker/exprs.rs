@@ -423,7 +423,19 @@ impl Checker<'_> {
                 if let Some(t) = self.narrowed(e) {
                     return t;
                 }
-                self.typed.local_types[id.0 as usize].clone()
+                match &self.typed.local_types[id.0 as usize] {
+                    Type::TypeOf(t) => {
+                        let t = t.clone();
+                        self.err(
+                            Diagnostic::error(span, format!("`{name}` is a type, not a value"))
+                                .with_note(format!(
+                                    "use `{t}` itself, as in `{t}.method(...)`, or pass `{name}` to another `type[...]` parameter"
+                                )),
+                        );
+                        Type::Error
+                    }
+                    t => t.clone(),
+                }
             }
             Some(Res::Type(id)) => {
                 let info = &self.typed.types[id.0 as usize];

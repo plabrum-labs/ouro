@@ -54,6 +54,9 @@ pub enum Type {
     Named(DefId, Arc<str>, Vec<Type>),
     /// A generic parameter, with its name for messages.
     Param(TypeParamId, Arc<str>),
+    /// `type[T]`: a type passed as an argument; only a parameter has it, and
+    /// nothing of it exists at runtime.
+    TypeOf(Box<Type>),
     /// `rust.Name[T, ...]`: an opaque Rust type from the runtime crate.
     Rust(Arc<str>, Vec<Type>),
     /// `fn(A, B) -> R raises E`. `raises` is kept sorted and deduplicated
@@ -287,7 +290,7 @@ impl Type {
     pub fn is_closed(&self) -> bool {
         match self {
             Type::Param(..) => false,
-            Type::Optional(t) | Type::List(t) => t.is_closed(),
+            Type::Optional(t) | Type::List(t) | Type::TypeOf(t) => t.is_closed(),
             Type::Dict(k, v) => k.is_closed() && v.is_closed(),
             Type::Tuple(ts) | Type::Union(ts) => ts.iter().all(Type::is_closed),
             Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().all(Type::is_closed),
@@ -364,7 +367,7 @@ impl Type {
         match self {
             Type::None | Type::Error => true,
             Type::Rust(n, _) => crate::constructs::rust::is_eq(n),
-            Type::Fn { .. } => false,
+            Type::Fn { .. } | Type::TypeOf(_) => false,
             Type::Optional(t) | Type::List(t) => t.is_eq(named, param),
             Type::Dict(k, v) => k.is_eq(named, param) && v.is_eq(named, param),
             Type::Tuple(ts) | Type::Union(ts) => ts.iter().all(|t| t.is_eq(named, param)),
@@ -399,6 +402,7 @@ impl Type {
                 .find(|(p, _)| p == id)
                 .map_or_else(|| self.clone(), |(_, t)| t.clone()),
             Type::Optional(t) => optional(t.subst(map)),
+            Type::TypeOf(t) => Type::TypeOf(Box::new(t.subst(map))),
             Type::List(t) => Type::List(Box::new(t.subst(map))),
             Type::Dict(k, v) => Type::Dict(Box::new(k.subst(map)), Box::new(v.subst(map))),
             Type::Tuple(ts) => Type::Tuple(ts.iter().map(|t| t.subst(map)).collect()),
@@ -508,7 +512,7 @@ impl Type {
     pub fn mentions(&self, p: TypeParamId) -> bool {
         match self {
             Type::Param(id, _) => *id == p,
-            Type::Optional(t) | Type::List(t) => t.mentions(p),
+            Type::Optional(t) | Type::List(t) | Type::TypeOf(t) => t.mentions(p),
             Type::Dict(k, v) => k.mentions(p) || v.mentions(p),
             Type::Tuple(ts) | Type::Union(ts) => ts.iter().any(|t| t.mentions(p)),
             Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().any(|t| t.mentions(p)),
@@ -568,7 +572,7 @@ impl Type {
     pub fn has_params(&self) -> bool {
         match self {
             Type::Param(..) => true,
-            Type::Optional(t) | Type::List(t) => t.has_params(),
+            Type::Optional(t) | Type::List(t) | Type::TypeOf(t) => t.has_params(),
             Type::Dict(k, v) => k.has_params() || v.has_params(),
             Type::Tuple(ts) | Type::Union(ts) => ts.iter().any(Type::has_params),
             Type::Named(_, _, args) | Type::Rust(_, args) => args.iter().any(Type::has_params),
@@ -725,6 +729,7 @@ impl fmt::Display for Type {
             Type::None => f.write_str("None"),
             Type::Optional(t) if matches!(**t, Type::Fn { .. }) => write!(f, "({t}) | None"),
             Type::Optional(t) => write!(f, "{t} | None"),
+            Type::TypeOf(t) => write!(f, "type[{t}]"),
             Type::Fn {
                 params,
                 ret,
