@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{analyze_project, ProjectSpec, SourceMap};
 
-const HEAD: &str = "from orm import Session, add, load, model, query, update, where\n\n\n";
+const HEAD: &str = "from orm import Session, load, model, update, where\n\n\n";
 
 const USER: &str =
     "model User(table=\"users\"):\n    id: UserId\n    handle: str\n    bio: str = \"\"\n\n\n";
@@ -120,20 +120,6 @@ fn a_relationship_cant_be_optional() {
 }
 
 #[test]
-fn add_checks_its_fields_like_the_records_constructor() {
-    let missing = main_with("    a = session.add(User, bio=\"hi\")\n");
-    assert_eq!(errors(&missing), ["missing field `handle` in `User(...)`"]);
-    let relation = main_with("    b = session.add(Post, author=user, text=\"x\")\n");
-    assert_eq!(errors(&relation), ["`Post` has no field named `author`"]);
-}
-
-#[test]
-fn update_checks_the_fields_it_changes() {
-    let src = main_with("    u = session.update(user, handle=1)\n");
-    assert_eq!(errors(&src), ["expected `str`, found `int`"]);
-}
-
-#[test]
 fn delete_takes_a_row() {
     let src = main_with("    session.delete(5)\n");
     assert_eq!(
@@ -151,9 +137,11 @@ fn create_tables_creates_each_models_table() {
 
 #[test]
 fn methods_that_can_trap_take_the_callers_location() {
-    let (_, rust) = analyzed(&main_with("    u = session.add(User, handle=\"a\")\n"));
+    let (_, rust) = analyzed(&main_with(
+        "    u = session.add(User(handle=\"a\", bio=\"\"))\n",
+    ));
     assert!(
-        rust.contains("v_session.clone(), &::ouro_rt::Loc { file: __FILE, line: 18, col: 9 })"),
+        rust.contains("f_unsaved() })), &::ouro_rt::Loc { file: __FILE, line: 18, col: 9 })"),
         "{rust}"
     );
 }
@@ -199,11 +187,11 @@ fn a_condition_needs_a_value_type_the_database_can_bind() {
 }
 
 #[test]
-fn query_takes_a_model() {
+fn query_takes_a_type() {
     let src = main_with("    q = session.query(user)\n");
     assert_eq!(
         errors(&src),
-        ["`query` takes a model, as in `session.query(Post)`"]
+        ["`query` takes a type for `kind`, not a value: write the type's name"]
     );
 }
 

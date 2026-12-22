@@ -118,6 +118,7 @@ impl Checker<'_> {
         value: v::Expr<'e>,
         inner: &Type,
         fname: &str,
+        param: &str,
         infer: &mut Option<&mut Infer<'e>>,
     ) {
         let Some(found) = self.expr_as_type(value) else {
@@ -130,10 +131,15 @@ impl Checker<'_> {
             self.err(
                 Diagnostic::error(
                     value.span(),
-                    format!("`{fname}` takes a type, such as `Note`, not a value"),
+                    format!(
+                        "`{fname}` takes a type for `{param}`, not a value: write the type's name"
+                    ),
                 )
                 .with_note("pass the name of a record or enum, not a value of it"),
             );
+            if let Some(inf) = infer {
+                inf.saw_error = true;
+            }
             return;
         };
         self.mark_type_arg(value);

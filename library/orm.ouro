@@ -94,6 +94,18 @@ def read[T: SqlValue](row: Row, i: int) -> T:
 
 
 record Session(rust.Session):
+    # `session.query(Post)`: a `Query[Post]` of every row.
+    def query[K, T: Model[K]](self, kind: type[T]) -> Query[T]:
+        return T.query_in(self)
+
+    # `session.add(User(name="Ann"))`: inserts the row and returns it as stored.
+    def add[K, T: Model[K]](self, row: T) -> T:
+        return row.inserted(self)
+
+    # `session.save(replace(user, name="Bo"))`: updates the row by its id and returns it.
+    def save[K, T: Model[K]](self, row: T) -> T:
+        return row.saved(self)
+
     # `session.delete(row)`: deletes the row by its id.
     def delete[K: SqlValue, T: Model[K]](self, row: T) -> None:
         sql = "DELETE FROM " + T.table() + " WHERE id = ?"
@@ -116,6 +128,12 @@ contract Model[K]:
     def from_row(row: Row, at: int) -> Self
 
     def key(self) -> K
+
+    def inserted(self, tx: Session) -> Self
+
+    def saved(self, tx: Session) -> Self
+
+    def query_in(tx: Session) -> Query[Self]
 
 
 # An SQL test on the rows of model `T`, built with the operators of `Field`
@@ -457,7 +475,10 @@ private def methods(
     quote saved:
         def saved(self, tx: Session) -> {me}:
             return {me}.from_row(update_at(tx, {update_sql}, [{..updated}]), 0)
-    return fixed.children + ([] if len(names) == 0 else [saved])
+    quote unchanged:
+        def saved(self, tx: Session) -> {me}:
+            return self
+    return fixed.children + ([unchanged] if len(names) == 0 else [saved])
 
 
 # `model User(table="users"):` and record fields, the first `id: UserId`.
@@ -509,39 +530,16 @@ macro model(use: Use) -> Syntax:
     return built
 
 
-# `session.add(User, name="Ann")`: builds the record (its id defaults to a
-# placeholder), inserts it, and returns the row as stored.
-macro add(use: Use) -> Syntax:
-    session = use.on
-    target = use.args[0] except: return error(
-        use.syntax,
-        '`add` takes a model and its fields, as in `session.add(User, name="Ann")`',
-    )
-    if session is None:
-        return error(
-            use.syntax,
-            "`add` is a method of a session: `session.add(User, ...)`",
-        )
-    return quote: {Syntax.call(target, [], use.settings)}.inserted({session})
-
-
-# `session.update(row, name="Bo")`: saves a copy of the row with the fields
-# changed, and returns it. `query.update(likes=0)`: sets columns of the rows
-# the query matches, and returns how many.
+# `query.update(likes=0)`: sets columns of the rows the query matches, and
+# returns how many.
 macro update(use: Use) -> Syntax:
-    session = use.on
-    if session is not None and len(use.args) == 0:
-        return update_query(session, use)
-    row = use.args[0] except: return error(
-        use.syntax,
-        '`update` takes a row and the fields to change, as in `session.update(user, name="Bo")`',
-    )
-    if session is None:
+    q = use.on
+    if q is None or len(use.args) != 0:
         return error(
             use.syntax,
-            "`update` is a method of a session: `session.update(user, ...)`",
+            "`update` is a method of a query: `query.update(likes=0)`",
         )
-    return quote: {Syntax.call(quote: replace, [row], use.settings)}.saved({session})
+    return update_query(q, use)
 
 
 private def update_query(q: Syntax, use: Use) -> Syntax:
@@ -915,23 +913,6 @@ record MappedQuery[T, U]:
 
     def count(self) -> int:
         return self.query.count()
-
-
-# `session.query(Post)`: a `Query[Post]` of every row, in the session.
-macro query(use: Use) -> Syntax:
-    session = use.on
-    m = use.args[0] except: return error(
-        use.syntax,
-        "`query` takes a model, as in `session.query(Post)`",
-    )
-    if session is None or len(use.args) != 1:
-        return error(
-            use.syntax,
-            "`query` is a method of a session: `session.query(Post)`",
-        )
-    if m.kind != Kind.Name or len(definition(m).arguments("Model")) == 0:
-        return error(m, "`query` takes a model, as in `session.query(Post)`")
-    return quote: {m}.query_in({session})
 
 
 # `query.load(Post.author)`: each row comes with its author, read with a JOIN.

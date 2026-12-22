@@ -566,7 +566,7 @@ impl Checker<'_> {
         infer: &mut Option<&mut Infer<'e>>,
     ) {
         if let Type::TypeOf(inner) = &p.ty {
-            return self.type_arg(value, inner, fname, infer);
+            return self.type_arg(value, inner, fname, &p.name, infer);
         }
         match infer {
             Some(inf) if p.ty.has_params() => {

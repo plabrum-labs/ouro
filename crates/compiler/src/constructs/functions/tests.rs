@@ -669,7 +669,7 @@ fn a_value_for_a_type_parameter_is_rejected() {
         diags(&format!(
             "{TYPE_PARAM}def f(a: A) -> A:\n    return make(a, 1)\n"
         )),
-        ["`make` takes a type, such as `Note`, not a value"]
+        ["`make` takes a type for `t`, not a value: write the type's name"]
     );
 }
 

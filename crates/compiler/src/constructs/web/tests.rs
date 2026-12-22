@@ -393,7 +393,7 @@ fn the_app_router_checks_what_an_action_needs() {
 
 fn listing_errors(body: &str) -> Vec<String> {
     errors(&format!(
-        "from orm import Session, model, query\nfrom web import listing\n\n\nmodel Author(table=\"authors\"):\n    id: AuthorId\n    handle: str\n\n\nmodel Note(table=\"notes\"):\n    id: NoteId\n    author: Author\n    text: str\n\n\nrecord Item implements Json:\n    id: int\n\n\ndef item(p: Note) -> Item:\n    return Item(id=p.id.value)\n\n\n{body}"
+        "from orm import Session, model\nfrom web import listing\n\n\nmodel Author(table=\"authors\"):\n    id: AuthorId\n    handle: str\n\n\nmodel Note(table=\"notes\"):\n    id: NoteId\n    author: Author\n    text: str\n\n\nrecord Item implements Json:\n    id: int\n\n\ndef item(p: Note) -> Item:\n    return Item(id=p.id.value)\n\n\n{body}"
     ))
 }
 
@@ -523,7 +523,7 @@ fn a_listing_over_a_list_takes_no_columns() {
 
 #[test]
 fn a_listing_route_answers_post_on_lists() {
-    let src = "from json import Json\nfrom orm import Session, model, query\nfrom web import listing\n\n\nmodel Note(table=\"notes\"):\n    id: NoteId\n    text: str\n\n\nrecord Item implements Json:\n    id: int\n\n\ndef item(n: Note) -> Item:\n    return Item(id=n.id.value)\n\n\nlisting notes(session: Session, search=[Note.text]) -> list[Item]:\n    return session.query(Note).map(item)\n\n\ndef main() -> None:\n    pass\n";
+    let src = "from json import Json\nfrom orm import Session, model\nfrom web import listing\n\n\nmodel Note(table=\"notes\"):\n    id: NoteId\n    text: str\n\n\nrecord Item implements Json:\n    id: int\n\n\ndef item(n: Note) -> Item:\n    return Item(id=n.id.value)\n\n\nlisting notes(session: Session, search=[Note.text]) -> list[Item]:\n    return session.query(Note).map(item)\n\n\ndef main() -> None:\n    pass\n";
     let rust = crate::constructs::lending::tests::generated(src);
     assert!(rust.contains("\"POST\""), "{rust}");
     assert!(rust.contains("\"/lists/notes\""), "{rust}");
