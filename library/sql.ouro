@@ -1,0 +1,381 @@
+# SQL as data: tables, statements and expressions, and the renderer that turns
+# them into text and parameters for a dialect.
+
+
+record Value(rust.Value)
+
+
+extern def value_int(x: int) -> Value
+
+
+extern def value_bool(x: bool) -> Value
+
+
+extern def value_float(x: float) -> Value
+
+
+extern def value_text(x: str) -> Value
+
+
+extern def value_null() -> Value
+
+
+# SQL text and the values of its placeholders, in order.
+record Sql:
+    text: str
+    params: list[Value]
+
+
+enum SqlType:
+    Int
+    Float
+    Text
+    Bool
+
+
+record ColumnSpec:
+    name: str
+    type: SqlType
+    optional: bool
+    references: str | None
+
+
+# A table without its identity column `id`.
+record Table:
+    name: str
+    columns: list[ColumnSpec]
+
+
+enum CompareOp:
+    Eq
+    Ne
+    Lt
+    Le
+    Gt
+    Ge
+
+
+enum SqlFn:
+    Lower
+    Upper
+    Length
+    Contains
+    StartsWith
+    EndsWith
+
+
+enum SqlExpr:
+    Col(name: str)
+    Bind(value: Value)
+    Truth(value: bool)
+    Compare(op: CompareOp, left: SqlExpr, right: SqlExpr)
+    And(left: SqlExpr, right: SqlExpr)
+    Or(left: SqlExpr, right: SqlExpr)
+    Not(inner: SqlExpr)
+    IsNull(inner: SqlExpr)
+    IsNotNull(inner: SqlExpr)
+    In(left: SqlExpr, items: list[SqlExpr])
+    InSelect(left: SqlExpr, select: Select)
+    Call(func: SqlFn, args: list[SqlExpr])
+    CountAll
+    One
+
+
+record OrderTerm:
+    expr: SqlExpr
+    descending: bool
+
+
+# ` JOIN (SELECT c AS alias__c, ... FROM table) AS alias ON alias__id = on`
+record JoinSpec:
+    table: str
+    alias: str
+    columns: list[str]
+    on: str
+
+
+record Select:
+    table: str
+    columns: list[SqlExpr]
+    joins: list[JoinSpec] = []
+    where: list[SqlExpr] = []
+    order: list[OrderTerm] = []
+    limit: int | None = None
+    offset: int = 0
+
+
+record Set:
+    column: str
+    value: Value
+
+
+enum Statement:
+    Fetch(select: Select)
+    Exists(select: Select)
+    Insert(table: str, columns: list[str], values: list[Value], returning: list[str])
+    Update(table: str, sets: list[Set], where: SqlExpr, returning: list[str])
+    Delete(table: str, where: SqlExpr)
+    CreateTable(table: Table)
+
+
+# A piece of SQL with its parameters. Each `?` in `text` stands for the next
+# parameter; `render` numbers them for the dialect at the end.
+record Part:
+    text: str
+    params: list[Value]
+
+
+# The places dialects differ. `render` is the one walker over the tree.
+record Dialect:
+    name: str
+    placeholder: fn(int) -> str
+    type_name: fn(SqlType) -> str
+    identity: str
+    truth: fn(bool) -> str
+    call: fn(SqlFn, list[Part]) -> Part
+    paging: fn(int | None, int) -> str
+
+
+def render(d: Dialect, s: Statement) -> Sql:
+    p = statement_part(d, s)
+    return Sql(text=numbered(d, p.text.split("?"), 1, ""), params=p.params)
+
+
+private def numbered(d: Dialect, pieces: list[str], i: int, acc: str) -> str:
+    match pieces:
+        case []:
+            return acc
+        case [first, *rest]:
+            if i == 1:
+                return numbered(d, rest, 2, first)
+            return numbered(d, rest, i + 1, acc + d.placeholder(i - 1) + first)
+
+
+private def join_parts(sep: str, parts: list[Part]) -> Part:
+    return Part(
+        text=sep.join([p.text for p in parts]),
+        params=[v for p in parts for v in p.params],
+    )
+
+
+private def statement_part(d: Dialect, s: Statement) -> Part:
+    match s:
+        case Fetch(select):
+            return select_part(d, select)
+        case Exists(select):
+            inner = select_part(d, select)
+            return Part(text="SELECT EXISTS (" + inner.text + ")", params=inner.params)
+        case Insert(table, columns, values, returning):
+            marks = ", ".join(["?" for _ in values])
+            head = "INSERT INTO " + table
+            body = " DEFAULT VALUES" if len(columns) == 0 else " (" + ", ".join(
+                columns,
+            ) + ") VALUES (" + marks + ")"
+            return Part(text=head + body + returning_text(returning), params=values)
+        case Update(table, sets, where, returning):
+            w = expr_part(d, where)
+            assigned = ", ".join([x.column + " = ?" for x in sets])
+            return Part(
+                text="UPDATE "
+                + table
+                + " SET "
+                + assigned
+                + " WHERE "
+                + w.text
+                + returning_text(returning),
+                params=[x.value for x in sets] + w.params,
+            )
+        case Delete(table, where):
+            w = expr_part(d, where)
+            return Part(
+                text="DELETE FROM " + table + " WHERE " + w.text,
+                params=w.params,
+            )
+        case CreateTable(table):
+            cols = [d.identity] + [column_def(d, c) for c in table.columns]
+            return Part(
+                text="CREATE TABLE IF NOT EXISTS "
+                + table.name
+                + " ("
+                + ", ".join(cols)
+                + ")",
+                params=[],
+            )
+
+
+private def returning_text(returning: list[str]) -> str:
+    return "" if len(returning) == 0 else " RETURNING " + ", ".join(returning)
+
+
+private def column_def(d: Dialect, c: ColumnSpec) -> str:
+    null = "" if c.optional else " NOT NULL"
+    refs = c.references
+    target = "" if refs is None else " REFERENCES " + refs + "(id)"
+    return c.name + " " + d.type_name(c.type) + null + target
+
+
+private def select_part(d: Dialect, s: Select) -> Part:
+    cols = join_parts(", ", [expr_part(d, c) for c in s.columns])
+    joins = "".join([join_text(j) for j in s.joins])
+    wheres = join_parts(" AND ", [expr_part(d, w) for w in s.where])
+    orders = join_parts(", ", [order_part(d, o) for o in s.order])
+    where_text = "" if len(s.where) == 0 else " WHERE " + wheres.text
+    order_text = "" if len(s.order) == 0 else " ORDER BY " + orders.text
+    return Part(
+        text="SELECT "
+        + cols.text
+        + " FROM "
+        + s.table
+        + joins
+        + where_text
+        + order_text
+        + d.paging(s.limit, s.offset),
+        params=cols.params + wheres.params + orders.params,
+    )
+
+
+private def join_text(j: JoinSpec) -> str:
+    picked = ", ".join([c + " AS " + j.alias + "__" + c for c in j.columns])
+    return " JOIN (SELECT " + picked + " FROM " + j.table + ") AS " + j.alias + " ON " + j.alias + "__id = " + j.on
+
+
+private def order_part(d: Dialect, o: OrderTerm) -> Part:
+    e = expr_part(d, o.expr)
+    return Part(text=e.text + (" DESC" if o.descending else ""), params=e.params)
+
+
+private def op_text(op: CompareOp) -> str:
+    match op:
+        case Eq:
+            return "="
+        case Ne:
+            return "!="
+        case Lt:
+            return "<"
+        case Le:
+            return "<="
+        case Gt:
+            return ">"
+        case Ge:
+            return ">="
+
+
+private def binary(d: Dialect, left: SqlExpr, sep: str, right: SqlExpr) -> Part:
+    l = expr_part(d, left)
+    r = expr_part(d, right)
+    return Part(text=l.text + sep + r.text, params=l.params + r.params)
+
+
+private def wrapped(p: Part, before: str, after: str) -> Part:
+    return Part(text=before + p.text + after, params=p.params)
+
+
+private def expr_part(d: Dialect, e: SqlExpr) -> Part:
+    match e:
+        case Col(name):
+            return Part(text=name, params=[])
+        case Bind(value):
+            return Part(text="?", params=[value])
+        case Truth(value):
+            return Part(text=d.truth(value), params=[])
+        case Compare(op, left, right):
+            return binary(d, left, " " + op_text(op) + " ", right)
+        case And(left, right):
+            return wrapped(binary(d, left, " AND ", right), "(", ")")
+        case Or(left, right):
+            return wrapped(binary(d, left, " OR ", right), "(", ")")
+        case Not(inner):
+            return wrapped(expr_part(d, inner), "NOT ", "")
+        case IsNull(inner):
+            return wrapped(expr_part(d, inner), "", " IS NULL")
+        case IsNotNull(inner):
+            return wrapped(expr_part(d, inner), "", " IS NOT NULL")
+        case In(left, items):
+            l = expr_part(d, left)
+            xs = join_parts(", ", [expr_part(d, x) for x in items])
+            return Part(
+                text=l.text + " IN (" + xs.text + ")",
+                params=l.params + xs.params,
+            )
+        case InSelect(left, select):
+            l = expr_part(d, left)
+            q = select_part(d, select)
+            return Part(
+                text=l.text + " IN (" + q.text + ")",
+                params=l.params + q.params,
+            )
+        case Call(func, args):
+            return d.call(func, [expr_part(d, a) for a in args])
+        case CountAll:
+            return Part(text="COUNT(*)", params=[])
+        case One:
+            return Part(text="1", params=[])
+
+
+private def arg(args: list[Part], i: int) -> Part:
+    found = args[i] except: return Part(text="", params=[])
+    return found
+
+
+private def sqlite_type(t: SqlType) -> str:
+    match t:
+        case Int:
+            return "INTEGER"
+        case Float:
+            return "REAL"
+        case Text:
+            return "TEXT"
+        case Bool:
+            return "INTEGER"
+
+
+private def sqlite_paging(limit: int | None, offset: int) -> str:
+    if limit is None:
+        return "" if offset == 0 else " LIMIT -1 OFFSET " + str(offset)
+    return " LIMIT " + str(limit) + " OFFSET " + str(offset)
+
+
+private def sqlite_call(f: SqlFn, args: list[Part]) -> Part:
+    a = arg(args, 0)
+    b = arg(args, 1)
+    match f:
+        case Lower:
+            return wrapped(a, "lower(", ")")
+        case Upper:
+            return wrapped(a, "upper(", ")")
+        case Length:
+            return wrapped(a, "length(", ")")
+        case Contains:
+            return Part(
+                text="instr(" + a.text + ", " + b.text + ") > 0",
+                params=a.params + b.params,
+            )
+        case StartsWith:
+            return Part(
+                text="substr(" + a.text + ", 1, length(" + b.text + ")) = " + b.text,
+                params=a.params + b.params + b.params,
+            )
+        case EndsWith:
+            return Part(
+                text="("
+                + b.text
+                + " = '' OR substr("
+                + a.text
+                + ", -length("
+                + b.text
+                + ")) = "
+                + b.text
+                + ")",
+                params=b.params + a.params + b.params + b.params,
+            )
+
+
+sqlite = Dialect(
+    name="sqlite",
+    placeholder=fn(n) => "?" + str(n),
+    type_name=sqlite_type,
+    identity="id INTEGER PRIMARY KEY",
+    truth=fn(b) => "1" if b else "0",
+    call=sqlite_call,
+    paging=sqlite_paging,
+)

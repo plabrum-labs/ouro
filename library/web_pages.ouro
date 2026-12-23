@@ -74,7 +74,7 @@ contract Listable[I, M]:
 
 private def restricted[M](q: Query[M], spec: Spec[M], request: PageRequest[M]) -> Query[M]:
     narrowed = request.conditions.fold(q, fn(acc, c) => acc.filter(c))
-    return replace(narrowed, orders=request.orders + spec.declared + narrowed.orders)
+    return narrowed.order_first(request.orders + spec.declared)
 
 
 [T: Json] Query[T] implements Listable[T, T]:

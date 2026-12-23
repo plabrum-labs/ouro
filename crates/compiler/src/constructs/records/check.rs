@@ -256,6 +256,9 @@ impl Checker<'_> {
             self.typed.expr_types.insert(base.span(), Type::Error);
             return self.variant_value(e, id, name);
         }
+        if let Some(t) = self.bound_hook_value(e, base, name) {
+            return t;
+        }
         if let Some(t) = self.method_value(e, base, name) {
             return t;
         }

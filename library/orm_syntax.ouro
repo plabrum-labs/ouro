@@ -1,0 +1,491 @@
+# What the macros of `orm` build from a use: its columns, methods and conditions.
+
+from macros import (
+    ARG_VALUE,
+    ATTR_BASE,
+    ATTR_NAME,
+    BINARY_LHS,
+    BINARY_OP,
+    BINARY_RHS,
+    CALL_ARGS,
+    CALL_FUNC,
+    PAREN_INNER,
+    UNARY_OP,
+    UNARY_OPERAND,
+    Setting,
+    FieldDef,
+    Kind,
+    Syntax,
+    Use,
+    bare,
+    definition,
+    error,
+    part,
+    type_args,
+    type_name,
+)
+
+
+# A field of a model as a column.
+record Column:
+    name: str
+    type: Syntax
+    kind: str
+    field: FieldDef
+    index: int
+    optional: bool = False
+    references: str | None = None
+    relation: FieldDef | None = None
+    problem: Syntax | None = None
+
+
+def is_optional(t: Syntax) -> bool:
+    return t.kind == Kind.TUnion and len(
+        [c for c in t.children if c.kind == Kind.TNone],
+    ) > 0
+
+
+def plain(f: FieldDef, i: int, kind: str, references: str | None) -> Column:
+    return Column(
+        name=f.name,
+        type=f.type,
+        kind=kind,
+        optional=is_optional(f.type),
+        references=references,
+        field=f,
+        index=i,
+    )
+
+
+def related(f: FieldDef, i: int, id_type: str, table: str) -> Column:
+    if is_optional(f.type):
+        return bad(
+            f,
+            i,
+            "a relationship can't be optional yet; store the id instead: `"
+            + f.name
+            + "_id: "
+            + id_type
+            + " | None`",
+        )
+    return Column(
+        name=f.name + "_id",
+        type=Syntax.name(id_type),
+        kind="id",
+        references=table,
+        relation=f,
+        field=f,
+        index=i,
+    )
+
+
+def bad(f: FieldDef, i: int, message: str) -> Column:
+    return Column(
+        name=f.name,
+        type=f.type,
+        kind="",
+        field=f,
+        index=i,
+        problem=error(f.type, message),
+    )
+
+
+def column_of(
+    f: FieldDef,
+    i: int,
+    owner: str,
+    id_type: str,
+    table: str,
+) -> Column:
+    t = bare(f.type)
+    if t.kind != Kind.TName or len(type_args(t)) > 0:
+        return bad(f, i, "a column is an int, float, bool, str, an id type or a model")
+    n = type_name(t)
+    if n == "int" or n == "bool" or n == "float" or n == "str":
+        return plain(f, i, n, None)
+    if n == id_type:
+        return plain(f, i, "id", table)
+    if n == owner:
+        return related(f, i, id_type, table)
+    nope = bad(
+        f,
+        i,
+        "`"
+        + n
+        + "` can't be a column: use int, float, bool, str, an id type or a model",
+    )
+    d = f.declaration()
+    if d is None:
+        return nope
+    if d.wraps("int"):
+        return plain(f, i, "id", None)
+    key = d.arguments("Model")
+    other = d.static_value("table")
+    k = key[0] except: return nope
+    if other is None:
+        return nope
+    return related(f, i, type_name(k), other.text)
+
+
+COMPARISONS = ["==", "!=", "<", "<=", ">", ">="]
+
+
+def is_model(n: Syntax) -> bool:
+    return n.kind == Kind.Name and len(definition(n).arguments("Model")) > 0
+
+
+def call_args(c: Syntax) -> list[Syntax]:
+    return [part(a, ARG_VALUE) for a in c.children[CALL_ARGS:]]
+
+
+def method_of(c: Syntax) -> str:
+    f = part(c, CALL_FUNC)
+    return part(f, ATTR_NAME).text if f.kind == Kind.Attr else ""
+
+
+# A column, or a `str` function of one: `Post.text`, `Post.text.lower()`,
+# `len(Post.text)`.
+def is_column(e: Syntax) -> bool:
+    if e.kind == Kind.Attr:
+        return is_model(part(e, ATTR_BASE))
+    if e.kind == Kind.Paren:
+        return is_column(part(e, PAREN_INNER))
+    if e.kind != Kind.Call:
+        return False
+    f = part(e, CALL_FUNC)
+    args = call_args(e)
+    if f.kind == Kind.Attr:
+        return method_of(e) in ["lower", "upper"] and len(args) == 0 and is_column(
+            part(f, ATTR_BASE),
+        )
+    return f.kind == Kind.Name and f.text == "len" and len(args) == 1 and len(
+        [a for a in args if is_column(a)],
+    ) == 1
+
+
+# `Post.author.handle`: a column of a related row.
+def is_path(e: Syntax) -> bool:
+    if e.kind != Kind.Attr:
+        return False
+    base = part(e, ATTR_BASE)
+    return is_column(base) or is_path(base)
+
+
+# Whether `e` reads a column, so it becomes SQL rather than a `bool`; what
+# reads one in a way SQL can't counts too, so `condition` reports it.
+def reads_column(e: Syntax) -> bool:
+    k = e.kind
+    if k == Kind.Paren:
+        return reads_column(part(e, PAREN_INNER))
+    if k == Kind.Unary:
+        return reads_column(part(e, UNARY_OPERAND))
+    if k == Kind.Binary:
+        op = part(e, BINARY_OP).text
+        lhs = part(e, BINARY_LHS)
+        rhs = part(e, BINARY_RHS)
+        if op == "and" or op == "or":
+            return reads_column(lhs) or reads_column(rhs)
+        return is_column(lhs) or is_column(rhs) or is_path(lhs) or is_path(
+            rhs,
+        ) or reads_column(lhs) or reads_column(rhs)
+    if k == Kind.Call:
+        f = part(e, CALL_FUNC)
+        if f.kind == Kind.Attr and is_column(part(f, ATTR_BASE)):
+            return True
+        return f.kind == Kind.Name and len(
+            [a for a in call_args(e) if is_column(a)],
+        ) > 0
+    return is_column(e) or is_path(e)
+
+
+# `l op r`, standing where the use wrote `e`.
+def compare(e: Syntax, op: str, l: Syntax, r: Syntax) -> Syntax:
+    o = Syntax(kind=Kind.Op, text=op, children=[], at=part(e, BINARY_OP).at)
+    return Syntax(kind=Kind.Binary, text="", children=[l, o, r], at=e.at)
+
+
+def flipped(op: str) -> str:
+    if op == "<":
+        return ">"
+    if op == "<=":
+        return ">="
+    if op == ">":
+        return "<"
+    if op == ">=":
+        return "<="
+    return op
+
+
+# What a condition can't send to the database.
+def cant(e: Syntax) -> Syntax:
+    if is_path(e):
+        return error(
+            e,
+            "a condition can't read a related row's column yet; compare the id, as in `Post.author_id == user.id`",
+        )
+    if e.kind == Kind.Binary:
+        return error(
+            e,
+            "can't run `" + part(e, BINARY_OP).text + "` on a column in the database",
+        )
+    if e.kind == Kind.Call:
+        f = part(e, CALL_FUNC)
+        n = part(f, ATTR_NAME).text if f.kind == Kind.Attr else f.text
+        return error(e, "can't run `" + n + "(...)` in the database")
+    return error(e, "can't run this in the database")
+
+
+def spec_of(c: Column) -> Syntax:
+    type = sql_type(c)
+    optional = quote: True
+    required = quote: False
+    refs = c.references
+    none = quote: None
+    return quote: ColumnSpec(
+        name={Syntax.str(c.name)},
+        type={type},
+        optional={optional if c.optional else required},
+        references={none if refs is None else Syntax.str(refs)},
+    )
+
+
+def sql_type(c: Column) -> Syntax:
+    if c.kind == "float":
+        return quote: SqlType.Float
+    if c.kind == "str":
+        return quote: SqlType.Text
+    if c.kind == "bool":
+        return quote: SqlType.Bool
+    return quote: SqlType.Int
+
+
+
+def loads(q: Syntax, rels: list[Syntax]) -> Syntax:
+    match rels:
+        case []:
+            return q
+        case [rel, *rest]:
+            m = part(rel, ATTR_BASE)
+            name = part(rel, ATTR_NAME).text
+            joins = [
+                x
+                for x in definition(m).methods
+                if x.name == "join_" + name and not x.takes_self
+            ] if rel.kind == Kind.Attr and m.kind == Kind.Name else []
+            if len(joins) == 0:
+                return error(
+                    rel,
+                    "`load` takes a relationship of the query's model, as in `load(Post.author)`",
+                )
+            return loads(quote: {q}.joined({m}.{"join_" + name}()), rest)
+
+
+
+# The column `e` names, with `len(c)` as `c.length()`.
+def column_ref(e: Syntax) -> Syntax:
+    if e.kind == Kind.Paren:
+        return column_ref(part(e, PAREN_INNER))
+    if e.kind != Kind.Call:
+        return e
+    f = part(e, CALL_FUNC)
+    if f.kind == Kind.Name:
+        arg = call_args(e)[0] except: return e
+        return quote: {column_ref(arg)}.length()
+    if method_of(e) == "upper":
+        return quote: {column_ref(part(f, ATTR_BASE))}.upper()
+    return quote: {column_ref(part(f, ATTR_BASE))}.lower()
+
+
+# `Post.text.contains(x)` and the other tests of a `str` column.
+def text_test(e: Syntax) -> Syntax:
+    m = method_of(e)
+    c = column_ref(part(part(e, CALL_FUNC), ATTR_BASE))
+    x = call_args(e)[0] except: return cant(e)
+    if len(call_args(e)) != 1 or reads_column(x):
+        return cant(e)
+    if m == "contains":
+        return quote: {c}.contains({x})
+    if m == "startswith":
+        return quote: {c}.startswith({x})
+    if m == "endswith":
+        return quote: {c}.endswith({x})
+    return cant(e)
+
+
+
+
+# The table named by `model User(table="users")`.
+def table_of(use: Use) -> str:
+    given = use.setting("table")
+    return "" if given is None else given.value.text
+
+
+# What is wrong with a model's table or `id` field, if anything.
+def model_problem(use: Use) -> Syntax | None:
+    given = use.setting("table")
+    if given is None or given.value.kind != Kind.Str:
+        return error(
+            use.syntax,
+            'a model needs its table\'s name, as in `model User(table="users")`',
+        )
+    ids = [f for f in use.fields if f.name == "id"]
+    id_field = ids[0] except: return error(
+        use.syntax,
+        "a model needs an `id` field, as in `id: UserId`",
+    )
+    name = type_name(id_field.type)
+    if id_field.type.kind != Kind.TName or len(
+        type_args(id_field.type),
+    ) > 0 or name == "int" or name == "str" or name == "bool" or name == "float":
+        return error(
+            id_field.type,
+            "the `id` field's type is a new name for the model's ids, as in `id: UserId`",
+        )
+    return None
+
+
+# The fields of a column: a relationship is the id, a hidden optional row,
+# a property that is the row when a query loaded it, and the JOIN that loads
+# it.
+def members_of(c: Column, owner: str, table: str) -> list[Syntax]:
+    f = c.relation
+    if f is None:
+        return [c.field.syntax]
+    me = Syntax.name(owner)
+    hidden = "_" + f.name
+    quote quoted:
+        {c.name}: {c.type}
+        {hidden}: {f.type} | None = None
+        property {f.name}(self) -> {f.type} | None:
+            return self.{hidden}
+        def {"join_" + f.name}() -> Join[{me}]:
+            return join_on(
+                {table + "_" + f.name},
+                {c.name},
+                fn(row: {me}, other: {f.type}) => replace(row, {hidden}=other),
+            )
+    return quoted.children
+
+
+def methods(
+    use: Use,
+    table: str,
+    id_type: str,
+    columns: list[Column],
+) -> list[Syntax]:
+    me = Syntax.name(use.name)
+    id_name = Syntax.name(id_type)
+    reads = [quote: id=read(row, at)] + [
+        quote: {c.name}=read(row, at + {c.index})
+        for c in columns
+    ]
+    inserted = [quote: self.{c.name}.sql_value() for c in columns]
+    spec = [spec_of(c) for c in columns]
+    quote fixed:
+        def schema() -> Table:
+            return Table(name={table}, columns=[{..spec}])
+
+        def table() -> str:
+            return {table}
+
+        def key(self) -> {id_name}:
+            return self.id
+
+        def from_row(row: Row, at: int) -> {me}:
+            return {me}({..reads})
+
+        def inserted(self, tx: Session) -> {me}:
+            return {me}.from_row(insert_row(tx, {me}.schema(), [{..inserted}]), 0)
+
+        def query_in(tx: Session) -> Query[{me}]:
+            return query_of(tx, {me}.schema(), {me}.from_row)
+    quote saved:
+        def saved(self, tx: Session) -> {me}:
+            return {me}.from_row(update_row(tx, {me}.schema(), [{..inserted}], self.id.sql_value()), 0)
+    quote unchanged:
+        def saved(self, tx: Session) -> {me}:
+            return self
+    return fixed.children + ([unchanged] if len(columns) == 0 else [saved])
+
+
+def update_query(q: Syntax, use: Use) -> Syntax:
+    if len(use.settings) == 0:
+        return error(
+            use.syntax,
+            "`update` takes the columns to set, as in `query.update(likes=0)`",
+        )
+    ids = [s for s in use.settings if s.name == "id"]
+    first_id = ids[0] except: return quote: {q}.update_rows(
+        [{..[assignment(s) for s in use.settings]}],
+    )
+    return error(first_id.syntax, "a row's `id` can't be changed")
+
+
+# `replace` checks the column's name and type where the use wrote them; the
+# function it is in is never called.
+def assignment(s: Setting) -> Syntax:
+    return quote: set_column(
+        fn(row) => replace(row, {s.syntax}),
+        {Syntax.str(s.name)},
+        {s.value},
+    )
+
+
+# `e` as a `Condition`.
+def condition(e: Syntax) -> Syntax:
+    if not reads_column(e):
+        return quote: holds({e})
+    k = e.kind
+    if k == Kind.Paren:
+        return condition(part(e, PAREN_INNER))
+    if k == Kind.Unary and part(e, UNARY_OP).text == "not":
+        return quote: ~{condition(part(e, UNARY_OPERAND))}
+    if k == Kind.Binary:
+        return binary(
+            e,
+            part(e, BINARY_OP).text,
+            part(e, BINARY_LHS),
+            part(e, BINARY_RHS),
+        )
+    if k == Kind.Call and method_of(e) != "" and is_column(
+        part(part(e, CALL_FUNC), ATTR_BASE),
+    ):
+        return text_test(e)
+    if is_column(e):
+        return quote: {column_ref(e)} == True
+    return cant(e)
+
+
+def binary(e: Syntax, op: str, lhs: Syntax, rhs: Syntax) -> Syntax:
+    a = reads_column(lhs)
+    b = reads_column(rhs)
+    if op == "or":
+        if not a:
+            return quote: always() if {lhs} else {condition(rhs)}
+        return quote: {condition(lhs)} | {condition(rhs)}
+    if op == "and":
+        if not a:
+            return quote: {condition(rhs)} if {lhs} else never()
+        return quote: {condition(lhs)} & {condition(rhs)}
+    if op in COMPARISONS:
+        if is_column(lhs) and is_column(rhs):
+            return error(
+                e,
+                "a condition can't compare two columns yet; compare a column with a value",
+            )
+        if is_column(lhs) and not b:
+            return compare(e, op, column_ref(lhs), rhs)
+        if is_column(rhs) and not a:
+            return compare(e, flipped(op), column_ref(rhs), lhs)
+        return cant(lhs if a else rhs)
+    if (op == "is" or op == "is not") and is_column(lhs) and rhs.kind == Kind.NoneLit:
+        if op == "is":
+            return quote: {column_ref(lhs)}.is_null()
+        return quote: {column_ref(lhs)}.is_not_null()
+    if (op == "in" or op == "not in") and is_column(lhs) and not b:
+        if op == "in":
+            return quote: within({column_ref(lhs)}, {rhs})
+        return quote: ~within({column_ref(lhs)}, {rhs})
+    return cant(lhs if a else rhs)
+
+

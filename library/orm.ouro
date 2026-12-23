@@ -1,30 +1,40 @@
 # The ORM: `Database`, `Session`, transactions, and the `model` macro.
 
-from macros import (
-    ARG_VALUE,
-    ATTR_BASE,
-    ATTR_NAME,
-    BINARY_LHS,
-    BINARY_OP,
-    BINARY_RHS,
-    CALL_ARGS,
-    CALL_FUNC,
-    PAREN_INNER,
-    UNARY_OP,
-    UNARY_OPERAND,
-    Definition,
-    FieldDef,
-    Kind,
-    Setting,
-    Syntax,
-    Use,
-    bare,
-    collect,
-    definition,
-    error,
-    part,
-    type_args,
-    type_name,
+from macros import Kind, Syntax, Use, collect, error, type_name
+from orm_syntax import (
+    Column,
+    assignment,
+    column_of,
+    condition,
+    members_of,
+    methods,
+    model_problem,
+    loads,
+    spec_of,
+    table_of,
+    update_query,
+)
+from sql import (
+    ColumnSpec,
+    CompareOp,
+    Dialect,
+    OrderTerm,
+    Select,
+    Set,
+    SqlExpr,
+    SqlFn,
+    SqlType,
+    Statement,
+    Table,
+    Value,
+    JoinSpec,
+    render,
+    sqlite,
+    value_bool,
+    value_float,
+    value_int,
+    value_null,
+    value_text,
 )
 
 
@@ -32,9 +42,6 @@ record Database(rust.Connection)
 
 
 record Row(rust.Row)
-
-
-record Value(rust.Value)
 
 
 # What a column holds and a condition binds: `int`, `float`, `bool`, `str`, an
@@ -108,22 +115,18 @@ record Session(rust.Session):
 
     # `session.delete(row)`: deletes the row by its id.
     def delete[K: SqlValue, T: Model[K]](self, row: T) -> None:
-        sql = "DELETE FROM " + T.table() + " WHERE id = ?"
-        _ = exec_at(self, sql, [row.key().sql_value()])
+        _ = delete_row(self, T.schema(), row.key().sql_value())
 
     # `session.select_where(Post.likes > 3)`: the rows of the condition's model.
     def select_where[K, T: Model[K]](self, cond: Condition[T]) -> list[T]:
-        sql = "SELECT " + ", ".join(T.columns()) + " FROM " + T.table(
-        ) + " WHERE " + cond.sql
-        return [T.from_row(r, 0) for r in query_at(self, sql, cond.params)]
+        q = query_of(self, T.schema(), T.from_row)
+        return q.filter(cond).all()
 
 
-# What `model` makes a record implement: its table, its columns in the order
+# What `model` makes a record implement: its schema, its columns in the order
 # `from_row` reads them from column `at` on, and its id, of type `K`.
 contract Model[K]:
-    def table() -> str
-
-    def columns() -> list[str]
+    def schema() -> Table
 
     def from_row(row: Row, at: int) -> Self
 
@@ -139,58 +142,96 @@ contract Model[K]:
 # An SQL test on the rows of model `T`, built with the operators of `Field`
 # and combined with `&`, `|` and `~`.
 record Condition[T] implements BitAnd[Condition[T], Condition[T]], BitOr[Condition[T], Condition[T]], Invert[Condition[T]]:
-    sql: str
-    params: list[Value]
+    expr: SqlExpr
 
     def bit_and(self, other: Condition[T]) -> Condition[T]:
-        return Condition(
-            sql="(" + self.sql + " AND " + other.sql + ")",
-            params=self.params + other.params,
-        )
+        return Condition(expr=SqlExpr.And(left=self.expr, right=other.expr))
 
     def bit_or(self, other: Condition[T]) -> Condition[T]:
-        return Condition(
-            sql="(" + self.sql + " OR " + other.sql + ")",
-            params=self.params + other.params,
-        )
+        return Condition(expr=SqlExpr.Or(left=self.expr, right=other.expr))
 
     def invert(self) -> Condition[T]:
-        return Condition(sql="NOT " + self.sql, params=self.params)
+        return Condition(expr=SqlExpr.Not(inner=self.expr))
+
+
+private def compared[T](op: CompareOp, left: SqlExpr, value: Value) -> Condition[T]:
+    return Condition(
+        expr=SqlExpr.Compare(op=op, left=left, right=SqlExpr.Bind(value=value)),
+    )
+
+
+private def named[T, V](f: Field[T, V]) -> SqlExpr:
+    return SqlExpr.Col(name=f.name)
 
 
 # `Post.likes > 3` and the like: a field compared with a value of its type.
 [T, V: SqlValue] Field[T, V] implements Equals[V, Condition[T]]:
     def equals(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " = ?", params=[other.sql_value()])
+        return compared(CompareOp.Eq, named(self), other.sql_value())
 
 
 [T, V: SqlValue] Field[T, V] implements NotEquals[V, Condition[T]]:
     def not_equals(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " != ?", params=[other.sql_value()])
+        return compared(CompareOp.Ne, named(self), other.sql_value())
 
 
 [T, V: SqlValue] Field[T, V] implements Lt[V, Condition[T]]:
     def lt(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " < ?", params=[other.sql_value()])
+        return compared(CompareOp.Lt, named(self), other.sql_value())
 
 
 [T, V: SqlValue] Field[T, V] implements Le[V, Condition[T]]:
     def le(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " <= ?", params=[other.sql_value()])
+        return compared(CompareOp.Le, named(self), other.sql_value())
 
 
 [T, V: SqlValue] Field[T, V] implements Gt[V, Condition[T]]:
     def gt(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " > ?", params=[other.sql_value()])
+        return compared(CompareOp.Gt, named(self), other.sql_value())
 
 
 [T, V: SqlValue] Field[T, V] implements Ge[V, Condition[T]]:
     def ge(self, other: V) -> Condition[T]:
-        return Condition(sql=self.name + " >= ?", params=[other.sql_value()])
+        return compared(CompareOp.Ge, named(self), other.sql_value())
+
+
+# A function of a column: `Post.text.lower()` and `len(Post.text)`.
+record Expr[T, V]:
+    expr: SqlExpr
+
+
+[T, V: SqlValue] Expr[T, V] implements Equals[V, Condition[T]]:
+    def equals(self, other: V) -> Condition[T]:
+        return compared(CompareOp.Eq, self.expr, other.sql_value())
+
+
+[T, V: SqlValue] Expr[T, V] implements NotEquals[V, Condition[T]]:
+    def not_equals(self, other: V) -> Condition[T]:
+        return compared(CompareOp.Ne, self.expr, other.sql_value())
+
+
+[T, V: SqlValue] Expr[T, V] implements Lt[V, Condition[T]]:
+    def lt(self, other: V) -> Condition[T]:
+        return compared(CompareOp.Lt, self.expr, other.sql_value())
+
+
+[T, V: SqlValue] Expr[T, V] implements Le[V, Condition[T]]:
+    def le(self, other: V) -> Condition[T]:
+        return compared(CompareOp.Le, self.expr, other.sql_value())
+
+
+[T, V: SqlValue] Expr[T, V] implements Gt[V, Condition[T]]:
+    def gt(self, other: V) -> Condition[T]:
+        return compared(CompareOp.Gt, self.expr, other.sql_value())
+
+
+[T, V: SqlValue] Expr[T, V] implements Ge[V, Condition[T]]:
+    def ge(self, other: V) -> Condition[T]:
+        return compared(CompareOp.Ge, self.expr, other.sql_value())
 
 
 record Tables:
-    statements: list[str] = collected()
+    schemas: list[Table] = collected()
 
 
 tables = Tables()
@@ -229,21 +270,6 @@ extern def update_at(tx: Session, sql: str, params: list[Value]) -> Row
 extern def query_at(tx: Session, sql: str, params: list[Value]) -> list[Row]
 
 
-extern def value_int(x: int) -> Value
-
-
-extern def value_bool(x: bool) -> Value
-
-
-extern def value_float(x: float) -> Value
-
-
-extern def value_text(x: str) -> Value
-
-
-extern def value_null() -> Value
-
-
 extern def row_int(row: Row, i: int) -> int
 
 
@@ -261,7 +287,73 @@ extern def row_is_null(row: Row, i: int) -> bool
 
 # Creates the table of every model in the program, unless it exists.
 def create_tables(db: Database) -> None:
-    _ = [exec_db_at(db, s, []) for s in tables.statements]
+    d = dialect_of_db(db)
+    _ = [
+        exec_db_at(db, q.text, q.params)
+        for q in [render(d, Statement.CreateTable(table=t)) for t in tables.schemas]
+    ]
+
+
+# The one place a connection's dialect comes from.
+private def dialect_of_db(db: Database) -> Dialect:
+    return sqlite
+
+
+private def dialect_of(tx: Session) -> Dialect:
+    return sqlite
+
+
+def names_of(t: Table) -> list[str]:
+    return [c.name for c in t.columns]
+
+
+# Inserts a row of `values` (one per column of `t`) and returns it as stored.
+def insert_row(tx: Session, t: Table, values: list[Value]) -> Row:
+    names = names_of(t)
+    q = render(
+        dialect_of(tx),
+        Statement.Insert(
+            table=t.name,
+            columns=names,
+            values=values,
+            returning=["id"] + names,
+        ),
+    )
+    return insert_at(tx, q.text, q.params)
+
+
+# Updates the row with `id` to `values` (one per column of `t`) and returns it.
+def update_row(tx: Session, t: Table, values: list[Value], id: Value) -> Row:
+    names = names_of(t)
+    q = render(
+        dialect_of(tx),
+        Statement.Update(
+            table=t.name,
+            sets=[Set(column=n, value=v) for n, v in zip(names, values)],
+            where=by_id(id),
+            returning=["id"] + names,
+        ),
+    )
+    return update_at(tx, q.text, q.params)
+
+
+private def by_id(id: Value) -> SqlExpr:
+    return SqlExpr.Compare(
+        op=CompareOp.Eq,
+        left=SqlExpr.Col(name="id"),
+        right=SqlExpr.Bind(value=id),
+    )
+
+
+private def delete_row(tx: Session, t: Table, id: Value) -> int:
+    q = render(
+        dialect_of(tx),
+        Statement.Delete(
+            table=t.name,
+            where=by_id(id),
+        ),
+    )
+    return exec_at(tx, q.text, q.params)
 
 
 # Lends a session: it commits when the `with` block finishes and rolls back
@@ -276,234 +368,15 @@ def transaction(db: Database) -> Session lends:
             rollback_at(tx)
 
 
-# A field of a model as a column.
-record Column:
-    name: str
-    type: Syntax
-    kind: str
-    field: FieldDef
-    index: int
-    optional: bool = False
-    references: str | None = None
-    relation: FieldDef | None = None
-    problem: Syntax | None = None
-
-
-private def is_optional(t: Syntax) -> bool:
-    return t.kind == Kind.TUnion and len(
-        [c for c in t.children if c.kind == Kind.TNone],
-    ) > 0
-
-
-private def plain(f: FieldDef, i: int, kind: str, references: str | None) -> Column:
-    return Column(
-        name=f.name,
-        type=f.type,
-        kind=kind,
-        optional=is_optional(f.type),
-        references=references,
-        field=f,
-        index=i,
-    )
-
-
-private def related(f: FieldDef, i: int, id_type: str, table: str) -> Column:
-    if is_optional(f.type):
-        return bad(
-            f,
-            i,
-            "a relationship can't be optional yet; store the id instead: `"
-            + f.name
-            + "_id: "
-            + id_type
-            + " | None`",
-        )
-    return Column(
-        name=f.name + "_id",
-        type=Syntax.name(id_type),
-        kind="id",
-        references=table,
-        relation=f,
-        field=f,
-        index=i,
-    )
-
-
-private def bad(f: FieldDef, i: int, message: str) -> Column:
-    return Column(
-        name=f.name,
-        type=f.type,
-        kind="",
-        field=f,
-        index=i,
-        problem=error(f.type, message),
-    )
-
-
-private def column_of(
-    f: FieldDef,
-    i: int,
-    owner: str,
-    id_type: str,
-    table: str,
-) -> Column:
-    t = bare(f.type)
-    if t.kind != Kind.TName or len(type_args(t)) > 0:
-        return bad(f, i, "a column is an int, float, bool, str, an id type or a model")
-    n = type_name(t)
-    if n == "int" or n == "bool" or n == "float" or n == "str":
-        return plain(f, i, n, None)
-    if n == id_type:
-        return plain(f, i, "id", table)
-    if n == owner:
-        return related(f, i, id_type, table)
-    nope = bad(
-        f,
-        i,
-        "`"
-        + n
-        + "` can't be a column: use int, float, bool, str, an id type or a model",
-    )
-    d = f.declaration()
-    if d is None:
-        return nope
-    if d.wraps("int"):
-        return plain(f, i, "id", None)
-    key = d.arguments("Model")
-    other = d.static_value("table")
-    k = key[0] except: return nope
-    if other is None:
-        return nope
-    return related(f, i, type_name(k), other.text)
-
-
-private def sql_type(c: Column) -> str:
-    if c.kind == "float":
-        return "REAL"
-    if c.kind == "str":
-        return "TEXT"
-    return "INTEGER"
-
-
-private def ddl(table: str, columns: list[Column]) -> str:
-    parts = [ddl_column(c) for c in columns]
-    return "CREATE TABLE IF NOT EXISTS " + table + " (" + ", ".join(
-        ["id INTEGER PRIMARY KEY"] + parts,
-    ) + ")"
-
-
-private def ddl_column(c: Column) -> str:
-    null = "" if c.optional else " NOT NULL"
-    refs = c.references
-    target = "" if refs is None else " REFERENCES " + refs + "(id)"
-    return c.name + " " + sql_type(c) + null + target
-
-
-# The fields of a column: a relationship is the id, a hidden optional row,
-# a property that is the row when a query loaded it, and the JOIN that loads
-# it.
-private def members_of(c: Column, owner: str, table: str) -> list[Syntax]:
-    f = c.relation
-    if f is None:
-        return [c.field.syntax]
-    me = Syntax.name(owner)
-    hidden = "_" + f.name
-    quote quoted:
-        {c.name}: {c.type}
-        {hidden}: {f.type} | None = None
-        property {f.name}(self) -> {f.type} | None:
-            return self.{hidden}
-        def {"join_" + f.name}() -> Join[{me}]:
-            return join_on(
-                {table + "_" + f.name},
-                {c.name},
-                fn(row: {me}, other: {f.type}) => replace(row, {hidden}=other),
-            )
-    return quoted.children
-
-
-private def methods(
-    use: Use,
-    table: str,
-    id_type: str,
-    columns: list[Column],
-) -> list[Syntax]:
-    me = Syntax.name(use.name)
-    id_name = Syntax.name(id_type)
-    reads = [quote: id=read(row, at)] + [
-        quote: {c.name}=read(row, at + {c.index})
-        for c in columns
-    ]
-    names = [c.name for c in columns]
-    all_names = ["id"] + names
-    returning = ", ".join(all_names)
-    numbered = ["?" + str(i + 1) for i, _ in enumerate(names)]
-    insert_sql = "INSERT INTO " + table + " DEFAULT VALUES RETURNING " + returning if len(
-        names,
-    ) == 0 else "INSERT INTO " + table + " (" + ", ".join(
-        names,
-    ) + ") VALUES (" + ", ".join(numbered) + ") RETURNING " + returning
-    sets = [n + " = ?" + str(i + 1) for i, n in enumerate(names)]
-    update_sql = "UPDATE " + table + " SET " + ", ".join(sets) + " WHERE id = ?" + str(
-        len(names) + 1,
-    ) + " RETURNING " + returning
-    inserted = [quote: self.{c.name}.sql_value() for c in columns]
-    updated = inserted + [quote: self.id.sql_value()]
-    quote fixed:
-        def table() -> str:
-            return {table}
-
-        def columns() -> list[str]:
-            return [{..[Syntax.str(n) for n in all_names]}]
-
-        def key(self) -> {id_name}:
-            return self.id
-
-        def from_row(row: Row, at: int) -> {me}:
-            return {me}({..reads})
-
-        def inserted(self, tx: Session) -> {me}:
-            return {me}.from_row(insert_at(tx, {insert_sql}, [{..inserted}]), 0)
-
-        def query_in(tx: Session) -> Query[{me}]:
-            return Query(
-                session=tx,
-                table={table},
-                columns={me}.columns(),
-                read={me}.from_row,
-            )
-    quote saved:
-        def saved(self, tx: Session) -> {me}:
-            return {me}.from_row(update_at(tx, {update_sql}, [{..updated}]), 0)
-    quote unchanged:
-        def saved(self, tx: Session) -> {me}:
-            return self
-    return fixed.children + ([unchanged] if len(names) == 0 else [saved])
-
-
 # `model User(table="users"):` and record fields, the first `id: UserId`.
 macro model(use: Use) -> Syntax:
-    given = use.setting("table")
-    table = "" if given is None else given.value.text
-    if given is None or given.value.kind != Kind.Str:
-        return error(
-            use.syntax,
-            'a model needs its table\'s name, as in `model User(table="users")`',
-        )
+    problem = model_problem(use)
+    if problem is not None:
+        return problem
+    table = table_of(use)
     ids = [f for f in use.fields if f.name == "id"]
-    id_field = ids[0] except: return error(
-        use.syntax,
-        "a model needs an `id` field, as in `id: UserId`",
-    )
-    id_text = type_name(id_field.type)
-    if id_field.type.kind != Kind.TName or len(
-        type_args(id_field.type),
-    ) > 0 or id_text == "int" or id_text == "str" or id_text == "bool" or id_text == "float":
-        return error(
-            id_field.type,
-            "the `id` field's type is a new name for the model's ids, as in `id: UserId`",
-        )
-    id_type = id_text
+    id_field = ids[0] except: return use.syntax
+    id_type = type_name(id_field.type)
     columns = [
         column_of(f, i + 1, use.name, id_type, table)
         for i, f in enumerate([f for f in use.fields if f.name != "id"])
@@ -511,7 +384,9 @@ macro model(use: Use) -> Syntax:
     problems = [p for c in columns for p in [c.problem] if p is not None]
     if len(problems) > 0:
         return Syntax(kind=Kind.Decls, text="", children=problems, at=use.syntax.at)
-    collect(quote: tables, ddl(table, columns))
+    specs = [spec_of(c) for c in columns]
+    entry = quote: Table(name={table}, columns=[{..specs}])
+    collect(quote: tables, entry)
     id_name = Syntax.name(id_type)
     quote id_member:
         {id_field.name}: {id_field.type} = {id_name}.unsaved()
@@ -542,29 +417,6 @@ macro update(use: Use) -> Syntax:
     return update_query(q, use)
 
 
-private def update_query(q: Syntax, use: Use) -> Syntax:
-    if len(use.settings) == 0:
-        return error(
-            use.syntax,
-            "`update` takes the columns to set, as in `query.update(likes=0)`",
-        )
-    ids = [s for s in use.settings if s.name == "id"]
-    first_id = ids[0] except: return quote: {q}.update_rows(
-        [{..[assignment(s) for s in use.settings]}],
-    )
-    return error(first_id.syntax, "a row's `id` can't be changed")
-
-
-# `replace` checks the column's name and type where the use wrote them; the
-# function it is in is never called.
-private def assignment(s: Setting) -> Syntax:
-    return quote: set_column(
-        fn(row) => replace(row, {s.syntax}),
-        {Syntax.str(s.name)},
-        {s.value},
-    )
-
-
 # Queries: `session.query(Post).where(Post.likes > 3).order_by(Post.id.desc()).all()`.
 
 
@@ -577,54 +429,73 @@ contract TextColumn[T]:
 
     def endswith(self, suffix: str) -> Condition[T]
 
-    def lower(self) -> Field[T, str]
+    def lower(self) -> Expr[T, str]
 
-    def upper(self) -> Field[T, str]
+    def upper(self) -> Expr[T, str]
 
-    def length(self) -> Field[T, int]
+    def length(self) -> Expr[T, int]
+
+
+private def column_test[T](func: SqlFn, column: SqlExpr, text: str) -> Condition[T]:
+    return Condition(
+        expr=SqlExpr.Call(
+            func=func,
+            args=[column, SqlExpr.Bind(value=value_text(text))],
+        ),
+    )
+
+
+private def applied[T, V](func: SqlFn, column: SqlExpr) -> Expr[T, V]:
+    return Expr(expr=SqlExpr.Call(func=func, args=[column]))
 
 
 [T] Field[T, str] implements TextColumn[T]:
     def contains(self, piece: str) -> Condition[T]:
-        return Condition(
-            sql="instr(" + self.name + ", ?) > 0",
-            params=[value_text(piece)],
-        )
+        return column_test(SqlFn.Contains, named(self), piece)
 
     def startswith(self, prefix: str) -> Condition[T]:
-        return Condition(
-            sql="substr(" + self.name + ", 1, length(?)) = ?",
-            params=[value_text(prefix), value_text(prefix)],
-        )
+        return column_test(SqlFn.StartsWith, named(self), prefix)
 
     def endswith(self, suffix: str) -> Condition[T]:
-        return Condition(
-            sql="(? = '' OR substr(" + self.name + ", -length(?)) = ?)",
-            params=[value_text(suffix), value_text(suffix), value_text(suffix)],
-        )
+        return column_test(SqlFn.EndsWith, named(self), suffix)
 
-    def lower(self) -> Field[T, str]:
-        return Field(
-            name="lower(" + self.name + ")",
-            read=fn(row) => self.read(row).lower(),
-        )
+    def lower(self) -> Expr[T, str]:
+        return applied(SqlFn.Lower, named(self))
 
-    def upper(self) -> Field[T, str]:
-        return Field(
-            name="upper(" + self.name + ")",
-            read=fn(row) => self.read(row).upper(),
-        )
+    def upper(self) -> Expr[T, str]:
+        return applied(SqlFn.Upper, named(self))
 
-    def length(self) -> Field[T, int]:
-        return Field(
-            name="length(" + self.name + ")",
-            read=fn(row) => len(self.read(row)),
-        )
+    def length(self) -> Expr[T, int]:
+        return applied(SqlFn.Length, named(self))
+
+
+[T] Expr[T, str] implements TextColumn[T]:
+    def contains(self, piece: str) -> Condition[T]:
+        return column_test(SqlFn.Contains, self.expr, piece)
+
+    def startswith(self, prefix: str) -> Condition[T]:
+        return column_test(SqlFn.StartsWith, self.expr, prefix)
+
+    def endswith(self, suffix: str) -> Condition[T]:
+        return column_test(SqlFn.EndsWith, self.expr, suffix)
+
+    def lower(self) -> Expr[T, str]:
+        return applied(SqlFn.Lower, self.expr)
+
+    def upper(self) -> Expr[T, str]:
+        return applied(SqlFn.Upper, self.expr)
+
+    def length(self) -> Expr[T, int]:
+        return applied(SqlFn.Length, self.expr)
 
 
 # One term of ORDER BY.
 record Order[T]:
-    sql: str
+    term: OrderTerm
+
+
+private def ordered[T](column: SqlExpr, descending: bool) -> Order[T]:
+    return Order(term=OrderTerm(expr=column, descending=descending))
 
 
 # `Post.id.desc()` and the like: a column as an ORDER BY term, and the tests
@@ -641,35 +512,48 @@ contract SqlColumn[T]:
 
 [T, V: SqlValue] Field[T, V] implements SqlColumn[T]:
     def asc(self) -> Order[T]:
-        return Order(sql=self.name)
+        return ordered(named(self), False)
 
     def desc(self) -> Order[T]:
-        return Order(sql=self.name + " DESC")
+        return ordered(named(self), True)
 
     def is_null(self) -> Condition[T]:
-        return Condition(sql=self.name + " IS NULL", params=[])
+        return Condition(expr=SqlExpr.IsNull(inner=named(self)))
 
     def is_not_null(self) -> Condition[T]:
-        return Condition(sql=self.name + " IS NOT NULL", params=[])
+        return Condition(expr=SqlExpr.IsNotNull(inner=named(self)))
 
 
-# SQL text and the values of its `?`s, in order.
-record Sql:
-    text: str
-    params: list[Value]
+[T, V: SqlValue] Expr[T, V] implements SqlColumn[T]:
+    def asc(self) -> Order[T]:
+        return ordered(self.expr, False)
+
+    def desc(self) -> Order[T]:
+        return ordered(self.expr, True)
+
+    def is_null(self) -> Condition[T]:
+        return Condition(expr=SqlExpr.IsNull(inner=self.expr))
+
+    def is_not_null(self) -> Condition[T]:
+        return Condition(expr=SqlExpr.IsNotNull(inner=self.expr))
+
+
+# The right side of `in`: values, or the rows of a SELECT.
+enum Candidates:
+    Listed(items: list[SqlExpr])
+    Chosen(select: Select)
 
 
 # What can be the right side of `in` in a condition: a list of values, or
 # one column of a query.
 contract Members[V]:
-    def members(self) -> Sql
+    def members(self) -> Candidates
 
 
 [V: SqlValue] list[V] implements Members[V]:
-    def members(self) -> Sql:
-        return Sql(
-            text=", ".join(["?" for _ in self]),
-            params=[v.sql_value() for v in self],
+    def members(self) -> Candidates:
+        return Candidates.Listed(
+            items=[SqlExpr.Bind(value=v.sql_value()) for v in self],
         )
 
 
@@ -678,19 +562,22 @@ def within[T, V: SqlValue, S: Members[V]](
     field: Field[T, V],
     values: S,
 ) -> Condition[T]:
-    m = values.members()
-    if m.text == "":
-        return never()
-    return Condition(sql=field.name + " IN (" + m.text + ")", params=m.params)
+    match values.members():
+        case Listed(items):
+            if len(items) == 0:
+                return never()
+            return Condition(expr=SqlExpr.In(left=named(field), items=items))
+        case Chosen(select):
+            return Condition(expr=SqlExpr.InSelect(left=named(field), select=select))
 
 
 # The condition every row meets, and the one none does.
 def always[T]() -> Condition[T]:
-    return Condition(sql="1", params=[])
+    return Condition(expr=SqlExpr.Truth(value=True))
 
 
 def never[T]() -> Condition[T]:
-    return Condition(sql="0", params=[])
+    return Condition(expr=SqlExpr.Truth(value=False))
 
 
 # A test that doesn't read a column, worked out before the query is sent.
@@ -702,21 +589,21 @@ def holds[T](b: bool) -> Condition[T]:
 # `Post.author_id in session.query(Follow).select(Follow.followee_id)`.
 record Subquery[V] implements Members[V]:
     session: Session
-    sql: str
-    params: list[Value]
+    select: Select
     read: fn(Row, int) -> V
 
-    def members(self) -> Sql:
-        return Sql(text=self.sql, params=self.params)
+    def members(self) -> Candidates:
+        return Candidates.Chosen(select=self.select)
 
     def all(self) -> list[V]:
-        return [self.read(r, 0) for r in query_at(self.session, self.sql, self.params)]
+        q = render(dialect_of(self.session), Statement.Fetch(select=self.select))
+        return [self.read(r, 0) for r in query_at(self.session, q.text, q.params)]
 
 
 # A relationship of `T` filled by a JOIN: `columns` are the related row's,
 # read from where the earlier ones end.
 record Join[T]:
-    sql: str
+    spec: JoinSpec
     columns: list[str]
     fill: fn(T, Row, int) -> T
 
@@ -725,21 +612,11 @@ record Join[T]:
 # related table is a subquery whose columns are renamed `alias__name`, so the
 # query's own columns keep their plain names.
 def join_on[K, R: Model[K], T](alias: str, column: str, fill: fn(T, R) -> T) -> Join[T]:
-    names = R.columns()
-    renamed = [alias + "__" + n for n in names]
-    picked = ", ".join([n + " AS " + r for n, r in zip(names, renamed)])
+    t = R.schema()
+    names = ["id"] + names_of(t)
     return Join(
-        sql=" JOIN (SELECT "
-        + picked
-        + " FROM "
-        + R.table()
-        + ") AS "
-        + alias
-        + " ON "
-        + alias
-        + "__id = "
-        + column,
-        columns=renamed,
+        spec=JoinSpec(table=t.name, alias=alias, columns=names, on=column),
+        columns=[alias + "__" + n for n in names],
         fill=fn(row, r, at) => fill(row, R.from_row(r, at)),
     )
 
@@ -760,62 +637,86 @@ def set_column[T, V: SqlValue](
     return Assignment(column=column, value=value.sql_value())
 
 
+# `session.query(Post)` made from the model's schema and row reader.
+def query_of[T](tx: Session, t: Table, reader: fn(Row, int) -> T) -> Query[T]:
+    columns = [SqlExpr.Col(name=n) for n in ["id"] + names_of(t)]
+    return Query(
+        session=tx,
+        rows=Select(table=t.name, columns=columns),
+        read=reader,
+    )
+
+
 # A SELECT on the rows of model `T`, built by its methods and run by `all`,
 # `first`, `count`, `exists`, `delete` and `update` in the session it was made
 # in. `session.query(Post)` makes one with the model's table, columns and row
 # reader.
 record Query[T]:
     session: Session
-    table: str
-    columns: list[str]
+    rows: Select
     read: fn(Row, int) -> T
-    conditions: list[Condition[T]] = []
     joins: list[Join[T]] = []
-    orders: list[Order[T]] = []
-    max_rows: int | None = None
-    skipped: int = 0
 
     # Keeps the rows where `cond` holds; every condition must hold. `where`
     # turns an Ouro condition into one.
     def filter(self, cond: Condition[T]) -> Query[T]:
-        if cond.sql == "1":
-            return self
-        return replace(self, conditions=self.conditions + [cond])
+        match cond.expr:
+            case Truth(value):
+                if value:
+                    return self
+            case _:
+                pass
+        return selecting(self, replace(self.rows, where=self.rows.where + [cond.expr]))
 
     # Fills a relationship of each row; `load` makes the JOIN.
     def joined(self, join: Join[T]) -> Query[T]:
-        if len([j for j in self.joins if j.sql == join.sql]) > 0:
+        if len([j for j in self.joins if j.spec.alias == join.spec.alias]) > 0:
             return self
-        return replace(self, joins=self.joins + [join])
+        return replace(
+            self,
+            joins=self.joins + [join],
+            rows=replace(self.rows, joins=self.rows.joins + [join.spec]),
+        )
 
     # Sorts by `order`, after the orders already given.
     def order_by(self, order: Order[T]) -> Query[T]:
-        return replace(self, orders=self.orders + [order])
+        return selecting(self, replace(self.rows, order=self.rows.order + [order.term]))
+
+    # Sorts by `orders` before the orders already given.
+    def order_first(self, orders: list[Order[T]]) -> Query[T]:
+        return selecting(self, 
+            replace(self.rows, order=[o.term for o in orders] + self.rows.order),
+        )
 
     # At most `n` rows.
     def limit(self, n: int) -> Query[T]:
-        return replace(self, max_rows=n)
+        return selecting(self, replace(self.rows, limit=n))
 
     # Skips the first `n` rows.
     def offset(self, n: int) -> Query[T]:
-        return replace(self, skipped=n)
+        return selecting(self, replace(self.rows, offset=n))
 
     # One column of the matching rows.
     def select[V: SqlValue](self, field: Field[T, V]) -> Subquery[V]:
         return Subquery(
             session=self.session,
-            sql="SELECT " + field.name + self.body() + self.paging(),
-            params=self.params(),
+            select=replace(self.rows, columns=[named(field)]),
             read=read,
         )
 
     # The matching rows.
     def all(self) -> list[T]:
-        cols = self.columns + [c for j in self.joins for c in j.columns]
-        sql = "SELECT " + ", ".join(cols) + self.body() + self.paging()
+        own = len(self.rows.columns)
+        joined_columns = [SqlExpr.Col(name=c) for j in self.joins for c in j.columns]
+        q = render(
+            dialect_of(self.session),
+            Statement.Fetch(
+                select=replace(self.rows, columns=self.rows.columns + joined_columns),
+            ),
+        )
         return [
-            filled(self.read(r, 0), r, self.joins, len(self.columns))
-            for r in query_at(self.session, sql, self.params())
+            filled(self.read(r, 0), r, self.joins, own)
+            for r in query_at(self.session, q.text, q.params)
         ]
 
     # The first matching row.
@@ -824,62 +725,60 @@ record Query[T]:
 
     # How many rows match, leaving out `limit` and `offset`.
     def count(self) -> int:
-        rows = query_at(self.session, "SELECT COUNT(*)" + self.body(), self.params())
+        counted = replace(
+            self.rows,
+            columns=[SqlExpr.CountAll],
+            limit=None,
+            offset=0,
+        )
+        q = render(dialect_of(self.session), Statement.Fetch(select=counted))
+        rows = query_at(self.session, q.text, q.params)
         r = rows[0] except: return 0
         return row_int(r, 0)
 
     # Whether a row matches.
     def exists(self) -> bool:
-        sql = "SELECT EXISTS (SELECT 1" + self.body() + self.paging() + ")"
-        rows = query_at(self.session, sql, self.params())
+        probe = replace(self.rows, columns=[SqlExpr.One])
+        q = render(dialect_of(self.session), Statement.Exists(select=probe))
+        rows = query_at(self.session, q.text, q.params)
         r = rows[0] except: return False
         return row_bool(r, 0)
 
     # Deletes the matching rows and returns how many.
     def delete(self) -> int:
-        return exec_at(
-            self.session,
-            "DELETE FROM " + self.table + self.chosen(),
-            self.params(),
+        q = render(
+            dialect_of(self.session),
+            Statement.Delete(table=self.rows.table, where=chosen(self)),
         )
+        return exec_at(self.session, q.text, q.params)
 
     # Sets columns of the matching rows and returns how many; the `update`
     # macro makes the assignments of `query.update(likes=0)`.
     def update_rows(self, sets: list[Assignment[T]]) -> int:
-        sql = "UPDATE " + self.table + " SET " + ", ".join(
-            [s.column + " = ?" for s in sets],
-        ) + self.chosen()
-        return exec_at(self.session, sql, [s.value for s in sets] + self.params())
+        q = render(
+            dialect_of(self.session),
+            Statement.Update(
+                table=self.rows.table,
+                sets=[Set(column=s.column, value=s.value) for s in sets],
+                where=chosen(self),
+                returning=[],
+            ),
+        )
+        return exec_at(self.session, q.text, q.params)
 
     # The query with `f` applied to each row it gives.
     def map[U](self, f: fn(T) -> U) -> MappedQuery[T, U]:
         return MappedQuery(query=self, f=f)
 
-    # FROM, the JOINs, WHERE and ORDER BY.
-    def body(self) -> str:
-        wheres = "" if len(self.conditions) == 0 else " WHERE " + " AND ".join(
-            [c.sql for c in self.conditions],
-        )
-        orders = "" if len(self.orders) == 0 else " ORDER BY " + ", ".join(
-            [o.sql for o in self.orders],
-        )
-        return " FROM " + self.table + "".join(
-            [j.sql for j in self.joins],
-        ) + wheres + orders
 
-    def paging(self) -> str:
-        n = self.max_rows
-        if n is None:
-            return "" if self.skipped == 0 else " LIMIT -1 OFFSET " + str(self.skipped)
-        return " LIMIT " + str(n) + " OFFSET " + str(self.skipped)
+# `id IN (SELECT t.id ...)`: the rows an UPDATE or DELETE changes.
+private def chosen[T](q: Query[T]) -> SqlExpr:
+    ids = replace(q.rows, columns=[SqlExpr.Col(name=q.rows.table + ".id")])
+    return SqlExpr.InSelect(left=SqlExpr.Col(name="id"), select=ids)
 
-    def params(self) -> list[Value]:
-        return [p for c in self.conditions for p in c.params]
 
-    # ` WHERE id IN (...)`: the rows an UPDATE or DELETE changes.
-    def chosen(self) -> str:
-        return " WHERE id IN (SELECT " + self.table + ".id" + self.body() + self.paging(
-        ) + ")"
+private def selecting[T](q: Query[T], rows: Select) -> Query[T]:
+    return replace(q, rows=rows)
 
 
 private def filled[T](row: T, r: Row, joins: list[Join[T]], at: int) -> T:
@@ -926,26 +825,6 @@ macro load(use: Use) -> Syntax:
     return loads(q, use.args)
 
 
-private def loads(q: Syntax, rels: list[Syntax]) -> Syntax:
-    match rels:
-        case []:
-            return q
-        case [rel, *rest]:
-            m = part(rel, ATTR_BASE)
-            name = part(rel, ATTR_NAME).text
-            joins = [
-                x
-                for x in definition(m).methods
-                if x.name == "join_" + name and not x.takes_self
-            ] if rel.kind == Kind.Attr and m.kind == Kind.Name else []
-            if len(joins) == 0:
-                return error(
-                    rel,
-                    "`load` takes a relationship of the query's model, as in `load(Post.author)`",
-                )
-            return loads(quote: {q}.joined({m}.{"join_" + name}()), rest)
-
-
 # `query.where(cond)`: keeps the rows where `cond` holds. `cond` is Ouro: a
 # column compared with a value, `in` a list or a `select`, `is None`, the
 # `str` methods `contains`, `startswith`, `endswith`, `lower`, `upper` and
@@ -964,203 +843,3 @@ macro where(use: Use) -> Syntax:
             "`where` is a method of a query: `query.where(Post.likes > 3)`",
         )
     return quote: {q}.filter({condition(cond)})
-
-
-private COMPARISONS = ["==", "!=", "<", "<=", ">", ">="]
-
-
-private ARITHMETIC = ["+", "-", "*", "/", "//", "%", "**"]
-
-
-private def is_model(n: Syntax) -> bool:
-    return n.kind == Kind.Name and len(definition(n).arguments("Model")) > 0
-
-
-private def call_args(c: Syntax) -> list[Syntax]:
-    return [part(a, ARG_VALUE) for a in c.children[CALL_ARGS:]]
-
-
-private def method_of(c: Syntax) -> str:
-    f = part(c, CALL_FUNC)
-    return part(f, ATTR_NAME).text if f.kind == Kind.Attr else ""
-
-
-# A column, or a `str` function of one: `Post.text`, `Post.text.lower()`,
-# `len(Post.text)`.
-private def is_column(e: Syntax) -> bool:
-    if e.kind == Kind.Attr:
-        return is_model(part(e, ATTR_BASE))
-    if e.kind == Kind.Paren:
-        return is_column(part(e, PAREN_INNER))
-    if e.kind != Kind.Call:
-        return False
-    f = part(e, CALL_FUNC)
-    args = call_args(e)
-    if f.kind == Kind.Attr:
-        return method_of(e) in ["lower", "upper"] and len(args) == 0 and is_column(
-            part(f, ATTR_BASE),
-        )
-    return f.kind == Kind.Name and f.text == "len" and len(args) == 1 and len(
-        [a for a in args if is_column(a)],
-    ) == 1
-
-
-# `Post.author.handle`: a column of a related row.
-private def is_path(e: Syntax) -> bool:
-    if e.kind != Kind.Attr:
-        return False
-    base = part(e, ATTR_BASE)
-    return is_column(base) or is_path(base)
-
-
-# Whether `e` reads a column, so it becomes SQL rather than a `bool`; what
-# reads one in a way SQL can't counts too, so `condition` reports it.
-private def reads_column(e: Syntax) -> bool:
-    k = e.kind
-    if k == Kind.Paren:
-        return reads_column(part(e, PAREN_INNER))
-    if k == Kind.Unary:
-        return reads_column(part(e, UNARY_OPERAND))
-    if k == Kind.Binary:
-        op = part(e, BINARY_OP).text
-        lhs = part(e, BINARY_LHS)
-        rhs = part(e, BINARY_RHS)
-        if op == "and" or op == "or":
-            return reads_column(lhs) or reads_column(rhs)
-        return is_column(lhs) or is_column(rhs) or is_path(lhs) or is_path(
-            rhs,
-        ) or reads_column(lhs) or reads_column(rhs)
-    if k == Kind.Call:
-        f = part(e, CALL_FUNC)
-        if f.kind == Kind.Attr and is_column(part(f, ATTR_BASE)):
-            return True
-        return f.kind == Kind.Name and len(
-            [a for a in call_args(e) if is_column(a)],
-        ) > 0
-    return is_column(e) or is_path(e)
-
-
-# `e` as a `Condition`.
-private def condition(e: Syntax) -> Syntax:
-    if not reads_column(e):
-        return quote: holds({e})
-    k = e.kind
-    if k == Kind.Paren:
-        return condition(part(e, PAREN_INNER))
-    if k == Kind.Unary and part(e, UNARY_OP).text == "not":
-        return quote: ~{condition(part(e, UNARY_OPERAND))}
-    if k == Kind.Binary:
-        return binary(
-            e,
-            part(e, BINARY_OP).text,
-            part(e, BINARY_LHS),
-            part(e, BINARY_RHS),
-        )
-    if k == Kind.Call and method_of(e) != "" and is_column(
-        part(part(e, CALL_FUNC), ATTR_BASE),
-    ):
-        return text_test(e)
-    if is_column(e):
-        return quote: {column_ref(e)} == True
-    return cant(e)
-
-
-private def binary(e: Syntax, op: str, lhs: Syntax, rhs: Syntax) -> Syntax:
-    a = reads_column(lhs)
-    b = reads_column(rhs)
-    if op == "or":
-        if not a:
-            return quote: always() if {lhs} else {condition(rhs)}
-        return quote: {condition(lhs)} | {condition(rhs)}
-    if op == "and":
-        if not a:
-            return quote: {condition(rhs)} if {lhs} else never()
-        return quote: {condition(lhs)} & {condition(rhs)}
-    if op in COMPARISONS:
-        if is_column(lhs) and is_column(rhs):
-            return error(
-                e,
-                "a condition can't compare two columns yet; compare a column with a value",
-            )
-        if is_column(lhs) and not b:
-            return compare(e, op, column_ref(lhs), rhs)
-        if is_column(rhs) and not a:
-            return compare(e, flipped(op), column_ref(rhs), lhs)
-        return cant(lhs if a else rhs)
-    if (op == "is" or op == "is not") and is_column(lhs) and rhs.kind == Kind.NoneLit:
-        if op == "is":
-            return quote: {column_ref(lhs)}.is_null()
-        return quote: {column_ref(lhs)}.is_not_null()
-    if (op == "in" or op == "not in") and is_column(lhs) and not b:
-        if op == "in":
-            return quote: within({column_ref(lhs)}, {rhs})
-        return quote: ~within({column_ref(lhs)}, {rhs})
-    return cant(lhs if a else rhs)
-
-
-# `l op r`, standing where the use wrote `e`.
-private def compare(e: Syntax, op: str, l: Syntax, r: Syntax) -> Syntax:
-    o = Syntax(kind=Kind.Op, text=op, children=[], at=part(e, BINARY_OP).at)
-    return Syntax(kind=Kind.Binary, text="", children=[l, o, r], at=e.at)
-
-
-private def flipped(op: str) -> str:
-    if op == "<":
-        return ">"
-    if op == "<=":
-        return ">="
-    if op == ">":
-        return "<"
-    if op == ">=":
-        return "<="
-    return op
-
-
-# The column `e` names, with `len(c)` as `c.length()`.
-private def column_ref(e: Syntax) -> Syntax:
-    if e.kind == Kind.Paren:
-        return column_ref(part(e, PAREN_INNER))
-    if e.kind != Kind.Call:
-        return e
-    f = part(e, CALL_FUNC)
-    if f.kind == Kind.Name:
-        arg = call_args(e)[0] except: return e
-        return quote: {column_ref(arg)}.length()
-    if method_of(e) == "upper":
-        return quote: {column_ref(part(f, ATTR_BASE))}.upper()
-    return quote: {column_ref(part(f, ATTR_BASE))}.lower()
-
-
-# `Post.text.contains(x)` and the other tests of a `str` column.
-private def text_test(e: Syntax) -> Syntax:
-    m = method_of(e)
-    c = column_ref(part(part(e, CALL_FUNC), ATTR_BASE))
-    x = call_args(e)[0] except: return cant(e)
-    if len(call_args(e)) != 1 or reads_column(x):
-        return cant(e)
-    if m == "contains":
-        return quote: {c}.contains({x})
-    if m == "startswith":
-        return quote: {c}.startswith({x})
-    if m == "endswith":
-        return quote: {c}.endswith({x})
-    return cant(e)
-
-
-# What a condition can't send to the database.
-private def cant(e: Syntax) -> Syntax:
-    if is_path(e):
-        return error(
-            e,
-            "a condition can't read a related row's column yet; compare the id, as in `Post.author_id == user.id`",
-        )
-    if e.kind == Kind.Binary:
-        return error(
-            e,
-            "can't run `" + part(e, BINARY_OP).text + "` on a column in the database",
-        )
-    if e.kind == Kind.Call:
-        f = part(e, CALL_FUNC)
-        n = part(f, ATTR_NAME).text if f.kind == Kind.Attr else f.text
-        return error(e, "can't run `" + n + "(...)` in the database")
-    return error(e, "can't run this in the database")

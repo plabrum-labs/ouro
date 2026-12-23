@@ -18,6 +18,10 @@ const MODULES: &[(&str, &str)] = &[
     ("math", include_str!("../../../../../library/math.ouro")),
     ("orm", include_str!("../../../../../library/orm.ouro")),
     (
+        "orm_syntax",
+        include_str!("../../../../../library/orm_syntax.ouro"),
+    ),
+    (
         "ouro_testlib",
         include_str!("../../../../../library/ouro_testlib.ouro"),
     ),
@@ -26,6 +30,7 @@ const MODULES: &[(&str, &str)] = &[
         include_str!("../../../../../library/ouro_testlib_loc.ouro"),
     ),
     ("regex", include_str!("../../../../../library/regex.ouro")),
+    ("sql", include_str!("../../../../../library/sql.ouro")),
     ("web", include_str!("../../../../../library/web.ouro")),
     (
         "web_actions",

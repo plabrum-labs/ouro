@@ -277,3 +277,29 @@ fn a_raising_hook_converts_inside_its_result() {
         .expect("the forwarding hook");
     assert!(line.contains("(v_n).map(|__x| match __x"), "{line}");
 }
+
+#[test]
+fn a_bound_hook_without_self_is_a_function_value() {
+    use crate::{analyze_project, ProjectSpec, SourceMap};
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+    let src = "contract C:\n    def make(n: int) -> Self\n\n\nrecord A implements C:\n    n: int\n\n    def make(n: int) -> A:\n        return A(n=n)\n\n\ndef build[T](g: fn(int) -> T) -> T:\n    return g(7)\n\n\ndef via[T: C]() -> T:\n    return build(T.make)\n";
+    let main = PathBuf::from("/proj/main.ouro");
+    let texts = HashMap::from([(main.clone(), src.to_string())]);
+    let spec = ProjectSpec {
+        root: PathBuf::from("/proj"),
+        files: vec![main.clone()],
+        entry: Some(main),
+    };
+    let read = |p: &Path| texts.get(p).cloned().ok_or_else(|| "missing".to_string());
+    let mut map = SourceMap::new();
+    let a = analyze_project(&mut map, &spec, &read);
+    assert!(a.diagnostics.iter().all(|d| !d.is_error()));
+    let rust = crate::pipeline::codegen::generate(&a.program.tree, &a.typed, &map);
+    assert!(
+        rust.contains(
+            "|__a0: i64| ::std::result::Result::Ok(<t_T as crate::m0_main::k_C>::f_make(__a0))"
+        ),
+        "{rust}"
+    );
+}

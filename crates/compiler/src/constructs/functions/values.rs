@@ -124,6 +124,89 @@ impl Checker<'_> {
             .with_keys(std::sync::Arc::new(Keys(keys)))
     }
 
+    /// `T.hook` as a function value, where `T` is a type parameter bound to
+    /// a contract that declares `hook`. `None` when `base` isn't one.
+    pub(crate) fn bound_hook_value(
+        &mut self,
+        e: v::Expr,
+        base: v::Expr,
+        name: v::Name,
+    ) -> Option<Type> {
+        let v::Expr::Name(tn) = strip_parens(base) else {
+            return None;
+        };
+        if self.typed.res.uses.contains_key(&strip_parens(base).span()) {
+            return None;
+        }
+        let (_, param) = self.tparams.iter().rev().find(|(n, _)| n == tn.text())?;
+        let param = param.clone();
+        let Type::Param(pid, pname) = &param else {
+            return None;
+        };
+        let n = name.text();
+        let (cid, cargs, hook) = self
+            .typed
+            .param_contracts
+            .get(pid)
+            .into_iter()
+            .flatten()
+            .find_map(|(c, cargs)| {
+                let h = self
+                    .typed
+                    .contract(*c)?
+                    .hooks
+                    .iter()
+                    .find(|h| h.name == n)?;
+                Some((*c, cargs.clone(), h.func))
+            })?;
+        self.typed.expr_types.insert(base.span(), Type::Error);
+        let sig = self.typed.sigs[hook.0 as usize].clone()?;
+        if sig.params.iter().any(|p| {
+            p.span
+                .is_some_and(|s| self.typed.param_defaults.contains_key(&s))
+        }) {
+            self.err(
+                Diagnostic::error(
+                    e.span(),
+                    format!(
+                        "`{pname}.{n}` has default arguments, so it can't be used as a value yet"
+                    ),
+                )
+                .with_note(format!("wrap it in a lambda: `fn(x) => {pname}.{n}(x)`")),
+            );
+            return Some(Type::Error);
+        }
+        self.typed
+            .member_refs
+            .insert(name.span(), MemberRef::Func(hook));
+        let cmap = self.typed.types[cid.0 as usize].instance(&cargs);
+        let selfish = sig.params.first().is_some_and(|p| p.name == "self");
+        let params: Vec<Type> = sig
+            .params
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                if i == 0 && selfish {
+                    param.clone()
+                } else {
+                    p.ty.subst(&cmap).replace_named(cid, &param)
+                }
+            })
+            .collect();
+        let ret = sig.ret.subst(&cmap).replace_named(cid, &param);
+        self.typed.calls.insert(
+            e.span(),
+            CallKind::BoundHook {
+                hook,
+                contract: cid,
+                args: cargs,
+                tparam: pname.to_string(),
+                receiver: false,
+            },
+        );
+        Some(Type::func(params, ret, sig.raises.clone()))
+    }
+
     /// `Record.method` as a function value: the method with the record as
     /// its first parameter. Returns `None` when `base` isn't a record type
     /// naming a method (the caller goes on as for an ordinary field).

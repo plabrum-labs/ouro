@@ -23,6 +23,8 @@ pub mod math;
 pub mod orm;
 #[cfg(feature = "orm")]
 mod orm_glue;
+#[cfg(feature = "orm")]
+pub use orm as sql;
 pub mod regex;
 pub mod rust;
 pub mod scope;

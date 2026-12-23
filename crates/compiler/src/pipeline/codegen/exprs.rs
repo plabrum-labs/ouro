@@ -38,6 +38,14 @@ impl Gen<'_> {
             },
             v::Expr::Attr(_)
                 if matches!(
+                    self.typed.calls.get(&e.span()),
+                    Some(CallKind::BoundHook { .. })
+                ) =>
+            {
+                self.bound_hook_value(e)
+            }
+            v::Expr::Attr(_)
+                if matches!(
                     self.typed.res.uses.get(&e.span()),
                     Some(Res::Value(_) | Res::Type(_) | Res::Func(_))
                 ) =>

@@ -109,8 +109,9 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 /// Whether the generated program uses the `orm` runtime module, which needs
 /// the runtime's `orm` feature (and so builds SQLite).
 fn uses_orm(rust_src: &str) -> bool {
-    const PATHS: [&str; 5] = [
+    const PATHS: [&str; 6] = [
         "ouro_rt::orm::",
+        "ouro_rt::sql::",
         "ouro_rt::rust::Connection",
         "ouro_rt::rust::Session",
         "ouro_rt::rust::Row",

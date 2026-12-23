@@ -129,10 +129,20 @@ fn delete_takes_a_row() {
 }
 
 #[test]
-fn create_tables_creates_each_models_table() {
+fn a_models_schema_carries_its_columns_types_and_references() {
     let (_, rust) = analyzed(&main_with("    pass\n"));
-    assert!(rust.contains("\"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, handle TEXT NOT NULL, bio TEXT NOT NULL)\""), "{rust}");
-    assert!(rust.contains("\"CREATE TABLE IF NOT EXISTS posts (id INTEGER PRIMARY KEY, author_id INTEGER NOT NULL REFERENCES users(id), text TEXT NOT NULL, reply_to INTEGER REFERENCES posts(id))\""), "{rust}");
+    let column = |name: &str, ty: &str, optional: bool, references: &str| {
+        format!("v_name: ::ouro_rt::Str::from(\"{name}\"), v_type: crate::m5_sql::e_SqlType(::std::rc::Rc::new(crate::m5_sql::d_SqlType::c_{ty})), v_optional: {optional}, v_references: {references} }}")
+    };
+    let some = |t: &str| format!("::std::option::Option::Some(::ouro_rt::Str::from(\"{t}\"))");
+    let none = "{ let _: () = (); ::std::option::Option::None }";
+    for spec in [
+        column("handle", "Text", false, none),
+        column("author_id", "Int", false, &some("users")),
+        column("reply_to", "Int", true, &some("posts")),
+    ] {
+        assert!(rust.contains(&spec), "{spec}\n{rust}");
+    }
 }
 
 #[test]

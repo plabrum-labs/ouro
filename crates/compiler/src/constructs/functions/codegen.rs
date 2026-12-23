@@ -2,6 +2,7 @@ use crate::driver::span::Span;
 use crate::pipeline::codegen::*;
 use crate::pipeline::codegen::{arg_order, block_has_tail_call, fn_dyn, with_type, TMap};
 use crate::pipeline::sema::resolve::{FuncId, Res};
+use crate::pipeline::sema::typed::CallKind;
 use crate::pipeline::sema::types::{Type, TypeParamId};
 use crate::pipeline::tree::{v, Node, View};
 use std::fmt::Write as _;
@@ -218,6 +219,57 @@ impl Gen<'_> {
             call
         };
         let dyn_ty = fn_dyn_keys(&params, &ret, false, &keys, self.typed);
+        format!(
+            "::ouro_rt::Func::<{dyn_ty}>(::std::rc::Rc::new(|{}| {body}))",
+            typed_names.join(", ")
+        )
+    }
+
+    /// `T.hook` as a function value: a closure calling the bound hook.
+    pub(crate) fn bound_hook_value(&mut self, e: v::Expr) -> String {
+        let Some(CallKind::BoundHook {
+            hook,
+            contract,
+            args: cargs,
+            tparam,
+            ..
+        }) = self.typed.calls.get(&e.span()).cloned()
+        else {
+            unreachable!("checked by the caller")
+        };
+        let Type::Fn {
+            params,
+            ret,
+            raises,
+            ..
+        } = self.ty(e).clone()
+        else {
+            unreachable!("a bound hook value has a function type")
+        };
+        let name = self.typed.res.func_parts(self.tree, hook).name().text();
+        let callee = format!(
+            "<{} as {}{}>::{}",
+            mangle("t", &tparam),
+            self.contract_trait(contract),
+            generics(&cargs, self.typed),
+            mangle("f", name)
+        );
+        self.hook_loc_arg(contract, name, e.span());
+        let loc = self.extra_arg.take();
+        let names: Vec<String> = (0..params.len()).map(|i| format!("__a{i}")).collect();
+        let typed_names: Vec<String> = names
+            .iter()
+            .zip(&params)
+            .map(|(n, t)| format!("{n}: {}", rust_type(t, self.typed)))
+            .collect();
+        let call_args: Vec<String> = names.iter().cloned().chain(loc).collect();
+        let call = format!("{callee}({})", call_args.join(", "));
+        let body = if raises.is_empty() {
+            format!("::std::result::Result::Ok({call})")
+        } else {
+            call
+        };
+        let dyn_ty = fn_dyn(&params, &ret, false, self.typed);
         format!(
             "::ouro_rt::Func::<{dyn_ty}>(::std::rc::Rc::new(|{}| {body}))",
             typed_names.join(", ")
