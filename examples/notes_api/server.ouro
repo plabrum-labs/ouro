@@ -1,0 +1,9 @@
+# Serves the API on http://127.0.0.1:8080 with a few notes in it.
+
+from notes import app, seed
+from web import serve
+
+
+def main() -> None:
+    seed()
+    serve(app, port=8080)

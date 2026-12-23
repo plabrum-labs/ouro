@@ -41,7 +41,9 @@ impl Gen<'_> {
                         let name = mangle("v", ident.text());
                         self.line(&format!("let {name}: {t} = {v};"));
                     }
-                    v::Target::Discard(_) => self.line(&format!("let _ = {v};")),
+                    v::Target::Discard(_) | v::Target::Hole(_) => {
+                        self.line(&format!("let _ = {v};"))
+                    }
                     v::Target::Targets(items) => {
                         let local_type = |this: &Self, ident: v::Name| {
                             let id = this.typed.res.bindings[&ident.span()];

@@ -50,7 +50,7 @@ pub fn did_you_mean<'a>(
     let mut best: Option<(usize, &str)> = None;
     let mut tie = false;
     for c in candidates {
-        if c == name {
+        if c == name || (c.starts_with('_') && !name.starts_with('_')) {
             continue;
         }
         let d = if c.to_lowercase() == lower {

@@ -13,7 +13,7 @@ use super::boundary::{Dec, Enc, Expansion, Origin};
 use super::run::{Ran, Runner};
 use crate::constructs::imports::ImportKind;
 use crate::driver::diag::Diagnostic;
-use crate::driver::source::{link, ModuleInfo, ParsedFile, Program, CORE_FILE};
+use crate::driver::source::{link, ModuleInfo, ParsedFile, Program, Unnamed, CORE_FILE};
 use crate::driver::span::{FileId, SourceMap, Span};
 
 pub(crate) const MAX_DEPTH: usize = 64;
@@ -91,6 +91,7 @@ pub(crate) fn expand_with(
             x.done[m][i] = d;
         }
     }
+    program.unnamed = x.unnamed();
     x.collect();
     let mut tree = Vec::new();
     for (m, ds) in x.done.into_iter().enumerate() {
@@ -232,6 +233,25 @@ impl Expander<'_> {
             }
             queue = waiting.into();
         }
+    }
+
+    fn unnamed(&self) -> HashMap<(usize, String), Unnamed> {
+        let mut found = HashMap::new();
+        for (m, made) in self.made_by.iter().enumerate() {
+            let declared: HashSet<&str> = self.done[m].iter().map(name_of).collect();
+            for (name, used) in made {
+                if name_of(used) != name || declared.contains(name.as_str()) {
+                    continue;
+                }
+                let unnamed = Unnamed {
+                    word: used.part("form").part("word").text.to_string(),
+                    failed: !made.iter().any(|(n, u)| n != name && u.span == used.span),
+                    on: !used.part("on").is_absent(),
+                };
+                found.insert((m, name.clone()), unnamed);
+            }
+        }
+        found
     }
 
     fn top(&mut self, d: Node, out: &mut Vec<Node>, depth: usize) -> Option<Node> {

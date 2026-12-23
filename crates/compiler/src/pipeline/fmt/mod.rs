@@ -43,7 +43,7 @@ pub(crate) use crate::constructs::strings::fmt::string;
 use crate::driver::diag::Diagnostic;
 use crate::driver::span::{FileId, Span};
 use crate::pipeline::parser;
-use crate::pipeline::tree::{bool_value, head_word, unary_op, v, Kind, Node, View};
+use crate::pipeline::tree::{bool_value, head_word, unary_op, v, Kind, Node};
 use doc::{group, text, Doc};
 
 /// Diagnostics explaining why a file can't be formatted.
@@ -587,20 +587,7 @@ impl<'a> Formatter<'a> {
                 if p.default().is_some() { " = ..." } else { "" }
             ),
             v::TypeExpr::TParen(p) => format!("({})", self.type_text(p.inner())),
-            v::TypeExpr::THole(h) => {
-                match self
-                    .quote_holes
-                    .last()
-                    .and_then(|hs| hs.get(hole_index(h.text())))
-                {
-                    Some(n) => {
-                        let h = v::QuoteHole::of(n);
-                        let open = if h.splice().is_some() { "{.." } else { "{" };
-                        format!("{open}{}}}", self.slice(h.expr().span()))
-                    }
-                    None => self.slice(t.span()).to_string(),
-                }
-            }
+            v::TypeExpr::THole(h) => self.hole_source(hole_index(h.text()), t.span()),
             v::TypeExpr::TError(_) => self.slice(t.span()).to_string(),
         }
     }

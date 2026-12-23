@@ -29,6 +29,8 @@ lint:
     files=$( (git diff --name-only --diff-filter=d HEAD -- '*.rs'; git ls-files --others --exclude-standard -- '*.rs') | grep -v '^crates/builtins/src/generated.rs$' | sort -u || true)
     if [ -n "$files" ]; then rustfmt --check --edition 2021 $files; fi
     cargo clippy --workspace --all-targets --all-features -- -D warnings
+    # Without the dev features: the compiler itself must build as `cargo run` builds it
+    cargo check -q -p ouro
 
 # Format the code, then apply clippy fixes
 fix:

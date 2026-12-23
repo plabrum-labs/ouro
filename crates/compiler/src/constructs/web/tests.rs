@@ -456,11 +456,30 @@ fn a_listing_column_is_not_a_relationship() {
 }
 
 #[test]
-fn a_listing_column_is_not_a_related_rows() {
+fn a_listing_may_name_a_related_rows_column() {
+    let src = "listing notes(session: Session, sort=[Note.author.handle.desc], search=[Note.author.handle], filters=[Note.author.id]) -> list[Item]:\n    return session.query(Note).map(item)\n\n\ndef main() -> None:\n    pass\n";
+    let rust = crate::constructs::lending::tests::generated(&format!(
+        "from json import Json\nfrom orm import Session, model\nfrom web import listing\n\n\nmodel Author(table=\"authors\"):\n    id: AuthorId\n    handle: str\n\n\nmodel Note(table=\"notes\"):\n    id: NoteId\n    author: Author\n\n\nrecord Item implements Json:\n    id: int\n\n\ndef item(p: Note) -> Item:\n    return Item(id=p.id.value)\n\n\n{src}"
+    ));
+    assert!(rust.contains("\"author.handle\""), "{rust}");
+}
+
+#[test]
+fn a_listing_reports_a_path_that_names_no_column() {
     assert_eq!(
-        listing_errors("listing notes(session: Session, search=[Note.author.handle]) -> list[Item]:\n    return session.query(Note).map(item)\n"),
-        ["`search=` can't read a related row's column yet; list a column of the model itself, such as its id"]
+        listing_errors("listing notes(session: Session, search=[Note.author.nope]) -> list[Item]:\n    return session.query(Note).map(item)\n"),
+        ["`Author` has no column `nope`"]
     );
+}
+
+#[test]
+fn a_listing_searches_only_str_columns() {
+    let src = "from json import Json\nfrom orm import Session, model\nfrom web import listing\n\n\nmodel Author(table=\"authors\"):\n    id: AuthorId\n\n\nmodel Note(table=\"notes\"):\n    id: NoteId\n    author: Author\n\n\nrecord Item implements Json:\n    id: int\n\n\nlisting notes(session: Session, search=[Note.author.id]) -> list[Item]:\n    return []\n\n\ndef main() -> None:\n    pass\n";
+    let (map, a) = project(&[("main", src)]);
+    let bad: Vec<_> = a.diagnostics.iter().filter(|d| d.is_error()).collect();
+    assert_eq!(bad.len(), 1, "{bad:?}");
+    let span = bad[0].span;
+    assert_eq!(&map.text(span.file)[span.start..span.end], "Note.author.id");
 }
 
 #[test]
@@ -527,4 +546,56 @@ fn a_listing_route_answers_post_on_lists() {
     let rust = crate::constructs::lending::tests::generated(src);
     assert!(rust.contains("\"POST\""), "{rust}");
     assert!(rust.contains("\"/lists/notes\""), "{rust}");
+}
+
+#[test]
+fn an_action_can_be_disabled_with_a_reason() {
+    let hooks = "action hide on post_actions(label=\"Hide\"):\n    def disabled(post: Post) -> str | None:\n        return None\n\n    def run(post: Post) -> ActionResult:\n        return ActionResult()\n";
+    assert_eq!(action_errors(hooks), Vec::<String>::new());
+}
+
+#[test]
+fn an_action_that_doesnt_take_the_object_isnt_offered_on_rows() {
+    let src = format!(
+        "from json import Json\nfrom web import ActionGroup, ActionResult, action\n\n\nrecord Post implements Json:\n    id: int\n\n\n{ACTIONS}def main() -> None:\n    pass\n"
+    );
+    let rust = crate::constructs::lending::tests::generated(&src);
+    let offered: Vec<bool> = rust
+        .match_indices("v_on_row: ")
+        .filter_map(|(i, key)| rust[i + key.len()..].split([',', ' ']).next()?.parse().ok())
+        .collect();
+    assert_eq!(offered, [true, false], "{rust}");
+}
+
+#[test]
+fn a_mounted_routes_input_is_read_in_the_module_that_wrote_it() {
+    let shapes = "from json import Json\n\n\nrecord Wanted implements Json:\n    n: int\n";
+    let lib = "from shapes import Wanted\nfrom web import ActionGroup, ActionResult, action, listing, router\n\n\ngroup: ActionGroup[int] = ActionGroup()\n\n\naction add on group(label=\"Add\"):\n    def run(input: Wanted) -> ActionResult:\n        return ActionResult()\n\n\nlisting items(input: Wanted) -> list[int]:\n    return [input.n]\n\n\nrouter lib(path=\"/lib\", routes=[items, *group.routes])\n";
+    let main = "from lib import lib\nfrom web import router\n\n\nrouter app(routes=[*lib.routes])\n\n\ndef main() -> None:\n    pass\n";
+    let (_, a) = project(&[("main", main), ("lib", lib), ("shapes", shapes)]);
+    let bad: Vec<_> = a
+        .diagnostics
+        .iter()
+        .filter(|d| d.is_error())
+        .map(|d| &d.message)
+        .collect();
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
+#[test]
+fn an_actions_hooks_name_one_object() {
+    let src = "action block on post_actions(label=\"Block\"):\n    def available(other: Post) -> bool:\n        return True\n\n    def run(post: Post) -> ActionResult:\n        return ActionResult()\n";
+    assert_eq!(
+        action_errors(src),
+        ["`post` is a second `Post` beside `other`, so which one the actions are on is unclear: give one a type of its own, as in `record Viewer:`"]
+    );
+}
+
+#[test]
+fn a_detail_with_actions_has_one_object() {
+    let src = format!("{DETAIL_ACTIONS}detail get_post(actions=post_actions):\n    def run(post: Post, other: Post) -> Post:\n        return post\n");
+    assert_eq!(
+        errors(&src),
+        ["`other` is a second `Post` beside `post`, so which one the actions are on is unclear: give one a type of its own, as in `record Viewer:`"]
+    );
 }

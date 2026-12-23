@@ -25,12 +25,13 @@ from macros import (
     part,
     type_name,
 )
-from orm import MappedQuery, Query
+from orm import MappedQuery, Query, related
 from web_actions import (
     ActionsOf,
     actions_of,
     action_model,
     check_action,
+    check_one_object,
     check_hook,
     hook_result,
     dependency_params,
@@ -52,6 +53,7 @@ from web_listing import (
     descending,
     filter_column,
     json_reader,
+    search_column,
     member_of,
     plan_listing,
     sort_column,
@@ -494,6 +496,8 @@ private def detail_run(use: Use) -> Syntax raises Problem:
             node=acts.setting.syntax,
             message="`actions=` offers actions on a `" + type_name(acts.model) + "`: `run` needs a parameter of that type",
         )
+    if acts is not None:
+        check_one_object(run.params, acts.model)
     return build_detail(use, run, acts)
 
 
@@ -536,6 +540,7 @@ private def build_detail(use: Use, run: Def, acts: ActionsOf | None) -> Syntax:
 # parameters are dependencies by name; one named `input` whose type implements
 # Json is the request member `input` instead. Emits `run_posts` (the body,
 # each `return e` becoming `return rows_of(e, <columns>)`), the adapter and the `Route`.
+# A column may be a related row's, `Post.author.handle`: `author.handle` on the wire.
 macro listing(use: Use) -> Syntax:
     try:
         return build_listing(use)
@@ -680,7 +685,8 @@ enum ActionState:
 
 # One action of a group: its settings, its route, and `state`, which asks the
 # hooks `available` and `disabled` about a row with the request's `Deps`; `needs`
-# are the dependency names `state` reads besides the row.
+# are the dependency names `state` reads besides the row. Rows are offered only
+# the actions that are `on_row`: those whose `run` takes the object.
 # `state` is typed by the row, so an action is `Action[T]`, and a group of `T`
 # holds `Action[T]`s.
 record Action[T]:
@@ -692,6 +698,7 @@ record Action[T]:
     tool: bool = False
     route: Route
     needs: list[str] = []
+    on_row: bool = True
     state: fn(Deps, T) -> ActionState
 
 
@@ -713,7 +720,7 @@ record Ranked[T]:
 # What `row` is offered, in order of priority (lowest first), then declaration.
 def action_views[T](group: ActionGroup[T], deps: Deps, row: T) -> list[ActionView]:
     ranked = [Ranked(rank=a.priority * 100000 + i, action=a) for i, a in enumerate(group.actions)]
-    ordered = ranked.sorted_by(fn(r) => r.rank)
+    ordered = ranked.filter(fn(r) => r.action.on_row).sorted_by(fn(r) => r.rank)
     return [v for r in ordered for v in view_of(r.action, r.action.state(deps, row))]
 
 
@@ -797,17 +804,22 @@ private def build_action(use: Use) -> Syntax raises Problem:
     check_hook(run, "ActionResult")
     asked = present(available) + present(disabled)
     hooks = asked + [run]
+    check_one_object([p for h in hooks for p in dependency_params(h)], model)
     row = dependency_params(run).any(fn(p) => is_model(p, model))
     tail = group.text + "_" + use.name
     route_params = distinct_params([p for h in hooks for p in dependency_params(h)])
-    state_params = distinct_params([p for h in asked for p in dependency_params(h) if not is_model(p, model)])
+    checked = asked if row else []
+    state_params = distinct_params([p for h in checked for p in dependency_params(h) if not is_model(p, model)])
     route_needs = [Syntax.str(p.name) for p in route_params]
     state_needs = [Syntax.str(p.name) for p in state_params]
     renamed = [h.renamed(h.name + "_" + tail).syntax for h in hooks]
     adapter = adapt_action(use, tail, hooks, run, route_params)
-    state = state_action(tail, asked, model, state_params)
+    state = state_action(tail, checked, model, state_params)
     path = "/{id}/" + use.name if row else "/" + use.name
     given = Setting(name="name", value=Syntax.str(use.name), syntax=use.syntax)
+    yes = quote: True
+    no = quote: False
+    offered = yes if row else no
     routed = Syntax.call(
         quote: Route,
         [],
@@ -826,6 +838,7 @@ private def build_action(use: Use) -> Syntax raises Problem:
         + [
             Setting(name="route", value=routed, syntax=use.syntax),
             Setting(name="needs", value=quote: [{..state_needs}], syntax=use.syntax),
+            Setting(name="on_row", value=offered, syntax=use.syntax),
             Setting(name="state", value=Syntax.name("state_" + tail), syntax=use.syntax),
         ],
     )

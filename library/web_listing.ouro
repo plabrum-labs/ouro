@@ -30,9 +30,11 @@ from macros import (
     definition,
     part,
     type_args,
+    type_definition,
     type_name,
 )
-from orm import Condition, Order, SqlValue, never
+from orm import Condition, Expr, Order, SqlColumn, SqlValue, never
+from orm_syntax import path_column, path_problem
 from web_actions import ActionsOf, actions_of
 from web_syntax import Problem, dotted, no_syntax
 
@@ -40,11 +42,14 @@ from web_syntax import Problem, dotted, no_syntax
 LISTING_SETTINGS = ["sort", "search", "filters", "actions"]
 
 
+# A column a listing names: `name` is `field` or `relationship.field`, `node`
+# what the user wrote and `column` the code that reads it.
 record Col:
     model: Syntax
-    field: str
+    name: str
     direction: str
     node: Syntax
+    column: Syntax
 
 
 private def unknown_listing_setting(name: str) -> str:
@@ -73,7 +78,7 @@ private def is_query(p: Param) -> bool:
     t = p.type
     if p.name != "input" or t is None or t.kind != Kind.TName:
         return False
-    d = definition(Syntax.name(type_name(t)))
+    d = type_definition(t)
     return d.implements.any(fn(c) => type_name(c) == "Json")
 
 
@@ -119,15 +124,23 @@ private def column_of(setting: str, e: Syntax) -> Col raises Problem:
         )
     base = part(unwrapped, ATTR_BASE)
     field = part(unwrapped, ATTR_NAME).text
-    if base.kind == Kind.Attr:
-        raise Problem(
-            node=e,
-            message="`" + setting + "=` can't read a related row's column yet; list a column of the model itself, such as its id",
-        )
-    if base.kind != Kind.Name or len(definition(base).arguments("Model")) == 0:
+    path = base.kind == Kind.Attr
+    model = root_of(unwrapped)
+    if model.kind != Kind.Name or len(definition(model).arguments("Model")) == 0:
         raise Problem(
             node=e,
             message="`" + setting + "=` takes columns of a model: `" + dotted(unwrapped) + "` isn't one",
+        )
+    if path:
+        problem = path_problem(unwrapped)
+        if problem is not None:
+            raise Problem(node=e, message=problem)
+        return Col(
+            model=model,
+            name=part(base, ATTR_NAME).text + "." + field,
+            direction=direction,
+            node=unwrapped,
+            column=path_column(unwrapped),
         )
     fields = definition(base).fields
     known = fields if fields is not None else []
@@ -138,7 +151,11 @@ private def column_of(setting: str, e: Syntax) -> Col raises Problem:
         )
     if len([f for f in known if f.name == field]) == 0:
         raise Problem(node=e, message="`" + base.text + "` has no column `" + field + "`")
-    return Col(model=base, field=field, direction=direction, node=unwrapped)
+    return Col(model=base, name=field, direction=direction, node=unwrapped, column=unwrapped)
+
+
+private def root_of(e: Syntax) -> Syntax:
+    return root_of(part(e, ATTR_BASE)) if e.kind == Kind.Attr else e
 
 
 private def check_one_model(cols: list[Col]) -> None raises Problem:
@@ -155,7 +172,7 @@ private def check_one_model(cols: list[Col]) -> None raises Problem:
 private def spec_of(spec_syntax: Syntax, sorts: list[Col], searches: list[Col], filters: list[Col]) -> Syntax:
     sortable = [sort_expr(c) for c in sorts]
     declared = [declared_expr(c) for c in sorts]
-    searched = [c.node for c in searches]
+    searched = [search_expr(c) for c in searches]
     filterable = [filter_expr(c) for c in filters]
     return Syntax.call(
         quote: Spec,
@@ -169,18 +186,26 @@ private def spec_of(spec_syntax: Syntax, sorts: list[Col], searches: list[Col], 
     )
 
 
+private def search_expr(c: Col) -> Syntax:
+    return Syntax.blame(
+        quote: search_column({c.column}),
+        at=c.node,
+        note="`search=` takes `str` columns",
+    )
+
+
 private def sort_expr(c: Col) -> Syntax:
-    return quote: sort_column({Syntax.str(c.field)}, {c.node})
+    return quote: sort_column({Syntax.str(c.name)}, {c.column})
 
 
 private def declared_expr(c: Col) -> Syntax:
     if c.direction == "desc":
-        return quote: descending({c.node})
-    return quote: ascending({c.node})
+        return quote: descending({c.column})
+    return quote: ascending({c.column})
 
 
 private def filter_expr(c: Col) -> Syntax:
-    return quote: filter_column({Syntax.str(c.field)}, {c.node}, json_reader({c.node}))
+    return quote: filter_column({Syntax.str(c.name)}, {c.column}, json_reader({c.column}))
 
 
 # What a listing's request may sort, search and filter by: its columns, the
@@ -200,7 +225,7 @@ record FilterColumn[M]:
 record Spec[M]:
     sorts: list[SortColumn[M]]
     declared: list[Order[M]]
-    search: list[Field[M, str]]
+    search: list[Expr[M, str]]
     filters: list[FilterColumn[M]]
 
 
@@ -216,39 +241,43 @@ record PageRequest[M]:
     conditions: list[Condition[M]]
 
 
-def sort_column[M, V: SqlValue](name: str, f: Field[M, V]) -> SortColumn[M]:
-    return SortColumn(name=name, asc=f.asc(), desc=f.desc())
+def sort_column[M, V: SqlValue, C: SqlColumn[M, V]](name: str, c: C) -> SortColumn[M]:
+    return SortColumn(name=name, asc=c.asc(), desc=c.desc())
 
 
-def ascending[M, V: SqlValue](f: Field[M, V]) -> Order[M]:
-    return f.asc()
+def search_column[M, C: SqlColumn[M, str]](c: C) -> Expr[M, str]:
+    return c.as_expr()
 
 
-def descending[M, V: SqlValue](f: Field[M, V]) -> Order[M]:
-    return f.desc()
+def ascending[M, V: SqlValue, C: SqlColumn[M, V]](c: C) -> Order[M]:
+    return c.asc()
 
 
-def json_reader[M, V: Json](f: Field[M, V]) -> fn(JsonValue, Names) -> V raises ValidationError:
-    return fn(value, names) => decoded_value(f, value, names)
+def descending[M, V: SqlValue, C: SqlColumn[M, V]](c: C) -> Order[M]:
+    return c.desc()
 
 
-private def decoded_value[M, V: Json](f: Field[M, V], value: JsonValue, names: Names) -> V raises ValidationError:
+def json_reader[M, V: Json, C: SqlColumn[M, V]](c: C) -> fn(JsonValue, Names) -> V raises ValidationError:
+    return fn(value, names) => decoded_value(c.as_expr(), value, names)
+
+
+private def decoded_value[M, V: Json](c: Expr[M, V], value: JsonValue, names: Names) -> V raises ValidationError:
     return V.decode(render(value), names=names)
 
 
-def filter_column[M, V: SqlValue](
+def filter_column[M, V: SqlValue, C: SqlColumn[M, V]](
     name: str,
-    f: Field[M, V],
+    c: C,
     decode: fn(JsonValue, Names) -> V raises ValidationError,
 ) -> FilterColumn[M]:
     return FilterColumn(
         name=name,
-        matching=fn(value, names) => equal_to(f, value, names, decode),
+        matching=fn(value, names) => equal_to(c.as_expr(), value, names, decode),
     )
 
 
 private def equal_to[M, V: SqlValue](
-    f: Field[M, V],
+    f: Expr[M, V],
     value: JsonValue,
     names: Names,
     decode: fn(JsonValue, Names) -> V raises ValidationError,
@@ -336,6 +365,11 @@ private def unknown_of(members: dict[str, JsonValue], known: list[str], path: st
     return [found]
 
 
+# A column's name on the wire: each part of `author.handle` is a field name.
+private def wire_path(names: Names, name: str) -> str:
+    return ".".join([wire(names, key) for key in name.split(".")])
+
+
 private def unknown_column(path: str, text: str, allowed: list[str]) -> Problems:
     return problems_at(
         key_path(path, "column"),
@@ -361,9 +395,9 @@ private def sort_item[M](
     more = [problems_at(key_path(path, "direction"), "unknown direction \"" + shown + "\", expected \"asc\" or \"desc\"")] if wrong_direction else []
     if column is None:
         return (none, problems + more)
-    chosen = spec.sorts.find(fn(c) => wire(names, c.name) == column)
+    chosen = spec.sorts.find(fn(c) => wire_path(names, c.name) == column)
     if chosen is None:
-        allowed = [wire(names, c.name) for c in spec.sorts]
+        allowed = [wire_path(names, c.name) for c in spec.sorts]
         return (none, problems + more + [unknown_column(path, column, allowed)])
     return ([chosen.desc if direction == "desc" else chosen.asc], problems + more)
 
@@ -403,9 +437,9 @@ private def filter_item[M](
         return (none, problems + [problems_at(key_path(path, "value"), "missing")])
     if column is None:
         return (none, problems)
-    chosen = spec.filters.find(fn(c) => wire(names, c.name) == column)
+    chosen = spec.filters.find(fn(c) => wire_path(names, c.name) == column)
     if chosen is None:
-        allowed = [wire(names, c.name) for c in spec.filters]
+        allowed = [wire_path(names, c.name) for c in spec.filters]
         return (none, problems + [unknown_column(path, column, allowed)])
     try:
         made = chosen.matching(value, names)

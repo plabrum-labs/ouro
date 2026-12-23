@@ -64,6 +64,12 @@ pub fn label_expansions(
     expansions: &std::collections::HashMap<crate::driver::span::Span, Expansion>,
 ) {
     for d in diags {
+        // A name the macro took from its use is defined there, not in the macro.
+        for label in &mut d.labels {
+            if let Some(at) = expansions.get(&label.span).and_then(|x| x.at_use) {
+                label.span = at;
+            }
+        }
         let Some(x) = expansions.get(&d.span) else {
             continue;
         };

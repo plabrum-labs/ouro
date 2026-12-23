@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use crate::{analyze_project, ProjectSpec, SourceMap};
+use crate::{analyze_project, ProjectAnalysis, ProjectSpec, SourceMap};
 
 const HEAD: &str = "from orm import Session, load, model, update, where\n\n\n";
 
@@ -10,17 +10,25 @@ const USER: &str =
 
 const POST: &str = "model Post(table=\"posts\"):\n    id: PostId\n    author: User\n    text: str\n    reply_to: PostId | None = None\n\n\n";
 
-fn analyzed(src: &str) -> (Vec<String>, String) {
-    let main = PathBuf::from("/proj/main.ouro");
-    let texts = HashMap::from([(main.clone(), format!("{HEAD}{src}"))]);
+fn project(files: &[(&str, &str)]) -> (SourceMap, ProjectAnalysis) {
+    let path = |name: &str| PathBuf::from(format!("/proj/{name}.ouro"));
+    let texts: HashMap<_, _> = files
+        .iter()
+        .map(|(name, text)| (path(name), text.to_string()))
+        .collect();
     let spec = ProjectSpec {
         root: PathBuf::from("/proj"),
-        files: vec![main.clone()],
-        entry: Some(main),
+        files: files.iter().map(|(name, _)| path(name)).collect(),
+        entry: Some(path("main")),
     };
     let read = |p: &Path| texts.get(p).cloned().ok_or_else(|| "missing".to_string());
     let mut map = SourceMap::new();
     let a = analyze_project(&mut map, &spec, &read);
+    (map, a)
+}
+
+fn analyzed(src: &str) -> (Vec<String>, String) {
+    let (map, a) = project(&[("main", &format!("{HEAD}{src}"))]);
     let errors: Vec<String> = a
         .diagnostics
         .iter()
@@ -41,17 +49,8 @@ fn errors(src: &str) -> Vec<String> {
 
 /// Each error's message and the source text it points at.
 fn errors_at(src: &str) -> Vec<(String, String)> {
-    let main = PathBuf::from("/proj/main.ouro");
     let text = format!("{HEAD}{src}");
-    let texts = HashMap::from([(main.clone(), text.clone())]);
-    let spec = ProjectSpec {
-        root: PathBuf::from("/proj"),
-        files: vec![main.clone()],
-        entry: Some(main),
-    };
-    let read = |p: &Path| texts.get(p).cloned().ok_or_else(|| "missing".to_string());
-    let mut map = SourceMap::new();
-    let a = analyze_project(&mut map, &spec, &read);
+    let (_, a) = project(&[("main", &text)]);
     a.diagnostics
         .iter()
         .filter(|d| d.is_error())
@@ -223,12 +222,64 @@ fn a_condition_can_only_run_what_sql_can() {
 }
 
 #[test]
-fn a_condition_cant_read_a_related_rows_column() {
-    let src = main_with("    q = session.query(Post).where(Post.author.handle == \"a\")\n");
+fn a_related_rows_column_needs_no_import_of_its_model() {
+    let models = format!("{HEAD}{USER}{POST}");
+    let main = "from models import Post\nfrom orm import Session, where\n\n\ndef f(session: Session) -> None:\n    q = session.query(Post)\n    a = q.where(Post.author.handle in [\"a\"] and len(Post.author.handle) > 1)\n    b = q.where(Post.author.handle.lower().contains(\"a\") or Post.author.bio is None)\n\n\ndef main() -> None:\n    pass\n";
+    let (_, a) = project(&[("main", main), ("models", &models)]);
+    let errors: Vec<_> = a.diagnostics.iter().filter(|d| d.is_error()).collect();
+    assert!(errors.is_empty(), "{errors:?}");
+}
+
+#[test]
+fn a_related_rows_column_has_its_columns_type() {
+    let src = main_with("    q = session.query(Post).where(Post.author.handle == 3)\n");
     assert_eq!(
         errors(&src),
-        ["a condition can't read a related row's column yet; compare the id, as in `Post.author_id == user.id`"]
+        ["can't use `==` on `Expr[Post, str]` and `int`"]
     );
+}
+
+#[test]
+fn a_path_in_a_condition_names_a_column_one_relationship_away() {
+    for (path, message) in [
+        ("Post.author.nope", "`User` has no column `nope`"),
+        ("Post.writer.handle", "`Post` has no relationship `writer`"),
+        (
+            "Post.text.size",
+            "`Post.text` is a column, not a relationship, so it has no `size`",
+        ),
+        (
+            "Post.author.invited_by",
+            "`Post.author.invited_by` is a relationship, not a column; use `Post.author.invited_by_id`",
+        ),
+        (
+            "Post.author.invited_by.text",
+            "only one relationship can be followed yet, as in `Post.author.handle`",
+        ),
+    ] {
+        let user = USER.replace("    handle: str\n", "    handle: str\n    invited_by: User\n");
+        let src = format!("{user}{POST}def f(session: Session) -> None:\n    q = session.query(Post).where({path} == \"a\")\n\ndef main() -> None:\n    pass\n");
+        assert_eq!(errors_at(&src), [(message.to_string(), path.to_string())]);
+    }
+}
+
+#[test]
+fn an_empty_list_after_in_takes_the_columns_type() {
+    let src = main_with("    q = session.query(Post).where(Post.text not in [])\n");
+    assert_eq!(errors(&src), Vec::<String>::new());
+}
+
+#[test]
+fn a_relationship_given_by_name_suggests_its_id() {
+    let src = main_with("    p = Post(author=user, text=\"a\")\n");
+    let (_, a) = project(&[("main", &format!("{HEAD}{src}"))]);
+    let notes: Vec<String> = a
+        .diagnostics
+        .iter()
+        .filter(|d| d.message == "`Post` has no field named `author`")
+        .flat_map(|d| d.notes.clone())
+        .collect();
+    assert_eq!(notes, ["did you mean `author_id`?"]);
 }
 
 #[test]
@@ -261,4 +312,18 @@ fn a_query_update_checks_the_columns_it_sets() {
     );
     let src = main_with("    n = session.query(Post).update(id=post.id)\n");
     assert_eq!(errors(&src), ["a row's `id` can't be changed"]);
+}
+
+#[test]
+fn a_count_leaves_the_order_out() {
+    let (_, rust) = analyzed(&main_with("    n = session.query(Post).count()\n"));
+    let count = rust
+        .split("fn f_count(")
+        .nth(1)
+        .and_then(|f| f.split("v_q:").next())
+        .unwrap_or("");
+    assert!(
+        count.contains("r_OrderTerm>::from_vec(::std::vec![])"),
+        "{count}"
+    );
 }

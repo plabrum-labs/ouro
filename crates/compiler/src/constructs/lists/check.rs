@@ -84,7 +84,7 @@ impl Checker<'_> {
                     self.typed.local_types[id.0 as usize] = t;
                 }
             }
-            v::Target::Discard(_) => {}
+            v::Target::Discard(_) | v::Target::Hole(_) => {}
             v::Target::Targets(ts) => match &t {
                 Type::Tuple(parts) if parts.len() == ts.items().len() => {
                     for (item, part) in ts.items().zip(parts) {

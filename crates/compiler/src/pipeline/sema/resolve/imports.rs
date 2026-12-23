@@ -1,6 +1,24 @@
 //! Import resolution.
 
 use super::*;
+use crate::driver::source::Unnamed;
+
+fn unnamed_import(name: &Ident, module: &str, u: &Unnamed) -> Diagnostic {
+    let n = &name.name;
+    let d = Diagnostic::error(
+        name.span,
+        format!(
+            "`{n}` of module `{module}` is a `{}`, which has no name to import",
+            u.word
+        ),
+    );
+    if u.on {
+        return d;
+    }
+    d.with_note(format!(
+        "`import {module}` and write `{module}.{n}`, as in `dependencies=[{module}.{n}]`"
+    ))
+}
 
 impl<'a> Resolver<'a> {
     /// Bring in the names of module `m`'s imports.
@@ -63,6 +81,13 @@ impl<'a> Resolver<'a> {
                             }
                         }
                         let Some(&item) = self.res.scopes[target].own.get(&name.name) else {
+                            self.res.scopes[m].poisoned.insert(name.name.clone());
+                            if let Some(u) = program.unnamed.get(&(target, name.name.clone())) {
+                                if !u.failed {
+                                    self.diags.push(unnamed_import(name, &target_name, u));
+                                }
+                                continue;
+                            }
                             let mut d = Diagnostic::error(
                                 name.span,
                                 format!("module `{target_name}` has no name `{}`", name.name),
@@ -72,7 +97,6 @@ impl<'a> Resolver<'a> {
                                 d = d.with_note(format!("did you mean `{s}`?"));
                             }
                             self.diags.push(d);
-                            self.res.scopes[m].poisoned.insert(name.name.clone());
                             continue;
                         };
                         let decl = self.item_decl(item);

@@ -1,0 +1,24 @@
+# Three users, their tokens, a few posts and a follow.
+
+from config import DATABASE
+import dao
+from models import Token, User
+from orm import create_tables, transaction
+from sqlite import connect
+
+
+def seed() -> None:
+    database = connect(DATABASE)
+    create_tables(database)
+    with transaction(database) as session:
+        alice = session.add(User(handle="alice", name="Alice", bio="Likes loops"))
+        bob = session.add(User(handle="bob", name="Bob"))
+        carol = session.add(User(handle="carol", name="Carol"))
+        _ = session.add(Token(user_id=alice.id, secret="alice-secret"))
+        _ = session.add(Token(user_id=bob.id, secret="bob-secret"))
+        _ = session.add(Token(user_id=carol.id, secret="carol-secret"))
+        hello = dao.add_post(session, alice.id, "hello world")
+        _ = dao.add_post(session, bob.id, "bob here")
+        _ = dao.add_post(session, carol.id, "carol here")
+        _ = dao.add_reply(session, bob.id, hello, "welcome, alice")
+        dao.follow(session, alice.id, bob.id)

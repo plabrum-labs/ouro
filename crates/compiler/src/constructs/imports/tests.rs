@@ -108,3 +108,27 @@ fn imports_json_names_importable() {
     let diags = check(&[("main.ouro", main)]);
     assert!(diags.is_empty(), "{:?}", messages(&diags));
 }
+
+#[test]
+fn imports_of_a_dependency_say_to_qualify_it() {
+    let auth = "from deps import dependency\n\n\ndependency user() -> int:\n    return 1\n";
+    let main = "from auth import user\n\n\ndef main() -> None:\n    pass\n";
+    let diags = check(&[("main.ouro", main), ("auth.ouro", auth)]);
+    assert_eq!(
+        messages(&diags),
+        ["`user` of module `auth` is a `dependency`, which has no name to import"]
+    );
+}
+
+#[test]
+fn imports_of_a_use_that_failed_add_no_error() {
+    let lib = "from web import router\n\n\nrouter app(routes=[missing])\n";
+    let main = "from lib import app\n\n\ndef main() -> None:\n    pass\n";
+    let diags = check(&[("main.ouro", main), ("lib.ouro", lib)]);
+    assert!(
+        !messages(&diags).iter().any(|m| m.contains("app")),
+        "{:?}",
+        messages(&diags)
+    );
+    assert_eq!(diags.len(), 1, "{:?}", messages(&diags));
+}

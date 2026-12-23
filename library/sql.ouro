@@ -66,6 +66,8 @@ enum SqlFn:
 
 enum SqlExpr:
     Col(name: str)
+    # A column of the row of `table` whose id is `outer`, a column of the enclosing query.
+    Related(table: str, alias: str, column: str, outer: str)
     Bind(value: Value)
     Truth(value: bool)
     Compare(op: CompareOp, left: SqlExpr, right: SqlExpr)
@@ -274,6 +276,11 @@ private def expr_part(d: Dialect, e: SqlExpr) -> Part:
     match e:
         case Col(name):
             return Part(text=name, params=[])
+        case Related(table, alias, column, outer):
+            return Part(
+                text=f"(SELECT {alias}.{column} FROM {table} AS {alias} WHERE {alias}.id = {outer})",
+                params=[],
+            )
         case Bind(value):
             return Part(text="?", params=[value])
         case Truth(value):

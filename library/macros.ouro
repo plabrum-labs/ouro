@@ -452,10 +452,9 @@ record FieldDef:
         t = bare(self.type)
         if t.kind != Kind.TName or len(type_args(t)) > 0:
             return None
-        name = type_name(t)
-        if name in ["int", "float", "bool", "str"]:
+        if type_name(t) in ["int", "float", "bool", "str"]:
             return None
-        d = definition(Syntax(kind=Kind.Name, text=name, children=[], at=t.at))
+        d = type_definition(t)
         if d.kind == Kind.Error:
             return None
         return d
@@ -640,6 +639,11 @@ def definition(name: Syntax | None) -> Definition:
     if name is None:
         return definition_of(error(None, "`definition` needs a name"))
     return definition_of(host_definition(name))
+
+
+# The declaration of the type `t` names, as the module `t` was written in sees it.
+def type_definition(t: Syntax) -> Definition:
+    return definition(Syntax(kind=Kind.Name, text=type_name(t), children=[], at=t.at))
 
 
 # Part `i` of a node, as in `part(call, CALL_FUNC)`; absent when it has none.

@@ -731,3 +731,29 @@ fn blame_diagnostics_moves_errors_to_the_blamed_node_with_the_note() {
         ]
     );
 }
+
+#[test]
+fn a_label_in_code_made_from_a_use_points_at_the_use() {
+    use crate::driver::diag::Diagnostic;
+    let used = Span::new(FileId(0), 10, 14);
+    let made = Span::new(FileId(1), 4, 9).marked(1);
+    let x = Expansion {
+        macro_name: "test".into(),
+        code: None,
+        at_use: Some(used),
+        op_span: None,
+        contract: false,
+        blame: None,
+    };
+    let plain = Span::new(FileId(0), 20, 25);
+    let mut diags =
+        vec![Diagnostic::error(plain, "`x` is already defined").with_label(made, "here")];
+    super::label_expansions(&mut diags, &HashMap::from([(made, x)]));
+    assert_eq!(diags[0].labels[0].span, used);
+}
+
+#[test]
+fn the_formatter_prints_a_hole_that_names_a_local_in_a_quoted_function() {
+    let src = "def f(value: Syntax) -> Syntax:\n    quote q:\n        def g() -> None:\n            {value} = 1\n\n    return q\n";
+    assert_eq!(crate::format_source(src), Ok(src.to_string()));
+}

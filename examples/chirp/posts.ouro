@@ -1,0 +1,107 @@
+# The routes under /posts.
+
+from auth import Viewer
+import dao
+from deps import dependency
+from models import Post, PostId
+from orm import Session
+from schemas import NewPost, PostDetail, PostItem, PostNotFound, RepliesTo, author_of
+from web import ActionGroup, ActionResult, action, detail, listing, router
+
+
+dependency post(session: Session, id: int) -> Post raises PostNotFound:
+    return dao.get_post(session, PostId(id))
+
+
+post_actions: ActionGroup[Post] = ActionGroup()
+
+
+action create on post_actions(label="Post"):
+    def run(session: Session, user: Viewer, input: NewPost) -> ActionResult:
+        added = dao.add_post(session, user.id, input.text.value)
+        return ActionResult(created_id=added.id.value)
+
+
+action reply on post_actions(label="Reply"):
+    def run(session: Session, user: Viewer, post: Post, input: NewPost) -> ActionResult:
+        added = dao.add_reply(session, user.id, post, input.text.value)
+        return ActionResult(created_id=added.id.value)
+
+
+action like on post_actions(label="Like"):
+    def available(session: Session, user: Viewer, post: Post) -> bool:
+        return not dao.has_liked(session, user.id, post.id)
+
+    def run(session: Session, user: Viewer, post: Post) -> ActionResult:
+        dao.like(session, user.id, post)
+        return ActionResult()
+
+
+action unlike on post_actions(label="Unlike"):
+    def available(session: Session, user: Viewer, post: Post) -> bool:
+        return dao.has_liked(session, user.id, post.id)
+
+    def run(session: Session, user: Viewer, post: Post) -> ActionResult:
+        dao.unlike(session, user.id, post)
+        return ActionResult()
+
+
+action delete on post_actions(label="Delete"):
+    def available(user: Viewer, post: Post) -> bool:
+        return post.author_id == user.id
+
+    def disabled(post: Post) -> str | None:
+        return "Posts with replies can't be deleted" if post.reply_count > 0 else None
+
+    def run(session: Session, post: Post) -> ActionResult:
+        dao.delete_post(session, post)
+        return ActionResult()
+
+
+detail get_post(actions=post_actions):
+    def run(session: Session, user: Viewer, post: Post) -> PostDetail:
+        return PostDetail(
+            id=post.id,
+            author=author_of(post),
+            text=post.text,
+            reply_to=post.reply_to,
+            likes=post.like_count,
+            replies=post.reply_count,
+            liked_by_me=dao.has_liked(session, user.id, post.id),
+        )
+
+
+listing posts(
+    session: Session,
+    sort=[Post.id.desc],
+    search=[Post.text, Post.author.handle],
+    filters=[Post.author_id, Post.reply_to],
+    actions=post_actions,
+) -> list[PostItem]:
+    return dao.posts(session).map(PostItem.of)
+
+
+listing timeline(
+    session: Session,
+    user: Viewer,
+    sort=[Post.id.desc],
+    actions=post_actions,
+) -> list[PostItem]:
+    return dao.timeline(session, user.id).map(PostItem.of)
+
+
+# Oldest first, as a conversation reads.
+listing replies(
+    session: Session,
+    input: RepliesTo,
+    sort=[Post.id],
+    actions=post_actions,
+) -> list[PostItem]:
+    return dao.replies(session, input.post).map(PostItem.of)
+
+
+router posts_router(
+    path="/posts",
+    routes=[get_post, posts, timeline, replies, *post_actions.routes],
+    dependencies=[post],
+)

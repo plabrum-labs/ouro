@@ -28,6 +28,7 @@ fn target_text(t: v::Target) -> String {
     match t {
         v::Target::Name(n) => n.text().to_string(),
         v::Target::Discard(_) => "_".into(),
+        v::Target::Hole(h) => format!("{{{}}}", h.text()),
         v::Target::Targets(ts) => ts.items().map(target_text).collect::<Vec<_>>().join(","),
     }
 }

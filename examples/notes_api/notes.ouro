@@ -1,0 +1,112 @@
+# Notes kept in an in-memory SQLite database, and the API over them.
+
+from deps import Scope, dependency
+from json import Json
+from orm import Database, Session, create_tables, model, transaction, where
+from sqlite import connect
+from web import ActionGroup, ActionResult, action, detail, listing, router
+
+
+# Every `connect` to this path in one program opens the same database.
+DATABASE = ":memory:"
+
+
+model Note(table="notes"):
+    id: NoteId
+    title: str
+    pinned: bool = False
+    locked: bool = False
+
+
+record NoteOut implements Json:
+    id: int
+    title: str
+    pinned: bool
+
+    def of(note: Note) -> NoteOut:
+        return NoteOut(id=note.id.value, title=note.title, pinned=note.pinned)
+
+
+record NewNote implements Json:
+    title: str
+
+
+record NoteNotFound implements Json:
+    id: int
+    status: int = 404
+
+
+def seed() -> None:
+    database = connect(DATABASE)
+    create_tables(database)
+    rows = [
+        Note(title="water the plants"),
+        Note(title="read the manual", pinned=True),
+        Note(title="call the bank"),
+        Note(title="renew the passport", locked=True),
+        Note(title="book the train tickets"),
+    ]
+    with transaction(database) as session:
+        _ = [session.add(row) for row in rows]
+
+
+dependency db(scope=Scope.App) -> Database:
+    return connect(DATABASE)
+
+
+# Commits when the request succeeds and rolls back when it fails.
+dependency session(db: Database) -> Session lends:
+    return transaction(db)
+
+
+dependency note(session: Session, id: int) -> Note raises NoteNotFound:
+    found = session.query(Note).where(Note.id == NoteId(id)).first()
+    if found is None:
+        raise NoteNotFound(id=id)
+    return found
+
+
+note_actions: ActionGroup[Note] = ActionGroup()
+
+
+action pin on note_actions(label="Pin"):
+    def available(note: Note) -> bool:
+        return not note.pinned
+
+    def disabled(note: Note) -> str | None:
+        return "the note is locked" if note.locked else None
+
+    def run(session: Session, note: Note) -> ActionResult:
+        _ = session.save(replace(note, pinned=True))
+        return ActionResult(message=f"pinned {note.title}")
+
+
+action create on note_actions(label="Create"):
+    def run(session: Session, input: NewNote) -> ActionResult:
+        added = session.add(Note(title=input.title))
+        return ActionResult(created_id=added.id.value)
+
+
+detail get_note(actions=note_actions):
+    def run(note: Note) -> NoteOut:
+        return NoteOut.of(note)
+
+
+listing notes(
+    session: Session,
+    sort=[Note.id, Note.title],
+    search=[Note.title],
+    filters=[Note.pinned],
+    actions=note_actions,
+) -> list[NoteOut]:
+    return session.query(Note).map(NoteOut.of)
+
+
+router notes_router(
+    path="/notes",
+    routes=[get_note, notes, *note_actions.routes],
+    dependencies=[session, note],
+)
+
+
+router app(routes=[*notes_router.routes], dependencies=[db])

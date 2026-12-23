@@ -143,11 +143,11 @@ def method_of(c: Syntax) -> str:
     return part(f, ATTR_NAME).text if f.kind == Kind.Attr else ""
 
 
-# A column, or a `str` function of one: `Post.text`, `Post.text.lower()`,
-# `len(Post.text)`.
+# A column, or a `str` function of one: `Post.text`, `Post.author.handle`,
+# `Post.text.lower()`, `len(Post.text)`.
 def is_column(e: Syntax) -> bool:
     if e.kind == Kind.Attr:
-        return is_model(part(e, ATTR_BASE))
+        return is_model(part(e, ATTR_BASE)) or is_path(e)
     if e.kind == Kind.Paren:
         return is_column(part(e, PAREN_INNER))
     if e.kind != Kind.Call:
@@ -163,12 +163,68 @@ def is_column(e: Syntax) -> bool:
     ) == 1
 
 
-# `Post.author.handle`: a column of a related row.
+# An attribute of a column: `Post.author.handle`, a column of a related row.
 def is_path(e: Syntax) -> bool:
-    if e.kind != Kind.Attr:
-        return False
-    base = part(e, ATTR_BASE)
-    return is_column(base) or is_path(base)
+    return e.kind == Kind.Attr and is_column(part(e, ATTR_BASE))
+
+
+private def unparen(e: Syntax) -> Syntax:
+    return unparen(part(e, PAREN_INNER)) if e.kind == Kind.Paren else e
+
+
+private def has_field(fields: list[FieldDef], name: str) -> bool:
+    return fields.any(fn(f) => f.name == name)
+
+
+# Why the path `e` names no column, if it doesn't.
+def path_problem(e: Syntax) -> str | None:
+    base = unparen(part(e, ATTR_BASE))
+    name = part(e, ATTR_NAME).text
+    if base.kind != Kind.Attr or part(base, ATTR_BASE).kind != Kind.Name:
+        return "only one relationship can be followed yet, as in `Post.author.handle`"
+    owner = part(base, ATTR_BASE)
+    rel = part(base, ATTR_NAME).text
+    shown = owner.text + "." + rel
+    found = definition(owner).fields
+    fields = found if found is not None else []
+    hidden = fields.find(fn(f) => f.name == "_" + rel)
+    if hidden is None:
+        if has_field(fields, rel):
+            return "`" + shown + "` is a column, not a relationship, so it has no `" + name + "`"
+        return "`" + owner.text + "` has no relationship `" + rel + "`"
+    target = hidden.declaration()
+    if target is None:
+        return "`" + shown + "` isn't a relationship of a model"
+    found_there = target.fields
+    there = found_there if found_there is not None else []
+    if has_field(there, "_" + name):
+        return "`" + shown + "." + name + "` is a relationship, not a column; use `" + shown + "." + name + "_id`"
+    if name.startswith("_") or not has_field(there, name):
+        return "`" + target.name + "` has no column `" + name + "`"
+    return None
+
+
+# An error for the first path in `e` that names no column.
+def path_error(e: Syntax) -> Syntax | None:
+    if is_path(e):
+        problem = path_problem(e)
+        if problem is None:
+            return None
+        return error(e, problem)
+    f = part(e, CALL_FUNC)
+    method = e.kind == Kind.Call and f.kind == Kind.Attr
+    kids = [part(f, ATTR_BASE)] + e.children[CALL_ARGS:] if method else e.children
+    found = [p for k in kids for p in [path_error(k)] if p is not None]
+    return found[0]
+
+
+# The column `Post.author.handle` as an `Expr`, once `path_problem` finds none.
+def path_column(e: Syntax) -> Syntax:
+    base = unparen(part(e, ATTR_BASE))
+    owner = part(base, ATTR_BASE)
+    via = "via_" + part(base, ATTR_NAME).text
+    name = part(e, ATTR_NAME).text
+    return quote: related({owner}.{via}(), {Syntax.str(name)}, fn(row) => row.{name})
 
 
 # Whether `e` reads a column, so it becomes SQL rather than a `bool`; what
@@ -185,9 +241,9 @@ def reads_column(e: Syntax) -> bool:
         rhs = part(e, BINARY_RHS)
         if op == "and" or op == "or":
             return reads_column(lhs) or reads_column(rhs)
-        return is_column(lhs) or is_column(rhs) or is_path(lhs) or is_path(
+        return is_column(lhs) or is_column(rhs) or reads_column(lhs) or reads_column(
             rhs,
-        ) or reads_column(lhs) or reads_column(rhs)
+        )
     if k == Kind.Call:
         f = part(e, CALL_FUNC)
         if f.kind == Kind.Attr and is_column(part(f, ATTR_BASE)):
@@ -195,7 +251,14 @@ def reads_column(e: Syntax) -> bool:
         return f.kind == Kind.Name and len(
             [a for a in call_args(e) if is_column(a)],
         ) > 0
-    return is_column(e) or is_path(e)
+    return is_column(e)
+
+
+def membership(column: Syntax, values: Syntax) -> Syntax:
+    # `within` can't tell the type of `[]`
+    if values.kind == Kind.List and len(values.children) == 0:
+        return quote: within_none({column})
+    return quote: within({column}, {values})
 
 
 # `l op r`, standing where the use wrote `e`.
@@ -218,11 +281,6 @@ def flipped(op: str) -> str:
 
 # What a condition can't send to the database.
 def cant(e: Syntax) -> Syntax:
-    if is_path(e):
-        return error(
-            e,
-            "a condition can't read a related row's column yet; compare the id, as in `Post.author_id == user.id`",
-        )
     if e.kind == Kind.Binary:
         return error(
             e,
@@ -285,6 +343,8 @@ def loads(q: Syntax, rels: list[Syntax]) -> Syntax:
 def column_ref(e: Syntax) -> Syntax:
     if e.kind == Kind.Paren:
         return column_ref(part(e, PAREN_INNER))
+    if is_path(e):
+        return path_column(e)
     if e.kind != Kind.Call:
         return e
     f = part(e, CALL_FUNC)
@@ -358,6 +418,8 @@ def members_of(c: Column, owner: str, table: str) -> list[Syntax]:
         {hidden}: {f.type} | None = None
         property {f.name}(self) -> {f.type} | None:
             return self.{hidden}
+        def {"via_" + f.name}() -> Relation[{me}, {f.type}]:
+            return relation_on({table}, {Syntax.str(f.name)}, {Syntax.str(c.name)})
         def {"join_" + f.name}() -> Join[{me}]:
             return join_on(
                 {table + "_" + f.name},
@@ -483,9 +545,10 @@ def binary(e: Syntax, op: str, lhs: Syntax, rhs: Syntax) -> Syntax:
             return quote: {column_ref(lhs)}.is_null()
         return quote: {column_ref(lhs)}.is_not_null()
     if (op == "in" or op == "not in") and is_column(lhs) and not b:
+        found = membership(column_ref(lhs), rhs)
         if op == "in":
-            return quote: within({column_ref(lhs)}, {rhs})
-        return quote: ~within({column_ref(lhs)}, {rhs})
+            return found
+        return quote: ~{found}
     return cant(lhs if a else rhs)
 
 

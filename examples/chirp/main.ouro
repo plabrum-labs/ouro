@@ -1,0 +1,127 @@
+# Calls the API in process and prints what each request answers.
+
+from app import app
+from seed import seed
+from web import Request, handle
+
+
+ALICE = "alice-secret"
+BOB = "bob-secret"
+CAROL = "carol-secret"
+
+
+def call(token: str | None, method: str, path: str, body: str = "") -> None:
+    headers = [] if token is None else [("Authorization", f"Bearer {token}")]
+    response = handle(
+        app,
+        Request(method=method, path=path, body=body, headers=headers),
+    )
+    print(f"{method} {path} -> {response.status} {response.body}")
+
+
+def sign_in() -> None:
+    print("-- unauthorized")
+    call(None, "GET", "/posts/1")
+    call("nobody", "GET", "/posts/1")
+
+
+def read_posts() -> None:
+    print("-- detail")
+    call(ALICE, "GET", "/posts/1")
+    call(ALICE, "GET", "/posts/99")
+
+
+def create_posts() -> None:
+    print("-- create")
+    call(CAROL, "POST", "/posts/create", '{"text": "first chirp"}')
+    call(CAROL, "POST", "/posts/create", '{"text": ""}')
+
+
+def like_posts() -> None:
+    print("-- like")
+    call(ALICE, "POST", "/posts/2/like")
+    call(ALICE, "POST", "/posts/2/like")
+    call(ALICE, "GET", "/posts/2")
+    call(ALICE, "POST", "/posts/2/unlike")
+    call(ALICE, "GET", "/posts/2")
+
+
+def reply_and_delete() -> None:
+    print("-- reply and delete")
+    call(CAROL, "POST", "/posts/3/reply", '{"text": "me too"}')
+    call(CAROL, "POST", "/posts/3/delete")
+    call(BOB, "POST", "/posts/3/delete")
+    # A liked post goes, and so do its likes.
+    call(ALICE, "POST", "/posts/5/like")
+    call(CAROL, "POST", "/posts/5/delete")
+    call(CAROL, "GET", "/posts/5")
+    # Deleting a reply takes it off its parent's count.
+    call(ALICE, "GET", "/posts/3")
+    call(CAROL, "POST", "/posts/6/delete")
+    call(CAROL, "GET", "/posts/3")
+
+
+def list_posts() -> None:
+    print("-- all posts")
+    call(ALICE, "POST", "/posts/lists/posts")
+    call(ALICE, "POST", "/posts/lists/posts", '{"limit": 2}')
+    call(ALICE, "POST", "/posts/lists/posts", '{"search": "here"}')
+    call(ALICE, "POST", "/posts/lists/posts", '{"search": "ali"}')
+    call(
+        ALICE,
+        "POST",
+        "/posts/lists/posts",
+        '{"filters": [{"column": "authorId", "value": 2}]}',
+    )
+    call(
+        ALICE,
+        "POST",
+        "/posts/lists/posts",
+        '{"filters": [{"column": "replyTo", "value": 1}]}',
+    )
+
+
+def list_timelines() -> None:
+    print("-- timeline")
+    call(ALICE, "POST", "/posts/lists/timeline")
+    call(CAROL, "POST", "/posts/lists/timeline")
+
+
+def list_replies() -> None:
+    print("-- replies")
+    call(ALICE, "POST", "/posts/lists/replies", '{"input": {"post": 1}}')
+    call(ALICE, "POST", "/posts/lists/replies", '{"input": {"post": 2}}')
+
+
+def follow_users() -> None:
+    print("-- follow")
+    call(ALICE, "POST", "/users/1/follow")
+    call(ALICE, "POST", "/users/3/follow")
+    call(ALICE, "POST", "/users/3/follow")
+    call(ALICE, "GET", "/users/3")
+    call(ALICE, "POST", "/users/3/unfollow")
+    call(ALICE, "GET", "/users/2")
+    call(ALICE, "GET", "/users/1")
+    call(ALICE, "GET", "/users/9")
+
+
+def list_users() -> None:
+    print("-- users")
+    call(ALICE, "POST", "/users/lists/users", '{"input": {}}')
+    call(ALICE, "POST", "/users/lists/users", '{"input": {"followersOf": 2}}')
+    call(ALICE, "POST", "/users/lists/users", '{"input": {"followingOf": 1}}')
+    call(ALICE, "POST", "/users/lists/users", '{"input": {}, "search": "car"}')
+
+
+def main() -> None:
+    seed()
+    sign_in()
+    read_posts()
+    create_posts()
+    like_posts()
+    reply_and_delete()
+    list_posts()
+    list_timelines()
+    list_replies()
+    follow_users()
+    list_users()

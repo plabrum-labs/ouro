@@ -15,6 +15,7 @@ from macros import (
     definition,
     part,
     type_args,
+    type_definition,
     type_name,
 )
 from web_syntax import Problem, last_name, literal_arg, fresh_of, same_type
@@ -83,7 +84,7 @@ def is_body(h: Def, p: Param) -> bool:
     t = p.type
     if h.name != "run" or p.name != "input" or t is None or t.kind != Kind.TName:
         return False
-    d = definition(Syntax.name(type_name(t)))
+    d = type_definition(t)
     return d.implements.any(fn(c) => type_name(c) == "Json")
 
 
@@ -99,6 +100,17 @@ def distinct_params(ps: list[Param]) -> list[Param]:
 def is_model(p: Param, model: Syntax) -> bool:
     t = p.type
     return t is not None and same_type(t, model)
+
+
+# The object is told apart by its type, so only one name may have the model's.
+def check_one_object(params: list[Param], model: Syntax) -> None raises Problem:
+    objects = params.filter(fn(p) => is_model(p, model))
+    first = objects[0] except: return None
+    other = objects.find(fn(p) => p.name != first.name)
+    if other is None:
+        return None
+    message = "`" + other.name + "` is a second `" + type_name(model) + "` beside `" + first.name + "`, so which one the actions are on is unclear: give one a type of its own, as in `record Viewer:`"
+    raise Problem(node=other.syntax, message=message)
 
 
 # `value: wanted = call`, with a wrong return type reported at the hook's return annotation.

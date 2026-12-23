@@ -1,0 +1,10 @@
+GET /notes/1 -> 200 {"item": {"id": 1, "title": "water the plants", "pinned": false}, "actions": [{"name": "pin", "label": "Pin", "icon": null, "confirm": null, "priority": 0, "tool": false, "disabled": null}]}
+GET /notes/9 -> 404 {"id": 9, "status": 404}
+POST /notes/lists/notes -> 200 {"items": [{"item": {"id": 2, "title": "read the manual", "pinned": true}, "actions": []}, {"item": {"id": 3, "title": "call the bank", "pinned": false}, "actions": [{"name": "pin", "label": "Pin", "icon": null, "confirm": null, "priority": 0, "tool": false, "disabled": null}]}], "total": 5, "limit": 2, "offset": 1, "has_more": true}
+POST /notes/create -> 200 {"message": null, "created_id": 6, "invalidate": []}
+POST /notes/create -> 422 {"problems": [{"path": "title", "message": "expected a string, got a number"}], "status": 422}
+POST /notes/1/pin -> 200 {"message": "pinned water the plants", "created_id": null, "invalidate": []}
+POST /notes/1/pin -> 403 {"status": 403}
+POST /notes/4/pin -> 409 {"reason": "the note is locked", "status": 409}
+POST /notes/lists/notes -> 200 {"items": [{"item": {"id": 2, "title": "read the manual", "pinned": true}, "actions": []}, {"item": {"id": 1, "title": "water the plants", "pinned": true}, "actions": []}], "total": 2, "limit": 25, "offset": 0, "has_more": false}
+POST /notes/lists/notes -> 200 {"items": [{"item": {"id": 6, "title": "buy milk", "pinned": false}, "actions": [{"name": "pin", "label": "Pin", "icon": null, "confirm": null, "priority": 0, "tool": false, "disabled": null}]}], "total": 1, "limit": 25, "offset": 0, "has_more": false}

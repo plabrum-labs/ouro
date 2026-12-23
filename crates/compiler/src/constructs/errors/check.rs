@@ -369,6 +369,16 @@ impl Checker<'_> {
         self.err(d);
     }
 
+    /// The module of the raised type called `name`, which isn't in scope here.
+    fn unimported(&self, rtypes: &[Type], name: &str) -> Option<String> {
+        let id = rtypes.iter().find_map(|t| match t {
+            Type::Named(id, n, _) if &**n == name => Some(*id),
+            _ => None,
+        })?;
+        let module = self.typed.res.type_module(id);
+        Some(self.typed.res.modules[module].name.clone())
+    }
+
     pub(crate) fn except_ctor(
         &mut self,
         p: v::Pattern,
@@ -471,6 +481,11 @@ impl Checker<'_> {
                     self.err(d);
                 } else if tid.is_some() {
                     self.bad_except_pattern(p, false);
+                } else if let Some(module) = self.unimported(rtypes, n) {
+                    self.err(
+                        Diagnostic::error(name.span(), format!("`{n}` isn't imported"))
+                            .with_note(format!("add `from {module} import {n}` at the top")),
+                    );
                 } else {
                     self.err(
                         Diagnostic::error(

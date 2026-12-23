@@ -10,6 +10,7 @@ from orm_syntax import (
     methods,
     model_problem,
     loads,
+    path_error,
     spec_of,
     table_of,
     update_query,
@@ -201,7 +202,8 @@ private def named[T, V](f: Field[T, V]) -> SqlExpr:
         return compared(CompareOp.Ge, named(self), other.sql_value())
 
 
-# A function of a column: `Post.text.lower()` and `len(Post.text)`.
+# A function of a column, or a related row's column: `Post.text.lower()`,
+# `len(Post.text)`, `Post.author.handle`.
 record Expr[T, V]:
     expr: SqlExpr
 
@@ -497,8 +499,10 @@ private def ordered[T](column: SqlExpr, descending: bool) -> Order[T]:
 
 
 # `Post.id.desc()` and the like: a column as an ORDER BY term, and the tests
-# `where` makes of `Post.reply_to is None`.
-contract SqlColumn[T]:
+# `where` makes of `Post.reply_to is None`. `V` is what the column holds.
+contract SqlColumn[T, V]:
+    def as_expr(self) -> Expr[T, V]
+
     def asc(self) -> Order[T]
 
     def desc(self) -> Order[T]
@@ -508,7 +512,10 @@ contract SqlColumn[T]:
     def is_not_null(self) -> Condition[T]
 
 
-[T, V: SqlValue] Field[T, V] implements SqlColumn[T]:
+[T, V: SqlValue] Field[T, V] implements SqlColumn[T, V]:
+    def as_expr(self) -> Expr[T, V]:
+        return Expr(expr=named(self))
+
     def asc(self) -> Order[T]:
         return ordered(named(self), False)
 
@@ -522,7 +529,10 @@ contract SqlColumn[T]:
         return Condition(expr=SqlExpr.IsNotNull(inner=named(self)))
 
 
-[T, V: SqlValue] Expr[T, V] implements SqlColumn[T]:
+[T, V: SqlValue] Expr[T, V] implements SqlColumn[T, V]:
+    def as_expr(self) -> Expr[T, V]:
+        return self
+
     def asc(self) -> Order[T]:
         return ordered(self.expr, False)
 
@@ -534,6 +544,38 @@ contract SqlColumn[T]:
 
     def is_not_null(self) -> Condition[T]:
         return Condition(expr=SqlExpr.IsNotNull(inner=self.expr))
+
+
+# A relationship of `T` to a row of `R`, for reading one of that row's columns.
+record Relation[T, R]:
+    table: str
+    alias: str
+    outer: str
+
+
+def relation_on[K, R: Model[K], T](owner: str, name: str, column: str) -> Relation[T, R]:
+    return Relation(
+        table=R.schema().name,
+        alias="related_" + owner + "_" + name,
+        outer=owner + "." + column,
+    )
+
+
+# `Post.author.handle`, as `where` and `listing` write it; `read` gives the
+# column's type.
+def related[T, R, V: SqlValue](
+    relation: Relation[T, R],
+    column: str,
+    reader: fn(R) -> V,
+) -> Expr[T, V]:
+    return Expr(
+        expr=SqlExpr.Related(
+            table=relation.table,
+            alias=relation.alias,
+            column=column,
+            outer=relation.outer,
+        ),
+    )
 
 
 # The right side of `in`: values, or the rows of a SELECT.
@@ -555,18 +597,24 @@ contract Members[V]:
         )
 
 
-# `field in values`, as `where` writes it.
-def within[T, V: SqlValue, S: Members[V]](
-    field: Field[T, V],
+# `column in values`, as `where` writes it.
+def within[T, V: SqlValue, C: SqlColumn[T, V], S: Members[V]](
+    column: C,
     values: S,
 ) -> Condition[T]:
+    left = column.as_expr().expr
     match values.members():
         case Listed(items):
             if len(items) == 0:
                 return never()
-            return Condition(expr=SqlExpr.In(left=named(field), items=items))
+            return Condition(expr=SqlExpr.In(left=left, items=items))
         case Chosen(select):
-            return Condition(expr=SqlExpr.InSelect(left=named(field), select=select))
+            return Condition(expr=SqlExpr.InSelect(left=left, select=select))
+
+
+# `column in []`: no row, with the column still typing the condition.
+def within_none[T, V: SqlValue, C: SqlColumn[T, V]](column: C) -> Condition[T]:
+    return never()
 
 
 # The condition every row meets, and the one none does.
@@ -726,6 +774,7 @@ record Query[T]:
         counted = replace(
             self.rows,
             columns=[SqlExpr.CountAll],
+            order=[],
             limit=None,
             offset=0,
         )
@@ -828,7 +877,8 @@ macro load(use: Use) -> Syntax:
 # `str` methods `contains`, `startswith`, `endswith`, `lower`, `upper` and
 # `len`, combined with `and`, `or` and `not`. A part that reads no column is
 # worked out before the query is sent, so `author is None or Post.author_id
-# == author` is an optional filter.
+# == author` is an optional filter. A column may be a related row's, as in
+# `Post.author.handle`.
 macro where(use: Use) -> Syntax:
     q = use.on
     cond = use.args[0] except: return error(
@@ -840,4 +890,7 @@ macro where(use: Use) -> Syntax:
             use.syntax,
             "`where` is a method of a query: `query.where(Post.likes > 3)`",
         )
+    problem = path_error(cond)
+    if problem is not None:
+        return problem
     return quote: {q}.filter({condition(cond)})

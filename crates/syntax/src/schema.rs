@@ -453,7 +453,7 @@ syntax! {
         Decl "a declaration":
             Def Record Property Type Value Enum Contract Module Use Macro Impl;
         Member "a declaration or a field": [Decl] Field Const Hole;
-        Target "a name, `_` or names to bind": Name Discard Targets;
+        Target "a name, `_` or names to bind": Name Discard Targets Hole;
         Arm "a `case`": Case Hole;
         ParamItem "a parameter": Param Hole;
         Clause "a `for` or `if` clause": CompFor CompIf;

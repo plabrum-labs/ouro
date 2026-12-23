@@ -1,0 +1,27 @@
+# Calls the API in process and prints what each request answers.
+
+from notes import app, seed
+from web import Request, handle
+
+
+def show(method: str, path: str, body: str = "") -> None:
+    response = handle(app, Request(method=method, path=path, body=body))
+    print(f"{method} {path} -> {response.status} {response.body}")
+
+
+def main() -> None:
+    seed()
+    show("GET", "/notes/1")
+    show("GET", "/notes/9")
+    show("POST", "/notes/lists/notes", '{"limit": 2, "offset": 1}')
+    show("POST", "/notes/create", '{"title": "buy milk"}')
+    show("POST", "/notes/create", '{"title": 3}')
+    show("POST", "/notes/1/pin")
+    show("POST", "/notes/1/pin")
+    show("POST", "/notes/4/pin")
+    show(
+        "POST",
+        "/notes/lists/notes",
+        '{"filters": [{"column": "pinned", "value": true}], "sorts": [{"column": "title", "direction": "asc"}]}',
+    )
+    show("POST", "/notes/lists/notes", '{"search": "milk"}')

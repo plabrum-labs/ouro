@@ -1,0 +1,18 @@
+# The database, and the transaction each request runs in.
+
+from deps import Scope, dependency
+from orm import Database, Session, transaction
+from sqlite import connect
+
+
+# Every `connect` to `:memory:` in one program opens the same database.
+DATABASE = ":memory:"
+
+
+dependency db(scope=Scope.App) -> Database:
+    return connect(DATABASE)
+
+
+# Commits when the request succeeds and rolls back when it fails.
+dependency session(db: Database) -> Session lends:
+    return transaction(db)

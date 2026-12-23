@@ -1,3 +1,4 @@
+use crate::driver::span::Span;
 use crate::pipeline::fmt::doc::{text, Doc};
 use crate::pipeline::fmt::{blank_lines, column, line_start, Formatter};
 use crate::pipeline::tree::ident_hole;
@@ -90,6 +91,16 @@ impl Formatter<'_> {
         self.last_end = self.last_end.max(h.span().end);
         let open = if h.splice().is_some() { "{.." } else { "{" };
         Doc::Concat(vec![text(open), inner, text("}")])
+    }
+
+    /// Hole `i` as it was written, or `span`'s source outside its quote.
+    pub(crate) fn hole_source(&self, i: usize, span: Span) -> String {
+        let Some(n) = self.quote_holes.last().and_then(|h| h.get(i)) else {
+            return self.slice(span).to_string();
+        };
+        let h = v::QuoteHole::of(n);
+        let open = if h.splice().is_some() { "{.." } else { "{" };
+        format!("{open}{}}}", self.slice(h.expr().span()))
     }
 
     /// A declared name, or the hole that stands for it in a quote.

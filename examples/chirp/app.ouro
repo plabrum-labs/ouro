@@ -1,0 +1,16 @@
+# Every route, each of them for signed-in users only.
+
+import auth
+import config
+from json import Names
+from posts import posts_router
+from users import users_router
+from web import router
+
+
+router app(
+    routes=[*posts_router.routes, *users_router.routes],
+    dependencies=[config.db, config.session, auth.user],
+    guards=[auth.signed_in],
+    names=Names.Camel,
+)

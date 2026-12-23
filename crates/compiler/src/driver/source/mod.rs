@@ -110,6 +110,15 @@ pub struct Program {
     pub expansions: HashMap<Span, crate::constructs::macros::Expansion>,
     /// The word of each macro use, the module of the macro, and its name.
     pub macro_uses: Vec<(Span, usize, String)>,
+    /// By module and name: the top-level uses that declared nothing under their name.
+    pub unnamed: HashMap<(usize, String), Unnamed>,
+}
+
+pub struct Unnamed {
+    pub word: String,
+    /// Whether the use declared nothing at all, so it failed and said why.
+    pub failed: bool,
+    pub on: bool,
 }
 
 impl Program {
@@ -130,6 +139,7 @@ impl Program {
             entry: Some(0),
             expansions: HashMap::new(),
             macro_uses: Vec::new(),
+            unnamed: HashMap::new(),
         }
     }
 }
@@ -260,6 +270,7 @@ pub fn link(files: Vec<ParsedFile>, entry: Option<FileId>) -> (Program, Vec<Diag
             entry: entry_idx,
             expansions: HashMap::new(),
             macro_uses: Vec::new(),
+            unnamed: HashMap::new(),
         },
         diags,
     )

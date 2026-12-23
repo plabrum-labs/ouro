@@ -150,7 +150,7 @@ impl Gen<'_> {
         let lent = rust_type(self.ty(inner), self.typed);
         let param = match name {
             v::Target::Name(ident) => format!("{}: {lent}", mangle("v", ident.text())),
-            v::Target::Discard(_) | v::Target::Targets(_) => format!("_: {lent}"),
+            _ => format!("_: {lent}"),
         };
         let sep = if vals.is_empty() { "" } else { ", " };
         self.line(&format!(

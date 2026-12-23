@@ -127,7 +127,7 @@ impl Gen<'_> {
 fn rust_pattern(target: v::Target) -> String {
     match target {
         v::Target::Name(n) => mangle("v", n.text()),
-        v::Target::Discard(_) => "_".into(),
+        v::Target::Discard(_) | v::Target::Hole(_) => "_".into(),
         v::Target::Targets(items) => {
             let parts: Vec<String> = items.items().map(rust_pattern).collect();
             format!("({})", parts.join(", "))

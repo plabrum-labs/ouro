@@ -472,7 +472,7 @@ impl Dec<'_> {
     }
 }
 
-/// A name or `Model[X]` from an expression quote, as the type it spells.
+/// A name, `Model[X]` or `X | None` from an expression quote, as the type it spells.
 fn expr_as_type(n: &Node) -> Option<Node> {
     let named = |base: &Node, args: Vec<Node>| {
         let name = Node::leaf(Kind::Name, &base.text, base.at);
@@ -498,6 +498,17 @@ fn expr_as_type(n: &Node) -> Option<Node> {
                 vec![index.clone()]
             };
             Some(named(base, args))
+        }
+        Kind::NoneLit => Some(Node::leaf(Kind::TNone, "", n.at)),
+        Kind::Binary => {
+            let [lhs, op, rhs] = &n.children[..] else {
+                return None;
+            };
+            if op.text != "|" {
+                return None;
+            }
+            let members = vec![expr_as_type(lhs)?, expr_as_type(rhs)?];
+            Some(Node::new(Kind::TUnion, "", members, n.at))
         }
         _ => None,
     }

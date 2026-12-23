@@ -690,3 +690,13 @@ fn an_erased_generic_record_has_a_marker_struct_for_its_methods() {
         "{rust}"
     );
 }
+
+#[test]
+fn a_suggestion_never_offers_an_underscore_name() {
+    let src = "record A:\n    _cent: int\n\n\ndef f() -> None:\n    a = A(cent=1)\n";
+    let notes = crate::pipeline::sema::checker::tests::notes(src);
+    assert!(
+        !notes.iter().any(|n| n.starts_with("did you mean")),
+        "{notes:?}"
+    );
+}

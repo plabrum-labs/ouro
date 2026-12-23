@@ -1,0 +1,28 @@
+# Who is asking: the bearer token names a user.
+
+import dao
+from deps import dependency
+from models import UserId
+from orm import Session
+from schemas import Unauthorized
+from web import Request
+
+
+# The signed-in user. A type of its own, so that a hook can take it beside a `User` row.
+record Viewer:
+    id: UserId
+    handle: str
+
+
+dependency user(session: Session, request: Request) -> Viewer raises Unauthorized:
+    secret = request.bearer()
+    if secret is None:
+        raise Unauthorized()
+    owner = dao.token_owner(session, secret)
+    if owner is None:
+        raise Unauthorized()
+    return Viewer(id=owner.id, handle=owner.handle)
+
+
+dependency signed_in(user: Viewer) -> None:
+    return None

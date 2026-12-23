@@ -251,7 +251,7 @@ impl<'a> view::Target<'a> {
     pub fn names(&self) -> Vec<view::Name<'a>> {
         match self {
             view::Target::Name(n) => vec![*n],
-            view::Target::Discard(_) => Vec::new(),
+            view::Target::Discard(_) | view::Target::Hole(_) => Vec::new(),
             view::Target::Targets(ts) => ts.items().flat_map(|t| t.names()).collect(),
         }
     }

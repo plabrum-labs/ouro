@@ -1,0 +1,69 @@
+# The routes under /users.
+
+from auth import Viewer
+import dao
+from deps import dependency
+from models import User, UserId
+from orm import Session
+from schemas import UserDetail, UserItem, UserNotFound, UsersQuery
+from web import ActionGroup, ActionResult, action, detail, listing, router
+
+
+# The user a `/{id}` route is about; `user` is the one asking.
+dependency profile(session: Session, id: int) -> User raises UserNotFound:
+    return dao.get_user(session, UserId(id))
+
+
+user_actions: ActionGroup[User] = ActionGroup()
+
+
+action follow on user_actions(label="Follow"):
+    def available(session: Session, user: Viewer, profile: User) -> bool:
+        return profile.id != user.id and not dao.is_following(
+            session,
+            user.id,
+            profile.id,
+        )
+
+    def run(session: Session, user: Viewer, profile: User) -> ActionResult:
+        dao.follow(session, user.id, profile.id)
+        return ActionResult()
+
+
+action unfollow on user_actions(label="Unfollow"):
+    def available(session: Session, user: Viewer, profile: User) -> bool:
+        return dao.is_following(session, user.id, profile.id)
+
+    def run(session: Session, user: Viewer, profile: User) -> ActionResult:
+        dao.unfollow(session, user.id, profile.id)
+        return ActionResult()
+
+
+detail get_user(actions=user_actions):
+    def run(session: Session, user: Viewer, profile: User) -> UserDetail:
+        return UserDetail(
+            id=profile.id,
+            handle=profile.handle,
+            name=profile.name,
+            bio=profile.bio,
+            followers=dao.follower_count(session, profile.id),
+            following=dao.following_count(session, profile.id),
+            followed_by_me=dao.is_following(session, user.id, profile.id),
+        )
+
+
+listing users(
+    session: Session,
+    input: UsersQuery,
+    sort=[User.handle],
+    search=[User.handle, User.name],
+    actions=user_actions,
+) -> list[UserItem]:
+    return dao.users(session, input.followers_of, input.following_of).map(UserItem.of)
+
+
+router users_router(
+    path="/users",
+    routes=[get_user, users, *user_actions.routes],
+    dependencies=[profile],
+)

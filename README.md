@@ -16,5 +16,8 @@ error prints `runtime error: integer overflow at program.ouro:14:12` and exits
 with status 101. `ouro` itself exits 1 when the program has errors, 2 on bad
 usage, 3 on an internal compiler error.
 
+`examples/notes_api` is a small web API over SQLite, and `examples/chirp` a larger
+one with sign-in, relationships and per-row actions.
+
 Editor support: `editors/tree-sitter-ouro` (grammar) and `editors/nvim`
 (Neovim setup, with `ouro lsp`).

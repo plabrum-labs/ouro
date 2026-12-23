@@ -26,6 +26,7 @@ Finish what you start; never end with a list of follow-ups. A bug you find on th
 - `runtime/`: `ouro_rt`, the crate linked into every program (arithmetic, strings, lists, dates, show, JSON, regex, database handles, SQLite and HTTP glue).
 - `syntax/`: `ouro_syntax`, the syntax tree, its schema (`schema.rs`: views, builders, `validate`) and the macro protocol (`macros.rs`). Linked into the compiler, the built-in macros and programs with macro code, never an ordinary program.
 - `builtins/`: the shipped macros compiled to Rust (`generated.rs`, written by `just builtins`).
+- `examples/`: `notes_api` and `chirp`, web apps on `web`, `orm` and `deps`. `just test` in an example's folder compares its output with `expected.stdout`; run it after changing those libraries.
 - `editors/tree-sitter-ouro/`: the grammar. After editing `grammar.js`, run `just grammar` and commit the generated `src/`. `editors/nvim/`: Neovim setup, not tested.
 
 ## Commands

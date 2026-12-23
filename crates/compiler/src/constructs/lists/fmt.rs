@@ -70,6 +70,7 @@ impl Formatter<'_> {
                 .map(|t| self.target_text(t))
                 .collect::<Vec<_>>()
                 .join(", "),
+            v::Target::Hole(h) => self.hole_source(hole_index(h.text()), h.node().span),
         }
     }
 }

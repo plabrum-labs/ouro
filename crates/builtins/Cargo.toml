@@ -4,5 +4,5 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
-ouro_rt = { path = "../runtime" }
+ouro_rt = { path = "../runtime", features = ["orm"] }
 ouro_syntax = { path = "../syntax" }

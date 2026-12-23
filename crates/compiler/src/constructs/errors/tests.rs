@@ -325,3 +325,23 @@ fn call_on_type_parameter_raises_what_the_hook_raises() {
         ["`V.dec` can raise `Bad`, which `f` doesn't declare"]
     );
 }
+
+#[test]
+fn catching_a_raised_type_that_isnt_imported_says_to_import_it() {
+    let lib = "record Gone:\n    status: int = 410\n\n\ndef fetch() -> int raises Gone:\n    raise Gone()\n";
+    let main = "from lib import fetch\n\n\ndef main() -> None:\n    try:\n        print(fetch())\n    except Gone:\n        pass\n";
+    let entry = std::path::PathBuf::from("/proj/main.ouro");
+    let spec = crate::ProjectSpec {
+        root: "/proj".into(),
+        files: vec![entry.clone()],
+        entry: Some(entry),
+    };
+    let read = |p: &std::path::Path| match p.file_name().and_then(|n| n.to_str()) {
+        Some("main.ouro") => Ok(main.to_string()),
+        Some("lib.ouro") => Ok(lib.to_string()),
+        _ => Err("missing".to_string()),
+    };
+    let found = crate::check_project(&mut crate::SourceMap::new(), &spec, &read);
+    let got: Vec<_> = found.iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(got, ["`Gone` isn't imported"]);
+}

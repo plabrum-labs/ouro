@@ -429,11 +429,17 @@ impl Checker<'_> {
                         format!("`{rname}` has no field named `{}`", kw.text()),
                     )
                     .with_label(rspan, format!("`{rname}` is declared here"));
-                    if let Some(s) =
-                        did_you_mean(kw.text(), record.fields.iter().map(|f| f.name.as_str()))
-                    {
+                    let names = || record.fields.iter().map(|f| f.name.as_str());
+                    let computed = record.funcs.iter().any(|(n, _)| *n == kw.text());
+                    let id = format!("{}_id", kw.text());
+                    let close = if computed && names().any(|n| n == id) {
+                        Some(id)
+                    } else {
+                        did_you_mean(kw.text(), names())
+                    };
+                    if let Some(s) = close {
                         d = d.with_note(format!("did you mean `{s}`?"));
-                    } else if record.funcs.iter().any(|(n, _)| *n == kw.text()) {
+                    } else if computed {
                         d = d.with_note(format!(
                             "`{}` is computed, not stored, so it can't be given",
                             kw.text()
