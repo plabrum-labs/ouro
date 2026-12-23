@@ -12,6 +12,6 @@ path = "src/main.rs"
 
 [dependencies]
 ouro_builtins = { path = "../builtins" }
-ouro_rt = { path = "../runtime", features = ["sqlite", "postgres"] }
+ouro_rt = { path = "../runtime" }
 ouro_syntax = { path = "../syntax" }
 serde_json = "1.0.154"

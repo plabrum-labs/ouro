@@ -20,7 +20,7 @@ compile:
 
 # Unit tests: in-process and fast. The loop while editing
 test filter="":
-    cargo test --workspace --lib {{filter}}
+    cargo test --workspace --all-features --lib {{filter}}
 
 # Check formatting of uncommitted Rust changes, then clippy with warnings as errors
 lint:
@@ -28,7 +28,7 @@ lint:
     set -euo pipefail
     files=$( (git diff --name-only --diff-filter=d HEAD -- '*.rs'; git ls-files --others --exclude-standard -- '*.rs') | grep -v '^crates/builtins/src/generated.rs$' | sort -u || true)
     if [ -n "$files" ]; then rustfmt --check --edition 2021 $files; fi
-    cargo clippy --workspace --all-targets -- -D warnings
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
 
 # Format the code, then apply clippy fixes
 fix:
@@ -37,7 +37,7 @@ fix:
 
 # Lint and unit tests: run before calling any change done
 ci: lint
-    cargo test --workspace --lib
+    cargo test --workspace --all-features --lib
 
 # Rewrite the formatter cases' .out.ouro files (review the diff afterwards)
 snapshots:
