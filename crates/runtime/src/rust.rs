@@ -28,4 +28,4 @@ pub type Session = Opaque<crate::orm_glue::SessionId>;
 #[cfg(feature = "orm")]
 pub type Row = Opaque<crate::orm::Row>;
 #[cfg(feature = "orm")]
-pub type Value = Opaque<crate::orm::Value>;
+pub type Value = Opaque<crate::sql::Value>;

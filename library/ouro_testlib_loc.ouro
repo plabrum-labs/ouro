@@ -1,6 +1,7 @@
 # A library function whose lambda calls a function that takes the caller's location.
 
-from orm import Database, connect
+from orm import Database
+from sqlite import connect
 
 
 def connections(paths: list[str]) -> list[Database]:

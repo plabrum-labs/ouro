@@ -1,0 +1,13 @@
+# The SQLite driver: `connect` opens a database for the `orm`.
+
+from orm import Database
+from sql import sqlite_dialect
+
+
+# Opens the database at `path` (`":memory:"` for one that lives as long as
+# the program).
+def connect(path: str) -> Database:
+    return Database(handle=connect_at(path), dialect=sqlite_dialect)
+
+
+extern def connect_at(path: str) -> rust.Connection

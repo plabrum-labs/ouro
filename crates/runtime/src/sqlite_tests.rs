@@ -1,4 +1,6 @@
-use super::orm::*;
+use crate::orm::*;
+use crate::sql::{self, value_bool, value_float, value_text, Value};
+use crate::sqlite::{connect_at, try_connect};
 use crate::{List, Str};
 
 fn db_with_tables() -> i64 {
@@ -149,4 +151,26 @@ fn glue_round_trips_a_row() {
         1
     );
     rollback_at(s, &loc);
+}
+
+#[test]
+fn a_bool_binds_as_a_number_and_reads_back_as_a_bool() {
+    let db = try_connect(":memory:").unwrap();
+    try_exec_db(
+        db,
+        "CREATE TABLE flag (id INTEGER PRIMARY KEY, on_ INTEGER)",
+        &[],
+    )
+    .unwrap();
+    let s = try_begin(db).unwrap();
+    let row = try_insert_returning(
+        s,
+        "INSERT INTO flag (on_) VALUES (?1) RETURNING on_",
+        &[Value::Bool(true)],
+    )
+    .unwrap();
+    assert_eq!(row, vec![Value::Int(1)]);
+    assert!(sql::boolean(row[0].clone()));
+    assert!(!sql::boolean(Value::Bool(false)));
+    try_rollback(s).unwrap();
 }

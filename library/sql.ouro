@@ -370,7 +370,7 @@ private def sqlite_call(f: SqlFn, args: list[Part]) -> Part:
             )
 
 
-sqlite = Dialect(
+sqlite_dialect = Dialect(
     name="sqlite",
     placeholder=fn(n) => "?" + str(n),
     type_name=sqlite_type,

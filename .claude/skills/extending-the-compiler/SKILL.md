@@ -14,7 +14,7 @@ Principle 8 decides where code goes: a feature belongs in an Ouro library unless
 - A construct's code is in `crates/compiler/src/constructs/<name>/`: `parse.rs`, `check.rs`, `codegen.rs`, `fmt.rs`, `lsp.rs`, `tests.rs`. Older code that mixes constructs is in `pipeline/`. If the folder doesn't have it, `grep -rn` for the error message or the node's `Kind`.
 - What the checker records for later stages is in `pipeline/sema/typed.rs`: `expr_types`, `calls` (a `CallKind` per call span: `Method`, `BoundHook`, ...), `coercions`, `loc_fns`. Names are in `typed.res.uses` (a span to a `Res`).
 - Shipped Ouro modules are `library/*.ouro` at the repo root, registered in `driver/source/library.rs` `MODULES`. The `ouro_testlib*` modules are test-only.
-- The runtime crate (`ouro_rt`) is `crates/runtime/src/`. The `orm` feature (SQLite) is switched on when the generated Rust mentions an ORM path (`driver/build/mod.rs` `uses_orm`).
+- The runtime crate (`ouro_rt`) is `crates/runtime/src/`. The `orm` feature (handles, sessions, the `Backend` trait) is switched on when the generated Rust mentions `ouro_rt::orm::`/`sql::`, and `sqlite` (rusqlite, `library/sqlite.ouro`) when it mentions `ouro_rt::sqlite::` (`driver/build/mod.rs` `runtime_features`). A driver module registers a `Backend` with `orm::try_register`.
 
 ## A feature is done when
 

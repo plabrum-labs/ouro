@@ -29,7 +29,6 @@ from sql import (
     Value,
     JoinSpec,
     render,
-    sqlite,
     value_bool,
     value_float,
     value_int,
@@ -38,7 +37,10 @@ from sql import (
 )
 
 
-record Database(rust.Connection)
+# An open database: the driver's handle and the dialect its SQL is written in.
+record Database:
+    handle: rust.Connection
+    dialect: Dialect
 
 
 record Row(rust.Row)
@@ -100,7 +102,10 @@ def read[T: SqlValue](row: Row, i: int) -> T:
     return T.from_sql(row, i)
 
 
-record Session(rust.Session):
+record Session:
+    handle: rust.Session
+    dialect: Dialect
+
     # `session.query(Post)`: a `Query[Post]` of every row.
     def query[K, T: Model[K]](self, kind: type[T]) -> Query[T]:
         return T.query_in(self)
@@ -237,37 +242,28 @@ record Tables:
 tables = Tables()
 
 
-# Opens the database at `path` (`":memory:"` for one that lives as long as
-# the program).
-def connect(path: str) -> Database:
-    return connect_at(path)
+extern def begin_at(db: rust.Connection) -> rust.Session
 
 
-extern def connect_at(path: str) -> Database
+extern def commit_at(tx: rust.Session) -> None
 
 
-extern def begin_at(db: Database) -> Session
+extern def rollback_at(tx: rust.Session) -> None
 
 
-extern def commit_at(tx: Session) -> None
+extern def exec_db_at(db: rust.Connection, sql: str, params: list[Value]) -> int
 
 
-extern def rollback_at(tx: Session) -> None
+extern def exec_at(tx: rust.Session, sql: str, params: list[Value]) -> int
 
 
-extern def exec_db_at(db: Database, sql: str, params: list[Value]) -> int
+extern def insert_at(tx: rust.Session, sql: str, params: list[Value]) -> Row
 
 
-extern def exec_at(tx: Session, sql: str, params: list[Value]) -> int
+extern def update_at(tx: rust.Session, sql: str, params: list[Value]) -> Row
 
 
-extern def insert_at(tx: Session, sql: str, params: list[Value]) -> Row
-
-
-extern def update_at(tx: Session, sql: str, params: list[Value]) -> Row
-
-
-extern def query_at(tx: Session, sql: str, params: list[Value]) -> list[Row]
+extern def query_at(tx: rust.Session, sql: str, params: list[Value]) -> list[Row]
 
 
 extern def row_int(row: Row, i: int) -> int
@@ -289,18 +285,18 @@ extern def row_is_null(row: Row, i: int) -> bool
 def create_tables(db: Database) -> None:
     d = dialect_of_db(db)
     _ = [
-        exec_db_at(db, q.text, q.params)
+        exec_db_at(db.handle, q.text, q.params)
         for q in [render(d, Statement.CreateTable(table=t)) for t in tables.schemas]
     ]
 
 
 # The one place a connection's dialect comes from.
 private def dialect_of_db(db: Database) -> Dialect:
-    return sqlite
+    return db.dialect
 
 
 private def dialect_of(tx: Session) -> Dialect:
-    return sqlite
+    return tx.dialect
 
 
 def names_of(t: Table) -> list[str]:
@@ -319,7 +315,7 @@ def insert_row(tx: Session, t: Table, values: list[Value]) -> Row:
             returning=["id"] + names,
         ),
     )
-    return insert_at(tx, q.text, q.params)
+    return insert_at(tx.handle, q.text, q.params)
 
 
 # Updates the row with `id` to `values` (one per column of `t`) and returns it.
@@ -334,7 +330,7 @@ def update_row(tx: Session, t: Table, values: list[Value], id: Value) -> Row:
             returning=["id"] + names,
         ),
     )
-    return update_at(tx, q.text, q.params)
+    return update_at(tx.handle, q.text, q.params)
 
 
 private def by_id(id: Value) -> SqlExpr:
@@ -353,19 +349,19 @@ private def delete_row(tx: Session, t: Table, id: Value) -> int:
             where=by_id(id),
         ),
     )
-    return exec_at(tx, q.text, q.params)
+    return exec_at(tx.handle, q.text, q.params)
 
 
 # Lends a session: it commits when the `with` block finishes and rolls back
 # when it fails.
 def transaction(db: Database) -> Session lends:
-    tx = begin_at(db)
+    tx = Session(handle=begin_at(db.handle), dialect=db.dialect)
     outcome = yield tx
     match outcome:
         case Ok:
-            commit_at(tx)
+            commit_at(tx.handle)
         case Failed:
-            rollback_at(tx)
+            rollback_at(tx.handle)
 
 
 # `model User(table="users"):` and record fields, the first `id: UserId`.
@@ -597,7 +593,7 @@ record Subquery[V] implements Members[V]:
 
     def all(self) -> list[V]:
         q = render(dialect_of(self.session), Statement.Fetch(select=self.select))
-        return [self.read(r, 0) for r in query_at(self.session, q.text, q.params)]
+        return [self.read(r, 0) for r in query_at(self.session.handle, q.text, q.params)]
 
 
 # A relationship of `T` filled by a JOIN: `columns` are the related row's,
@@ -716,7 +712,7 @@ record Query[T]:
         )
         return [
             filled(self.read(r, 0), r, self.joins, own)
-            for r in query_at(self.session, q.text, q.params)
+            for r in query_at(self.session.handle, q.text, q.params)
         ]
 
     # The first matching row.
@@ -732,7 +728,7 @@ record Query[T]:
             offset=0,
         )
         q = render(dialect_of(self.session), Statement.Fetch(select=counted))
-        rows = query_at(self.session, q.text, q.params)
+        rows = query_at(self.session.handle, q.text, q.params)
         r = rows[0] except: return 0
         return row_int(r, 0)
 
@@ -740,7 +736,7 @@ record Query[T]:
     def exists(self) -> bool:
         probe = replace(self.rows, columns=[SqlExpr.One])
         q = render(dialect_of(self.session), Statement.Exists(select=probe))
-        rows = query_at(self.session, q.text, q.params)
+        rows = query_at(self.session.handle, q.text, q.params)
         r = rows[0] except: return False
         return row_bool(r, 0)
 
@@ -750,7 +746,7 @@ record Query[T]:
             dialect_of(self.session),
             Statement.Delete(table=self.rows.table, where=chosen(self)),
         )
-        return exec_at(self.session, q.text, q.params)
+        return exec_at(self.session.handle, q.text, q.params)
 
     # Sets columns of the matching rows and returns how many; the `update`
     # macro makes the assignments of `query.update(likes=0)`.
@@ -764,7 +760,7 @@ record Query[T]:
                 returning=[],
             ),
         )
-        return exec_at(self.session, q.text, q.params)
+        return exec_at(self.session.handle, q.text, q.params)
 
     # The query with `f` applied to each row it gives.
     def map[U](self, f: fn(T) -> U) -> MappedQuery[T, U]:

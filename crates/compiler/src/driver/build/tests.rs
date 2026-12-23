@@ -32,19 +32,24 @@ fn probe_output_is_parsed_per_site() {
 }
 
 #[test]
-fn orm_feature_only_when_used() {
-    assert!(!uses_orm("fn main() {}"));
-    assert!(!manifest("p", false, false).contains("features"));
-    assert!(uses_orm("let d = ouro_rt::orm::connect(\":memory:\", &L);"));
-    assert!(manifest("p", true, false).contains("features = [\"orm\"]"));
+fn database_features_follow_the_modules_used() {
+    assert!(runtime_features("fn main() {}").is_empty());
+    assert!(!manifest("p", &[], false).contains("features"));
+    let orm = runtime_features("let r = ouro_rt::orm::query_at(s, q, p, &L);");
+    assert_eq!(orm, ["orm"]);
+    assert!(manifest("p", &orm, false).contains("features = [\"orm\"]"));
+    let sqlite =
+        runtime_features("ouro_rt::orm::begin_at(db, &L); ouro_rt::sqlite::connect_at(p, &L)");
+    assert_eq!(sqlite, ["sqlite"]);
+    assert!(manifest("p", &sqlite, false).contains("features = [\"sqlite\"]"));
 }
 
 #[test]
 fn syntax_crate_only_for_macro_code() {
     assert!(!uses_syntax("fn main() { ::ouro_rt::print(&[]) }"));
-    assert!(!manifest("p", false, false).contains("ouro_syntax"));
+    assert!(!manifest("p", &[], false).contains("ouro_syntax"));
     assert!(uses_syntax(
         "fn __serve() { ::ouro_syntax::macros::serve(expand) }"
     ));
-    assert!(manifest("p", false, true).contains("\nouro_syntax = { path = "));
+    assert!(manifest("p", &[], true).contains("\nouro_syntax = { path = "));
 }

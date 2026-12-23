@@ -106,10 +106,10 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     h
 }
 
-/// Whether the generated program uses the `orm` runtime module, which needs
-/// the runtime's `orm` feature (and so builds SQLite).
-fn uses_orm(rust_src: &str) -> bool {
-    const PATHS: [&str; 6] = [
+/// The runtime features the generated program needs: `sqlite` for the SQLite
+/// driver (it builds rusqlite), `orm` for the rest of the database runtime.
+fn runtime_features(rust_src: &str) -> Vec<&'static str> {
+    const ORM_PATHS: [&str; 6] = [
         "ouro_rt::orm::",
         "ouro_rt::sql::",
         "ouro_rt::rust::Connection",
@@ -117,7 +117,13 @@ fn uses_orm(rust_src: &str) -> bool {
         "ouro_rt::rust::Row",
         "ouro_rt::rust::Value",
     ];
-    PATHS.iter().any(|p| rust_src.contains(p))
+    if rust_src.contains("ouro_rt::sqlite::") {
+        vec!["sqlite"]
+    } else if ORM_PATHS.iter().any(|p| rust_src.contains(p)) {
+        vec!["orm"]
+    } else {
+        vec![]
+    }
 }
 
 /// Whether the generated program has macro code (it is a macro library, or
@@ -127,8 +133,12 @@ fn uses_syntax(rust_src: &str) -> bool {
     rust_src.contains("ouro_syntax::")
 }
 
-fn manifest(package: &str, orm: bool, syntax: bool) -> String {
-    let features = if orm { ", features = [\"orm\"]" } else { "" };
+fn manifest(package: &str, features: &[&str], syntax: bool) -> String {
+    let features = if features.is_empty() {
+        String::new()
+    } else {
+        format!(", features = {features:?}")
+    };
     let runtime = crate_dir("runtime");
     let syntax = if syntax {
         format!("ouro_syntax = {{ path = {:?} }}\n", crate_dir("syntax"))
@@ -202,7 +212,7 @@ pub fn build(rust_src: &str, dir: &Path, package: &str) -> Result<PathBuf, Build
     }
     write_if_changed(
         &dir.join("Cargo.toml"),
-        &manifest(package, uses_orm(rust_src), uses_syntax(rust_src)),
+        &manifest(package, &runtime_features(rust_src), uses_syntax(rust_src)),
     )?;
     write_if_changed(&src_dir.join("main.rs"), rust_src)?;
 

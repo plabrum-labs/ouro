@@ -1,24 +1,21 @@
-//! The SQLite functions `orm.ouro` declares with `extern def`.
+//! The functions `orm.ouro` declares with `extern def`.
 //! They take and return Ouro representations (`Str`, `List`) and the opaque
 //! handles `Connection`, `Session`, `Row` and `Value`; the `_at` ones take a
 //! trailing `&Loc` and trap there on a database error.
 
 use crate::orm;
 use crate::rust::{Connection, Opaque, Row, Session, Value};
+use crate::sql;
 use crate::{List, Loc, Str};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ConnectionId(i64);
+pub struct ConnectionId(pub(crate) i64);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SessionId(i64);
 
-fn params(p: &List<Value>) -> Vec<orm::Value> {
+fn params(p: &List<Value>) -> Vec<sql::Value> {
     p.as_slice().iter().map(|v| v.0.clone()).collect()
-}
-
-pub fn connect_at(path: Str, loc: &Loc) -> Connection {
-    Opaque(ConnectionId(orm::connect(&path, loc)))
 }
 
 pub fn begin_at(db: Connection, loc: &Loc) -> Session {
@@ -64,48 +61,28 @@ pub fn query_at(s: Session, sql: Str, p: List<Value>, loc: &Loc) -> List<Row> {
     List::from_vec(rows.into_iter().map(|r| Opaque(orm::Row::new(r))).collect())
 }
 
-pub fn value_int(v: i64) -> Value {
-    Opaque(orm::Value::Int(v))
-}
-
-pub fn value_bool(v: bool) -> Value {
-    Opaque(orm::Value::Int(i64::from(v)))
-}
-
-pub fn value_float(v: f64) -> Value {
-    Opaque(orm::Value::Float(v))
-}
-
-pub fn value_text(v: Str) -> Value {
-    Opaque(orm::Value::Text(v.to_string()))
-}
-
-pub fn value_null() -> Value {
-    Opaque(orm::Value::Null)
-}
-
-fn column(row: &Row, column: i64) -> orm::Value {
+fn column(row: &Row, column: i64) -> sql::Value {
     let mut row = row.0.clone();
     row.skip(usize::try_from(column).unwrap_or(0));
     row.take()
 }
 
 pub fn row_int(row: Row, c: i64) -> i64 {
-    orm::int(column(&row, c))
+    sql::int(column(&row, c))
 }
 
 pub fn row_bool(row: Row, c: i64) -> bool {
-    orm::boolean(column(&row, c))
+    sql::boolean(column(&row, c))
 }
 
 pub fn row_float(row: Row, c: i64) -> f64 {
-    orm::float(column(&row, c))
+    sql::float(column(&row, c))
 }
 
 pub fn row_text(row: Row, c: i64) -> Str {
-    Str::from(orm::text(column(&row, c)))
+    Str::from(sql::text(column(&row, c)))
 }
 
 pub fn row_is_null(row: Row, c: i64) -> bool {
-    orm::is_null(&column(&row, c))
+    sql::is_null(&column(&row, c))
 }

@@ -23,11 +23,13 @@ pub mod math;
 pub mod orm;
 #[cfg(feature = "orm")]
 mod orm_glue;
-#[cfg(feature = "orm")]
-pub use orm as sql;
 pub mod regex;
 pub mod rust;
 pub mod scope;
+#[cfg(feature = "orm")]
+pub mod sql;
+#[cfg(feature = "sqlite")]
+pub mod sqlite;
 pub use scope as web;
 pub mod server;
 mod show;
@@ -359,10 +361,10 @@ pub mod stack_guard {
 
 #[cfg(test)]
 mod json_tests;
-#[cfg(all(test, feature = "orm"))]
-mod orm_tests;
 #[cfg(test)]
 mod regex_tests;
+#[cfg(all(test, feature = "sqlite"))]
+mod sqlite_tests;
 #[cfg(test)]
 mod tests;
 

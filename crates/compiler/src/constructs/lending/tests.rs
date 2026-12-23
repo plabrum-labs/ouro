@@ -110,16 +110,19 @@ fn lending_def_lowers_to_a_borrower_parameter() {
 #[test]
 fn a_lender_that_can_trap_takes_the_location_of_its_with() {
     let rust = generated(
-        "from orm import connect, transaction\n\n\ndef main() -> None:\n    with transaction(connect(\":memory:\")) as tx:\n        pass\n",
+        "from orm import transaction\nfrom sqlite import connect\n\n\ndef main() -> None:\n    with transaction(connect(\":memory:\")) as tx:\n        pass\n",
     );
     assert!(
-        rust.contains("pub(crate) fn f_transaction(v_db: ::ouro_rt::rust::Connection, __loc: &::ouro_rt::Loc, __with:"),
+        rust.contains("pub(crate) fn f_transaction(v_db: crate::m6_orm::r_Database, __loc: &::ouro_rt::Loc, __with:"),
         "{rust}"
     );
-    assert!(rust.contains("f_begin_at(v_db.clone(), __loc)"), "{rust}");
+    assert!(
+        rust.contains("f_begin_at((v_db.clone()).0.v_handle.clone(), __loc)"),
+        "{rust}"
+    );
     let with = rust
         .lines()
         .find(|l| l.contains("f_transaction(__t"))
         .expect("the with");
-    assert!(with.contains("line: 5, col: 10 }, &mut |v_tx"), "{with}");
+    assert!(with.contains("line: 6, col: 10 }, &mut |v_tx"), "{with}");
 }
