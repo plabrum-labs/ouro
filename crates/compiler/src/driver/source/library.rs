@@ -32,6 +32,10 @@ const MODULES: &[(&str, &str)] = &[
     ("regex", include_str!("../../../../../library/regex.ouro")),
     ("sql", include_str!("../../../../../library/sql.ouro")),
     ("sqlite", include_str!("../../../../../library/sqlite.ouro")),
+    (
+        "postgres",
+        include_str!("../../../../../library/postgres.ouro"),
+    ),
     ("web", include_str!("../../../../../library/web.ouro")),
     (
         "web_actions",

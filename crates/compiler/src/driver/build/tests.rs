@@ -42,6 +42,8 @@ fn database_features_follow_the_modules_used() {
         runtime_features("ouro_rt::orm::begin_at(db, &L); ouro_rt::sqlite::connect_at(p, &L)");
     assert_eq!(sqlite, ["sqlite"]);
     assert!(manifest("p", &sqlite, false).contains("features = [\"sqlite\"]"));
+    let postgres = runtime_features("ouro_rt::postgres::connect_at(u, &L)");
+    assert_eq!(postgres, ["postgres"]);
 }
 
 #[test]

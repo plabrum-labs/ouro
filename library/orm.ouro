@@ -28,6 +28,7 @@ from sql import (
     Table,
     Value,
     JoinSpec,
+    dependency_order,
     render,
     value_bool,
     value_float,
@@ -284,9 +285,10 @@ extern def row_is_null(row: Row, i: int) -> bool
 # Creates the table of every model in the program, unless it exists.
 def create_tables(db: Database) -> None:
     d = dialect_of_db(db)
+    in_order = dependency_order(tables.schemas)
     _ = [
         exec_db_at(db.handle, q.text, q.params)
-        for q in [render(d, Statement.CreateTable(table=t)) for t in tables.schemas]
+        for q in [render(d, Statement.CreateTable(table=t)) for t in in_order]
     ]
 
 

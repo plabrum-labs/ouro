@@ -23,6 +23,8 @@ pub mod math;
 pub mod orm;
 #[cfg(feature = "orm")]
 mod orm_glue;
+#[cfg(feature = "postgres")]
+pub mod postgres;
 pub mod regex;
 pub mod rust;
 pub mod scope;
@@ -361,6 +363,8 @@ pub mod stack_guard {
 
 #[cfg(test)]
 mod json_tests;
+#[cfg(all(test, feature = "postgres"))]
+mod postgres_tests;
 #[cfg(test)]
 mod regex_tests;
 #[cfg(all(test, feature = "sqlite"))]

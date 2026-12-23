@@ -8,6 +8,9 @@ edition.workspace = true
 orm = []
 # The `sqlite` driver. Off unless the program imports `sqlite`.
 sqlite = ["orm", "dep:rusqlite"]
+# The `postgres` driver. Off unless the program imports `postgres`.
+postgres = ["orm", "dep:postgres"]
 
 [dependencies]
 rusqlite = { version = "0.32", features = ["bundled"], optional = true }
+postgres = { version = "0.19", optional = true }

@@ -106,8 +106,8 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     h
 }
 
-/// The runtime features the generated program needs: `sqlite` for the SQLite
-/// driver (it builds rusqlite), `orm` for the rest of the database runtime.
+/// The runtime features the generated program needs: `sqlite` and `postgres`
+/// for the drivers (they build rusqlite, the postgres crate), `orm` for the rest of the database runtime.
 fn runtime_features(rust_src: &str) -> Vec<&'static str> {
     const ORM_PATHS: [&str; 6] = [
         "ouro_rt::orm::",
@@ -117,8 +117,17 @@ fn runtime_features(rust_src: &str) -> Vec<&'static str> {
         "ouro_rt::rust::Row",
         "ouro_rt::rust::Value",
     ];
-    if rust_src.contains("ouro_rt::sqlite::") {
-        vec!["sqlite"]
+    let drivers = [
+        ("sqlite", "ouro_rt::sqlite::"),
+        ("postgres", "ouro_rt::postgres::"),
+    ];
+    let used: Vec<&'static str> = drivers
+        .iter()
+        .filter(|(_, path)| rust_src.contains(path))
+        .map(|(feature, _)| *feature)
+        .collect();
+    if !used.is_empty() {
+        used
     } else if ORM_PATHS.iter().any(|p| rust_src.contains(p)) {
         vec!["orm"]
     } else {

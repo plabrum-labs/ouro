@@ -1,0 +1,13 @@
+# The Postgres driver: `connect` opens a database for the `orm`.
+
+from orm import Database
+from sql import postgres_dialect
+
+
+# Opens the database at `url` (`"postgresql://user@host:5432/name"` or
+# `"host=... user=... dbname=..."`). The same URL gives the same database.
+def connect(url: str) -> Database:
+    return Database(handle=connect_at(url), dialect=postgres_dialect)
+
+
+extern def connect_at(url: str) -> rust.Connection
