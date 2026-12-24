@@ -1,3 +1,0 @@
-cargo run -q -p ouro -- run main.ouro
-error: can't read `main.ouro`: No such file or directory (os error 2)
-error: Recipe `run` failed on line 7 with exit code 2
