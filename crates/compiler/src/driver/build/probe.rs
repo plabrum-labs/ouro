@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::{build, build_dir, package_name, BuildError};
+use super::{build, build_dir, package_name, BuildError, Profile};
 
 /// How long the probe may run before it is killed.
 pub const PROBE_LIMIT: Duration = Duration::from_secs(10);
@@ -87,7 +87,7 @@ pub fn run_probe(rust: &str, entry: &Path, sites: usize) -> Result<ProbeRun, Bui
     let mut dir = build_dir(entry).into_os_string();
     dir.push("-probe");
     let package = format!("{}_probe", package_name(entry));
-    let exe = build(rust, &PathBuf::from(dir), &package)?;
+    let exe = build(rust, &PathBuf::from(dir), &package, Profile::Dev)?;
     let mut child = Command::new(&exe)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

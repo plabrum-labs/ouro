@@ -55,3 +55,10 @@ fn syntax_crate_only_for_macro_code() {
     ));
     assert!(manifest("p", &[], true).contains("\nouro_syntax = { path = "));
 }
+
+#[test]
+fn dev_builds_behave_like_release() {
+    assert!(manifest("p", &[], false).contains(
+        "\n[profile.dev]\npanic = \"abort\"\noverflow-checks = false\ndebug = \"line-tables-only\"\n"
+    ));
+}

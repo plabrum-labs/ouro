@@ -321,10 +321,11 @@ fn compile(path: &Path) -> Result<(Compiled, PathBuf), ExitCode> {
 }
 
 /// Compile and build; returns the binary's path.
-fn build_binary(path: &Path) -> Result<PathBuf, ExitCode> {
+fn build_binary(path: &Path, profile: project::Profile) -> Result<PathBuf, ExitCode> {
     let (compiled, entry) = compile(path)?;
     let dir = project::build_dir(&entry);
-    project::build(&compiled.rust, &dir, &project::package_name(&entry)).map_err(|e| {
+    let package = project::package_name(&entry);
+    project::build(&compiled.rust, &dir, &package, profile).map_err(|e| {
         eprintln!("{e}");
         match e {
             project::BuildError::Ice { .. } => ExitCode::from(ICE_EXIT),
@@ -334,7 +335,7 @@ fn build_binary(path: &Path) -> Result<PathBuf, ExitCode> {
 }
 
 fn run(path: &Path) -> ExitCode {
-    let exe = match build_binary(path) {
+    let exe = match build_binary(path, project::Profile::Dev) {
         Ok(exe) => exe,
         Err(code) => return code,
     };
@@ -374,7 +375,7 @@ fn killed_message(signal: Option<i32>) -> String {
 }
 
 fn build(path: &Path, out: Option<&Path>) -> ExitCode {
-    let exe = match build_binary(path) {
+    let exe = match build_binary(path, project::Profile::Release) {
         Ok(exe) => exe,
         Err(code) => return code,
     };

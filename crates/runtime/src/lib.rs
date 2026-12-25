@@ -94,7 +94,8 @@ pub(crate) fn stdout_reserved() -> bool {
 
 /// The stack size for the thread that runs the Ouro `main`: deep non-tail
 /// recursion is ordinary in Ouro.
-pub const MAIN_STACK_SIZE: usize = 256 << 20;
+// Unoptimized frames are up to three times larger.
+pub const MAIN_STACK_SIZE: usize = (256 << 20) * if cfg!(debug_assertions) { 4 } else { 1 };
 
 /// What a program prints when its recursion uses up the stack. There is no
 /// Ouro location: the fault happens in whatever function is deepest.

@@ -244,7 +244,8 @@ pub(super) fn build_elsewhere(
 fn build_library(lib: &str, rust: &str, dir: &Path, key: &str, exe: &Path) -> Result<(), String> {
     let id = dir.file_name().map(|n| n.to_string_lossy().into_owned());
     let id = id.unwrap_or_default();
-    let built = build::build(rust, dir, &format!("ouro_macros_{id}"))
+    let package = format!("ouro_macros_{id}");
+    let built = build::build(rust, dir, &package, build::Profile::Dev)
         .map_err(|e| format!("couldn't build the macro library `{lib}`: {e}"))?;
     let keep = |e: std::io::Error| format!("couldn't keep the macro library `{lib}`: {e}");
     let part = dir.join(format!("macro.{}.part", std::process::id()));

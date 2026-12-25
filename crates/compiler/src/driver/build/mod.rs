@@ -166,6 +166,11 @@ publish = false
 [dependencies]
 ouro_rt = {{ path = {runtime:?}{features} }}
 {syntax}
+[profile.dev]
+panic = "abort"
+overflow-checks = false
+debug = "line-tables-only"
+
 [profile.release]
 panic = "abort"
 overflow-checks = false
@@ -209,9 +214,21 @@ fn write_if_changed(path: &Path, contents: &str) -> Result<(), BuildError> {
         .map_err(|e| BuildError::Setup(format!("can't write `{}`: {e}", path.display())))
 }
 
-/// Write the project for `rust_src` into `dir` and build it with
-/// `cargo build --release`. Returns the path of the binary.
-pub fn build(rust_src: &str, dir: &Path, package: &str) -> Result<PathBuf, BuildError> {
+/// How much cargo optimizes: `Dev` rebuilds fast, `Release` runs fast.
+#[derive(Clone, Copy)]
+pub enum Profile {
+    Dev,
+    Release,
+}
+
+/// Write the project for `rust_src` into `dir` and build it with cargo.
+/// Returns the path of the binary.
+pub fn build(
+    rust_src: &str,
+    dir: &Path,
+    package: &str,
+    profile: Profile,
+) -> Result<PathBuf, BuildError> {
     let src_dir = dir.join("src");
     std::fs::create_dir_all(&src_dir)
         .map_err(|e| BuildError::Setup(format!("can't create `{}`: {e}", src_dir.display())))?;
@@ -227,8 +244,14 @@ pub fn build(rust_src: &str, dir: &Path, package: &str) -> Result<PathBuf, Build
 
     let target = target_dir();
     let log = dir.join("build.log");
+    let (flags, out_dir): (&[&str], &str) = match profile {
+        Profile::Dev => (&[], "debug"),
+        Profile::Release => (&["--release"], "release"),
+    };
     let out = Command::new("cargo")
-        .args(["build", "--release", "--quiet", "--manifest-path"])
+        .arg("build")
+        .args(flags)
+        .args(["--quiet", "--manifest-path"])
         .arg(dir.join("Cargo.toml"))
         .env("CARGO_TARGET_DIR", &target)
         .env_remove("RUSTFLAGS")
@@ -248,7 +271,7 @@ pub fn build(rust_src: &str, dir: &Path, package: &str) -> Result<PathBuf, Build
     }
     let _ = std::fs::remove_file(&log);
     let exe = format!("{package}{}", std::env::consts::EXE_SUFFIX);
-    Ok(target.join("release").join(exe))
+    Ok(target.join(out_dir).join(exe))
 }
 
 #[cfg(test)]
