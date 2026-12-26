@@ -364,6 +364,10 @@ bool tree_sitter_ouro_external_scanner_scan(void *payload, TSLexer *lexer,
     if (found_end_of_line && valid_symbols[QUOTE_STMT_START]) {
       return scan_quote_stmt_line(lexer, valid_symbols);
     }
+    // A continuation line inside brackets.
+    if (found_end_of_line && valid_symbols[QUOTE_START]) {
+      return scan_quote(scanner, lexer, valid_symbols);
+    }
   }
 
   if (first_comment_indent_length == -1 && !error_recovery_mode && valid_symbols[DOCSTRING] &&

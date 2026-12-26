@@ -597,3 +597,31 @@ macro m(use: Use) -> Syntax:
               (identifier)))))
       (return_statement
         (identifier)))))
+
+================================================================================
+A quote starting a continuation line
+================================================================================
+
+macro m(use: Use) -> Syntax:
+    return f(
+        quote: x,
+    )
+
+--------------------------------------------------------------------------------
+
+(module
+  (macro_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (return_statement
+        (call
+          (identifier)
+          (argument_list
+            (quote
+              (quote_start)
+              (identifier))))))))

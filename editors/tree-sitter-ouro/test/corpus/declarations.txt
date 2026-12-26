@@ -405,3 +405,58 @@ record Query:
             (identifier)))
         (type_identifier)
         (stub)))))
+
+================================================================================
+A private extern def
+================================================================================
+
+private extern def float_exp(x: float) -> float
+
+--------------------------------------------------------------------------------
+
+(module
+  (extern_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (type_identifier)))
+
+================================================================================
+A generic record that wraps one value
+================================================================================
+
+record Stack[T](list[T])
+
+--------------------------------------------------------------------------------
+
+(module
+  (record_definition
+    (type_identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)))
+    (generic_type
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))))
+
+================================================================================
+An extern def that raises
+================================================================================
+
+extern def serve(port: int) -> None raises E
+
+--------------------------------------------------------------------------------
+
+(module
+  (extern_definition
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type_identifier)))
+    (none)
+    (raises_clause
+      (type_identifier))))

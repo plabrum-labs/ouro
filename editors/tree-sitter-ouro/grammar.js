@@ -122,8 +122,9 @@ module.exports = grammar({
       $.form_declaration,
     ),
 
-    /** `extern def f[T](x: int) -> int`: a runtime function, in shipped modules. */
+    /** `[private] extern def f[T](x: int) -> int`: a runtime function, in shipped modules. */
     extern_definition: $ => seq(
+      optional('private'),
       'extern',
       'def',
       field('name', $.identifier),
@@ -131,6 +132,8 @@ module.exports = grammar({
       field('parameters', $.parameters),
       '->',
       field('return_type', $._type),
+      optional('lends'),
+      optional(field('raises', $.raises_clause)),
       $._newline,
     ),
 
@@ -306,6 +309,7 @@ module.exports = grammar({
           field('body', $.record_body),
         ),
         seq(
+          optional(field('type_parameters', $.type_parameters)),
           '(',
           field('value', $._type),
           ')',

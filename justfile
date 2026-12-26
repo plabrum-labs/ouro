@@ -68,8 +68,13 @@ builtins:
     echo "crates/builtins/src/generated.rs did not settle after 5 runs" >&2
     exit 1
 
+# Rewrite the TextMate grammar from the tree-sitter highlights
+textmate:
+    node editors/textmate/generate.mjs
+
 # Regenerate parser.c from grammar.js, rebuild the parser, run its tests
 grammar:
     make -C editors/tree-sitter-ouro generate
     make -C editors/tree-sitter-ouro
     make -C editors/tree-sitter-ouro test
+    just textmate
